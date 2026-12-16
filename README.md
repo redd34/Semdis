@@ -79,3 +79,7 @@ InMemorySemanticCache.slnx
 src/InMemorySemanticCache/          library
 tests/InMemorySemanticCache.Tests/  xUnit v3 tests
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
