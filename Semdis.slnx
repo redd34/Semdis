@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Semdis.Abstractions/Semdis.Abstractions.csproj" />
+    <Project Path="src/Semdis.InMemory/Semdis.InMemory.csproj" />
+    <Project Path="src/Semdis/Semdis.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Semdis.InMemory.Tests/Semdis.InMemory.Tests.csproj" />
+    <Project Path="tests/Semdis.Tests/Semdis.Tests.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Semdis.Sample/Semdis.Sample.csproj" />
+  </Folder>
+</Solution>

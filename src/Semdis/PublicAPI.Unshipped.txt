@@ -1,0 +1,81 @@
+Microsoft.Extensions.DependencyInjection.SemdisServiceCollectionExtensions
+override Semdis.ComponentContext.Equals(object? obj) -> bool
+override Semdis.ComponentContext.GetHashCode() -> int
+override Semdis.ComponentContext.ToString() -> string!
+Semdis.ComponentContext
+Semdis.ComponentContext.<Clone>$() -> Semdis.ComponentContext!
+Semdis.ComponentContext.CacheName.get -> string!
+Semdis.ComponentContext.CacheName.init -> void
+Semdis.ComponentContext.ComponentContext(string! CacheName, System.IServiceProvider? Services, System.TimeProvider! TimeProvider, Semdis.SemdisCacheOptions! Options) -> void
+Semdis.ComponentContext.Deconstruct(out string! CacheName, out System.IServiceProvider? Services, out System.TimeProvider! TimeProvider, out Semdis.SemdisCacheOptions! Options) -> void
+Semdis.ComponentContext.Equals(Semdis.ComponentContext? other) -> bool
+Semdis.ComponentContext.GetComponentOptions<TOptions>() -> TOptions!
+Semdis.ComponentContext.Options.get -> Semdis.SemdisCacheOptions!
+Semdis.ComponentContext.Options.init -> void
+Semdis.ComponentContext.Services.get -> System.IServiceProvider?
+Semdis.ComponentContext.Services.init -> void
+Semdis.ComponentContext.TimeProvider.get -> System.TimeProvider!
+Semdis.ComponentContext.TimeProvider.init -> void
+Semdis.ISemdisBuilder
+Semdis.ISemdisBuilder.AddCache(string! name, System.Action<Semdis.ISemdisCacheBuilder!>? configure = null) -> Semdis.ISemdisBuilder!
+Semdis.ISemdisBuilder.ConfigureDefaults(System.Action<Semdis.SemdisCacheOptions!>! configure) -> Semdis.ISemdisBuilder!
+Semdis.ISemdisBuilder.Services.get -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Semdis.ISemdisCacheBuilder
+Semdis.ISemdisCacheBuilder.Configure(System.Action<Semdis.SemdisCacheOptions!>! configure) -> Semdis.ISemdisCacheBuilder!
+Semdis.ISemdisCacheBuilder.ConfigureComponent<TOptions>(string! sectionName, System.Action<TOptions!>? configure = null) -> Semdis.ISemdisCacheBuilder!
+Semdis.ISemdisCacheBuilder.Name.get -> string!
+Semdis.ISemdisCacheBuilder.Services.get -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Semdis.ISemdisCacheBuilder.UseEmbedder(System.Func<Semdis.ComponentContext!, Semdis.IEmbedder!>! factory) -> Semdis.ISemdisCacheBuilder!
+Semdis.ISemdisCacheBuilder.UseEmbeddingGenerator(Microsoft.Extensions.AI.IEmbeddingGenerator<string!, Microsoft.Extensions.AI.Embedding<float>!>! instance) -> Semdis.ISemdisCacheBuilder!
+Semdis.ISemdisCacheBuilder.UseEmbeddingGenerator(System.Func<System.IServiceProvider!, Microsoft.Extensions.AI.IEmbeddingGenerator<string!, Microsoft.Extensions.AI.Embedding<float>!>!>! factory) -> Semdis.ISemdisCacheBuilder!
+Semdis.ISemdisCacheBuilder.UseEmbeddingGeneratorKey(object! serviceKey) -> Semdis.ISemdisCacheBuilder!
+Semdis.ISemdisCacheBuilder.UseEvictionPolicy(System.Func<Semdis.ComponentContext!, Semdis.IEvictionPolicy!>! factory) -> Semdis.ISemdisCacheBuilder!
+Semdis.ISemdisCacheBuilder.UseMatchGuard(System.Func<Semdis.ComponentContext!, Semdis.IMatchGuard!>! factory) -> Semdis.ISemdisCacheBuilder!
+Semdis.ISemdisCacheBuilder.UseNormalizer(System.Func<Semdis.ComponentContext!, Semdis.IQuestionNormalizer!>! factory) -> Semdis.ISemdisCacheBuilder!
+Semdis.ISemdisCacheBuilder.UseSizeEstimator(System.Func<Semdis.ComponentContext!, Semdis.ISizeEstimator!>! factory) -> Semdis.ISemdisCacheBuilder!
+Semdis.ISemdisCacheBuilder.UseVectorIndex(System.Func<Semdis.ComponentContext!, Semdis.IVectorIndexFactory!>! factory) -> Semdis.ISemdisCacheBuilder!
+Semdis.MeaiEmbedder
+Semdis.MeaiEmbedder.EmbedAsync(string! text, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.ReadOnlyMemory<float>>
+Semdis.MeaiEmbedder.Identity.get -> Semdis.EmbedderIdentity
+Semdis.MeaiEmbedder.MeaiEmbedder(Microsoft.Extensions.AI.IEmbeddingGenerator<string!, Microsoft.Extensions.AI.Embedding<float>!>! generator, Semdis.EmbedderIdentity identity) -> void
+Semdis.SemdisCache
+Semdis.SemdisCache.CompactAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.SemdisCache.Embedder.get -> Semdis.IEmbedder!
+Semdis.SemdisCache.ForScope(Semdis.SemdisScope! scope) -> Semdis.ISemdisScopedCache!
+Semdis.SemdisCache.Name.get -> string!
+Semdis.SemdisCache.Store.get -> Semdis.ISemdisStore!
+Semdis.SemdisCacheOptions
+Semdis.SemdisCacheOptions.Embedding.get -> Semdis.SemdisEmbeddingOptions!
+Semdis.SemdisCacheOptions.ExactMatch.get -> Semdis.ExactMatchMode
+Semdis.SemdisCacheOptions.ExactMatch.set -> void
+Semdis.SemdisCacheOptions.Limits.get -> Semdis.SemdisLimitsOptions!
+Semdis.SemdisCacheOptions.SemdisCacheOptions() -> void
+Semdis.SemdisCacheOptions.SimilarityThreshold.get -> float?
+Semdis.SemdisCacheOptions.SimilarityThreshold.set -> void
+Semdis.SemdisCacheOptions.TimeToLive.get -> System.TimeSpan?
+Semdis.SemdisCacheOptions.TimeToLive.set -> void
+Semdis.SemdisCacheOptionsValidator
+Semdis.SemdisCacheOptionsValidator.SemdisCacheOptionsValidator() -> void
+Semdis.SemdisCacheOptionsValidator.Validate(string? name, Semdis.SemdisCacheOptions! options) -> Microsoft.Extensions.Options.ValidateOptionsResult!
+Semdis.SemdisEmbeddingOptions
+Semdis.SemdisEmbeddingOptions.Dimensions.get -> int?
+Semdis.SemdisEmbeddingOptions.Dimensions.set -> void
+Semdis.SemdisEmbeddingOptions.GeneratorKey.get -> string?
+Semdis.SemdisEmbeddingOptions.GeneratorKey.set -> void
+Semdis.SemdisEmbeddingOptions.ModelId.get -> string?
+Semdis.SemdisEmbeddingOptions.ModelId.set -> void
+Semdis.SemdisEmbeddingOptions.SemdisEmbeddingOptions() -> void
+Semdis.SemdisLimitsOptions
+Semdis.SemdisLimitsOptions.MaxBytes.get -> long?
+Semdis.SemdisLimitsOptions.MaxBytes.set -> void
+Semdis.SemdisLimitsOptions.MaxEntries.get -> int?
+Semdis.SemdisLimitsOptions.MaxEntries.set -> void
+Semdis.SemdisLimitsOptions.MaxEntryBytes.get -> long?
+Semdis.SemdisLimitsOptions.MaxEntryBytes.set -> void
+Semdis.SemdisLimitsOptions.SemdisLimitsOptions() -> void
+static Microsoft.Extensions.DependencyInjection.SemdisServiceCollectionExtensions.AddSemdis(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration? configuration) -> Semdis.ISemdisBuilder!
+static Microsoft.Extensions.DependencyInjection.SemdisServiceCollectionExtensions.AddSemdis(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Semdis.ISemdisBuilder!
+static Semdis.ComponentContext.operator !=(Semdis.ComponentContext? left, Semdis.ComponentContext? right) -> bool
+static Semdis.ComponentContext.operator ==(Semdis.ComponentContext? left, Semdis.ComponentContext? right) -> bool
+static Semdis.SemdisCache.Create(Microsoft.Extensions.AI.IEmbeddingGenerator<string!, Microsoft.Extensions.AI.Embedding<float>!>! generator, float threshold) -> Semdis.ISemdisCache!
+static Semdis.SemdisCache.Create(string! name, System.Action<Semdis.ISemdisCacheBuilder!>! configure) -> Semdis.ISemdisCache!

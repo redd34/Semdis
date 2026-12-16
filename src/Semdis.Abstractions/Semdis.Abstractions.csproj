@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Semdis</RootNamespace>
+    <Description>Semdis abstractions: scope, entry and result types and the component SPIs of the Semdis semantic cache.</Description>
+    <NoWarn>$(NoWarn)</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Semdis.InMemory" />
+    <InternalsVisibleTo Include="Semdis.InMemory.Tests" />
+  </ItemGroup>
+
+</Project>

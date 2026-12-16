@@ -16,7 +16,8 @@ trim_trailing_whitespace = false
 
 [*.cs]
 # Namespaces and usings
-csharp_style_namespace_declarations = file_scoped:warning
+csharp_style_namespace_declarations = file_scoped:error
+dotnet_style_namespace_match_folder = false
 dotnet_sort_system_directives_first = true
 dotnet_separate_import_directive_groups = false
 csharp_using_directive_placement = outside_namespace:warning
@@ -46,6 +47,16 @@ csharp_new_line_before_finally = true
 csharp_indent_case_contents = true
 csharp_indent_switch_labels = true
 
+# Naming: private static fields are s_camelCase (declared before the instance rule so it wins)
+dotnet_naming_rule.private_static_fields_s.severity = warning
+dotnet_naming_rule.private_static_fields_s.symbols = private_static_fields
+dotnet_naming_rule.private_static_fields_s.style = s_camel_case
+dotnet_naming_symbols.private_static_fields.applicable_kinds = field
+dotnet_naming_symbols.private_static_fields.applicable_accessibilities = private
+dotnet_naming_symbols.private_static_fields.required_modifiers = static
+dotnet_naming_style.s_camel_case.capitalization = camel_case
+dotnet_naming_style.s_camel_case.required_prefix = s_
+
 # Naming: private fields are _camelCase
 dotnet_naming_rule.private_fields_underscore.severity = warning
 dotnet_naming_rule.private_fields_underscore.symbols = private_fields
@@ -63,3 +74,12 @@ dotnet_naming_symbols.private_constants.applicable_kinds = field
 dotnet_naming_symbols.private_constants.applicable_accessibilities = private
 dotnet_naming_symbols.private_constants.required_modifiers = const
 dotnet_naming_style.pascal_case.capitalization = pascal_case
+
+# Init accessors deliberately report the property name as ParamName (pinned by tests).
+[src/Semdis.InMemory/InMemoryStoreOptions.cs]
+dotnet_diagnostic.MA0015.severity = none
+dotnet_diagnostic.CA2208.severity = none
+
+[src/Semdis.Abstractions/Scoping/CacheScope.cs]
+dotnet_diagnostic.MA0015.severity = none
+dotnet_diagnostic.CA2208.severity = none

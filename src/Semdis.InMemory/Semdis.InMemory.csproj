@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Semdis.InMemory</RootNamespace>
+    <Description>In-memory, thread-safe semantic cache engine for .NET: exact and cosine-similarity lookup inside explicit, isolated scopes.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Semdis.InMemory.Tests" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)../../BannedSymbols.Engine.txt" Link="BannedSymbols.Engine.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Numerics.Tensors" />
+    <ProjectReference Include="..\Semdis.Abstractions\Semdis.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

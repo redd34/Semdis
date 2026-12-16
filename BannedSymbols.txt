@@ -1,0 +1,36 @@
+P:System.DateTime.Now;Use TimeProvider.GetUtcNow()
+P:System.DateTime.UtcNow;Use TimeProvider.GetUtcNow()
+P:System.DateTimeOffset.Now;Use TimeProvider
+P:System.DateTimeOffset.UtcNow;Use TimeProvider
+P:System.Environment.TickCount;Use TimeProvider.GetTimestamp()
+P:System.Environment.TickCount64;Use TimeProvider.GetTimestamp()
+M:System.Threading.Thread.Sleep(System.Int32);Never block threads in library code
+M:System.Threading.Thread.Sleep(System.TimeSpan);Never block threads in library code
+M:System.Threading.Tasks.Task.Wait();Do not block on tasks
+M:System.Threading.Tasks.Task.Wait(System.Int32);Do not block on tasks
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan);Do not block on tasks
+M:System.Threading.Tasks.Task.Wait(System.Threading.CancellationToken);Do not block on tasks
+M:System.Threading.Tasks.Task.Wait(System.Int32,System.Threading.CancellationToken);Do not block on tasks
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[]);Do not block on tasks
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Int32);Do not block on tasks
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.TimeSpan);Do not block on tasks
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Threading.CancellationToken);Do not block on tasks
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Int32,System.Threading.CancellationToken);Do not block on tasks
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[]);Do not block on tasks
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.Int32);Do not block on tasks
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.TimeSpan);Do not block on tasks
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.Threading.CancellationToken);Do not block on tasks
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.Int32,System.Threading.CancellationToken);Do not block on tasks
+P:System.Threading.Tasks.Task`1.Result;Do not block on tasks
+M:System.Runtime.CompilerServices.TaskAwaiter.GetResult();Do not block on tasks
+M:System.Runtime.CompilerServices.TaskAwaiter`1.GetResult();Do not block on tasks
+M:System.Runtime.CompilerServices.ValueTaskAwaiter.GetResult();Do not block on tasks
+M:System.Runtime.CompilerServices.ValueTaskAwaiter`1.GetResult();Do not block on tasks
+M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable.ConfiguredTaskAwaiter.GetResult();Do not block on tasks
+M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1.ConfiguredTaskAwaiter.GetResult();Do not block on tasks
+M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable.ConfiguredValueTaskAwaiter.GetResult();Do not block on tasks
+M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable`1.ConfiguredValueTaskAwaiter.GetResult();Do not block on tasks
+M:System.GC.Collect();Not in library code
+T:System.Console;Libraries do not write to the console
+M:System.Random.#ctor();Use Random.Shared
+M:System.Environment.GetEnvironmentVariable(System.String);Settings come through Options
