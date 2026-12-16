@@ -1,0 +1,120 @@
+using Microsoft.Extensions.AI;
+
+namespace Semdis.Extensions.AI.Tests;
+
+public sealed class TenantIsolationTests
+{
+    private const string Q = "how do i return an item";
+
+    [Fact]
+    public async Task Resolver_called_per_request_not_captured_at_registration()
+    {
+        using var rig = Rig.Create();
+        string tenant = "tenant-A";
+        rig.Resolver.Resolve = (_, _) => new ValueTask<ChatScopeResolution>(ChatScopeResolution.Resolved(tenant, "auth-1", "rev-1"));
+
+        await rig.SendAsync(Q);
+        tenant = "tenant-B";
+        await rig.SendAsync(Q);
+        tenant = "tenant-A";
+        await rig.SendAsync(Q);
+
+        Assert.Equal(3, rig.Resolver.Calls);
+        Assert.Equal([ChatOutcomeKind.WouldMiss, ChatOutcomeKind.WouldMiss, ChatOutcomeKind.WouldHitExact], rig.Observer.Outcomes.Select(o => o.Kind));
+    }
+
+    [Theory]
+    [InlineData("tenant")]
+    [InlineData("authorization")]
+    [InlineData("revision")]
+    public async Task Different_tenant_authorization_or_revision_never_share_entries(string dimension)
+    {
+        using var rig = Rig.Create();
+        bool variant = false;
+        rig.Resolver.Resolve = (_, _) => new ValueTask<ChatScopeResolution>(ChatScopeResolution.Resolved(
+            variant && dimension == "tenant" ? "tenant-B" : "tenant-A",
+            variant && dimension == "authorization" ? "auth-2" : "auth-1",
+            variant && dimension == "revision" ? "rev-2" : "rev-1"));
+
+        await rig.SendAsync(Q);
+        variant = true;
+        await rig.SendAsync(Q);
+        await rig.SendAsync("return an item how do i"); // even a semantically identical vector stays in its own partition
+        variant = false;
+        await rig.SendAsync(Q);
+
+        Assert.Equal(
+            [ChatOutcomeKind.WouldMiss, ChatOutcomeKind.WouldMiss, ChatOutcomeKind.WouldHitSemantic, ChatOutcomeKind.WouldHitExact],
+            rig.Observer.Outcomes.Select(o => o.Kind));
+        Assert.Equal(2, rig.Store.Count);
+    }
+
+    [Fact]
+    public async Task Concurrent_requests_with_different_resolver_outputs_do_not_cross()
+    {
+        using var rig = Rig.Create();
+        var tenant = new AsyncLocal<string>();
+        rig.Resolver.Resolve = (_, _) => new ValueTask<ChatScopeResolution>(ChatScopeResolution.Resolved(tenant.Value!, "auth-1", "rev-1"));
+        rig.Inner.Respond = _ => new ChatResponse(new ChatMessage(ChatRole.Assistant, "resp-" + tenant.Value)) { FinishReason = ChatFinishReason.Stop };
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        Task[] tasks = Enumerable.Range(0, 100).Select(async i =>
+        {
+            tenant.Value = "tenant-" + (i % 5);
+            await gate.Task;
+            await rig.SendAsync(Q);
+        }).ToArray();
+        gate.SetResult();
+        await Task.WhenAll(tasks);
+
+        Assert.Equal(100, rig.Inner.Calls);
+        for (int t = 0; t < 5; t++)
+        {
+            CacheLookupResult found = rig.Store.Inner.FindExact(rig.ScopeFor(Q, tenant: "tenant-" + t), Q);
+            Assert.True(found.IsHit);
+            Assert.Equal("resp-tenant-" + t, found.Entry.Response.Text);
+        }
+
+        Assert.Equal(5, rig.Store.Count);
+    }
+
+    [Theory]
+    [InlineData("instructions")]
+    [InlineData("model")]
+    [InlineData("topP")]
+    public async Task Different_fingerprint_inputs_isolated(string change)
+    {
+        using var rig = Rig.Create();
+        await rig.SendAsync(Q);
+        ChatOptions other = Rig.Opts();
+        switch (change)
+        {
+            case "instructions":
+                other.Instructions = "Answer in French.";
+                break;
+            case "model":
+                other.ModelId = "model-b";
+                break;
+            default:
+                other.TopP = 0.5f;
+                break;
+        }
+
+        await rig.SendAsync(Q, other);
+
+        Assert.Equal(ChatOutcomeKind.WouldMiss, rig.Observer.Outcomes[1].Kind);
+        Assert.Equal(2, rig.Store.Count);
+    }
+
+    [Fact]
+    public async Task Invalidating_a_scope_makes_the_next_request_a_miss()
+    {
+        using var rig = Rig.Create();
+        await rig.SendAsync(Q);
+        Assert.Equal(1, rig.Store.Inner.RemoveScope(rig.ScopeFor(Q)));
+
+        await rig.SendAsync(Q);
+
+        Assert.Equal(ChatOutcomeKind.WouldMiss, rig.Observer.Outcomes[1].Kind);
+    }
+}

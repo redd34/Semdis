@@ -1,0 +1,31 @@
+namespace Semdis;
+
+/// <summary>Deadlines for each cache-side stage of the chat middleware. A stage that overruns is a fallback, never an error for the caller.</summary>
+/// <remarks>
+/// The engine's <c>FindExact</c>, <c>FindSimilar</c> and <c>TryStore</c> are synchronous, so their deadlines are detective: the elapsed
+/// time is measured, a slow call is logged and counted as a timeout, and its result is discarded. They cannot be pre-empted.
+/// </remarks>
+public sealed class SemdisChatTimeouts
+{
+    /// <summary>Gets or sets the deadline for resolving the scope.</summary>
+    public TimeSpan ScopeResolution { get; set; } = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>Gets or sets the deadline for the exact lookup (detective).</summary>
+    public TimeSpan ExactLookup { get; set; } = TimeSpan.FromMilliseconds(25);
+
+    /// <summary>Gets or sets the deadline for the question embedding.</summary>
+    public TimeSpan Embedding { get; set; } = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>Gets or sets the deadline for the semantic lookup (detective).</summary>
+    public TimeSpan SemanticLookup { get; set; } = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>Gets or sets the deadline for admission (detective).</summary>
+    public TimeSpan Admission { get; set; } = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>Gets or sets how long to wait for a concurrent probe after the provider returned. Used only when <see cref="SemdisChatOptions.ConcurrentProbe"/> is on.</summary>
+    public TimeSpan MaxPostProviderWait { get; set; } = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>Gets or sets the total time a sequential probe may take before the provider call. Used only when <see cref="SemdisChatOptions.ConcurrentProbe"/> is off.</summary>
+    public TimeSpan TotalPreProviderBudget { get; set; } = TimeSpan.FromMilliseconds(400);
+
+}

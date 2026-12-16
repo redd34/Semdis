@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace Semdis;
 
 /// <summary>The async, embedding-aware facade over an <see cref="ISemdisStore"/>.</summary>
-public sealed partial class SemdisCache : ISemdisCache
+public sealed partial class SemdisCache : ISemdisCache, ISemdisCacheEngine
 {
     private const int MaxMemoizedHandles = 1024;
 

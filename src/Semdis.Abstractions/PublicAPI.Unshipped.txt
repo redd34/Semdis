@@ -192,3 +192,7 @@ static Semdis.VectorMatch.operator !=(Semdis.VectorMatch left, Semdis.VectorMatc
 static Semdis.VectorMatch.operator ==(Semdis.VectorMatch left, Semdis.VectorMatch right) -> bool
 Semdis.SemdisScopedCacheExtensions
 static Semdis.SemdisScopedCacheExtensions.GetOrCreateAsync(this Semdis.ISemdisScopedCache! cache, string! question, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<Semdis.CachedResponse!>>! factory, Semdis.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.CachedResponse!>
+Semdis.ISemdisCacheEngine
+Semdis.ISemdisCacheEngine.Embedder.get -> Semdis.IEmbedder!
+Semdis.ISemdisCacheEngine.Name.get -> string!
+Semdis.ISemdisCacheEngine.Store.get -> Semdis.ISemdisStore!
