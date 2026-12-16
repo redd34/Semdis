@@ -1,0 +1,11 @@
+T:System.Linq.Enumerable;No LINQ on the cache hot path (allocation)
+T:System.Linq.Queryable;No LINQ on the cache hot path
+T:System.Threading.ReaderWriterLock;Use ReaderWriterLockSlim
+M:System.Threading.Tasks.Task.Run(System.Action);Engine must not hop threads
+M:System.Threading.Tasks.Task.Run(System.Action,System.Threading.CancellationToken);Engine must not hop threads
+M:System.Threading.Tasks.Task.Run(System.Func{System.Threading.Tasks.Task});Engine must not hop threads
+M:System.Threading.Tasks.Task.Run(System.Func{System.Threading.Tasks.Task},System.Threading.CancellationToken);Engine must not hop threads
+M:System.Threading.Tasks.Task.Run``1(System.Func{``0});Engine must not hop threads
+M:System.Threading.Tasks.Task.Run``1(System.Func{``0},System.Threading.CancellationToken);Engine must not hop threads
+M:System.Threading.Tasks.Task.Run``1(System.Func{System.Threading.Tasks.Task{``0}});Engine must not hop threads
+M:System.Threading.Tasks.Task.Run``1(System.Func{System.Threading.Tasks.Task{``0}},System.Threading.CancellationToken);Engine must not hop threads

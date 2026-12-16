@@ -1,8 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/InMemorySemanticCache/InMemorySemanticCache.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/InMemorySemanticCache.Tests/InMemorySemanticCache.Tests.csproj" />
-  </Folder>
-</Solution>

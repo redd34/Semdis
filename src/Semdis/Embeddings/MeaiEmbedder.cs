@@ -1,0 +1,24 @@
+using Microsoft.Extensions.AI;
+
+namespace Semdis;
+
+/// <summary>Adapts a Microsoft.Extensions.AI embedding generator to <see cref="IEmbedder"/>. The only class that touches MEAI types.</summary>
+/// <param name="generator">The generator.</param>
+/// <param name="identity">The resolved model id and dimensions.</param>
+public sealed class MeaiEmbedder(IEmbeddingGenerator<string, Embedding<float>> generator, EmbedderIdentity identity) : IEmbedder
+{
+    private readonly IEmbeddingGenerator<string, Embedding<float>> _generator = generator ?? throw new ArgumentNullException(nameof(generator));
+
+    /// <inheritdoc/>
+    public EmbedderIdentity Identity { get; } = identity;
+
+    /// <inheritdoc/>
+    public async ValueTask<ReadOnlyMemory<float>> EmbedAsync(string text, CancellationToken cancellationToken = default)
+    {
+        ReadOnlyMemory<float> vector = await _generator.GenerateVectorAsync(text, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return vector.Length == Identity.Dimensions
+            ? vector
+            : throw new InvalidOperationException(
+                $"The embedding generator returned {vector.Length} dimensions but model '{Identity.ModelId}' is configured for {Identity.Dimensions}. Fix Embedding:Dimensions or the generator.");
+    }
+}

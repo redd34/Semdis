@@ -1,124 +1,199 @@
-# InMemorySemanticCache
+# Semdis
 
-An in-memory semantic cache for .NET. It stores answers to questions and finds them again by
-exact question text or by the cosine similarity of question embeddings, strictly inside an
-explicit cache scope.
+**Sem**antic **Di**ctionary **S**erver: a semantic cache for .NET. It answers repeated questions from
+cache, first by matching the question text, then by the similarity of question embeddings, strictly
+inside an explicit scope (tenant, permissions, knowledge revision, request context, embedding model).
 
-> **Status:** early development (in-memory engine). Not yet published to NuGet.
+> **Status:** early development. Not yet published to NuGet. The in-memory store is complete; the
+> `IChatClient` middleware and database providers are next.
 
-## Quick look
+## Packages
+
+| Package | What it contains | Depends on |
+|---|---|---|
+| `Semdis.Abstractions` | Interfaces and contracts: `ISemdisCache`, `ISemdisStore`, scopes, entries, results, and the component interfaces for extending the engine | nothing |
+| `Semdis.InMemory` | The in-memory store (`InMemoryStore`) and its default components | Abstractions, System.Numerics.Tensors |
+| `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings and embedding support | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
+
+Most apps reference `Semdis`. Store providers (pgvector, Cosmos DB, MongoDB) will reference only
+`Semdis.Abstractions`.
+
+## Quick start
+
+Register an embedding generator (any `IEmbeddingGenerator<string, Embedding<float>>` from
+Microsoft.Extensions.AI), then add one or more named caches:
 
 ```csharp
-using InMemorySemanticCache;
+builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(myEmbeddingGenerator);
 
-var cache = new SemanticCache(new SemanticCacheOptions { SimilarityThreshold = 0.9f });
+builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
+    .ConfigureDefaults(o => o.TimeToLive = TimeSpan.FromHours(6))
+    .AddCache("faq", c => c.Configure(o => o.SimilarityThreshold = 0.9f));
+```
 
-var scope = new CacheScope
+Use it through a scope handle. The handle embeds for you, only after an exact match misses:
+
+```csharp
+public sealed class FaqService([FromKeyedServices("faq")] ISemdisCache faq)
 {
-    TenantId = "contoso",
-    AuthorizationScope = "role:customer",
-    KnowledgeRevision = "kb-2026-12-01",
-    RequestContext = "faq-assistant:v1",
-    EmbeddingModel = "text-embedding-3-small",
-    EmbeddingDimensions = 1536,
-};
+    public async Task<string> AnswerAsync(string tenant, string question, CancellationToken ct)
+    {
+        ISemdisScopedCache cache = faq.ForScope(new SemdisScope
+        {
+            TenantId = tenant,
+            AuthorizationScope = "public",
+            KnowledgeRevision = "kb-2026-12",
+            RequestContext = "faq-assistant:v1",
+        });
 
-cache.Store(scope, "How do I return an item?", new CachedResponse("Use the Orders page."), questionVector);
+        CachedResponse answer = await cache.GetOrCreateAsync(
+            question,
+            async token => new CachedResponse(await CallModelAsync(question, token)),
+            cancellationToken: ct);
 
-CacheLookupResult result = cache.FindExact(scope, question);      // no embedding needed
-if (!result.IsHit)
-{
-    result = cache.FindSimilar(scope, Embed(question));           // embed only after an exact miss
-}
-
-if (result.IsHit)
-{
-    Console.WriteLine($"{result.MatchKind} {result.Similarity:F3}: {result.Entry.Response.Text}");
+        return answer.Text;
+    }
 }
 ```
 
-You supply the embeddings from any model. The library does not call an embedding service.
-
-## Expiry, limits and invalidation
+Without dependency injection:
 
 ```csharp
-var cache = new SemanticCache(new SemanticCacheOptions
+ISemdisCache cache = SemdisCache.Create(myEmbeddingGenerator, threshold: 0.9f);
+```
+
+The scope handle also has `GetAsync`, `SetAsync`, `RemoveAsync`, `RemoveByTagAsync` and
+`InvalidateScopeAsync`. There is no default tenant and no default threshold: both are always explicit.
+
+## Settings
+
+Each named cache reads `Semdis:Defaults`, then `Semdis:Caches:{name}`, then code from
+`ConfigureDefaults`, then the cache's own `Configure` (later wins):
+
+```json
+{
+  "Semdis": {
+    "Defaults": {
+      "TimeToLive": "06:00:00",
+      "Limits": { "MaxEntries": 50000, "MaxBytes": 268435456 }
+    },
+    "Caches": {
+      "faq": {
+        "SimilarityThreshold": 0.9,
+        "ExactMatch": "Normalized",
+        "Embedding": { "GeneratorKey": "small-model", "ModelId": "text-embedding-3-small", "Dimensions": 1536 }
+      }
+    }
+  }
+}
+```
+
+- **Embedding models.** A cache uses the unkeyed `IEmbeddingGenerator`, a keyed one
+  (`Embedding:GeneratorKey` or `UseEmbeddingGeneratorKey`), an instance or factory
+  (`UseEmbeddingGenerator`), or a custom `IEmbedder` (`UseEmbedder`). The model id and dimensions come
+  from settings or the generator's metadata, and become part of every scope, so vectors from different
+  models are never compared. Semdis never disposes a generator you give it.
+- **Startup checks.** Invalid settings and caches that cannot be built (for example a missing
+  embedding generator) fail when the host starts, with the cache name in the message.
+
+## Extending the engine
+
+The store is built from replaceable components. Each has a sealed, allocation-free default:
+
+| Component | Interface | Default |
+|---|---|---|
+| Vector search | `IVectorIndex`, `IVectorIndexFactory` | `FlatVectorIndex<CosineUnitScorer>` (SIMD scan) |
+| Question normalization | `IQuestionNormalizer` | Unicode normalizer (trim, collapse white space, NFC) |
+| Eviction | `IEvictionPolicy` | `ClockEvictionPolicy` (second-chance CLOCK) |
+| Size accounting | `ISizeEstimator` | `DefaultSizeEstimator` |
+| Match veto | `IMatchGuard` | none |
+
+```csharp
+services.AddSemdis()
+    .AddCache("docs", c => c
+        .Configure(o => o.SimilarityThreshold = 0.8f)
+        .UseVectorIndex(_ => new MyVectorIndexFactory())
+        .UseEvictionPolicy(_ => new ClockEvictionPolicy())
+        .ConfigureComponent<MyIndexOptions>("MyIndex"));   // bound from Semdis:Caches:docs:Components:MyIndex
+```
+
+The component interfaces are marked `[Experimental("SEMDIS001")]` until 1.0: using the built-in
+components needs nothing, but implementing your own reports `SEMDIS001`, so opt in with
+`<NoWarn>$(NoWarn);SEMDIS001</NoWarn>`. Their documentation
+states which callbacks run under the store's locks and what they must not do. The store checks what
+a vector index returns, so a faulty index causes a miss, not a wrong or expired answer.
+
+## The store directly
+
+`InMemoryStore` (`ISemdisStore`) is the synchronous, span-based engine underneath, for callers that
+manage embeddings themselves:
+
+```csharp
+var store = new InMemoryStore(new InMemoryStoreOptions
 {
     SimilarityThreshold = 0.9f,
-    TimeToLive = TimeSpan.FromHours(24),   // default lifetime; per-entry override available
-    MaxEntries = 10_000,                   // across all scopes
-    MaxBytes = 64 * 1024 * 1024,           // estimated bytes, including indexes
+    TimeToLive = TimeSpan.FromHours(24),
+    MaxEntries = 10_000,
 });
 
-// Store with a tag and its own lifetime.
-cache.Store(scope, question, answer, vector,
-    new CacheEntryOptions { Tags = ["doc:42"], TimeToLive = TimeSpan.FromMinutes(30) });
+store.Store(scope, "How do I return an item?", new CachedResponse("Use the Orders page."), vector,
+    new CacheEntryOptions { Tags = ["doc:42"] });
 
-// Invalidate.
-cache.Remove(entry.Id);                 // one entry
-cache.RemoveByTag(scope, "doc:42");     // entries derived from one document, in one scope
-cache.RemoveScope(scope);               // everything in one scope
+CacheLookupResult result = store.FindExact(scope, question);   // no embedding needed
+if (!result.IsHit)
+{
+    result = store.FindSimilar(scope, Embed(question));
+}
 
 // Protect against late answers: read a token before a slow model call.
-long token = cache.GetScopeVersion(scope);
-string fresh = await CallModelAsync(question);
-StoreResult result = cache.TryStore(scope, question, new CachedResponse(fresh), vector,
-    new CacheEntryOptions { ExpectedScopeVersion = token });
-// result.Status == StoreStatus.RejectedStaleScope if the scope was invalidated meanwhile.
+long token = store.GetScopeVersion(scope);
+StoreResult stored = store.TryStore(scope, question, answer, vector,
+    new CacheEntryOptions { ExpectedScopeVersion = token });   // RejectedStaleScope if invalidated meanwhile
 ```
 
-- **Thread safety.** Every member is safe to call from many threads. Lookups don't wait for each
-  other and allocate nothing (except for rare decomposed Unicode input, which needs a small buffer).
-- **Expiry.** Expired entries are never returned. They are removed physically by later writes,
-  when the cache needs room, or by `Compact()`. There is no background thread.
-- **Limits.** When full, the cache evicts the oldest entries first, giving entries that were hit
-  recently a second chance. Entries larger than `MaxEntryBytes` (or `MaxBytes`) are rejected.
-  Under concurrent writes the limits can be exceeded briefly by the entries in flight.
-- **Each process owns its cache.** Nothing is shared between processes, containers or replicas.
+## How it behaves
+
+- **Scopes are partitions.** All scope fields must match exactly. A lookup never compares text or
+  vectors across scopes, so the same question or vector in another scope always misses.
   `CacheScope.Fingerprint` is a stable identifier for a scope across processes.
-
-## How matching works
-
-- **Scopes are partitions.** A `CacheScope` is made of the tenant, authorization boundary,
-  knowledge revision, request context, embedding model and embedding dimensions. All six must
-  match exactly (ordinal, case-sensitive). A lookup never compares text or vectors across
-  scopes, so the same question or vector in another scope is always a miss.
-- **Exact first.** `FindExact` is a dictionary lookup on the question text inside the scope. By
-  default the text is normalized first (trimmed, repeated white space collapsed, Unicode NFC), so
-  `"How do I return an item? "` matches `"How do I return an item?"`; letter case still matters.
-  Set `ExactMatch` to `NormalizedIgnoreCase` or `Ordinal` to change this.
-- **Then semantic.** `FindSimilar` compares the query with every entry in the scope. Stored
-  vectors are unit length, so each comparison is one SIMD dot product
-  (`System.Numerics.Tensors.TensorPrimitives`). The highest score wins if it is at least
-  `SimilarityThreshold` (inclusive). Scores within 1e-5 of 1 count as exactly 1, so identical
-  vectors always match.
-- **Strict input checks.** Vectors with the wrong number of dimensions, NaN, infinity, a zero
-  magnitude, or a magnitude too small or too large for single precision are rejected with an
-  `ArgumentException`.
-- **Immutable storage.** The cache keeps its own normalized copy of each vector and exposes
-  stored data read-only. Storing the same question again in the same scope replaces the entry
-  and assigns a new ID.
-- **No allocations on lookup.** Both lookups are allocation-free for ordinary text, including
-  curly quotes and accents, and tests enforce it.
+- **Exact first, then semantic.** Exact matching normalizes text by default (trimmed, repeated white
+  space collapsed, Unicode NFC); letter case still matters. Semantic matching returns the most similar
+  live entry if its cosine similarity reaches the threshold (inclusive; scores within 1e-5 of 1 count
+  as 1).
+- **Thread safety.** Every member is safe to call from many threads. Lookups don't wait for each other
+  and allocate nothing for ordinary text, including curly quotes and accents.
+- **Expiry and limits.** Entries can expire (default and per-entry lifetimes). When full, the store
+  evicts the oldest entries first, giving recently used entries a second chance. Oversized entries are
+  rejected. There is no background thread: expired entries are cleaned up by later writes, eviction,
+  or `Compact()`.
+- **Invalidation.** Remove by entry id, by tag within a scope, or a whole scope. A scope version token
+  stops late answers from bringing back invalidated data.
+- **Each process owns its cache.** Nothing is shared between processes, containers or replicas.
 
 ## Build and test
 
 Requires the .NET 10 SDK.
 
 ```sh
-dotnet restore
-dotnet build -c Release
-dotnet test -c Release
+dotnet build Semdis.slnx -c Release
+dotnet test --solution Semdis.slnx -c Release
+dotnet format Semdis.slnx --verify-no-changes
 ```
 
-Tests use fixed synthetic vectors and make no network calls.
+Warnings are errors. The build runs the .NET analyzers, Meziantou.Analyzer, public API tracking and a
+banned-API list (no blocking waits or `DateTime.Now` in library code). Tests use fixed synthetic vectors
+and make no network calls.
 
 ## Repository layout
 
 ```
-InMemorySemanticCache.slnx
-src/InMemorySemanticCache/          library
-tests/InMemorySemanticCache.Tests/  xUnit v3 tests
+Semdis.slnx
+src/Semdis.Abstractions/       contracts and component interfaces
+src/Semdis.InMemory/           in-memory store and default components
+src/Semdis/                    cache facade, dependency injection, settings, embeddings
+tests/Semdis.InMemory.Tests/   store tests
+tests/Semdis.Tests/            facade, DI and settings tests
+samples/Semdis.Sample/         runnable example
 ```
 
 ## License
