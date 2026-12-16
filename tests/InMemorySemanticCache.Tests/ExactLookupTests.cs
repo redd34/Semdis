@@ -35,7 +35,34 @@ public sealed class ExactLookupTests
     [InlineData("How do I return an item? ")]
     [InlineData(" How do I return an item?")]
     [InlineData("How do I return an item")]
-    public void FindExact_ComparesTextOrdinally(string variant)
+    public void FindExact_OrdinalMode_ComparesTextExactly(string variant)
+    {
+        SemanticCache cache = TestData.Cache(exactMatch: ExactMatchMode.Ordinal);
+        CacheScope scope = TestData.Scope();
+        cache.Store(scope, TestData.ReturnQuestion, TestData.ReturnAnswer, TestData.ReturnVector);
+
+        AssertMiss(cache.FindExact(scope, variant));
+    }
+
+    [Theory]
+    [InlineData("How do I return an item? ")]
+    [InlineData(" How do I return an item?")]
+    [InlineData("How  do I return\tan item?")]
+    [InlineData("How do I return an item?\n")]
+    public void FindExact_DefaultNormalizedMode_IgnoresWhiteSpaceDifferences(string variant)
+    {
+        SemanticCache cache = TestData.Cache();
+        CacheScope scope = TestData.Scope();
+        cache.Store(scope, TestData.ReturnQuestion, TestData.ReturnAnswer, TestData.ReturnVector);
+
+        Assert.Equal(CacheMatchKind.Exact, cache.FindExact(scope, variant).MatchKind);
+    }
+
+    [Theory]
+    [InlineData("how do I return an item?")]
+    [InlineData("How do I return an item")]
+    [InlineData("How do I returnan item?")]
+    public void FindExact_DefaultNormalizedMode_StillDistinguishesCaseAndCharacters(string variant)
     {
         SemanticCache cache = TestData.Cache();
         CacheScope scope = TestData.Scope();

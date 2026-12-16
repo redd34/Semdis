@@ -39,8 +39,8 @@ internal static class TestData
             EmbeddingDimensions = dimensions,
         };
 
-    public static SemanticCache Cache(float threshold = Threshold) =>
-        new(new SemanticCacheOptions { SimilarityThreshold = threshold });
+    public static SemanticCache Cache(float threshold = Threshold, ExactMatchMode exactMatch = ExactMatchMode.Normalized) =>
+        new(new SemanticCacheOptions { SimilarityThreshold = threshold, ExactMatch = exactMatch });
 
     /// <summary>
     /// Returns a unit vector whose cosine similarity with <see cref="Axis"/> is <paramref name="cosine"/>.

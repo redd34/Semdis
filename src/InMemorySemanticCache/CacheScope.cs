@@ -1,4 +1,7 @@
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace InMemorySemanticCache;
 
@@ -13,7 +16,7 @@ namespace InMemorySemanticCache;
 /// different scope is always a miss.
 /// </para>
 /// <para>
-/// All members are required and validated when set. Instances are immutable, and fields are
+/// All members are required and validated when set (text must not be blank or contain unpaired surrogates). Instances are immutable, and fields are
 /// compared individually, so values containing separators cannot collide with one another.
 /// </para>
 /// </remarks>
@@ -32,7 +35,10 @@ namespace InMemorySemanticCache;
 /// </example>
 public sealed class CacheScope : IEquatable<CacheScope>
 {
+    private const string FingerprintDomain = "InMemorySemanticCache.CacheScope\0v1\0";
+
     private int _hashCode;
+    private string? _fingerprint;
 
     /// <summary>Gets the tenant that owns the cached data.</summary>
     /// <exception cref="ArgumentException">The value is <see langword="null"/>, empty or white space.</exception>
@@ -98,6 +104,30 @@ public sealed class CacheScope : IEquatable<CacheScope>
         }
     }
 
+    /// <summary>
+    /// Gets a stable identifier for this scope: <c>"v1:"</c> followed by 64 lowercase hexadecimal
+    /// characters of a SHA-256 hash over every field. Equal scopes have equal fingerprints in every
+    /// process and on every machine; changing any field changes it.
+    /// </summary>
+    /// <remarks>
+    /// The fingerprint identifies a scope; it is not a secret and must not be used for authorization.
+    /// In-process lookups do not use it.
+    /// </remarks>
+    public string Fingerprint
+    {
+        get
+        {
+            string? fingerprint = Volatile.Read(ref _fingerprint);
+            if (fingerprint is null)
+            {
+                fingerprint = ComputeFingerprint();
+                Volatile.Write(ref _fingerprint, fingerprint);
+            }
+
+            return fingerprint;
+        }
+    }
+
     /// <inheritdoc />
     public bool Equals(CacheScope? other)
     {
@@ -151,9 +181,57 @@ public sealed class CacheScope : IEquatable<CacheScope>
     /// <returns><see langword="true"/> if the scopes differ; otherwise, <see langword="false"/>.</returns>
     public static bool operator !=(CacheScope? left, CacheScope? right) => !(left == right);
 
+    private string ComputeFingerprint()
+    {
+        // Domain prefix, then each text field as a little-endian int32 UTF-8 byte count followed by
+        // its bytes, then the dimensions. Length prefixes keep ("ab","c") apart from ("a","bc").
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(Encoding.ASCII.GetBytes(FingerprintDomain));
+        Span<byte> number = stackalloc byte[4];
+        foreach (string field in (ReadOnlySpan<string>)[TenantId, AuthorizationScope, KnowledgeRevision, RequestContext, EmbeddingModel])
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(field);
+            BinaryPrimitives.WriteInt32LittleEndian(number, bytes.Length);
+            hash.AppendData(number);
+            hash.AppendData(bytes);
+        }
+
+        BinaryPrimitives.WriteInt32LittleEndian(number, EmbeddingDimensions);
+        hash.AppendData(number);
+        return "v1:" + Convert.ToHexStringLower(hash.GetHashAndReset());
+    }
+
     private static string RequireText(string value, [CallerMemberName] string? paramName = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value, paramName);
+        if (!IsWellFormedUtf16(value))
+        {
+            throw new ArgumentException("The value contains an unpaired surrogate character.", paramName);
+        }
+
         return value;
+    }
+
+    private static bool IsWellFormedUtf16(string value)
+    {
+        for (int i = 0; i < value.Length; i++)
+        {
+            char c = value[i];
+            if (char.IsHighSurrogate(c))
+            {
+                if (i + 1 >= value.Length || !char.IsLowSurrogate(value[i + 1]))
+                {
+                    return false;
+                }
+
+                i++;
+            }
+            else if (char.IsLowSurrogate(c))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
