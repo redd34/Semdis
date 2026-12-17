@@ -12,6 +12,10 @@
     <Project Path="tests/Semdis.Tests/Semdis.Tests.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/Semdis.Quickstart/Semdis.Quickstart.csproj" />
     <Project Path="samples/Semdis.Sample/Semdis.Sample.csproj" />
+  </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Semdis.Benchmarks/Semdis.Benchmarks.csproj" />
   </Folder>
 </Solution>

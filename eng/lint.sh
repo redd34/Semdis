@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local quality gate. Mirrors CI and adds coverage, Roslynator and (optionally) deep inspections and mutation testing.
+# Local quality gate. Mirrors CI and adds coverage, Roslynator, a pack-and-verify check and (optionally) deep inspections and mutation testing.
 # Usage: eng/lint.sh [--deep] [--mutation]
 set -euo pipefail
 
@@ -49,6 +49,11 @@ cat "$artifacts/coverage/Summary.txt"
 step "Roslynator analyze"
 # RS0025 is excluded: the Roslynator CLI loads the PublicAPI files twice and reports every symbol as a duplicate (the real build does not).
 dotnet roslynator analyze "$sln" --severity-level warning --ignore-compiler-diagnostics --ignored-diagnostics RS0025
+
+step "Pack and verify packages"
+rm -rf "$artifacts/packages"
+dotnet pack "$sln" -c Release --no-build --output "$artifacts/packages"
+bash eng/verify-packages.sh
 
 if $deep; then
   step "ReSharper inspectcode"

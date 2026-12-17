@@ -12,7 +12,9 @@
 | [`code-flow/`](code-flow/README.md) | How a request moves through the code, with diagrams |
 | [`components/`](components/README.md) | One subfolder per part of the product (see below) |
 | [`extending/`](extending/README.md) | How to add database providers, index algorithms, servers (mostly PLANNED) |
-| [`engineering/`](engineering/README.md) | Repo rules, build, lint, tests, CI |
+| [`guides/`](guides/README.md) | Task-focused guides, such as privacy and data isolation |
+| [`engineering/`](engineering/README.md) | Repo rules, build, lint, tests, CI, releasing, benchmarks |
+| [`roadmap.md`](roadmap.md) | What is done, in progress and planned |
 | [`decisions/`](decisions/README.md) | Why we chose what we chose |
 | [`assets/`](assets/images/README.md) | Shared stylesheet and SVG diagrams, plus the diagram style guide |
 | [`_templates/`](_templates/page.md) | Copy-me templates for new pages |
@@ -54,7 +56,7 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 3. [Cache engine](components/cache-engine/README.md): see how the in-memory implementation does it today.
 4. [Decisions](decisions/README.md): check why things are shaped this way before changing them.
 
-> **PLANNED - not built yet:** storage providers for other databases (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others) through `ISemdisStore`; more vector index algorithms (HNSW, IVF, quantization); hybrid lexical and sparse matching; a standalone dockerized Semdis server; serve mode with streaming replay in the chat middleware. Today only the in-memory store exists, and the facade wires it in directly (`src/Semdis/Composition/CacheComposer.cs`).
+> **PLANNED - not built yet:** (see the [roadmap](roadmap.md) for the order and status) storage providers for other databases (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others) through `ISemdisStore`; more vector index algorithms (HNSW, IVF, quantization); hybrid lexical and sparse matching; a standalone dockerized Semdis server; serve mode with streaming replay in the chat middleware. Today only the in-memory store exists, and the facade wires it in directly (`src/Semdis/Composition/CacheComposer.cs`).
 
 ## All pages
 
@@ -86,6 +88,11 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 | [engineering/README.md](engineering/README.md) | Repo rules, layering, the structure tests |
 | [engineering/quality-tools.md](engineering/quality-tools.md) | Analyzers, lint scripts, mutation testing and CI gates |
 | [engineering/testing.md](engineering/testing.md) | Test projects and how to run them |
+| [engineering/releasing.md](engineering/releasing.md) | Versions from tags, the release workflow, one-time NuGet setup |
+| [engineering/benchmarks.md](engineering/benchmarks.md) | What is measured, how to rerun, results and hardware |
+| [guides/README.md](guides/README.md) | Index of the guides |
+| [guides/privacy-and-isolation.md](guides/privacy-and-isolation.md) | Scopes, what is stored in plain text, and how to avoid leaking answers |
+| [roadmap.md](roadmap.md) | Checkpoints, planned databases, server and open decisions |
 | [decisions/README.md](decisions/README.md) | Index of decision records |
 | [decisions/0001-namespaces-follow-folders.md](decisions/0001-namespaces-follow-folders.md) | ADR 0001: namespaces follow folders |
 | [decisions/0002-constants-in-one-file-per-package.md](decisions/0002-constants-in-one-file-per-package.md) | ADR 0002: constants in one file per package |
@@ -97,6 +104,7 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 | [decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md](decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md) | ADR 0008: durable agents and the chat client |
 | [decisions/0009-unset-temperature-defaults-to-bypass.md](decisions/0009-unset-temperature-defaults-to-bypass.md) | ADR 0009: an unset temperature bypasses |
 | [decisions/0010-lint-and-quality-tooling.md](decisions/0010-lint-and-quality-tooling.md) | ADR 0010: lint and quality tooling |
+| [decisions/0013-versioning-from-tags-and-trusted-publishing.md](decisions/0013-versioning-from-tags-and-trusted-publishing.md) | ADR 0013: versioning from tags and trusted publishing |
 | [assets/images/README.md](assets/images/README.md) | Diagram style guide for SVG authors |
 | [assets/images/_template/example.svg](assets/images/_template/example.svg) | Example diagram that follows the guide |
 | [assets/css/docs.css](assets/css/docs.css) | The one shared stylesheet |

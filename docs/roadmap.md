@@ -1,0 +1,66 @@
+# Roadmap
+
+**What this is:** the order in which work is planned for Semdis. Read it to see what exists, what is being built now, and what is only an idea. Items are plans, not promises: the order and scope can change.
+
+Status markers:
+
+| Marker | Meaning |
+|---|---|
+| DONE | In `main` today. |
+| IN PROGRESS | Being built now, in an open pull request or branch. |
+| PLANNED | Agreed direction, not started. |
+| DECISION NEEDED | An open question that must be answered first. |
+
+## Where we are
+
+The in-memory store, the cache facade, dependency injection and the `IChatClient` middleware in Observe mode are **DONE**. See the [overview](overview/README.md) and the [changelog](../CHANGELOG.md).
+
+## This checkpoint: three tracks
+
+| Track | What it adds | Status |
+|---|---|---|
+| Pluggable storage | The cache works through the store contract, so another database can replace the in-memory store. | IN PROGRESS |
+| Chat Serve mode | The chat middleware can return a cached answer (including replay for streaming), not only measure. Observe stays the default. | IN PROGRESS |
+| Release readiness | Versions from tags, a release workflow with NuGet trusted publishing, SourceLink checks, project files (contributing, security, stability, changelog), an offline quickstart, a privacy guide, benchmarks and this roadmap. | IN PROGRESS |
+
+## Next: database stores
+
+Each store is its own package that references only `Semdis.Abstractions`. See [storage providers](extending/storage-providers.md). The order:
+
+| Order | Store | Status |
+|---|---|---|
+| 1 | PostgreSQL with pgvector | PLANNED |
+| 2 | Azure Cosmos DB | PLANNED |
+| 3 | MongoDB | PLANNED |
+| 4 | Redis | PLANNED |
+| 5 | Qdrant | PLANNED |
+| 6 | SQL Server | PLANNED |
+| 7 | SQLite | PLANNED |
+
+pgvector, Cosmos DB and MongoDB come before Redis, Qdrant, SQL Server and SQLite.
+
+## Later
+
+| Item | What it is | Status |
+|---|---|---|
+| Standalone server | A dockerized Semdis server other languages can call. See [servers and hosting](extending/servers-and-hosting.md). | PLANNED |
+| Engine redesign | The owner will redesign the core in-memory engine ([ADR 0007](decisions/0007-core-engine-frozen-until-redesign.md)). Nothing changes in it until then. | PLANNED |
+| Lexical and sparse guards | Extra checks that can veto a match (for example, matching key words). They come after the engine redesign. See [indexes and algorithms](extending/indexes-and-algorithms.md). | PLANNED |
+| Durable agents guide and sample | How to use Semdis inside agent frameworks ([ADR 0008](decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md)). | PLANNED |
+| Background sweeper | Remove expired entries on a timer. Today they are cleaned up by later writes and `Compact()`. | PLANNED |
+| Circuit breaker | Stop calling a failing embedder for a while. | PLANNED |
+
+## Open decisions
+
+| Question | Why it matters | Status |
+|---|---|---|
+| Keyed scope hashing | The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed. A keyed hash (HMAC) would fix that but needs key handling. See the [privacy guide](guides/privacy-and-isolation.md). | DECISION NEEDED |
+| `FailureMode.Throw` | Whether an option should let cache failures throw instead of being swallowed. Today the cache never causes a request to fail. | DECISION NEEDED |
+| `UnsetTemperature` default | Today a request with no temperature is bypassed. See [ADR 0009](decisions/0009-unset-temperature-defaults-to-bypass.md). | DECISION NEEDED |
+| Empty request context | Whether an empty `RequestContext` should be allowed or always be an error. | DECISION NEEDED |
+
+## Related
+
+- [Docs home](README.md)
+- [Stability promise](../STABILITY.md)
+- [Changelog](../CHANGELOG.md)

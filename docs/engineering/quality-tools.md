@@ -22,6 +22,9 @@ The principle, from that commit: **every finding is fixed, or its rule is config
 | Microsoft.CodeAnalysis.PublicApiAnalyzers | Public API file stays in sync (`RS00xx`) | yes | yes | yes | yes |
 | `dotnet format --verify-no-changes` | Whitespace and style are already applied | no | yes | yes | yes |
 | Roslynator CLI (`dotnet roslynator analyze`) | The Roslynator rule set as a separate run | no | yes | Linux job only | yes |
+| `eng/verify-packages.sh` | The packed packages carry the right metadata, docs and symbols | no | yes | Linux job only | yes |
+| MinVer | Package version from git tags (build time only) | yes | yes | yes | yes |
+| `dotnet-validate` | SourceLink and deterministic build of each package | no | no | no | no (release workflow only) |
 | Code coverage + ReportGenerator | Which lines and branches tests reach | no | yes | yes, summary on Linux | yes |
 | JetBrains InspectCode (`dotnet jb inspectcode`) | ReSharper inspections, a second opinion | no | only with `--deep` | no | yes |
 | Stryker.NET | Mutation testing: do the tests notice changed code? | no | only with `--mutation` | no | yes |
@@ -34,7 +37,7 @@ The analyzers marked "in every build" are package references: `Roslynator.*`, `S
 `eng/lint.sh` (macOS, Linux) and `eng/lint.ps1` (Windows PowerShell) run the same steps in the same order. They stop at the first failure.
 
 ```sh
-eng/lint.sh                 # steps 1 to 6
+eng/lint.sh                 # steps 1 to 7
 eng/lint.sh --deep          # adds ReSharper InspectCode
 eng/lint.sh --mutation      # adds Stryker mutation testing
 eng/lint.sh --deep --mutation
@@ -52,8 +55,9 @@ eng/lint.ps1 -Deep -Mutation
 | 4. Test | `dotnet test --solution Semdis.slnx -c Release --no-build --coverage --coverage-output-format cobertura` | Results go to `artifacts/test-results`. |
 | 5. Coverage report | `dotnet reportgenerator ...` | Filters to `+Semdis*;-*.Tests`; prints `artifacts/coverage/Summary.txt`. |
 | 6. Roslynator | `dotnet roslynator analyze Semdis.slnx --severity-level warning --ignore-compiler-diagnostics --ignored-diagnostics RS0025` | `RS0025` is excluded because the CLI loads the PublicAPI files twice and calls every symbol a duplicate. The real build does not. |
-| 7. InspectCode (`--deep`) | `dotnet jb inspectcode ... --severity=WARNING` | The tool exits 0 even with findings, so the script greps the SARIF file for `"ruleId"` and fails if any are present. |
-| 8. Stryker (`--mutation`) | `dotnet dotnet-stryker --config-file stryker-config.json --output artifacts/stryker` | Uses the Microsoft Testing Platform runner. |
+| 7. Pack and verify | `dotnet pack Semdis.slnx -c Release --no-build --output artifacts/packages`, then `bash eng/verify-packages.sh` | Packs the four packages and checks them offline: version, license, README, repository commit, XML docs, symbols. See [releasing](releasing.md). |
+| 8. InspectCode (`--deep`) | `dotnet jb inspectcode ... --severity=WARNING` | The tool exits 0 even with findings, so the script greps the SARIF file for `"ruleId"` and fails if any are present. |
+| 9. Stryker (`--mutation`) | `dotnet dotnet-stryker --config-file stryker-config.json --output artifacts/stryker` | Uses the Microsoft Testing Platform runner. |
 
 The `artifacts/` folder is git-ignored. Open `artifacts/coverage/index.html` for the coverage report.
 
@@ -65,6 +69,7 @@ The `artifacts/` folder is git-ignored. Open `artifacts/coverage/index.html` for
 | `dotnet-stryker` | 5.2.0 | `dotnet dotnet-stryker` |
 | `jetbrains.resharper.globaltools` | 2026.3.1 | `dotnet jb` |
 | `dotnet-reportgenerator-globaltool` | 5.6.3 | `dotnet reportgenerator` |
+| `dotnet-validate` | 0.0.1-preview.582 | `dotnet dotnet-validate` (used by the release workflow) |
 
 Source: `.config/dotnet-tools.json`. All have `rollForward: false`, so a new version is an explicit change.
 
@@ -73,6 +78,7 @@ Source: `.config/dotnet-tools.json`. All have `rollForward: false`, so a new ver
 | Workflow | Triggers | What it does | Source |
 |---|---|---|---|
 | `ci` | push to `main`, every pull request | On Ubuntu, Windows and macOS: restore tools, restore, format check, Release build, test with coverage. On Ubuntu only: coverage summary in the job summary and Roslynator. Uploads test results. 30 minute limit. | `.github/workflows/ci.yml` |
+| `release` | push of a `v*` tag | Checks the tag is on `main`, runs `eng/lint.sh`, checks packages against the tag, runs `dotnet-validate`, publishes to NuGet with trusted publishing (no stored key), creates a GitHub release. See [releasing](releasing.md). | `.github/workflows/release.yml` |
 | `codeql` | push to `main`, pull requests, weekly (Monday 03:17 UTC) | Manual build with `TreatWarningsAsErrors=false` (CodeQL only needs the compiled output), then CodeQL analysis for C#. | `.github/workflows/codeql.yml` |
 | `deep-quality` | manual (`workflow_dispatch`), weekly (Sunday 04:43 UTC) | Runs `eng/lint.sh --deep --mutation` on Ubuntu and uploads `artifacts/`. 120 minute limit. | `.github/workflows/deep-quality.yml` |
 

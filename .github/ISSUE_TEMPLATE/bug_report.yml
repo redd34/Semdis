@@ -1,0 +1,54 @@
+name: Bug report
+description: Something does not work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Do not paste secrets, real tenant data or personal data.
+        For a security problem, do not use this form. Use the private report link on the issue chooser, or see SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: Semdis version
+      description: For example 0.1.0-preview.1
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: .NET version and operating system
+      description: For example .NET 10.0.3 on Ubuntu 24.04
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal repro
+      description: The smallest code that shows the problem. A tiny fake embedder is fine.
+      render: csharp
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope setup
+      description: How you build the scope (fake or generic values only, no real tenant data).
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Remove anything private first.
+      render: text

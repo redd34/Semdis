@@ -4,18 +4,73 @@
 cache, first by matching the question text, then by the similarity of question embeddings, strictly
 inside an explicit scope (tenant, permissions, knowledge revision, request context, embedding model).
 
-> **Status:** early development. Not yet published to NuGet. The in-memory store is complete and the
-> `IChatClient` middleware (passive Observe mode) is in `Semdis.Extensions.AI`; database providers are next.
+> **Status:** preview. The first preview (`0.1.0-preview.1`) is about to be published and is not on nuget.org yet; the install lines below work once it is.
+>
+> What exists today: the in-memory store is complete and the `IChatClient` middleware
+> (passive Observe mode) is in `Semdis.Extensions.AI`; database providers and Serve mode are planned (see the
+> [roadmap](https://github.com/redd34/Semdis/blob/main/docs/roadmap.md)). Any public API may change before 1.0: read [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md).
+
+```sh
+dotnet add package Semdis --prerelease
+dotnet add package Semdis.Extensions.AI --prerelease   # only for the IChatClient middleware
+```
+
+## Quickstart (no API key)
+
+This runs offline with a tiny fake embedder. It is the sample in `samples/Semdis.Quickstart`, which is compiled in every build.
+
+```csharp
+ISemdisCache cache = SemdisCache.Create(new ToyEmbedder(), threshold: 0.9f);
+ISemdisScopedCache faq = cache.ForScope(new SemdisScope { TenantId = "contoso", AuthorizationScope = "public", KnowledgeRevision = "kb-1", RequestContext = "quickstart:v1" });
+await faq.GetOrCreateAsync("How do I reset my password?", _ => new ValueTask<CachedResponse>(new CachedResponse("Use the Forgot password link on the sign-in page.")));
+CacheLookupResult hit = await faq.GetAsync("I forgot my password, how do I change it?");   // a reworded question
+Console.WriteLine($"{hit.MatchKind} (similarity {hit.Similarity:F2}): {hit.Entry?.Response.Text}");
+```
+
+Expected output: `Semantic (similarity 0.95): Use the Forgot password link on the sign-in page.` The usings are
+`Semdis`, `Semdis.Abstractions.Caching`, `Semdis.Abstractions.Interfaces`, `Semdis.Abstractions.Results` and
+`Semdis.Abstractions.Scoping`. `ToyEmbedder` is in the sample
+([source](https://github.com/redd34/Semdis/blob/main/samples/Semdis.Quickstart/ToyEmbedder.cs)): it counts known
+words per meaning. In a real app, pass any `IEmbeddingGenerator<string, Embedding<float>>` from Microsoft.Extensions.AI.
 
 ## Documentation
 
-Full documentation lives in [`docs/`](docs/README.md):
+Full documentation lives in [`docs/`](https://github.com/redd34/Semdis/blob/main/docs/README.md):
 
-- [Overview](docs/overview/README.md): what Semdis is, the packages, folder map and glossary.
-- [Code flow](docs/code-flow/index.html): step-by-step diagrams of every main path (a [Markdown version](docs/code-flow/README.md) renders on GitHub).
-- [Components](docs/components/README.md): engine, abstractions, hosting and DI, chat middleware, telemetry, configuration.
-- [Extending](docs/extending/README.md): storage providers, index algorithms, embedders, chat policies and the planned server.
-- [Engineering](docs/engineering/README.md) and [Decisions](docs/decisions/README.md): conventions, quality tools, and why things are the way they are.
+- [Overview](https://github.com/redd34/Semdis/blob/main/docs/overview/README.md): what Semdis is, the packages, folder map and glossary.
+- [Code flow](https://github.com/redd34/Semdis/blob/main/docs/code-flow/index.html): step-by-step diagrams of every main path (a [Markdown version](https://github.com/redd34/Semdis/blob/main/docs/code-flow/README.md) renders on GitHub).
+- [Components](https://github.com/redd34/Semdis/blob/main/docs/components/README.md): engine, abstractions, hosting and DI, chat middleware, telemetry, configuration.
+- [Extending](https://github.com/redd34/Semdis/blob/main/docs/extending/README.md): storage providers, index algorithms, embedders, chat policies and the planned server.
+- [Engineering](https://github.com/redd34/Semdis/blob/main/docs/engineering/README.md) and [Decisions](https://github.com/redd34/Semdis/blob/main/docs/decisions/README.md): conventions, quality tools, and why things are the way they are.
+- [Privacy and data isolation](https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md), [Roadmap](https://github.com/redd34/Semdis/blob/main/docs/roadmap.md), [Benchmarks](https://github.com/redd34/Semdis/blob/main/docs/engineering/benchmarks.md).
+- Project files: [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md), [CHANGELOG.md](https://github.com/redd34/Semdis/blob/main/CHANGELOG.md), [CONTRIBUTING.md](https://github.com/redd34/Semdis/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/redd34/Semdis/blob/main/SECURITY.md).
+
+## Choosing the match threshold
+
+The threshold is the cosine similarity (from 0 to 1) a stored question must reach for the cache to treat a new
+question as the same. There is no default: you always pick one.
+
+| Threshold | What you get | Typical use |
+|---|---|---|
+| 0.95 and up | Only near-identical wording. Very few wrong answers, fewer hits. | Answers where a small difference matters (numbers, names, policies). |
+| 0.90 | Rewordings of the same question. A good first choice. | FAQ and support answers. |
+| 0.80 to 0.85 | Looser matches. More hits, more risk of a wrong answer. | Broad documentation search, with a human check. |
+
+The numbers depend on your embedding model, so measure with your own traffic:
+
+1. Run the chat middleware in **Observe** mode (the default). It never changes an answer, and records what the cache *would* have done.
+2. Collect the would-hit outcomes (`WouldHit*`, and the `semdis.chat.requests` metric) and read a sample of the matched pairs by hand.
+3. Count how many pairs are really the same question. If wrong matches appear, raise the threshold; if too few hits, lower it a little.
+4. Repeat with a new value until wrong matches are rare enough for your use, then keep that threshold.
+
+## Known limits
+
+- **In memory only today.** Each process owns its cache. Nothing is shared between processes or kept across restarts. Database stores are planned.
+- **No background sweeper.** Expired entries are removed by later writes, eviction or `Compact()`.
+- **No circuit breaker.** A failing embedder is retried on every request (each call is bounded by a timeout).
+- **Scope hashes are not keyed.** The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed. See the [privacy guide](https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md).
+- **Entries stay after a model change.** They are in a separate partition and never match, but they still use memory until evicted or removed.
+- **Serve mode and stores are being worked on.** The chat middleware only observes today.
 
 ## Packages
 
@@ -29,7 +84,7 @@ Full documentation lives in [`docs/`](docs/README.md):
 Most apps reference `Semdis`. Store providers (pgvector, Cosmos DB, MongoDB) will reference only
 `Semdis.Abstractions`.
 
-## Quick start
+## Using dependency injection
 
 Register an embedding generator (any `IEmbeddingGenerator<string, Embedding<float>>` from
 Microsoft.Extensions.AI), then add one or more named caches:
@@ -313,7 +368,13 @@ StoreResult stored = store.TryStore(scope, question, answer, vector,
 
 ## Build and test
 
-Requires the .NET 10 SDK.
+Requires the .NET 10 SDK. The full quality gate (format, analyzers, tests, packages) is one command, see [CONTRIBUTING.md](https://github.com/redd34/Semdis/blob/main/CONTRIBUTING.md):
+
+```sh
+bash eng/lint.sh
+```
+
+Or step by step:
 
 ```sh
 dotnet build Semdis.slnx -c Release
@@ -336,9 +397,11 @@ src/Semdis.Extensions.AI/      IChatClient middleware (UseSemdis), Observe mode,
 tests/Semdis.InMemory.Tests/   store tests
 tests/Semdis.Tests/            facade, DI and settings tests
 tests/Semdis.Extensions.AI.Tests/  middleware tests (fakes only, no network)
-samples/Semdis.Sample/         runnable example
+samples/Semdis.Quickstart/     offline quickstart (no API key)
+samples/Semdis.Sample/         runnable example with dependency injection
+benchmarks/Semdis.Benchmarks/  BenchmarkDotNet lookups (not run in CI)
 ```
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/redd34/Semdis/blob/main/LICENSE).

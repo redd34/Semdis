@@ -1,0 +1,40 @@
+# Stability
+
+Semdis is at version `0.1.0-preview.1`. This page says what you can rely on and how changes are announced.
+
+## While the version starts with 0
+
+- **Any public API may change in a minor version** (0.1 to 0.2). We keep changes small and try to avoid churn, but we do not promise source or binary compatibility yet.
+- Preview versions (`-preview.N`) can change from one preview to the next.
+- Package versions move together: the four packages (`Semdis.Abstractions`, `Semdis.InMemory`, `Semdis`, `Semdis.Extensions.AI`) always share one version. Use the same version for all of them.
+
+## What we keep unless we say otherwise
+
+These are the promises the design is built on. If one must change, it is announced as a breaking change.
+
+- **The scope model.** Entries are partitioned by tenant, authorization scope, knowledge revision, request context and embedding model. A lookup never crosses scopes.
+- **The lookup guarantees.** Exact match first, then semantic match above the threshold; expired entries are never returned.
+- **Observe is the default chat mode.** The provider is called exactly once, and its answer is never replaced.
+- **The cache never makes a request fail** in the chat middleware.
+
+## Experimental APIs
+
+Some types are marked `[Experimental("SEMDIS001")]`. They are the extension points for the engine: `IVectorIndex`, `IVectorIndexFactory`, `IQuestionNormalizer` (and `QuestionNormalizerBase`), `IEvictionPolicy` (and `EvictionPolicyBase`), `ISizeEstimator` and `IMatchGuard`.
+
+- They may **change or be removed in any release**, including a preview or patch.
+- Using the built-in components needs nothing. Implementing your own interface reports warning `SEMDIS001`. To opt in, add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to your project.
+- The engine behind them is planned to be redesigned, so expect these to move first.
+
+## How breaking changes are announced
+
+- In [CHANGELOG.md](CHANGELOG.md) under a **Changed** or **Removed** heading.
+- In the GitHub release notes.
+- In the diff of the `PublicAPI.Shipped.txt` files, which list every public member.
+
+## Deprecation
+
+Where possible, a member is first marked `[Obsolete]` for at least one preview before it is removed. Experimental APIs may skip this.
+
+## What 1.0 will mean
+
+We plan to call it 1.0 when: the engine redesign is done, at least one database store ships beside the in-memory one, the experimental markers can be removed or kept on purpose, and the public API has been used for real for a while. From 1.0 on, we follow semantic versioning: breaking changes only in a new major version.

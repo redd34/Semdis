@@ -1,6 +1,6 @@
 # Engineering
 
-**What this is:** the rules of the Semdis repository and how they are enforced: namespaces, constants, interfaces, base classes, sealing, visibility, build settings, versioning and the pull request workflow. Read it before your first change, and again when a build fails with a rule you do not recognise. The pages in this section go deeper: [quality tools](quality-tools.md) and [testing](testing.md).
+**What this is:** the rules of the Semdis repository and how they are enforced: namespaces, constants, interfaces, base classes, sealing, visibility, build settings, versioning and the pull request workflow. Read it before your first change, and again when a build fails with a rule you do not recognise. The pages in this section go deeper: [quality tools](quality-tools.md), [testing](testing.md), [releasing](releasing.md) and [benchmarks](benchmarks.md). The contributor-facing summary is [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 The main idea: **a rule that only lives in a document gets broken.** Every rule below is checked by the compiler, an analyzer or a test, so a broken rule fails the build instead of waiting for a reviewer to notice.
 
@@ -79,7 +79,7 @@ All of these come from `Directory.Build.props` unless noted.
 
 ## Versioning and packages
 
-The version is set in `src/Directory.Build.props`: `VersionPrefix` 0.1.0 and `VersionSuffix` `preview.1`, so every package is `0.1.0-preview.1`. The comment there says: bump `VersionSuffix` for each preview, remove it for a stable release. The four packages share one version. The repository README says the packages are not yet published to NuGet.
+The version comes from git tags (MinVer, configured in `src/Directory.Build.props`). Tag `v0.1.0-preview.1` makes every package `0.1.0-preview.1`; an untagged build is `0.1.0-preview.0.<N>`. The four packages share one version. See [releasing](releasing.md) for the release steps and the one-time NuGet setup, [benchmarks](benchmarks.md) for speed numbers, and [STABILITY.md](../../STABILITY.md) for what may change before 1.0.
 
 Licence: MIT. Package authorship metadata names Saurav Lall.
 
@@ -97,6 +97,9 @@ Licence: MIT. Package authorship metadata names Saurav Lall.
 
 - [Quality tools](quality-tools.md): every analyzer, how it is configured, how to run the gate
 - [Testing](testing.md): test projects, conventions and how to run them
+- [Releasing](releasing.md): versions from tags, the release workflow, one-time NuGet setup
+- [Benchmarks](benchmarks.md): what is measured, how to rerun, results
+- [CONTRIBUTING.md](../../CONTRIBUTING.md) and [STABILITY.md](../../STABILITY.md)
 - [Decisions](../decisions/README.md): the reasoning behind each rule
 - [Overview](../overview/README.md) and [Components](../components/README.md): what the code does
 - [Docs writing guide](../CONTRIBUTING.md)

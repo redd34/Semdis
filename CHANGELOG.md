@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to this project are written here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/) (see [STABILITY.md](STABILITY.md) for what that means before 1.0).
+
+## [Unreleased]
+
+### Added
+
+- Versions now come from git tags (MinVer). See [releasing](docs/engineering/releasing.md).
+- Release workflow that publishes to NuGet with trusted publishing, and a package check (`eng/verify-packages.sh`).
+- `CONTRIBUTING.md`, `SECURITY.md`, `STABILITY.md`, issue forms and a pull request template.
+- Offline quickstart sample, a privacy and data isolation guide, a roadmap and a benchmark project.
+
+## [0.1.0-preview.1]
+
+First preview. Nothing is guaranteed to stay the same; see [STABILITY.md](STABILITY.md).
+
+### Added
+
+- In-memory store (`InMemoryStore`) with exact matching (normalized by default) and semantic matching by cosine similarity, strictly inside an explicit scope.
+- Scopes: tenant, authorization scope, knowledge revision, request context, embedding model and dimensions, with a stable SHA-256 fingerprint.
+- Expiry (default and per-entry lifetimes), entry and byte limits, second-chance (CLOCK) eviction, removal by id, tag or scope, and a scope version token that rejects late answers.
+- `SemdisCache` facade with scope handles: `GetAsync`, `SetAsync`, `GetOrCreateAsync`, `RemoveAsync`, `RemoveByTagAsync`, `InvalidateScopeAsync`.
+- Dependency injection (`AddSemdis`): named caches, settings layered from configuration and code, startup validation.
+- Embedding support through `Microsoft.Extensions.AI` generators, including keyed generators and custom embedders.
+- `IChatClient` middleware (`UseSemdis`, `AddSemdisChat`) in Observe mode: measures would-be hits without changing any answer; bypass rules, request fingerprinting, scope resolvers, per-stage timeouts and streaming support.
+- Telemetry: a `Semdis` meter and activity source, and structured logs with no question text by default.
+- Component interfaces for extending the engine (vector index, question normalizer, eviction policy, size estimator, match guard), marked `[Experimental("SEMDIS001")]`.
+- Quality gate: analyzers as errors, public API tracking, tests with coverage, architecture tests, CodeQL, and a local `eng/lint.sh`.
+- Project documentation in `docs/`.
+
+[Unreleased]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.1...HEAD
+[0.1.0-preview.1]: https://github.com/redd34/Semdis/releases/tag/v0.1.0-preview.1
