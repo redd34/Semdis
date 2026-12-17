@@ -223,7 +223,7 @@ public sealed class LimitsTests(ITestOutputHelper output)
         Assert.Equal(24, DefaultSizeEstimator.StringBytes(0));
         Assert.Equal(56, DefaultSizeEstimator.FloatArrayBytes(8));
         Assert.Equal(6168, DefaultSizeEstimator.FloatArrayBytes(1536));
-        Assert.Equal(232, DefaultSizeEstimator.FixedOverhead);
+        Assert.Equal(232, InMemoryConstants.SizeEstimator.FixedOverhead);
 
         // Same instance for question and canonical key: 232 + 32 + 0 + 32 + 56.
         string same = "abc";

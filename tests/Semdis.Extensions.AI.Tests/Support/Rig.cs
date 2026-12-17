@@ -2,7 +2,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 
-namespace Semdis.Extensions.AI.Tests;
+namespace Semdis.Extensions.AI.Tests.Support;
 
 /// <summary>One fully wired middleware over a real in-memory cache, with spies, a fake clock, logs, metrics and observers.</summary>
 internal sealed class Rig : IDisposable

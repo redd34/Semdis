@@ -1,4 +1,4 @@
-namespace Semdis;
+namespace Semdis.Extensions.AI.Observation;
 
 /// <summary>What the cache would have done with a request. An open set: later phases add served kinds, so observers must tolerate unknown values.</summary>
 public enum ChatOutcomeKind

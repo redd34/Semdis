@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <RootNamespace>Semdis.InMemory</RootNamespace>
     <Description>In-memory, thread-safe semantic cache engine for .NET: exact and cosine-similarity lookup inside explicit, isolated scopes.</Description>
   </PropertyGroup>
 

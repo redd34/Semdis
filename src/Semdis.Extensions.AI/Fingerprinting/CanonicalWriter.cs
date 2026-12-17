@@ -2,11 +2,13 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json;
+using Semdis.Extensions.AI.Constants;
+using Semdis.Extensions.AI.Interfaces;
 
-namespace Semdis;
+namespace Semdis.Extensions.AI.Fingerprinting;
 
 /// <summary>The binary canonical stream behind the fingerprint. Every field is <c>[tag, 0x00][presence][value]</c> so nothing can shift into a neighbour.</summary>
-internal sealed class CanonicalWriter : IFingerprintWriter
+public class CanonicalWriter : ICanonicalWriter
 {
     private static readonly UTF8Encoding s_strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -15,9 +17,10 @@ internal sealed class CanonicalWriter : IFingerprintWriter
     private readonly string? _prefix;
     private readonly HashSet<string>? _tags;
 
+    /// <summary>Initializes a new instance of the <see cref="CanonicalWriter"/> class.</summary>
     public CanonicalWriter()
     {
-        _buffer = new ArrayBufferWriter<byte>(512);
+        _buffer = new ArrayBufferWriter<byte>(ChatConstants.Fingerprint.Canonical.InitialBufferBytes);
         _state = new State();
     }
 
@@ -29,18 +32,23 @@ internal sealed class CanonicalWriter : IFingerprintWriter
         _tags = new HashSet<string>(StringComparer.Ordinal);
     }
 
+    /// <inheritdoc/>
     public bool Unavailable
     {
         get => _state.Unavailable;
         private set => _state.Unavailable = value;
     }
 
+    /// <inheritdoc/>
     public void MarkUnavailable() => Unavailable = true;
 
-    public CanonicalWriter ForContributor(string name) => new(this, "c:" + name + ":");
+    /// <inheritdoc/>
+    public ICanonicalWriter ForContributor(string name) => new CanonicalWriter(this, ChatConstants.Fingerprint.Canonical.ContributorPrefix + name + ChatConstants.Fingerprint.Canonical.ContributorSeparator);
 
+    /// <inheritdoc/>
     public void WriteRaw(ReadOnlySpan<byte> bytes) => _buffer.Write(bytes);
 
+    /// <inheritdoc/>
     public void WriteString(string tag, string? value)
     {
         Tag(tag, value is not null);
@@ -67,28 +75,31 @@ internal sealed class CanonicalWriter : IFingerprintWriter
         _buffer.Advance(count);
     }
 
+    /// <inheritdoc/>
     public void WriteInt64(string tag, long? value)
     {
         Tag(tag, value.HasValue);
         if (value is { } v)
         {
-            Span<byte> span = _buffer.GetSpan(8);
+            Span<byte> span = _buffer.GetSpan(ChatConstants.Fingerprint.Canonical.Int64Bytes);
             BinaryPrimitives.WriteInt64LittleEndian(span, v);
-            _buffer.Advance(8);
+            _buffer.Advance(ChatConstants.Fingerprint.Canonical.Int64Bytes);
         }
     }
 
+    /// <inheritdoc/>
     public void WriteBool(string tag, bool? value)
     {
         Tag(tag, value.HasValue);
         if (value is { } v)
         {
-            Span<byte> span = _buffer.GetSpan(1);
+            Span<byte> span = _buffer.GetSpan(ChatConstants.Fingerprint.Canonical.BoolBytes);
             span[0] = v ? (byte)1 : (byte)0;
-            _buffer.Advance(1);
+            _buffer.Advance(ChatConstants.Fingerprint.Canonical.BoolBytes);
         }
     }
 
+    /// <inheritdoc/>
     public void WriteDouble(string tag, double? value)
     {
         Tag(tag, value.HasValue);
@@ -105,13 +116,13 @@ internal sealed class CanonicalWriter : IFingerprintWriter
                 v = 0d; // rewrites -0.0 to +0.0
             }
 
-            Span<byte> span = _buffer.GetSpan(8);
+            Span<byte> span = _buffer.GetSpan(ChatConstants.Fingerprint.Canonical.Int64Bytes);
             BinaryPrimitives.WriteInt64LittleEndian(span, BitConverter.DoubleToInt64Bits(v));
-            _buffer.Advance(8);
+            _buffer.Advance(ChatConstants.Fingerprint.Canonical.Int64Bytes);
         }
     }
 
-    /// <summary>Writes a count-prefixed list of strings in the given order.</summary>
+    /// <inheritdoc/>
     public void WriteStringList(string tag, IReadOnlyList<string>? values)
     {
         Tag(tag, values is not null);
@@ -127,7 +138,7 @@ internal sealed class CanonicalWriter : IFingerprintWriter
         }
     }
 
-    /// <summary>Writes a JSON element in a canonical form: object keys sorted ordinally, no whitespace, number tokens copied verbatim.</summary>
+    /// <inheritdoc/>
     public void WriteJson(string tag, JsonElement? value)
     {
         Tag(tag, value.HasValue);
@@ -136,7 +147,7 @@ internal sealed class CanonicalWriter : IFingerprintWriter
             return;
         }
 
-        var json = new ArrayBufferWriter<byte>(256);
+        var json = new ArrayBufferWriter<byte>(ChatConstants.Fingerprint.Canonical.JsonBufferBytes);
         using (var writer = new Utf8JsonWriter(json))
         {
             WriteCanonical(writer, element);
@@ -146,6 +157,7 @@ internal sealed class CanonicalWriter : IFingerprintWriter
         _buffer.Write(json.WrittenSpan);
     }
 
+    /// <inheritdoc/>
     public string Hash() => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(_buffer.WrittenSpan));
 
     private static void WriteCanonical(Utf8JsonWriter writer, JsonElement element)
@@ -194,7 +206,7 @@ internal sealed class CanonicalWriter : IFingerprintWriter
         ArgumentNullException.ThrowIfNull(tag);
         if (tag.Contains('\0', StringComparison.Ordinal))
         {
-            throw new ArgumentException("A fingerprint tag cannot contain a NUL character.", nameof(tag));
+            throw new ArgumentException(ChatConstants.Messages.TagContainsNul, nameof(tag));
         }
 
         if (_tags is not null && !_tags.Add(tag))
@@ -204,18 +216,18 @@ internal sealed class CanonicalWriter : IFingerprintWriter
 
         string full = _prefix is null ? tag : _prefix + tag;
         int count = Encoding.UTF8.GetByteCount(full);
-        Span<byte> span = _buffer.GetSpan(count + 2);
+        Span<byte> span = _buffer.GetSpan(count + ChatConstants.Fingerprint.Canonical.TagTerminatorBytes);
         Encoding.UTF8.GetBytes(full, span);
         span[count] = 0;
         span[count + 1] = present ? (byte)1 : (byte)0;
-        _buffer.Advance(count + 2);
+        _buffer.Advance(count + ChatConstants.Fingerprint.Canonical.TagTerminatorBytes);
     }
 
     private void WriteInt32(int value)
     {
-        Span<byte> span = _buffer.GetSpan(4);
+        Span<byte> span = _buffer.GetSpan(ChatConstants.Fingerprint.Canonical.Int32Bytes);
         BinaryPrimitives.WriteInt32LittleEndian(span, value);
-        _buffer.Advance(4);
+        _buffer.Advance(ChatConstants.Fingerprint.Canonical.Int32Bytes);
     }
 
     private void WriteLengthPrefixed(string value)

@@ -2,6 +2,7 @@ is_global = true
 dotnet_diagnostic.IDE0005.severity = warning
 dotnet_diagnostic.IDE0055.severity = warning
 dotnet_diagnostic.IDE0161.severity = warning
+dotnet_diagnostic.IDE0130.severity = error
 dotnet_diagnostic.MA0048.severity = warning
 dotnet_diagnostic.MA0049.severity = warning
 dotnet_diagnostic.CA1852.severity = error

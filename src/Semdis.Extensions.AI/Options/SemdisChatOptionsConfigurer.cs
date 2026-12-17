@@ -1,24 +1,34 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
+using Semdis.Extensions.AI.Constants;
+using Semdis.Extensions.AI.Interfaces;
 
-namespace Semdis;
+namespace Semdis.Extensions.AI.Options;
 
 /// <summary>Layers the options of one cache, later wins: <c>Semdis:Defaults:Chat</c>, <c>Semdis:Caches:{name}:Chat</c>, then code from the builder. A binding failure never throws here: it is recorded so the monitor can keep the last good options.</summary>
-internal sealed class SemdisChatOptionsConfigurer(string cacheName, IConfiguration? section, SemdisChatRegistration registration) : IConfigureNamedOptions<SemdisChatOptions>
+/// <param name="cacheName">The cache the options belong to.</param>
+/// <param name="section">The <c>Semdis</c> configuration section, or <see langword="null"/>.</param>
+/// <param name="registration">The recorded builder whose options actions are applied last.</param>
+public class SemdisChatOptionsConfigurer(string cacheName, IConfiguration? section, ISemdisChatRegistration registration) : IConfigureNamedOptions<SemdisChatOptions>
 {
-    public void Configure(SemdisChatOptions options) => Configure(Options.DefaultName, options);
+    /// <summary>Gets the cache the options belong to.</summary>
+    public string CacheName { get; } = cacheName;
 
+    /// <inheritdoc/>
+    public void Configure(SemdisChatOptions options) => Configure(Microsoft.Extensions.Options.Options.DefaultName, options);
+
+    /// <inheritdoc/>
     public void Configure(string? name, SemdisChatOptions options)
     {
-        if (!string.Equals(name, cacheName, StringComparison.Ordinal))
+        if (!string.Equals(name, CacheName, StringComparison.Ordinal))
         {
             return;
         }
 
         if (section is not null)
         {
-            Bind(section.GetSection("Defaults").GetSection("Chat"), options);
-            Bind(section.GetSection("Caches").GetSection(cacheName).GetSection("Chat"), options);
+            Bind(section.GetSection(ChatConstants.Configuration.DefaultsSection).GetSection(ChatConstants.Configuration.ChatSection), options);
+            Bind(section.GetSection(ChatConstants.Configuration.CachesSection).GetSection(CacheName).GetSection(ChatConstants.Configuration.ChatSection), options);
         }
 
         foreach (Action<SemdisChatOptions> action in registration.Builder.OptionsActions)

@@ -1,365 +1,719 @@
 #nullable enable
 Microsoft.Extensions.AI.SemdisChatClientBuilderExtensions
 Microsoft.Extensions.DependencyInjection.SemdisChatServiceCollectionExtensions
-Semdis.BypassReason
-Semdis.BypassReason.BypassReason() -> void
-Semdis.BypassReason.BypassReason(string! Code) -> void
-Semdis.BypassReason.Code.get -> string!
-Semdis.BypassReason.Code.init -> void
-Semdis.BypassReason.Deconstruct(out string! Code) -> void
-Semdis.BypassReason.Equals(Semdis.BypassReason other) -> bool
-Semdis.ChatAdmissionCandidate
-Semdis.ChatAdmissionCandidate.BackgroundRequested.get -> bool
-Semdis.ChatAdmissionCandidate.BackgroundRequested.init -> void
-Semdis.ChatAdmissionCandidate.ChatAdmissionCandidate() -> void
-Semdis.ChatAdmissionCandidate.ChatAdmissionCandidate(Microsoft.Extensions.AI.ChatFinishReason? FinishReason, bool HasNonTextContent, bool HasContinuationToken, bool BackgroundRequested, int TextLength, bool Truncated, bool HasAssistantMessage) -> void
-Semdis.ChatAdmissionCandidate.Deconstruct(out Microsoft.Extensions.AI.ChatFinishReason? FinishReason, out bool HasNonTextContent, out bool HasContinuationToken, out bool BackgroundRequested, out int TextLength, out bool Truncated, out bool HasAssistantMessage) -> void
-Semdis.ChatAdmissionCandidate.Equals(Semdis.ChatAdmissionCandidate other) -> bool
-Semdis.ChatAdmissionCandidate.FinishReason.get -> Microsoft.Extensions.AI.ChatFinishReason?
-Semdis.ChatAdmissionCandidate.FinishReason.init -> void
-Semdis.ChatAdmissionCandidate.HasAssistantMessage.get -> bool
-Semdis.ChatAdmissionCandidate.HasAssistantMessage.init -> void
-Semdis.ChatAdmissionCandidate.HasContinuationToken.get -> bool
-Semdis.ChatAdmissionCandidate.HasContinuationToken.init -> void
-Semdis.ChatAdmissionCandidate.HasNonTextContent.get -> bool
-Semdis.ChatAdmissionCandidate.HasNonTextContent.init -> void
-Semdis.ChatAdmissionCandidate.TextLength.get -> int
-Semdis.ChatAdmissionCandidate.TextLength.init -> void
-Semdis.ChatAdmissionCandidate.Truncated.get -> bool
-Semdis.ChatAdmissionCandidate.Truncated.init -> void
-Semdis.ChatAdmissionDecision
-Semdis.ChatAdmissionDecision.Admit.get -> bool
-Semdis.ChatAdmissionDecision.Admit.init -> void
-Semdis.ChatAdmissionDecision.ChatAdmissionDecision() -> void
-Semdis.ChatAdmissionDecision.ChatAdmissionDecision(bool Admit, string! Code) -> void
-Semdis.ChatAdmissionDecision.Code.get -> string!
-Semdis.ChatAdmissionDecision.Code.init -> void
-Semdis.ChatAdmissionDecision.Deconstruct(out bool Admit, out string! Code) -> void
-Semdis.ChatAdmissionDecision.Equals(Semdis.ChatAdmissionDecision other) -> bool
-Semdis.ChatAdmissionResult
-Semdis.ChatAdmissionResult.Failed = 9 -> Semdis.ChatAdmissionResult
-Semdis.ChatAdmissionResult.NotApplicable = 0 -> Semdis.ChatAdmissionResult
-Semdis.ChatAdmissionResult.RejectedByPolicy = 3 -> Semdis.ChatAdmissionResult
-Semdis.ChatAdmissionResult.RejectedStaleScope = 4 -> Semdis.ChatAdmissionResult
-Semdis.ChatAdmissionResult.RejectedTooLarge = 5 -> Semdis.ChatAdmissionResult
-Semdis.ChatAdmissionResult.Replaced = 2 -> Semdis.ChatAdmissionResult
-Semdis.ChatAdmissionResult.SkippedIncomplete = 7 -> Semdis.ChatAdmissionResult
-Semdis.ChatAdmissionResult.SkippedModeChanged = 8 -> Semdis.ChatAdmissionResult
-Semdis.ChatAdmissionResult.SkippedWouldHit = 6 -> Semdis.ChatAdmissionResult
-Semdis.ChatAdmissionResult.Stored = 1 -> Semdis.ChatAdmissionResult
-Semdis.ChatAdmissionResult.TimedOut = 10 -> Semdis.ChatAdmissionResult
-Semdis.ChatCacheOutcome
-Semdis.ChatCacheOutcome.Admission.get -> Semdis.ChatAdmissionResult
-Semdis.ChatCacheOutcome.Admission.init -> void
-Semdis.ChatCacheOutcome.AdmissionCode.get -> string?
-Semdis.ChatCacheOutcome.AdmissionCode.init -> void
-Semdis.ChatCacheOutcome.BypassReason.get -> Semdis.BypassReason?
-Semdis.ChatCacheOutcome.BypassReason.init -> void
-Semdis.ChatCacheOutcome.CacheName.get -> string!
-Semdis.ChatCacheOutcome.CacheName.init -> void
-Semdis.ChatCacheOutcome.ChatCacheOutcome() -> void
-Semdis.ChatCacheOutcome.Equals(Semdis.ChatCacheOutcome other) -> bool
-Semdis.ChatCacheOutcome.FallbackReason.get -> string?
-Semdis.ChatCacheOutcome.FallbackReason.init -> void
-Semdis.ChatCacheOutcome.FallbackStage.get -> string?
-Semdis.ChatCacheOutcome.FallbackStage.init -> void
-Semdis.ChatCacheOutcome.InputTokens.get -> long?
-Semdis.ChatCacheOutcome.InputTokens.init -> void
-Semdis.ChatCacheOutcome.Kind.get -> Semdis.ChatOutcomeKind
-Semdis.ChatCacheOutcome.Kind.init -> void
-Semdis.ChatCacheOutcome.MatchKind.get -> Semdis.CacheMatchKind?
-Semdis.ChatCacheOutcome.MatchKind.init -> void
-Semdis.ChatCacheOutcome.MatchedEntryId.get -> System.Guid?
-Semdis.ChatCacheOutcome.MatchedEntryId.init -> void
-Semdis.ChatCacheOutcome.Mode.get -> Semdis.SemdisChatMode
-Semdis.ChatCacheOutcome.Mode.init -> void
-Semdis.ChatCacheOutcome.ModelId.get -> string?
-Semdis.ChatCacheOutcome.ModelId.init -> void
-Semdis.ChatCacheOutcome.OutputTokens.get -> long?
-Semdis.ChatCacheOutcome.OutputTokens.init -> void
-Semdis.ChatCacheOutcome.OverheadDuration.get -> System.TimeSpan
-Semdis.ChatCacheOutcome.OverheadDuration.init -> void
-Semdis.ChatCacheOutcome.ProbeDuration.get -> System.TimeSpan
-Semdis.ChatCacheOutcome.ProbeDuration.init -> void
-Semdis.ChatCacheOutcome.ProviderDuration.get -> System.TimeSpan
-Semdis.ChatCacheOutcome.ProviderDuration.init -> void
-Semdis.ChatCacheOutcome.ProviderResult.get -> Semdis.ChatProviderResult
-Semdis.ChatCacheOutcome.ProviderResult.init -> void
-Semdis.ChatCacheOutcome.Question.get -> string?
-Semdis.ChatCacheOutcome.Question.init -> void
-Semdis.ChatCacheOutcome.Similarity.get -> float?
-Semdis.ChatCacheOutcome.Similarity.init -> void
-Semdis.ChatCacheOutcome.Streaming.get -> bool
-Semdis.ChatCacheOutcome.Streaming.init -> void
-Semdis.ChatFingerprint
-Semdis.ChatFingerprint.ChatFingerprint() -> void
-Semdis.ChatFingerprint.ChatFingerprint(int Version, string! Value) -> void
-Semdis.ChatFingerprint.Deconstruct(out int Version, out string! Value) -> void
-Semdis.ChatFingerprint.Equals(Semdis.ChatFingerprint other) -> bool
-Semdis.ChatFingerprint.Value.get -> string!
-Semdis.ChatFingerprint.Value.init -> void
-Semdis.ChatFingerprint.Version.get -> int
-Semdis.ChatFingerprint.Version.init -> void
-Semdis.ChatOutcomeKind
-Semdis.ChatOutcomeKind.Bypassed = 0 -> Semdis.ChatOutcomeKind
-Semdis.ChatOutcomeKind.CacheUnavailable = 4 -> Semdis.ChatOutcomeKind
-Semdis.ChatOutcomeKind.WouldHitExact = 1 -> Semdis.ChatOutcomeKind
-Semdis.ChatOutcomeKind.WouldHitSemantic = 2 -> Semdis.ChatOutcomeKind
-Semdis.ChatOutcomeKind.WouldMiss = 3 -> Semdis.ChatOutcomeKind
-Semdis.ChatProviderResult
-Semdis.ChatProviderResult.Abandoned = 4 -> Semdis.ChatProviderResult
-Semdis.ChatProviderResult.Canceled = 3 -> Semdis.ChatProviderResult
-Semdis.ChatProviderResult.Failed = 2 -> Semdis.ChatProviderResult
-Semdis.ChatProviderResult.NotCalled = 0 -> Semdis.ChatProviderResult
-Semdis.ChatProviderResult.Succeeded = 1 -> Semdis.ChatProviderResult
-Semdis.ChatRequestView
-Semdis.ChatRequestView.CacheName.get -> string!
-Semdis.ChatRequestView.ChatRequestView(string! cacheName, System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, Microsoft.Extensions.AI.ChatClientMetadata? clientMetadata, bool isStreaming, Semdis.SemdisChatOptions! settings) -> void
-Semdis.ChatRequestView.ClientMetadata.get -> Microsoft.Extensions.AI.ChatClientMetadata?
-Semdis.ChatRequestView.IsStreaming.get -> bool
-Semdis.ChatRequestView.Messages.get -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatMessage!>!
-Semdis.ChatRequestView.ModelId.get -> string?
-Semdis.ChatRequestView.Options.get -> Microsoft.Extensions.AI.ChatOptions?
-Semdis.ChatRequestView.Question.get -> string?
-Semdis.ChatRequestView.Settings.get -> Semdis.SemdisChatOptions!
-Semdis.ChatRequestView.SystemTexts.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Semdis.ChatScopeResolution
-Semdis.ChatScopeResolution.AuthorizationScope.get -> string?
-Semdis.ChatScopeResolution.ChatScopeResolution() -> void
-Semdis.ChatScopeResolution.Equals(Semdis.ChatScopeResolution other) -> bool
-Semdis.ChatScopeResolution.IsResolved.get -> bool
-Semdis.ChatScopeResolution.KnowledgeRevision.get -> string?
-Semdis.ChatScopeResolution.TenantId.get -> string?
-Semdis.ChatScopeResolution.UnresolvedReason.get -> string?
-Semdis.DefaultChatAdmissionPolicy
-Semdis.DefaultChatAdmissionPolicy.DefaultChatAdmissionPolicy() -> void
-Semdis.DefaultChatAdmissionPolicy.Evaluate(Semdis.ChatAdmissionCandidate candidate, Semdis.SemdisChatOptions! options) -> Semdis.ChatAdmissionDecision
-Semdis.DefaultChatEligibilityPolicy
-Semdis.DefaultChatEligibilityPolicy.DefaultChatEligibilityPolicy(System.Collections.Generic.IEnumerable<Semdis.IChatBypassRule!>? customRules = null, System.Collections.Generic.IEnumerable<Semdis.IChatProviderAdapter!>? adapters = null) -> void
-Semdis.DefaultChatEligibilityPolicy.Evaluate(Semdis.ChatRequestView! request, Semdis.SemdisChatOptions! options) -> Semdis.BypassReason?
-Semdis.IChatAdmissionPolicy
-Semdis.IChatAdmissionPolicy.Evaluate(Semdis.ChatAdmissionCandidate candidate, Semdis.SemdisChatOptions! options) -> Semdis.ChatAdmissionDecision
-Semdis.IChatBypassRule
-Semdis.IChatBypassRule.Evaluate(Semdis.ChatRequestView! request, Semdis.SemdisChatOptions! options) -> Semdis.BypassReason?
-Semdis.IChatBypassRule.Name.get -> string!
-Semdis.IChatEligibilityPolicy
-Semdis.IChatEligibilityPolicy.Evaluate(Semdis.ChatRequestView! request, Semdis.SemdisChatOptions! options) -> Semdis.BypassReason?
-Semdis.IChatProviderAdapter
-Semdis.IChatProviderAdapter.AppliesTo(Microsoft.Extensions.AI.ChatClientMetadata? metadata) -> bool
-Semdis.IChatProviderAdapter.TrustsAdditionalProperty(string! key) -> bool
-Semdis.IChatProviderAdapter.TrustsRawRepresentation(object! rawRepresentation) -> bool
-Semdis.IChatProviderAdapter.TrustsRawRepresentationFactory(Microsoft.Extensions.AI.ChatOptions! options) -> bool
-Semdis.IChatRequestFingerprinter
-Semdis.IChatRequestFingerprinter.TryCompute(Semdis.ChatRequestView! request, Semdis.EmbedderIdentity embedder, out Semdis.ChatFingerprint fingerprint) -> bool
-Semdis.IChatRequestFingerprinter.Version.get -> int
-Semdis.IFingerprintContributor
-Semdis.IFingerprintContributor.Contribute(Semdis.ChatRequestView! request, Semdis.IFingerprintWriter! writer) -> void
-Semdis.IFingerprintContributor.Name.get -> string!
-Semdis.IFingerprintWriter
-Semdis.IFingerprintWriter.WriteBool(string! tag, bool? value) -> void
-Semdis.IFingerprintWriter.WriteDouble(string! tag, double? value) -> void
-Semdis.IFingerprintWriter.WriteInt64(string! tag, long? value) -> void
-Semdis.IFingerprintWriter.WriteString(string! tag, string? value) -> void
-Semdis.ISemdisChatObserver
-Semdis.ISemdisChatObserver.OnOutcome(in Semdis.ChatCacheOutcome outcome) -> void
-Semdis.ISemdisChatScopeResolver
-Semdis.ISemdisChatScopeResolver.ResolveAsync(Semdis.ChatRequestView! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.ChatScopeResolution>
-Semdis.SemdisChatBuilder
-Semdis.SemdisChatBuilder.AddBypassRule(Semdis.IChatBypassRule! rule) -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBuilder.AddFingerprintContributor(Semdis.IFingerprintContributor! contributor) -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBuilder.AddObserver(Semdis.ISemdisChatObserver! observer) -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBuilder.AddProviderAdapter(Semdis.IChatProviderAdapter! adapter) -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBuilder.CacheName.get -> string!
-Semdis.SemdisChatBuilder.Configure(System.Action<Semdis.SemdisChatOptions!>! configure) -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBuilder.OptionsName.get -> string!
-Semdis.SemdisChatBuilder.OptionsName.set -> void
-Semdis.SemdisChatBuilder.ReplaceEligibilityPolicy(Semdis.IChatEligibilityPolicy! policy) -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBuilder.SemdisChatBuilder(string! cacheName) -> void
-Semdis.SemdisChatBuilder.UseAdmissionPolicy(Semdis.IChatAdmissionPolicy! policy) -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBuilder.UseFingerprinter(Semdis.IChatRequestFingerprinter! fingerprinter) -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBuilder.UseScopeResolver(Semdis.ISemdisChatScopeResolver! resolver) -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBuilder.UseScopeResolver(System.Func<Semdis.ChatRequestView!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<Semdis.ChatScopeResolution>>! resolve) -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBuilder.UseScopeResolver(System.Func<System.IServiceProvider!, Semdis.ISemdisChatScopeResolver!>! factory) -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBuilder.UseScopeResolver<T>() -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBuilder.UseSingleTenantScope(string! authorizationScope, string! knowledgeRevision, string! tenantId = "default") -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBuilder.UseTimeProvider(System.TimeProvider! timeProvider) -> Semdis.SemdisChatBuilder!
-Semdis.SemdisChatBypassToggles
-Semdis.SemdisChatBypassToggles.BackgroundResponses.get -> bool
-Semdis.SemdisChatBypassToggles.BackgroundResponses.set -> void
-Semdis.SemdisChatBypassToggles.ConversationId.get -> bool
-Semdis.SemdisChatBypassToggles.ConversationId.set -> void
-Semdis.SemdisChatBypassToggles.MultiTurn.get -> bool
-Semdis.SemdisChatBypassToggles.MultiTurn.set -> void
-Semdis.SemdisChatBypassToggles.NonTextContent.get -> bool
-Semdis.SemdisChatBypassToggles.NonTextContent.set -> void
-Semdis.SemdisChatBypassToggles.RawRepresentation.get -> bool
-Semdis.SemdisChatBypassToggles.RawRepresentation.set -> void
-Semdis.SemdisChatBypassToggles.SemdisChatBypassToggles() -> void
-Semdis.SemdisChatBypassToggles.Temperature.get -> bool
-Semdis.SemdisChatBypassToggles.Temperature.set -> void
-Semdis.SemdisChatBypassToggles.Tools.get -> bool
-Semdis.SemdisChatBypassToggles.Tools.set -> void
-Semdis.SemdisChatBypassToggles.UnknownAdditionalProperties.get -> bool
-Semdis.SemdisChatBypassToggles.UnknownAdditionalProperties.set -> void
-Semdis.SemdisChatClient
-Semdis.SemdisChatClient.SemdisChatClient(Microsoft.Extensions.AI.IChatClient! innerClient, Semdis.ISemdisCache! cache, Semdis.SemdisChatDependencies! dependencies) -> void
-Semdis.SemdisChatDependencies
-Semdis.SemdisChatDependencies.Admission.get -> Semdis.IChatAdmissionPolicy!
-Semdis.SemdisChatDependencies.Admission.init -> void
-Semdis.SemdisChatDependencies.Eligibility.get -> Semdis.IChatEligibilityPolicy!
-Semdis.SemdisChatDependencies.Eligibility.init -> void
-Semdis.SemdisChatDependencies.Fingerprinter.get -> Semdis.IChatRequestFingerprinter!
-Semdis.SemdisChatDependencies.Fingerprinter.init -> void
-Semdis.SemdisChatDependencies.LoggerFactory.get -> Microsoft.Extensions.Logging.ILoggerFactory?
-Semdis.SemdisChatDependencies.LoggerFactory.init -> void
-Semdis.SemdisChatDependencies.Observers.get -> System.Collections.Generic.IReadOnlyList<Semdis.ISemdisChatObserver!>!
-Semdis.SemdisChatDependencies.Observers.init -> void
-Semdis.SemdisChatDependencies.Options.get -> Microsoft.Extensions.Options.IOptionsMonitor<Semdis.SemdisChatOptions!>!
-Semdis.SemdisChatDependencies.Options.init -> void
-Semdis.SemdisChatDependencies.OptionsName.get -> string!
-Semdis.SemdisChatDependencies.OptionsName.init -> void
-Semdis.SemdisChatDependencies.ScopeResolver.get -> Semdis.ISemdisChatScopeResolver!
-Semdis.SemdisChatDependencies.ScopeResolver.init -> void
-Semdis.SemdisChatDependencies.SemdisChatDependencies() -> void
-Semdis.SemdisChatDependencies.TimeProvider.get -> System.TimeProvider!
-Semdis.SemdisChatDependencies.TimeProvider.init -> void
-Semdis.SemdisChatMode
-Semdis.SemdisChatMode.Bypass = 0 -> Semdis.SemdisChatMode
-Semdis.SemdisChatMode.Observe = 1 -> Semdis.SemdisChatMode
-Semdis.SemdisChatOptions
-Semdis.SemdisChatOptions.AllowUnknownProvider.get -> bool
-Semdis.SemdisChatOptions.AllowUnknownProvider.set -> void
-Semdis.SemdisChatOptions.Bypass.get -> Semdis.SemdisChatBypassToggles!
-Semdis.SemdisChatOptions.CaptureFailureDetail.get -> bool
-Semdis.SemdisChatOptions.CaptureFailureDetail.set -> void
-Semdis.SemdisChatOptions.CaptureText.get -> bool
-Semdis.SemdisChatOptions.CaptureText.set -> void
-Semdis.SemdisChatOptions.ConcurrentProbe.get -> bool
-Semdis.SemdisChatOptions.ConcurrentProbe.set -> void
-Semdis.SemdisChatOptions.EntryTimeToLive.get -> System.TimeSpan?
-Semdis.SemdisChatOptions.EntryTimeToLive.set -> void
-Semdis.SemdisChatOptions.FingerprintSalt.get -> string?
-Semdis.SemdisChatOptions.FingerprintSalt.set -> void
-Semdis.SemdisChatOptions.LogThrottle.get -> System.TimeSpan
-Semdis.SemdisChatOptions.LogThrottle.set -> void
-Semdis.SemdisChatOptions.MaxAdmitChars.get -> int
-Semdis.SemdisChatOptions.MaxAdmitChars.set -> void
-Semdis.SemdisChatOptions.MaxCapturedChars.get -> int
-Semdis.SemdisChatOptions.MaxCapturedChars.set -> void
-Semdis.SemdisChatOptions.MaxQuestionChars.get -> int
-Semdis.SemdisChatOptions.MaxQuestionChars.set -> void
-Semdis.SemdisChatOptions.MaxStreamBufferChars.get -> int
-Semdis.SemdisChatOptions.MaxStreamBufferChars.set -> void
-Semdis.SemdisChatOptions.MaxTemperature.get -> float
-Semdis.SemdisChatOptions.MaxTemperature.set -> void
-Semdis.SemdisChatOptions.Mode.get -> Semdis.SemdisChatMode
-Semdis.SemdisChatOptions.Mode.set -> void
-Semdis.SemdisChatOptions.ObserveStreaming.get -> bool
-Semdis.SemdisChatOptions.ObserveStreaming.set -> void
-Semdis.SemdisChatOptions.ProviderIdentityOverride.get -> string?
-Semdis.SemdisChatOptions.ProviderIdentityOverride.set -> void
-Semdis.SemdisChatOptions.RequireFinishReasonStop.get -> bool
-Semdis.SemdisChatOptions.RequireFinishReasonStop.set -> void
-Semdis.SemdisChatOptions.SemdisChatOptions() -> void
-Semdis.SemdisChatOptions.Timeouts.get -> Semdis.SemdisChatTimeouts!
-Semdis.SemdisChatOptions.TrustedAdditionalProperties.get -> System.Collections.Generic.ISet<string!>!
-Semdis.SemdisChatOptions.UnsetTemperature.get -> Semdis.UnsetTemperaturePolicy
-Semdis.SemdisChatOptions.UnsetTemperature.set -> void
-Semdis.SemdisChatOptionsValidator
-Semdis.SemdisChatOptionsValidator.SemdisChatOptionsValidator() -> void
-Semdis.SemdisChatOptionsValidator.Validate(string? name, Semdis.SemdisChatOptions! options) -> Microsoft.Extensions.Options.ValidateOptionsResult!
-Semdis.SemdisChatTelemetry
-Semdis.SemdisChatTimeouts
-Semdis.SemdisChatTimeouts.Admission.get -> System.TimeSpan
-Semdis.SemdisChatTimeouts.Admission.set -> void
-Semdis.SemdisChatTimeouts.Embedding.get -> System.TimeSpan
-Semdis.SemdisChatTimeouts.Embedding.set -> void
-Semdis.SemdisChatTimeouts.ExactLookup.get -> System.TimeSpan
-Semdis.SemdisChatTimeouts.ExactLookup.set -> void
-Semdis.SemdisChatTimeouts.MaxPostProviderWait.get -> System.TimeSpan
-Semdis.SemdisChatTimeouts.MaxPostProviderWait.set -> void
-Semdis.SemdisChatTimeouts.ScopeResolution.get -> System.TimeSpan
-Semdis.SemdisChatTimeouts.ScopeResolution.set -> void
-Semdis.SemdisChatTimeouts.SemanticLookup.get -> System.TimeSpan
-Semdis.SemdisChatTimeouts.SemanticLookup.set -> void
-Semdis.SemdisChatTimeouts.SemdisChatTimeouts() -> void
-Semdis.SemdisChatTimeouts.TotalPreProviderBudget.get -> System.TimeSpan
-Semdis.SemdisChatTimeouts.TotalPreProviderBudget.set -> void
-Semdis.Sha256ChatRequestFingerprinter
-Semdis.Sha256ChatRequestFingerprinter.Sha256ChatRequestFingerprinter(System.Collections.Generic.IEnumerable<Semdis.IFingerprintContributor!>? contributors = null) -> void
-Semdis.Sha256ChatRequestFingerprinter.TryCompute(Semdis.ChatRequestView! request, Semdis.EmbedderIdentity embedder, out Semdis.ChatFingerprint fingerprint) -> bool
-Semdis.Sha256ChatRequestFingerprinter.Version.get -> int
-Semdis.SingleTenantScopeResolver
-Semdis.SingleTenantScopeResolver.ResolveAsync(Semdis.ChatRequestView! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.ChatScopeResolution>
-Semdis.SingleTenantScopeResolver.SingleTenantScopeResolver(string! authorizationScope, string! knowledgeRevision, string! tenantId = "default") -> void
-Semdis.UnsetTemperaturePolicy
-Semdis.UnsetTemperaturePolicy.Allow = 1 -> Semdis.UnsetTemperaturePolicy
-Semdis.UnsetTemperaturePolicy.Bypass = 0 -> Semdis.UnsetTemperaturePolicy
-const Semdis.DefaultChatAdmissionPolicy.TooLargeCode = "too_large" -> string!
-const Semdis.SemdisChatTelemetry.SourceName = "Semdis" -> string!
-~override Semdis.BypassReason.Equals(object obj) -> bool
-override Semdis.BypassReason.GetHashCode() -> int
-override Semdis.BypassReason.ToString() -> string!
-~override Semdis.ChatAdmissionCandidate.Equals(object obj) -> bool
-override Semdis.ChatAdmissionCandidate.GetHashCode() -> int
-~override Semdis.ChatAdmissionCandidate.ToString() -> string
-~override Semdis.ChatAdmissionDecision.Equals(object obj) -> bool
-override Semdis.ChatAdmissionDecision.GetHashCode() -> int
-~override Semdis.ChatAdmissionDecision.ToString() -> string
-~override Semdis.ChatCacheOutcome.Equals(object obj) -> bool
-override Semdis.ChatCacheOutcome.GetHashCode() -> int
-~override Semdis.ChatCacheOutcome.ToString() -> string
-~override Semdis.ChatFingerprint.Equals(object obj) -> bool
-override Semdis.ChatFingerprint.GetHashCode() -> int
-override Semdis.ChatFingerprint.ToString() -> string!
-~override Semdis.ChatScopeResolution.Equals(object obj) -> bool
-override Semdis.ChatScopeResolution.GetHashCode() -> int
-~override Semdis.ChatScopeResolution.ToString() -> string
-override Semdis.SemdisChatClient.GetResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.Extensions.AI.ChatResponse!>!
-override Semdis.SemdisChatClient.GetStreamingResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Microsoft.Extensions.AI.ChatResponseUpdate!>!
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.BackgroundRequested.get -> bool
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.BackgroundRequested.init -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.ChatAdmissionCandidate() -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.ChatAdmissionCandidate(Microsoft.Extensions.AI.ChatFinishReason? FinishReason, bool HasNonTextContent, bool HasContinuationToken, bool BackgroundRequested, int TextLength, bool Truncated, bool HasAssistantMessage) -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.Deconstruct(out Microsoft.Extensions.AI.ChatFinishReason? FinishReason, out bool HasNonTextContent, out bool HasContinuationToken, out bool BackgroundRequested, out int TextLength, out bool Truncated, out bool HasAssistantMessage) -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.Equals(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate other) -> bool
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.FinishReason.get -> Microsoft.Extensions.AI.ChatFinishReason?
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.FinishReason.init -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasAssistantMessage.get -> bool
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasAssistantMessage.init -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasContinuationToken.get -> bool
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasContinuationToken.init -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasNonTextContent.get -> bool
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasNonTextContent.init -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.TextLength.get -> int
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.TextLength.init -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.Truncated.get -> bool
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.Truncated.init -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionDecision
+Semdis.Extensions.AI.Admission.ChatAdmissionDecision.Admit.get -> bool
+Semdis.Extensions.AI.Admission.ChatAdmissionDecision.Admit.init -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionDecision.ChatAdmissionDecision() -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionDecision.ChatAdmissionDecision(bool Admit, string! Code) -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionDecision.Code.get -> string!
+Semdis.Extensions.AI.Admission.ChatAdmissionDecision.Code.init -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionDecision.Deconstruct(out bool Admit, out string! Code) -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionDecision.Equals(Semdis.Extensions.AI.Admission.ChatAdmissionDecision other) -> bool
+Semdis.Extensions.AI.Admission.ChatAdmissionPolicyBase
+Semdis.Extensions.AI.Admission.ChatAdmissionPolicyBase.ChatAdmissionPolicyBase() -> void
+Semdis.Extensions.AI.Admission.DefaultChatAdmissionPolicy
+Semdis.Extensions.AI.Admission.DefaultChatAdmissionPolicy.DefaultChatAdmissionPolicy() -> void
+Semdis.Extensions.AI.Eligibility.BypassReason
+Semdis.Extensions.AI.Eligibility.BypassReason.BypassReason() -> void
+Semdis.Extensions.AI.Eligibility.BypassReason.BypassReason(string! Code) -> void
+Semdis.Extensions.AI.Eligibility.BypassReason.Code.get -> string!
+Semdis.Extensions.AI.Eligibility.BypassReason.Code.init -> void
+Semdis.Extensions.AI.Eligibility.BypassReason.Deconstruct(out string! Code) -> void
+Semdis.Extensions.AI.Eligibility.BypassReason.Equals(Semdis.Extensions.AI.Eligibility.BypassReason other) -> bool
+Semdis.Extensions.AI.Eligibility.ChatEligibilityPolicyBase
+Semdis.Extensions.AI.Eligibility.ChatEligibilityPolicyBase.ChatEligibilityPolicyBase() -> void
+Semdis.Extensions.AI.Eligibility.ChatOptionsProperties
+Semdis.Extensions.AI.Eligibility.ChatOptionsProperties.ChatOptionsProperties() -> void
+Semdis.Extensions.AI.Eligibility.ChatOptionsProperties.Known.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Semdis.Extensions.AI.Eligibility.ChatOptionsProperties.UnknownOf(System.Type! optionsType) -> System.Reflection.PropertyInfo![]!
+Semdis.Extensions.AI.Eligibility.ChatRequestView
+Semdis.Extensions.AI.Eligibility.ChatRequestView.CacheName.get -> string!
+Semdis.Extensions.AI.Eligibility.ChatRequestView.ChatRequestView(string! cacheName, System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, Microsoft.Extensions.AI.ChatClientMetadata? clientMetadata, bool isStreaming, Semdis.Extensions.AI.Options.SemdisChatOptions! settings) -> void
+Semdis.Extensions.AI.Eligibility.ChatRequestView.ClientMetadata.get -> Microsoft.Extensions.AI.ChatClientMetadata?
+Semdis.Extensions.AI.Eligibility.ChatRequestView.IsStreaming.get -> bool
+Semdis.Extensions.AI.Eligibility.ChatRequestView.Messages.get -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatMessage!>!
+Semdis.Extensions.AI.Eligibility.ChatRequestView.ModelId.get -> string?
+Semdis.Extensions.AI.Eligibility.ChatRequestView.Options.get -> Microsoft.Extensions.AI.ChatOptions?
+Semdis.Extensions.AI.Eligibility.ChatRequestView.Question.get -> string?
+Semdis.Extensions.AI.Eligibility.ChatRequestView.Settings.get -> Semdis.Extensions.AI.Options.SemdisChatOptions!
+Semdis.Extensions.AI.Eligibility.ChatRequestView.SystemTexts.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Semdis.Extensions.AI.Eligibility.DefaultChatEligibilityPolicy
+Semdis.Extensions.AI.Eligibility.DefaultChatEligibilityPolicy.DefaultChatEligibilityPolicy(System.Collections.Generic.IEnumerable<Semdis.Extensions.AI.Interfaces.IChatBypassRule!>? customRules = null, System.Collections.Generic.IEnumerable<Semdis.Extensions.AI.Interfaces.IChatProviderAdapter!>? adapters = null, Semdis.Extensions.AI.Interfaces.IBuiltInChatBypassRules? builtInRules = null) -> void
+Semdis.Extensions.AI.Eligibility.Rules.BuiltInChatBypassRules
+Semdis.Extensions.AI.Eligibility.Rules.BuiltInChatBypassRules.BuiltInChatBypassRules(Semdis.Extensions.AI.Interfaces.IChatOptionsPropertyCatalog? catalog = null) -> void
+Semdis.Extensions.AI.Eligibility.Rules.BuiltInChatBypassRules.IsTrusted(string! key, Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Extensions.AI.Options.SemdisChatOptions! options, System.Collections.Generic.IReadOnlyList<Semdis.Extensions.AI.Interfaces.IChatProviderAdapter!>! adapters) -> bool
+Semdis.Extensions.AI.Eligibility.Rules.BuiltInChatBypassRules.Ordered.get -> System.Collections.Generic.IReadOnlyList<Semdis.Extensions.AI.Eligibility.Rules.ChatBypassRuleCheck!>!
+Semdis.Extensions.AI.Eligibility.Rules.ChatBypassRuleCheck
+Semdis.Extensions.AI.Fingerprinting.CanonicalWriter
+Semdis.Extensions.AI.Fingerprinting.CanonicalWriter.CanonicalWriter() -> void
+Semdis.Extensions.AI.Fingerprinting.CanonicalWriter.ForContributor(string! name) -> Semdis.Extensions.AI.Interfaces.ICanonicalWriter!
+Semdis.Extensions.AI.Fingerprinting.CanonicalWriter.Hash() -> string!
+Semdis.Extensions.AI.Fingerprinting.CanonicalWriter.MarkUnavailable() -> void
+Semdis.Extensions.AI.Fingerprinting.CanonicalWriter.Unavailable.get -> bool
+Semdis.Extensions.AI.Fingerprinting.CanonicalWriter.WriteBool(string! tag, bool? value) -> void
+Semdis.Extensions.AI.Fingerprinting.CanonicalWriter.WriteDouble(string! tag, double? value) -> void
+Semdis.Extensions.AI.Fingerprinting.CanonicalWriter.WriteInt64(string! tag, long? value) -> void
+Semdis.Extensions.AI.Fingerprinting.CanonicalWriter.WriteJson(string! tag, System.Text.Json.JsonElement? value) -> void
+Semdis.Extensions.AI.Fingerprinting.CanonicalWriter.WriteRaw(System.ReadOnlySpan<byte> bytes) -> void
+Semdis.Extensions.AI.Fingerprinting.CanonicalWriter.WriteString(string! tag, string? value) -> void
+Semdis.Extensions.AI.Fingerprinting.CanonicalWriter.WriteStringList(string! tag, System.Collections.Generic.IReadOnlyList<string!>? values) -> void
+Semdis.Extensions.AI.Fingerprinting.ChatFingerprint
+Semdis.Extensions.AI.Fingerprinting.ChatFingerprint.ChatFingerprint() -> void
+Semdis.Extensions.AI.Fingerprinting.ChatFingerprint.ChatFingerprint(int Version, string! Value) -> void
+Semdis.Extensions.AI.Fingerprinting.ChatFingerprint.Deconstruct(out int Version, out string! Value) -> void
+Semdis.Extensions.AI.Fingerprinting.ChatFingerprint.Equals(Semdis.Extensions.AI.Fingerprinting.ChatFingerprint other) -> bool
+Semdis.Extensions.AI.Fingerprinting.ChatFingerprint.Value.get -> string!
+Semdis.Extensions.AI.Fingerprinting.ChatFingerprint.Value.init -> void
+Semdis.Extensions.AI.Fingerprinting.ChatFingerprint.Version.get -> int
+Semdis.Extensions.AI.Fingerprinting.ChatFingerprint.Version.init -> void
+Semdis.Extensions.AI.Fingerprinting.ChatRequestFingerprinterBase
+Semdis.Extensions.AI.Fingerprinting.ChatRequestFingerprinterBase.ChatRequestFingerprinterBase() -> void
+Semdis.Extensions.AI.Fingerprinting.ChatRequestFingerprinterBase.TryCompute(Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Abstractions.Embeddings.EmbedderIdentity embedder, out Semdis.Extensions.AI.Fingerprinting.ChatFingerprint fingerprint) -> bool
+Semdis.Extensions.AI.Fingerprinting.Sha256ChatRequestFingerprinter
+Semdis.Extensions.AI.Fingerprinting.Sha256ChatRequestFingerprinter.Sha256ChatRequestFingerprinter(System.Collections.Generic.IEnumerable<Semdis.Extensions.AI.Interfaces.IFingerprintContributor!>? contributors = null, Semdis.Extensions.AI.Interfaces.IBuiltInChatBypassRules? builtInRules = null) -> void
+Semdis.Extensions.AI.Interfaces.IBuiltInChatBypassRules
+Semdis.Extensions.AI.Interfaces.IBuiltInChatBypassRules.IsTrusted(string! key, Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Extensions.AI.Options.SemdisChatOptions! options, System.Collections.Generic.IReadOnlyList<Semdis.Extensions.AI.Interfaces.IChatProviderAdapter!>! adapters) -> bool
+Semdis.Extensions.AI.Interfaces.IBuiltInChatBypassRules.Ordered.get -> System.Collections.Generic.IReadOnlyList<Semdis.Extensions.AI.Eligibility.Rules.ChatBypassRuleCheck!>!
+Semdis.Extensions.AI.Interfaces.ICanonicalWriter
+Semdis.Extensions.AI.Interfaces.ICanonicalWriter.ForContributor(string! name) -> Semdis.Extensions.AI.Interfaces.ICanonicalWriter!
+Semdis.Extensions.AI.Interfaces.ICanonicalWriter.Hash() -> string!
+Semdis.Extensions.AI.Interfaces.ICanonicalWriter.MarkUnavailable() -> void
+Semdis.Extensions.AI.Interfaces.ICanonicalWriter.Unavailable.get -> bool
+Semdis.Extensions.AI.Interfaces.ICanonicalWriter.WriteJson(string! tag, System.Text.Json.JsonElement? value) -> void
+Semdis.Extensions.AI.Interfaces.ICanonicalWriter.WriteRaw(System.ReadOnlySpan<byte> bytes) -> void
+Semdis.Extensions.AI.Interfaces.ICanonicalWriter.WriteStringList(string! tag, System.Collections.Generic.IReadOnlyList<string!>? values) -> void
+Semdis.Extensions.AI.Interfaces.IChatAdmissionPolicy
+Semdis.Extensions.AI.Interfaces.IChatAdmissionPolicy.Evaluate(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision
+Semdis.Extensions.AI.Interfaces.IChatBypassRule
+Semdis.Extensions.AI.Interfaces.IChatBypassRule.Evaluate(Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Eligibility.BypassReason?
+Semdis.Extensions.AI.Interfaces.IChatBypassRule.Name.get -> string!
+Semdis.Extensions.AI.Interfaces.IChatEligibilityPolicy
+Semdis.Extensions.AI.Interfaces.IChatEligibilityPolicy.Evaluate(Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Eligibility.BypassReason?
+Semdis.Extensions.AI.Interfaces.IChatModeHandler
+Semdis.Extensions.AI.Interfaces.IChatModeHandler.GetResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.Extensions.AI.ChatResponse!>!
+Semdis.Extensions.AI.Interfaces.IChatModeHandler.GetStreamingResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Microsoft.Extensions.AI.ChatResponseUpdate!>!
+Semdis.Extensions.AI.Interfaces.IChatOptionsPropertyCatalog
+Semdis.Extensions.AI.Interfaces.IChatOptionsPropertyCatalog.Known.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Semdis.Extensions.AI.Interfaces.IChatOptionsPropertyCatalog.UnknownOf(System.Type! optionsType) -> System.Reflection.PropertyInfo![]!
+Semdis.Extensions.AI.Interfaces.IChatProbeRunner
+Semdis.Extensions.AI.Interfaces.IChatProbeRunner.RunAsync(Semdis.Extensions.AI.Interfaces.IChatRuntime! rt, Semdis.Extensions.AI.Runtime.PreparedChatRequest! p, System.Threading.CancellationToken probeToken, System.Threading.CancellationToken callerToken, bool yieldFirst = false) -> System.Threading.Tasks.Task<Semdis.Extensions.AI.Runtime.ChatProbe!>!
+Semdis.Extensions.AI.Interfaces.IChatProviderAdapter
+Semdis.Extensions.AI.Interfaces.IChatProviderAdapter.AppliesTo(Microsoft.Extensions.AI.ChatClientMetadata? metadata) -> bool
+Semdis.Extensions.AI.Interfaces.IChatProviderAdapter.TrustsAdditionalProperty(string! key) -> bool
+Semdis.Extensions.AI.Interfaces.IChatProviderAdapter.TrustsRawRepresentation(object! rawRepresentation) -> bool
+Semdis.Extensions.AI.Interfaces.IChatProviderAdapter.TrustsRawRepresentationFactory(Microsoft.Extensions.AI.ChatOptions! options) -> bool
+Semdis.Extensions.AI.Interfaces.IChatRequestFingerprinter
+Semdis.Extensions.AI.Interfaces.IChatRequestFingerprinter.TryCompute(Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Abstractions.Embeddings.EmbedderIdentity embedder, out Semdis.Extensions.AI.Fingerprinting.ChatFingerprint fingerprint) -> bool
+Semdis.Extensions.AI.Interfaces.IChatRequestFingerprinter.Version.get -> int
+Semdis.Extensions.AI.Interfaces.IChatRuntime
+Semdis.Extensions.AI.Interfaces.IChatRuntime.Cache.get -> Semdis.Abstractions.Interfaces.ISemdisCache!
+Semdis.Extensions.AI.Interfaces.IChatRuntime.CacheName.get -> string!
+Semdis.Extensions.AI.Interfaces.IChatRuntime.CacheTag.get -> System.Collections.Generic.KeyValuePair<string!, object?>
+Semdis.Extensions.AI.Interfaces.IChatRuntime.Dependencies.get -> Semdis.Extensions.AI.SemdisChatDependencies!
+Semdis.Extensions.AI.Interfaces.IChatRuntime.Engine.get -> Semdis.Abstractions.Interfaces.ISemdisCacheEngine?
+Semdis.Extensions.AI.Interfaces.IChatRuntime.GetMetadata() -> Microsoft.Extensions.AI.ChatClientMetadata?
+Semdis.Extensions.AI.Interfaces.IChatRuntime.Inner.get -> Microsoft.Extensions.AI.IChatClient!
+Semdis.Extensions.AI.Interfaces.IChatRuntime.Log.get -> Microsoft.Extensions.Logging.ILogger!
+Semdis.Extensions.AI.Interfaces.IChatRuntime.Observers.get -> System.Collections.Generic.IReadOnlyList<Semdis.Extensions.AI.Interfaces.ISemdisChatObserver!>!
+Semdis.Extensions.AI.Interfaces.IChatRuntime.Prepare(System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, bool streaming, Semdis.Extensions.AI.Runtime.ChatRuntimeSettings! settings) -> Semdis.Extensions.AI.Runtime.PreparedChatRequest!
+Semdis.Extensions.AI.Interfaces.IChatRuntime.Publish(Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared, Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome, System.Exception? providerError) -> void
+Semdis.Extensions.AI.Interfaces.IChatRuntime.RecordFallback(Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared, string! stage, string! reason, System.Exception? exception, System.TimeSpan timeout, System.TimeSpan? elapsed = null) -> void
+Semdis.Extensions.AI.Interfaces.IChatRuntime.Settings.get -> Semdis.Extensions.AI.Runtime.ChatRuntimeSettings!
+Semdis.Extensions.AI.Interfaces.IChatRuntime.StartActivity(Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared) -> System.Diagnostics.Activity?
+Semdis.Extensions.AI.Interfaces.IChatRuntime.StartChild(Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared, string! name) -> System.Diagnostics.Activity?
+Semdis.Extensions.AI.Interfaces.IChatRuntime.Throttle.get -> Semdis.Extensions.AI.Interfaces.ILogThrottle!
+Semdis.Extensions.AI.Interfaces.IChatRuntime.TimeProvider.get -> System.TimeProvider!
+Semdis.Extensions.AI.Interfaces.IFingerprintContributor
+Semdis.Extensions.AI.Interfaces.IFingerprintContributor.Contribute(Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Extensions.AI.Interfaces.IFingerprintWriter! writer) -> void
+Semdis.Extensions.AI.Interfaces.IFingerprintContributor.Name.get -> string!
+Semdis.Extensions.AI.Interfaces.IFingerprintWriter
+Semdis.Extensions.AI.Interfaces.IFingerprintWriter.WriteBool(string! tag, bool? value) -> void
+Semdis.Extensions.AI.Interfaces.IFingerprintWriter.WriteDouble(string! tag, double? value) -> void
+Semdis.Extensions.AI.Interfaces.IFingerprintWriter.WriteInt64(string! tag, long? value) -> void
+Semdis.Extensions.AI.Interfaces.IFingerprintWriter.WriteString(string! tag, string? value) -> void
+Semdis.Extensions.AI.Interfaces.ILogThrottle
+Semdis.Extensions.AI.Interfaces.ILogThrottle.TryAcquire(string! key, System.TimeSpan interval, out int suppressed) -> bool
+Semdis.Extensions.AI.Interfaces.IObserveSession
+Semdis.Extensions.AI.Interfaces.IObserveSession.AbandonAsync() -> System.Threading.Tasks.ValueTask
+Semdis.Extensions.AI.Interfaces.IObserveSession.AdmitAsync(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, System.Func<string!>! text) -> System.Threading.Tasks.ValueTask
+Semdis.Extensions.AI.Interfaces.IObserveSession.AfterProviderAsync() -> System.Threading.Tasks.ValueTask
+Semdis.Extensions.AI.Interfaces.IObserveSession.BeforeProviderAsync() -> System.Threading.Tasks.ValueTask
+Semdis.Extensions.AI.Interfaces.IObserveSession.Eligible.get -> bool
+Semdis.Extensions.AI.Interfaces.IObserveSession.Emit() -> void
+Semdis.Extensions.AI.Interfaces.IObserveSession.Emitted.get -> bool
+Semdis.Extensions.AI.Interfaces.IObserveSession.FailAsync(System.Exception! exception) -> System.Threading.Tasks.ValueTask
+Semdis.Extensions.AI.Interfaces.IObserveSession.InputTokens.get -> long?
+Semdis.Extensions.AI.Interfaces.IObserveSession.InputTokens.set -> void
+Semdis.Extensions.AI.Interfaces.IObserveSession.OutputTokens.get -> long?
+Semdis.Extensions.AI.Interfaces.IObserveSession.OutputTokens.set -> void
+Semdis.Extensions.AI.Interfaces.IObserveSession.ProviderAbandonedIfStarted() -> void
+Semdis.Extensions.AI.Interfaces.IObserveSession.ProviderError.get -> System.Exception?
+Semdis.Extensions.AI.Interfaces.IObserveSession.ProviderFailed(System.Exception! exception) -> void
+Semdis.Extensions.AI.Interfaces.IObserveSession.ProviderResult.get -> Semdis.Extensions.AI.Observation.ChatProviderResult
+Semdis.Extensions.AI.Interfaces.IObserveSession.ProviderStarting() -> void
+Semdis.Extensions.AI.Interfaces.IObserveSession.ProviderSucceeded() -> void
+Semdis.Extensions.AI.Interfaces.IObserveSession.ResponseModelId.get -> string?
+Semdis.Extensions.AI.Interfaces.IObserveSession.ResponseModelId.set -> void
+Semdis.Extensions.AI.Interfaces.IObserveSession.StartProbe() -> void
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.AddBypassRule(Semdis.Extensions.AI.Interfaces.IChatBypassRule! rule) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.AddFingerprintContributor(Semdis.Extensions.AI.Interfaces.IFingerprintContributor! contributor) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.AddObserver(Semdis.Extensions.AI.Interfaces.ISemdisChatObserver! observer) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.AddProviderAdapter(Semdis.Extensions.AI.Interfaces.IChatProviderAdapter! adapter) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.Build(System.IServiceProvider? services, Microsoft.Extensions.Options.IOptionsMonitor<Semdis.Extensions.AI.Options.SemdisChatOptions!>? monitor, System.Collections.Generic.IReadOnlyList<System.Action<Semdis.Extensions.AI.Options.SemdisChatOptions!>!>! localOptionsActions) -> Semdis.Extensions.AI.SemdisChatDependencies!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.CacheName.get -> string!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.Configure(System.Action<Semdis.Extensions.AI.Options.SemdisChatOptions!>! configure) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.Merge(Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder! later) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.OptionsActions.get -> System.Collections.Generic.IReadOnlyList<System.Action<Semdis.Extensions.AI.Options.SemdisChatOptions!>!>!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.OptionsName.get -> string!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.OptionsName.set -> void
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.ReplaceEligibilityPolicy(Semdis.Extensions.AI.Interfaces.IChatEligibilityPolicy! policy) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.UseAdmissionPolicy(Semdis.Extensions.AI.Interfaces.IChatAdmissionPolicy! policy) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.UseFingerprinter(Semdis.Extensions.AI.Interfaces.IChatRequestFingerprinter! fingerprinter) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.UseScopeResolver(Semdis.Extensions.AI.Interfaces.ISemdisChatScopeResolver! resolver) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.UseScopeResolver(System.Func<Semdis.Extensions.AI.Eligibility.ChatRequestView!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Scoping.ChatScopeResolution>>! resolve) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.UseScopeResolver(System.Func<System.IServiceProvider!, Semdis.Extensions.AI.Interfaces.ISemdisChatScopeResolver!>! factory) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.UseScopeResolver<T>() -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.UseSingleTenantScope(string! authorizationScope, string! knowledgeRevision, string! tenantId = "default") -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.UseTimeProvider(System.TimeProvider! timeProvider) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatObserver
+Semdis.Extensions.AI.Interfaces.ISemdisChatObserver.OnOutcome(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
+Semdis.Extensions.AI.Interfaces.ISemdisChatRegistration
+Semdis.Extensions.AI.Interfaces.ISemdisChatRegistration.Builder.get -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatRegistry
+Semdis.Extensions.AI.Interfaces.ISemdisChatRegistry.Names.get -> System.Collections.Generic.IList<string!>!
+Semdis.Extensions.AI.Interfaces.ISemdisChatScopeResolver
+Semdis.Extensions.AI.Interfaces.ISemdisChatScopeResolver.ResolveAsync(Semdis.Extensions.AI.Eligibility.ChatRequestView! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Scoping.ChatScopeResolution>
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.Add(Microsoft.Extensions.AI.ChatResponseUpdate! update) -> void
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.FinishReason.get -> Microsoft.Extensions.AI.ChatFinishReason?
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.HasAssistantMessage.get -> bool
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.HasContinuationToken.get -> bool
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.HasNonText.get -> bool
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.InputTokens.get -> long?
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.ModelId.get -> string?
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.OtherRole.get -> bool
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.OutputTokens.get -> long?
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.Poison() -> void
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.Text() -> string!
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.TextLength.get -> int
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.Truncated.get -> bool
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.Updates.get -> int
+Semdis.Extensions.AI.Observation.ChatAdmissionResult
+Semdis.Extensions.AI.Observation.ChatAdmissionResult.Failed = 9 -> Semdis.Extensions.AI.Observation.ChatAdmissionResult
+Semdis.Extensions.AI.Observation.ChatAdmissionResult.NotApplicable = 0 -> Semdis.Extensions.AI.Observation.ChatAdmissionResult
+Semdis.Extensions.AI.Observation.ChatAdmissionResult.RejectedByPolicy = 3 -> Semdis.Extensions.AI.Observation.ChatAdmissionResult
+Semdis.Extensions.AI.Observation.ChatAdmissionResult.RejectedStaleScope = 4 -> Semdis.Extensions.AI.Observation.ChatAdmissionResult
+Semdis.Extensions.AI.Observation.ChatAdmissionResult.RejectedTooLarge = 5 -> Semdis.Extensions.AI.Observation.ChatAdmissionResult
+Semdis.Extensions.AI.Observation.ChatAdmissionResult.Replaced = 2 -> Semdis.Extensions.AI.Observation.ChatAdmissionResult
+Semdis.Extensions.AI.Observation.ChatAdmissionResult.SkippedIncomplete = 7 -> Semdis.Extensions.AI.Observation.ChatAdmissionResult
+Semdis.Extensions.AI.Observation.ChatAdmissionResult.SkippedModeChanged = 8 -> Semdis.Extensions.AI.Observation.ChatAdmissionResult
+Semdis.Extensions.AI.Observation.ChatAdmissionResult.SkippedWouldHit = 6 -> Semdis.Extensions.AI.Observation.ChatAdmissionResult
+Semdis.Extensions.AI.Observation.ChatAdmissionResult.Stored = 1 -> Semdis.Extensions.AI.Observation.ChatAdmissionResult
+Semdis.Extensions.AI.Observation.ChatAdmissionResult.TimedOut = 10 -> Semdis.Extensions.AI.Observation.ChatAdmissionResult
+Semdis.Extensions.AI.Observation.ChatCacheOutcome
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Admission.get -> Semdis.Extensions.AI.Observation.ChatAdmissionResult
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Admission.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.AdmissionCode.get -> string?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.AdmissionCode.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.BypassReason.get -> Semdis.Extensions.AI.Eligibility.BypassReason?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.BypassReason.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.CacheName.get -> string!
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.CacheName.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.ChatCacheOutcome() -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Equals(Semdis.Extensions.AI.Observation.ChatCacheOutcome other) -> bool
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.FallbackReason.get -> string?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.FallbackReason.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.FallbackStage.get -> string?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.FallbackStage.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.InputTokens.get -> long?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.InputTokens.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Kind.get -> Semdis.Extensions.AI.Observation.ChatOutcomeKind
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Kind.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchKind.get -> Semdis.Abstractions.Results.CacheMatchKind?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchKind.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedEntryId.get -> System.Guid?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedEntryId.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Mode.get -> Semdis.Extensions.AI.Options.SemdisChatMode
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Mode.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.ModelId.get -> string?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.ModelId.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.OutputTokens.get -> long?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.OutputTokens.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.OverheadDuration.get -> System.TimeSpan
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.OverheadDuration.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.ProbeDuration.get -> System.TimeSpan
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.ProbeDuration.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.ProviderDuration.get -> System.TimeSpan
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.ProviderDuration.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.ProviderResult.get -> Semdis.Extensions.AI.Observation.ChatProviderResult
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.ProviderResult.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Question.get -> string?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Question.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Similarity.get -> float?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Similarity.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Streaming.get -> bool
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Streaming.init -> void
+Semdis.Extensions.AI.Observation.ChatOutcomeKind
+Semdis.Extensions.AI.Observation.ChatOutcomeKind.Bypassed = 0 -> Semdis.Extensions.AI.Observation.ChatOutcomeKind
+Semdis.Extensions.AI.Observation.ChatOutcomeKind.CacheUnavailable = 4 -> Semdis.Extensions.AI.Observation.ChatOutcomeKind
+Semdis.Extensions.AI.Observation.ChatOutcomeKind.WouldHitExact = 1 -> Semdis.Extensions.AI.Observation.ChatOutcomeKind
+Semdis.Extensions.AI.Observation.ChatOutcomeKind.WouldHitSemantic = 2 -> Semdis.Extensions.AI.Observation.ChatOutcomeKind
+Semdis.Extensions.AI.Observation.ChatOutcomeKind.WouldMiss = 3 -> Semdis.Extensions.AI.Observation.ChatOutcomeKind
+Semdis.Extensions.AI.Observation.ChatProviderResult
+Semdis.Extensions.AI.Observation.ChatProviderResult.Abandoned = 4 -> Semdis.Extensions.AI.Observation.ChatProviderResult
+Semdis.Extensions.AI.Observation.ChatProviderResult.Canceled = 3 -> Semdis.Extensions.AI.Observation.ChatProviderResult
+Semdis.Extensions.AI.Observation.ChatProviderResult.Failed = 2 -> Semdis.Extensions.AI.Observation.ChatProviderResult
+Semdis.Extensions.AI.Observation.ChatProviderResult.NotCalled = 0 -> Semdis.Extensions.AI.Observation.ChatProviderResult
+Semdis.Extensions.AI.Observation.ChatProviderResult.Succeeded = 1 -> Semdis.Extensions.AI.Observation.ChatProviderResult
+Semdis.Extensions.AI.Observation.SemdisChatObserverBase
+Semdis.Extensions.AI.Observation.SemdisChatObserverBase.SemdisChatObserverBase() -> void
+Semdis.Extensions.AI.Options.LayeredOptionsMonitor
+Semdis.Extensions.AI.Options.LayeredOptionsMonitor.CurrentValue.get -> Semdis.Extensions.AI.Options.SemdisChatOptions!
+Semdis.Extensions.AI.Options.LayeredOptionsMonitor.Get(string? name) -> Semdis.Extensions.AI.Options.SemdisChatOptions!
+Semdis.Extensions.AI.Options.LayeredOptionsMonitor.LayeredOptionsMonitor(Microsoft.Extensions.Options.IOptionsMonitor<Semdis.Extensions.AI.Options.SemdisChatOptions!>? inner, string! defaultName, System.Collections.Generic.IReadOnlyList<System.Action<Semdis.Extensions.AI.Options.SemdisChatOptions!>!>! actions) -> void
+Semdis.Extensions.AI.Options.LayeredOptionsMonitor.OnChange(System.Action<Semdis.Extensions.AI.Options.SemdisChatOptions!, string?>! listener) -> System.IDisposable?
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.BackgroundResponses.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.BackgroundResponses.set -> void
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.ConversationId.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.ConversationId.set -> void
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.MultiTurn.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.MultiTurn.set -> void
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.NonTextContent.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.NonTextContent.set -> void
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.RawRepresentation.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.RawRepresentation.set -> void
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.SemdisChatBypassToggles() -> void
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.Temperature.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.Temperature.set -> void
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.Tools.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.Tools.set -> void
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.UnknownAdditionalProperties.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatBypassToggles.UnknownAdditionalProperties.set -> void
+Semdis.Extensions.AI.Options.SemdisChatMode
+Semdis.Extensions.AI.Options.SemdisChatMode.Bypass = 0 -> Semdis.Extensions.AI.Options.SemdisChatMode
+Semdis.Extensions.AI.Options.SemdisChatMode.Observe = 1 -> Semdis.Extensions.AI.Options.SemdisChatMode
+Semdis.Extensions.AI.Options.SemdisChatOptions
+Semdis.Extensions.AI.Options.SemdisChatOptions.AllowUnknownProvider.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatOptions.AllowUnknownProvider.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.Bypass.get -> Semdis.Extensions.AI.Options.SemdisChatBypassToggles!
+Semdis.Extensions.AI.Options.SemdisChatOptions.CaptureFailureDetail.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatOptions.CaptureFailureDetail.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.CaptureText.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatOptions.CaptureText.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.ConcurrentProbe.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatOptions.ConcurrentProbe.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.EntryTimeToLive.get -> System.TimeSpan?
+Semdis.Extensions.AI.Options.SemdisChatOptions.EntryTimeToLive.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.FingerprintSalt.get -> string?
+Semdis.Extensions.AI.Options.SemdisChatOptions.FingerprintSalt.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.LogThrottle.get -> System.TimeSpan
+Semdis.Extensions.AI.Options.SemdisChatOptions.LogThrottle.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxAdmitChars.get -> int
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxAdmitChars.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxCapturedChars.get -> int
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxCapturedChars.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxQuestionChars.get -> int
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxQuestionChars.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxStreamBufferChars.get -> int
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxStreamBufferChars.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxTemperature.get -> float
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxTemperature.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.Mode.get -> Semdis.Extensions.AI.Options.SemdisChatMode
+Semdis.Extensions.AI.Options.SemdisChatOptions.Mode.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.ObserveStreaming.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatOptions.ObserveStreaming.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.ProviderIdentityOverride.get -> string?
+Semdis.Extensions.AI.Options.SemdisChatOptions.ProviderIdentityOverride.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.RequireFinishReasonStop.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatOptions.RequireFinishReasonStop.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.SemdisChatOptions() -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.Timeouts.get -> Semdis.Extensions.AI.Options.SemdisChatTimeouts!
+Semdis.Extensions.AI.Options.SemdisChatOptions.TrustedAdditionalProperties.get -> System.Collections.Generic.ISet<string!>!
+Semdis.Extensions.AI.Options.SemdisChatOptions.UnsetTemperature.get -> Semdis.Extensions.AI.Options.UnsetTemperaturePolicy
+Semdis.Extensions.AI.Options.SemdisChatOptions.UnsetTemperature.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptionsConfigurer
+Semdis.Extensions.AI.Options.SemdisChatOptionsConfigurer.CacheName.get -> string!
+Semdis.Extensions.AI.Options.SemdisChatOptionsConfigurer.Configure(Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> void
+Semdis.Extensions.AI.Options.SemdisChatOptionsConfigurer.Configure(string? name, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> void
+Semdis.Extensions.AI.Options.SemdisChatOptionsConfigurer.SemdisChatOptionsConfigurer(string! cacheName, Microsoft.Extensions.Configuration.IConfiguration? section, Semdis.Extensions.AI.Interfaces.ISemdisChatRegistration! registration) -> void
+Semdis.Extensions.AI.Options.SemdisChatOptionsValidator
+Semdis.Extensions.AI.Options.SemdisChatOptionsValidator.SemdisChatOptionsValidator() -> void
+Semdis.Extensions.AI.Options.SemdisChatOptionsValidator.Validate(string? name, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Microsoft.Extensions.Options.ValidateOptionsResult!
+Semdis.Extensions.AI.Options.SemdisChatTimeouts
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.Admission.get -> System.TimeSpan
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.Admission.set -> void
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.Embedding.get -> System.TimeSpan
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.Embedding.set -> void
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.ExactLookup.get -> System.TimeSpan
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.ExactLookup.set -> void
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.MaxPostProviderWait.get -> System.TimeSpan
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.MaxPostProviderWait.set -> void
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.ScopeResolution.get -> System.TimeSpan
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.ScopeResolution.set -> void
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.SemanticLookup.get -> System.TimeSpan
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.SemanticLookup.set -> void
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.SemdisChatTimeouts() -> void
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.TotalPreProviderBudget.get -> System.TimeSpan
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.TotalPreProviderBudget.set -> void
+Semdis.Extensions.AI.Options.UnsetTemperaturePolicy
+Semdis.Extensions.AI.Options.UnsetTemperaturePolicy.Allow = 1 -> Semdis.Extensions.AI.Options.UnsetTemperaturePolicy
+Semdis.Extensions.AI.Options.UnsetTemperaturePolicy.Bypass = 0 -> Semdis.Extensions.AI.Options.UnsetTemperaturePolicy
+Semdis.Extensions.AI.Registration.SemdisChatRegistration
+Semdis.Extensions.AI.Registration.SemdisChatRegistration.Builder.get -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Registration.SemdisChatRegistration.SemdisChatRegistration(Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder! builder) -> void
+Semdis.Extensions.AI.Registration.SemdisChatRegistry
+Semdis.Extensions.AI.Registration.SemdisChatRegistry.Names.get -> System.Collections.Generic.IList<string!>!
+Semdis.Extensions.AI.Registration.SemdisChatRegistry.SemdisChatRegistry() -> void
+Semdis.Extensions.AI.Registration.SemdisChatStartupCheck
+Semdis.Extensions.AI.Registration.SemdisChatStartupCheck.SemdisChatStartupCheck() -> void
+Semdis.Extensions.AI.Registration.SemdisChatStartupValidator
+Semdis.Extensions.AI.Registration.SemdisChatStartupValidator.SemdisChatStartupValidator(System.IServiceProvider! services, Semdis.Extensions.AI.Interfaces.ISemdisChatRegistry! registry) -> void
+Semdis.Extensions.AI.Registration.SemdisChatStartupValidator.Validate(string? name, Semdis.Extensions.AI.Registration.SemdisChatStartupCheck! options) -> Microsoft.Extensions.Options.ValidateOptionsResult!
+Semdis.Extensions.AI.Runtime.BypassChatHandler
+Semdis.Extensions.AI.Runtime.BypassChatHandler.BypassChatHandler(Semdis.Extensions.AI.Interfaces.IChatRuntime! rt) -> void
+Semdis.Extensions.AI.Runtime.BypassChatHandler.GetResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.Extensions.AI.ChatResponse!>!
+Semdis.Extensions.AI.Runtime.BypassChatHandler.GetStreamingResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Microsoft.Extensions.AI.ChatResponseUpdate!>!
+Semdis.Extensions.AI.Runtime.ChatProbe
+Semdis.Extensions.AI.Runtime.ChatProbe.Bypass.get -> Semdis.Extensions.AI.Eligibility.BypassReason?
+Semdis.Extensions.AI.Runtime.ChatProbe.Bypass.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.CacheScope.get -> Semdis.Abstractions.Scoping.CacheScope?
+Semdis.Extensions.AI.Runtime.ChatProbe.CacheScope.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.CallerCanceled.get -> bool
+Semdis.Extensions.AI.Runtime.ChatProbe.CallerCanceled.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.ChatProbe() -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.Duration.get -> System.TimeSpan
+Semdis.Extensions.AI.Runtime.ChatProbe.Duration.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.EntryId.get -> System.Guid?
+Semdis.Extensions.AI.Runtime.ChatProbe.EntryId.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.Failed.get -> bool
+Semdis.Extensions.AI.Runtime.ChatProbe.FallbackReason.get -> string?
+Semdis.Extensions.AI.Runtime.ChatProbe.FallbackReason.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.FallbackStage.get -> string?
+Semdis.Extensions.AI.Runtime.ChatProbe.FallbackStage.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.HasVector.get -> bool
+Semdis.Extensions.AI.Runtime.ChatProbe.HasVector.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.Kind.get -> Semdis.Extensions.AI.Observation.ChatOutcomeKind
+Semdis.Extensions.AI.Runtime.ChatProbe.Kind.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.MatchKind.get -> Semdis.Abstractions.Results.CacheMatchKind?
+Semdis.Extensions.AI.Runtime.ChatProbe.MatchKind.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.Scoped.get -> Semdis.Abstractions.Interfaces.ISemdisScopedCache?
+Semdis.Extensions.AI.Runtime.ChatProbe.Scoped.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.Similarity.get -> float?
+Semdis.Extensions.AI.Runtime.ChatProbe.Similarity.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.Vector.get -> System.ReadOnlyMemory<float>
+Semdis.Extensions.AI.Runtime.ChatProbe.Vector.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.Version.get -> long
+Semdis.Extensions.AI.Runtime.ChatProbe.Version.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbeRunner
+Semdis.Extensions.AI.Runtime.ChatProbeRunner.ChatProbeRunner() -> void
+Semdis.Extensions.AI.Runtime.ChatRuntime
+Semdis.Extensions.AI.Runtime.ChatRuntime.Cache.get -> Semdis.Abstractions.Interfaces.ISemdisCache!
+Semdis.Extensions.AI.Runtime.ChatRuntime.CacheName.get -> string!
+Semdis.Extensions.AI.Runtime.ChatRuntime.CacheTag.get -> System.Collections.Generic.KeyValuePair<string!, object?>
+Semdis.Extensions.AI.Runtime.ChatRuntime.ChatRuntime(Microsoft.Extensions.AI.IChatClient! inner, Semdis.Abstractions.Interfaces.ISemdisCache! cache, Semdis.Extensions.AI.SemdisChatDependencies! dependencies) -> void
+Semdis.Extensions.AI.Runtime.ChatRuntime.Dependencies.get -> Semdis.Extensions.AI.SemdisChatDependencies!
+Semdis.Extensions.AI.Runtime.ChatRuntime.Dispose() -> void
+Semdis.Extensions.AI.Runtime.ChatRuntime.Engine.get -> Semdis.Abstractions.Interfaces.ISemdisCacheEngine?
+Semdis.Extensions.AI.Runtime.ChatRuntime.GetMetadata() -> Microsoft.Extensions.AI.ChatClientMetadata?
+Semdis.Extensions.AI.Runtime.ChatRuntime.Inner.get -> Microsoft.Extensions.AI.IChatClient!
+Semdis.Extensions.AI.Runtime.ChatRuntime.Log.get -> Microsoft.Extensions.Logging.ILogger!
+Semdis.Extensions.AI.Runtime.ChatRuntime.Observers.get -> System.Collections.Generic.IReadOnlyList<Semdis.Extensions.AI.Interfaces.ISemdisChatObserver!>!
+Semdis.Extensions.AI.Runtime.ChatRuntime.Prepare(System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, bool streaming, Semdis.Extensions.AI.Runtime.ChatRuntimeSettings! settings) -> Semdis.Extensions.AI.Runtime.PreparedChatRequest!
+Semdis.Extensions.AI.Runtime.ChatRuntime.Publish(Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared, Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome, System.Exception? providerError) -> void
+Semdis.Extensions.AI.Runtime.ChatRuntime.RecordFallback(Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared, string! stage, string! reason, System.Exception? exception, System.TimeSpan timeout, System.TimeSpan? elapsed = null) -> void
+Semdis.Extensions.AI.Runtime.ChatRuntime.Settings.get -> Semdis.Extensions.AI.Runtime.ChatRuntimeSettings!
+Semdis.Extensions.AI.Runtime.ChatRuntime.StartActivity(Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared) -> System.Diagnostics.Activity?
+Semdis.Extensions.AI.Runtime.ChatRuntime.StartChild(Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared, string! name) -> System.Diagnostics.Activity?
+Semdis.Extensions.AI.Runtime.ChatRuntime.Throttle.get -> Semdis.Extensions.AI.Interfaces.ILogThrottle!
+Semdis.Extensions.AI.Runtime.ChatRuntime.TimeProvider.get -> System.TimeProvider!
+Semdis.Extensions.AI.Runtime.ChatRuntimeSettings
+Semdis.Extensions.AI.Runtime.ChatRuntimeSettings.ChatRuntimeSettings(Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> void
+Semdis.Extensions.AI.Runtime.ChatRuntimeSettings.Mode.get -> Semdis.Extensions.AI.Options.SemdisChatMode
+Semdis.Extensions.AI.Runtime.ChatRuntimeSettings.Options.get -> Semdis.Extensions.AI.Options.SemdisChatOptions!
+Semdis.Extensions.AI.Runtime.Deadline
+Semdis.Extensions.AI.Runtime.Deadline.Deadline() -> void
+Semdis.Extensions.AI.Runtime.Deadline.Dispose() -> void
+Semdis.Extensions.AI.Runtime.Deadline.Equals(Semdis.Extensions.AI.Runtime.Deadline other) -> bool
+Semdis.Extensions.AI.Runtime.Deadline.Expired.get -> bool
+Semdis.Extensions.AI.Runtime.Deadline.Token.get -> System.Threading.CancellationToken
+Semdis.Extensions.AI.Runtime.ObserveChatHandler
+Semdis.Extensions.AI.Runtime.ObserveChatHandler.GetResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.Extensions.AI.ChatResponse!>!
+Semdis.Extensions.AI.Runtime.ObserveChatHandler.GetStreamingResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Microsoft.Extensions.AI.ChatResponseUpdate!>!
+Semdis.Extensions.AI.Runtime.ObserveChatHandler.ObserveChatHandler(Semdis.Extensions.AI.Interfaces.IChatRuntime! rt) -> void
+Semdis.Extensions.AI.Runtime.ObserveSession
+Semdis.Extensions.AI.Runtime.ObserveSession.AbandonAsync() -> System.Threading.Tasks.ValueTask
+Semdis.Extensions.AI.Runtime.ObserveSession.AdmitAsync(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, System.Func<string!>! text) -> System.Threading.Tasks.ValueTask
+Semdis.Extensions.AI.Runtime.ObserveSession.AfterProviderAsync() -> System.Threading.Tasks.ValueTask
+Semdis.Extensions.AI.Runtime.ObserveSession.BeforeProviderAsync() -> System.Threading.Tasks.ValueTask
+Semdis.Extensions.AI.Runtime.ObserveSession.Eligible.get -> bool
+Semdis.Extensions.AI.Runtime.ObserveSession.Emit() -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.Emitted.get -> bool
+Semdis.Extensions.AI.Runtime.ObserveSession.FailAsync(System.Exception! exception) -> System.Threading.Tasks.ValueTask
+Semdis.Extensions.AI.Runtime.ObserveSession.InputTokens.get -> long?
+Semdis.Extensions.AI.Runtime.ObserveSession.InputTokens.set -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.ObserveSession(Semdis.Extensions.AI.Interfaces.IChatRuntime! rt, Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared, System.Threading.CancellationToken cancellationToken) -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.OutputTokens.get -> long?
+Semdis.Extensions.AI.Runtime.ObserveSession.OutputTokens.set -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.ProviderAbandonedIfStarted() -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.ProviderError.get -> System.Exception?
+Semdis.Extensions.AI.Runtime.ObserveSession.ProviderFailed(System.Exception! exception) -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.ProviderResult.get -> Semdis.Extensions.AI.Observation.ChatProviderResult
+Semdis.Extensions.AI.Runtime.ObserveSession.ProviderStarting() -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.ProviderSucceeded() -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.ResponseModelId.get -> string?
+Semdis.Extensions.AI.Runtime.ObserveSession.ResponseModelId.set -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.StartProbe() -> void
+Semdis.Extensions.AI.Runtime.PreparedChatRequest
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.Activity.get -> System.Diagnostics.Activity?
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.Activity.set -> void
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.Bypass.get -> Semdis.Extensions.AI.Eligibility.BypassReason?
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.Bypass.set -> void
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.FallbackReason.get -> string?
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.FallbackReason.set -> void
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.FallbackStage.get -> string?
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.FallbackStage.set -> void
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.Fingerprint.get -> Semdis.Extensions.AI.Fingerprinting.ChatFingerprint
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.Fingerprint.set -> void
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.Messages.get -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatMessage!>!
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.PreparedChatRequest(Semdis.Extensions.AI.Eligibility.ChatRequestView! view, Semdis.Extensions.AI.Runtime.ChatRuntimeSettings! settings, System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatMessage!>! messages) -> void
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.Question.get -> string!
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.ResolverView.get -> Semdis.Extensions.AI.Eligibility.ChatRequestView?
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.ResolverView.set -> void
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.Settings.get -> Semdis.Extensions.AI.Runtime.ChatRuntimeSettings!
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.Streaming.get -> bool
+Semdis.Extensions.AI.Runtime.PreparedChatRequest.View.get -> Semdis.Extensions.AI.Eligibility.ChatRequestView!
+Semdis.Extensions.AI.Runtime.StreamAccumulator
+Semdis.Extensions.AI.Runtime.StreamAccumulator.Add(Microsoft.Extensions.AI.ChatResponseUpdate! update) -> void
+Semdis.Extensions.AI.Runtime.StreamAccumulator.FinishReason.get -> Microsoft.Extensions.AI.ChatFinishReason?
+Semdis.Extensions.AI.Runtime.StreamAccumulator.HasAssistantMessage.get -> bool
+Semdis.Extensions.AI.Runtime.StreamAccumulator.HasContinuationToken.get -> bool
+Semdis.Extensions.AI.Runtime.StreamAccumulator.HasNonText.get -> bool
+Semdis.Extensions.AI.Runtime.StreamAccumulator.InputTokens.get -> long?
+Semdis.Extensions.AI.Runtime.StreamAccumulator.ModelId.get -> string?
+Semdis.Extensions.AI.Runtime.StreamAccumulator.OtherRole.get -> bool
+Semdis.Extensions.AI.Runtime.StreamAccumulator.OutputTokens.get -> long?
+Semdis.Extensions.AI.Runtime.StreamAccumulator.Poison() -> void
+Semdis.Extensions.AI.Runtime.StreamAccumulator.StreamAccumulator(int maxChars) -> void
+Semdis.Extensions.AI.Runtime.StreamAccumulator.Text() -> string!
+Semdis.Extensions.AI.Runtime.StreamAccumulator.TextLength.get -> int
+Semdis.Extensions.AI.Runtime.StreamAccumulator.Truncated.get -> bool
+Semdis.Extensions.AI.Runtime.StreamAccumulator.Updates.get -> int
+Semdis.Extensions.AI.Scoping.ChatScopeResolution
+Semdis.Extensions.AI.Scoping.ChatScopeResolution.AuthorizationScope.get -> string?
+Semdis.Extensions.AI.Scoping.ChatScopeResolution.ChatScopeResolution() -> void
+Semdis.Extensions.AI.Scoping.ChatScopeResolution.Equals(Semdis.Extensions.AI.Scoping.ChatScopeResolution other) -> bool
+Semdis.Extensions.AI.Scoping.ChatScopeResolution.IsResolved.get -> bool
+Semdis.Extensions.AI.Scoping.ChatScopeResolution.KnowledgeRevision.get -> string?
+Semdis.Extensions.AI.Scoping.ChatScopeResolution.TenantId.get -> string?
+Semdis.Extensions.AI.Scoping.ChatScopeResolution.UnresolvedReason.get -> string?
+Semdis.Extensions.AI.Scoping.SingleTenantScopeResolver
+Semdis.Extensions.AI.Scoping.SingleTenantScopeResolver.ResolveAsync(Semdis.Extensions.AI.Eligibility.ChatRequestView! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Scoping.ChatScopeResolution>
+Semdis.Extensions.AI.Scoping.SingleTenantScopeResolver.SingleTenantScopeResolver(string! authorizationScope, string! knowledgeRevision, string! tenantId = "default") -> void
+Semdis.Extensions.AI.SemdisChatBuilder
+Semdis.Extensions.AI.SemdisChatBuilder.AddBypassRule(Semdis.Extensions.AI.Interfaces.IChatBypassRule! rule) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.AddFingerprintContributor(Semdis.Extensions.AI.Interfaces.IFingerprintContributor! contributor) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.AddObserver(Semdis.Extensions.AI.Interfaces.ISemdisChatObserver! observer) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.AddProviderAdapter(Semdis.Extensions.AI.Interfaces.IChatProviderAdapter! adapter) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.Build(System.IServiceProvider? services, Microsoft.Extensions.Options.IOptionsMonitor<Semdis.Extensions.AI.Options.SemdisChatOptions!>? monitor, System.Collections.Generic.IReadOnlyList<System.Action<Semdis.Extensions.AI.Options.SemdisChatOptions!>!>! localOptionsActions) -> Semdis.Extensions.AI.SemdisChatDependencies!
+Semdis.Extensions.AI.SemdisChatBuilder.CacheName.get -> string!
+Semdis.Extensions.AI.SemdisChatBuilder.Configure(System.Action<Semdis.Extensions.AI.Options.SemdisChatOptions!>! configure) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.Merge(Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder! later) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.OptionsActions.get -> System.Collections.Generic.IReadOnlyList<System.Action<Semdis.Extensions.AI.Options.SemdisChatOptions!>!>!
+Semdis.Extensions.AI.SemdisChatBuilder.OptionsName.get -> string!
+Semdis.Extensions.AI.SemdisChatBuilder.OptionsName.set -> void
+Semdis.Extensions.AI.SemdisChatBuilder.ReplaceEligibilityPolicy(Semdis.Extensions.AI.Interfaces.IChatEligibilityPolicy! policy) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.SemdisChatBuilder(string! cacheName) -> void
+Semdis.Extensions.AI.SemdisChatBuilder.UseAdmissionPolicy(Semdis.Extensions.AI.Interfaces.IChatAdmissionPolicy! policy) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.UseFingerprinter(Semdis.Extensions.AI.Interfaces.IChatRequestFingerprinter! fingerprinter) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.UseScopeResolver(Semdis.Extensions.AI.Interfaces.ISemdisChatScopeResolver! resolver) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.UseScopeResolver(System.Func<Semdis.Extensions.AI.Eligibility.ChatRequestView!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Scoping.ChatScopeResolution>>! resolve) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.UseScopeResolver(System.Func<System.IServiceProvider!, Semdis.Extensions.AI.Interfaces.ISemdisChatScopeResolver!>! factory) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.UseScopeResolver<T>() -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.UseSingleTenantScope(string! authorizationScope, string! knowledgeRevision, string! tenantId = "default") -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.UseTimeProvider(System.TimeProvider! timeProvider) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatClient
+Semdis.Extensions.AI.SemdisChatClient.SemdisChatClient(Microsoft.Extensions.AI.IChatClient! innerClient, Semdis.Abstractions.Interfaces.ISemdisCache! cache, Semdis.Extensions.AI.SemdisChatDependencies! dependencies) -> void
+Semdis.Extensions.AI.SemdisChatDependencies
+Semdis.Extensions.AI.SemdisChatDependencies.Admission.get -> Semdis.Extensions.AI.Interfaces.IChatAdmissionPolicy!
+Semdis.Extensions.AI.SemdisChatDependencies.Admission.init -> void
+Semdis.Extensions.AI.SemdisChatDependencies.Eligibility.get -> Semdis.Extensions.AI.Interfaces.IChatEligibilityPolicy!
+Semdis.Extensions.AI.SemdisChatDependencies.Eligibility.init -> void
+Semdis.Extensions.AI.SemdisChatDependencies.Fingerprinter.get -> Semdis.Extensions.AI.Interfaces.IChatRequestFingerprinter!
+Semdis.Extensions.AI.SemdisChatDependencies.Fingerprinter.init -> void
+Semdis.Extensions.AI.SemdisChatDependencies.LoggerFactory.get -> Microsoft.Extensions.Logging.ILoggerFactory?
+Semdis.Extensions.AI.SemdisChatDependencies.LoggerFactory.init -> void
+Semdis.Extensions.AI.SemdisChatDependencies.Observers.get -> System.Collections.Generic.IReadOnlyList<Semdis.Extensions.AI.Interfaces.ISemdisChatObserver!>!
+Semdis.Extensions.AI.SemdisChatDependencies.Observers.init -> void
+Semdis.Extensions.AI.SemdisChatDependencies.Options.get -> Microsoft.Extensions.Options.IOptionsMonitor<Semdis.Extensions.AI.Options.SemdisChatOptions!>!
+Semdis.Extensions.AI.SemdisChatDependencies.Options.init -> void
+Semdis.Extensions.AI.SemdisChatDependencies.OptionsName.get -> string!
+Semdis.Extensions.AI.SemdisChatDependencies.OptionsName.init -> void
+Semdis.Extensions.AI.SemdisChatDependencies.ProbeRunner.get -> Semdis.Extensions.AI.Interfaces.IChatProbeRunner!
+Semdis.Extensions.AI.SemdisChatDependencies.ProbeRunner.init -> void
+Semdis.Extensions.AI.SemdisChatDependencies.ScopeResolver.get -> Semdis.Extensions.AI.Interfaces.ISemdisChatScopeResolver!
+Semdis.Extensions.AI.SemdisChatDependencies.ScopeResolver.init -> void
+Semdis.Extensions.AI.SemdisChatDependencies.SemdisChatDependencies() -> void
+Semdis.Extensions.AI.SemdisChatDependencies.TimeProvider.get -> System.TimeProvider!
+Semdis.Extensions.AI.SemdisChatDependencies.TimeProvider.init -> void
+Semdis.Extensions.AI.Telemetry.ChatTags
+Semdis.Extensions.AI.Telemetry.LogThrottle
+Semdis.Extensions.AI.Telemetry.LogThrottle.LogThrottle(System.TimeProvider! timeProvider) -> void
+Semdis.Extensions.AI.Telemetry.LogThrottle.TryAcquire(string! key, System.TimeSpan interval, out int suppressed) -> bool
+Semdis.Extensions.AI.Telemetry.SemdisChatTelemetry
+abstract Semdis.Extensions.AI.Eligibility.ChatEligibilityPolicyBase.EvaluateBuiltInRules(Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Eligibility.BypassReason?
+abstract Semdis.Extensions.AI.Eligibility.ChatEligibilityPolicyBase.EvaluateCustomRules(Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Eligibility.BypassReason?
+abstract Semdis.Extensions.AI.Fingerprinting.ChatRequestFingerprinterBase.HashPrefix.get -> string!
+abstract Semdis.Extensions.AI.Fingerprinting.ChatRequestFingerprinterBase.Version.get -> int
+abstract Semdis.Extensions.AI.Fingerprinting.ChatRequestFingerprinterBase.WriteContributors(Semdis.Extensions.AI.Interfaces.ICanonicalWriter! writer, Semdis.Extensions.AI.Eligibility.ChatRequestView! request) -> void
+abstract Semdis.Extensions.AI.Fingerprinting.ChatRequestFingerprinterBase.WriteRequest(Semdis.Extensions.AI.Interfaces.ICanonicalWriter! writer, Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Abstractions.Embeddings.EmbedderIdentity embedder) -> void
+const Semdis.Extensions.AI.Admission.DefaultChatAdmissionPolicy.TooLargeCode = "too_large" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.AdmissionResult = "semdis.admission.result" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.BypassReason = "semdis.bypass.reason" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.CacheName = "semdis.cache.name" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.ErrorType = "error.type" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.FallbackReason = "semdis.fallback.reason" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.FallbackStage = "semdis.fallback.stage" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.Match = "semdis.match" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.Mode = "semdis.mode" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.Outcome = "semdis.outcome" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.Question = "semdis.question" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.Reason = "semdis.reason" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.RequestModel = "gen_ai.request.model" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.Similarity = "semdis.similarity" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.Stage = "semdis.stage" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.Status = "semdis.status" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.Streaming = "semdis.streaming" -> string!
+const Semdis.Extensions.AI.Telemetry.ChatTags.TokenType = "gen_ai.token.type" -> string!
+const Semdis.Extensions.AI.Telemetry.SemdisChatTelemetry.SourceName = "Semdis" -> string!
+override Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.GetHashCode() -> int
+override Semdis.Extensions.AI.Admission.ChatAdmissionDecision.GetHashCode() -> int
+override Semdis.Extensions.AI.Admission.DefaultChatAdmissionPolicy.CheckAssistantMessage(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision?
+override Semdis.Extensions.AI.Admission.DefaultChatAdmissionPolicy.CheckContent(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision?
+override Semdis.Extensions.AI.Admission.DefaultChatAdmissionPolicy.CheckEmpty(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision?
+override Semdis.Extensions.AI.Admission.DefaultChatAdmissionPolicy.CheckFinishReason(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision?
+override Semdis.Extensions.AI.Admission.DefaultChatAdmissionPolicy.CheckSize(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision?
+override Semdis.Extensions.AI.Eligibility.BypassReason.GetHashCode() -> int
+override Semdis.Extensions.AI.Eligibility.BypassReason.ToString() -> string!
+override Semdis.Extensions.AI.Eligibility.DefaultChatEligibilityPolicy.EvaluateBuiltInRules(Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Eligibility.BypassReason?
+override Semdis.Extensions.AI.Eligibility.DefaultChatEligibilityPolicy.EvaluateCustomRules(Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Eligibility.BypassReason?
+override Semdis.Extensions.AI.Fingerprinting.ChatFingerprint.GetHashCode() -> int
+override Semdis.Extensions.AI.Fingerprinting.ChatFingerprint.ToString() -> string!
+override Semdis.Extensions.AI.Fingerprinting.Sha256ChatRequestFingerprinter.HashPrefix.get -> string!
+override Semdis.Extensions.AI.Fingerprinting.Sha256ChatRequestFingerprinter.Version.get -> int
+override Semdis.Extensions.AI.Fingerprinting.Sha256ChatRequestFingerprinter.WriteContributors(Semdis.Extensions.AI.Interfaces.ICanonicalWriter! writer, Semdis.Extensions.AI.Eligibility.ChatRequestView! request) -> void
+override Semdis.Extensions.AI.Fingerprinting.Sha256ChatRequestFingerprinter.WriteRequest(Semdis.Extensions.AI.Interfaces.ICanonicalWriter! writer, Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Abstractions.Embeddings.EmbedderIdentity embedder) -> void
+override Semdis.Extensions.AI.Observation.ChatCacheOutcome.GetHashCode() -> int
+override Semdis.Extensions.AI.Runtime.Deadline.Equals(object? obj) -> bool
+override Semdis.Extensions.AI.Runtime.Deadline.GetHashCode() -> int
+override Semdis.Extensions.AI.Scoping.ChatScopeResolution.GetHashCode() -> int
+override Semdis.Extensions.AI.SemdisChatClient.Dispose(bool disposing) -> void
+override Semdis.Extensions.AI.SemdisChatClient.GetResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.Extensions.AI.ChatResponse!>!
+override Semdis.Extensions.AI.SemdisChatClient.GetStreamingResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Microsoft.Extensions.AI.ChatResponseUpdate!>!
 static Microsoft.Extensions.AI.SemdisChatClientBuilderExtensions.UseSemdis(this Microsoft.Extensions.AI.ChatClientBuilder! builder) -> Microsoft.Extensions.AI.ChatClientBuilder!
-static Microsoft.Extensions.AI.SemdisChatClientBuilderExtensions.UseSemdis(this Microsoft.Extensions.AI.ChatClientBuilder! builder, Semdis.ISemdisCache! cache, System.Action<Semdis.SemdisChatBuilder!>! configure) -> Microsoft.Extensions.AI.ChatClientBuilder!
+static Microsoft.Extensions.AI.SemdisChatClientBuilderExtensions.UseSemdis(this Microsoft.Extensions.AI.ChatClientBuilder! builder, Semdis.Abstractions.Interfaces.ISemdisCache! cache, System.Action<Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!>! configure) -> Microsoft.Extensions.AI.ChatClientBuilder!
 static Microsoft.Extensions.AI.SemdisChatClientBuilderExtensions.UseSemdis(this Microsoft.Extensions.AI.ChatClientBuilder! builder, string! cacheName) -> Microsoft.Extensions.AI.ChatClientBuilder!
-static Microsoft.Extensions.AI.SemdisChatClientBuilderExtensions.UseSemdis(this Microsoft.Extensions.AI.ChatClientBuilder! builder, string! cacheName, System.Action<Semdis.SemdisChatBuilder!>? configure) -> Microsoft.Extensions.AI.ChatClientBuilder!
-static Microsoft.Extensions.DependencyInjection.SemdisChatServiceCollectionExtensions.AddSemdisChat(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! cacheName, Microsoft.Extensions.Configuration.IConfiguration? semdisSection = null, System.Action<Semdis.SemdisChatBuilder!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.AI.SemdisChatClientBuilderExtensions.UseSemdis(this Microsoft.Extensions.AI.ChatClientBuilder! builder, string! cacheName, System.Action<Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!>? configure) -> Microsoft.Extensions.AI.ChatClientBuilder!
+static Microsoft.Extensions.DependencyInjection.SemdisChatServiceCollectionExtensions.AddSemdisChat(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! cacheName, Microsoft.Extensions.Configuration.IConfiguration? semdisSection = null, System.Action<Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static Microsoft.Extensions.DependencyInjection.SemdisChatServiceCollectionExtensions.AddSemdisOutcomeObserver<T>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static Semdis.BypassReason.Background.get -> Semdis.BypassReason
-static Semdis.BypassReason.ContinuationToken.get -> Semdis.BypassReason
-static Semdis.BypassReason.ConversationId.get -> Semdis.BypassReason
-static Semdis.BypassReason.EligibilityError.get -> Semdis.BypassReason
-static Semdis.BypassReason.EmptyQuestion.get -> Semdis.BypassReason
-static Semdis.BypassReason.FingerprintUnavailable.get -> Semdis.BypassReason
-static Semdis.BypassReason.ModeBypass.get -> Semdis.BypassReason
-static Semdis.BypassReason.MultiTurn.get -> Semdis.BypassReason
-static Semdis.BypassReason.NonText.get -> Semdis.BypassReason
-static Semdis.BypassReason.ProviderUnknown.get -> Semdis.BypassReason
-static Semdis.BypassReason.QuestionTooLong.get -> Semdis.BypassReason
-static Semdis.BypassReason.RawRepresentation.get -> Semdis.BypassReason
-static Semdis.BypassReason.ScopeError.get -> Semdis.BypassReason
-static Semdis.BypassReason.ScopeTimeout.get -> Semdis.BypassReason
-static Semdis.BypassReason.ScopeUnresolved.get -> Semdis.BypassReason
-static Semdis.BypassReason.StreamingDisabled.get -> Semdis.BypassReason
-static Semdis.BypassReason.Temperature.get -> Semdis.BypassReason
-static Semdis.BypassReason.TemperatureUnset.get -> Semdis.BypassReason
-static Semdis.BypassReason.ToolMode.get -> Semdis.BypassReason
-static Semdis.BypassReason.Tools.get -> Semdis.BypassReason
-static Semdis.BypassReason.UnknownOptions.get -> Semdis.BypassReason
-static Semdis.BypassReason.UnknownProperties.get -> Semdis.BypassReason
-static Semdis.BypassReason.UnsupportedRole.get -> Semdis.BypassReason
-static Semdis.BypassReason.operator !=(Semdis.BypassReason left, Semdis.BypassReason right) -> bool
-static Semdis.BypassReason.operator ==(Semdis.BypassReason left, Semdis.BypassReason right) -> bool
-static Semdis.ChatAdmissionCandidate.operator !=(Semdis.ChatAdmissionCandidate left, Semdis.ChatAdmissionCandidate right) -> bool
-static Semdis.ChatAdmissionCandidate.operator ==(Semdis.ChatAdmissionCandidate left, Semdis.ChatAdmissionCandidate right) -> bool
-static Semdis.ChatAdmissionDecision.Allow.get -> Semdis.ChatAdmissionDecision
-static Semdis.ChatAdmissionDecision.Reject(string! code) -> Semdis.ChatAdmissionDecision
-static Semdis.ChatAdmissionDecision.operator !=(Semdis.ChatAdmissionDecision left, Semdis.ChatAdmissionDecision right) -> bool
-static Semdis.ChatAdmissionDecision.operator ==(Semdis.ChatAdmissionDecision left, Semdis.ChatAdmissionDecision right) -> bool
-static Semdis.ChatCacheOutcome.operator !=(Semdis.ChatCacheOutcome left, Semdis.ChatCacheOutcome right) -> bool
-static Semdis.ChatCacheOutcome.operator ==(Semdis.ChatCacheOutcome left, Semdis.ChatCacheOutcome right) -> bool
-static Semdis.ChatFingerprint.operator !=(Semdis.ChatFingerprint left, Semdis.ChatFingerprint right) -> bool
-static Semdis.ChatFingerprint.operator ==(Semdis.ChatFingerprint left, Semdis.ChatFingerprint right) -> bool
-static Semdis.ChatScopeResolution.Resolved(string! tenantId, string! authorizationScope, string! knowledgeRevision) -> Semdis.ChatScopeResolution
-static Semdis.ChatScopeResolution.Unresolved(string! reason) -> Semdis.ChatScopeResolution
-static Semdis.ChatScopeResolution.operator !=(Semdis.ChatScopeResolution left, Semdis.ChatScopeResolution right) -> bool
-static Semdis.ChatScopeResolution.operator ==(Semdis.ChatScopeResolution left, Semdis.ChatScopeResolution right) -> bool
-static Semdis.DefaultChatAdmissionPolicy.Instance.get -> Semdis.DefaultChatAdmissionPolicy!
+static Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.operator !=(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate left, Semdis.Extensions.AI.Admission.ChatAdmissionCandidate right) -> bool
+static Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.operator ==(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate left, Semdis.Extensions.AI.Admission.ChatAdmissionCandidate right) -> bool
+static Semdis.Extensions.AI.Admission.ChatAdmissionDecision.Allow.get -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision
+static Semdis.Extensions.AI.Admission.ChatAdmissionDecision.Reject(string! code) -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision
+static Semdis.Extensions.AI.Admission.ChatAdmissionDecision.operator !=(Semdis.Extensions.AI.Admission.ChatAdmissionDecision left, Semdis.Extensions.AI.Admission.ChatAdmissionDecision right) -> bool
+static Semdis.Extensions.AI.Admission.ChatAdmissionDecision.operator ==(Semdis.Extensions.AI.Admission.ChatAdmissionDecision left, Semdis.Extensions.AI.Admission.ChatAdmissionDecision right) -> bool
+static Semdis.Extensions.AI.Admission.DefaultChatAdmissionPolicy.Instance.get -> Semdis.Extensions.AI.Admission.DefaultChatAdmissionPolicy!
+static Semdis.Extensions.AI.Eligibility.BypassReason.Background.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.ContinuationToken.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.ConversationId.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.EligibilityError.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.EmptyQuestion.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.FingerprintUnavailable.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.ModeBypass.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.MultiTurn.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.NonText.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.ProviderUnknown.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.QuestionTooLong.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.RawRepresentation.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.ScopeError.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.ScopeTimeout.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.ScopeUnresolved.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.StreamingDisabled.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.Temperature.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.TemperatureUnset.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.ToolMode.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.Tools.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.UnknownOptions.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.UnknownProperties.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.UnsupportedRole.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+static Semdis.Extensions.AI.Eligibility.BypassReason.operator !=(Semdis.Extensions.AI.Eligibility.BypassReason left, Semdis.Extensions.AI.Eligibility.BypassReason right) -> bool
+static Semdis.Extensions.AI.Eligibility.BypassReason.operator ==(Semdis.Extensions.AI.Eligibility.BypassReason left, Semdis.Extensions.AI.Eligibility.BypassReason right) -> bool
+static Semdis.Extensions.AI.Eligibility.ChatOptionsProperties.Default.get -> Semdis.Extensions.AI.Eligibility.ChatOptionsProperties!
+static Semdis.Extensions.AI.Eligibility.Rules.BuiltInChatBypassRules.Default.get -> Semdis.Extensions.AI.Eligibility.Rules.BuiltInChatBypassRules!
+static Semdis.Extensions.AI.Fingerprinting.ChatFingerprint.operator !=(Semdis.Extensions.AI.Fingerprinting.ChatFingerprint left, Semdis.Extensions.AI.Fingerprinting.ChatFingerprint right) -> bool
+static Semdis.Extensions.AI.Fingerprinting.ChatFingerprint.operator ==(Semdis.Extensions.AI.Fingerprinting.ChatFingerprint left, Semdis.Extensions.AI.Fingerprinting.ChatFingerprint right) -> bool
+static Semdis.Extensions.AI.Observation.ChatCacheOutcome.operator !=(Semdis.Extensions.AI.Observation.ChatCacheOutcome left, Semdis.Extensions.AI.Observation.ChatCacheOutcome right) -> bool
+static Semdis.Extensions.AI.Observation.ChatCacheOutcome.operator ==(Semdis.Extensions.AI.Observation.ChatCacheOutcome left, Semdis.Extensions.AI.Observation.ChatCacheOutcome right) -> bool
+static Semdis.Extensions.AI.Runtime.ChatProbeRunner.Default.get -> Semdis.Extensions.AI.Runtime.ChatProbeRunner!
+static Semdis.Extensions.AI.Runtime.Deadline.Start(System.TimeProvider! timeProvider, System.TimeSpan timeout, System.Threading.CancellationToken parent) -> Semdis.Extensions.AI.Runtime.Deadline
+static Semdis.Extensions.AI.Runtime.Deadline.operator !=(Semdis.Extensions.AI.Runtime.Deadline left, Semdis.Extensions.AI.Runtime.Deadline right) -> bool
+static Semdis.Extensions.AI.Runtime.Deadline.operator ==(Semdis.Extensions.AI.Runtime.Deadline left, Semdis.Extensions.AI.Runtime.Deadline right) -> bool
+static Semdis.Extensions.AI.Scoping.ChatScopeResolution.Resolved(string! tenantId, string! authorizationScope, string! knowledgeRevision) -> Semdis.Extensions.AI.Scoping.ChatScopeResolution
+static Semdis.Extensions.AI.Scoping.ChatScopeResolution.Unresolved(string! reason) -> Semdis.Extensions.AI.Scoping.ChatScopeResolution
+static Semdis.Extensions.AI.Scoping.ChatScopeResolution.operator !=(Semdis.Extensions.AI.Scoping.ChatScopeResolution left, Semdis.Extensions.AI.Scoping.ChatScopeResolution right) -> bool
+static Semdis.Extensions.AI.Scoping.ChatScopeResolution.operator ==(Semdis.Extensions.AI.Scoping.ChatScopeResolution left, Semdis.Extensions.AI.Scoping.ChatScopeResolution right) -> bool
+static Semdis.Extensions.AI.Telemetry.ChatTags.AdmissionName(Semdis.Extensions.AI.Observation.ChatAdmissionResult result) -> string!
+static Semdis.Extensions.AI.Telemetry.ChatTags.Box(bool value) -> object!
+static Semdis.Extensions.AI.Telemetry.ChatTags.MatchName(Semdis.Extensions.AI.Observation.ChatOutcomeKind kind) -> string!
+static Semdis.Extensions.AI.Telemetry.ChatTags.ModeName(Semdis.Extensions.AI.Options.SemdisChatMode mode) -> string!
+static Semdis.Extensions.AI.Telemetry.ChatTags.OutcomeName(Semdis.Extensions.AI.Observation.ChatOutcomeKind kind) -> string!
+static readonly Semdis.Extensions.AI.Telemetry.ChatTags.False -> object!
+static readonly Semdis.Extensions.AI.Telemetry.ChatTags.True -> object!
+virtual Semdis.Extensions.AI.Admission.ChatAdmissionPolicyBase.CheckAssistantMessage(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision?
+virtual Semdis.Extensions.AI.Admission.ChatAdmissionPolicyBase.CheckContent(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision?
+virtual Semdis.Extensions.AI.Admission.ChatAdmissionPolicyBase.CheckEmpty(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision?
+virtual Semdis.Extensions.AI.Admission.ChatAdmissionPolicyBase.CheckFinishReason(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision?
+virtual Semdis.Extensions.AI.Admission.ChatAdmissionPolicyBase.CheckSize(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision?
+virtual Semdis.Extensions.AI.Admission.ChatAdmissionPolicyBase.Evaluate(Semdis.Extensions.AI.Admission.ChatAdmissionCandidate candidate, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Admission.ChatAdmissionDecision
+virtual Semdis.Extensions.AI.Eligibility.ChatEligibilityPolicyBase.Evaluate(Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Semdis.Extensions.AI.Eligibility.BypassReason?
+virtual Semdis.Extensions.AI.Eligibility.Rules.ChatBypassRuleCheck.Invoke(Semdis.Extensions.AI.Eligibility.ChatRequestView! request, Semdis.Extensions.AI.Options.SemdisChatOptions! options, System.Collections.Generic.IReadOnlyList<Semdis.Extensions.AI.Interfaces.IChatProviderAdapter!>! adapters) -> Semdis.Extensions.AI.Eligibility.BypassReason?
+virtual Semdis.Extensions.AI.Fingerprinting.ChatRequestFingerprinterBase.CreateWriter() -> Semdis.Extensions.AI.Interfaces.ICanonicalWriter!
+virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnBypassed(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
+virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnCacheUnavailable(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
+virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnOther(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
+virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnOutcome(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
+virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnWouldHit(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
+virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnWouldMiss(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
+virtual Semdis.Extensions.AI.Runtime.ChatProbeRunner.RunAsync(Semdis.Extensions.AI.Interfaces.IChatRuntime! rt, Semdis.Extensions.AI.Runtime.PreparedChatRequest! p, System.Threading.CancellationToken probeToken, System.Threading.CancellationToken callerToken, bool yieldFirst = false) -> System.Threading.Tasks.Task<Semdis.Extensions.AI.Runtime.ChatProbe!>!
+virtual Semdis.Extensions.AI.Runtime.ChatRuntime.Dispose(bool disposing) -> void
+~override Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.Equals(object obj) -> bool
+~override Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.ToString() -> string
+~override Semdis.Extensions.AI.Admission.ChatAdmissionDecision.Equals(object obj) -> bool
+~override Semdis.Extensions.AI.Admission.ChatAdmissionDecision.ToString() -> string
+~override Semdis.Extensions.AI.Eligibility.BypassReason.Equals(object obj) -> bool
+~override Semdis.Extensions.AI.Fingerprinting.ChatFingerprint.Equals(object obj) -> bool
+~override Semdis.Extensions.AI.Observation.ChatCacheOutcome.Equals(object obj) -> bool
+~override Semdis.Extensions.AI.Observation.ChatCacheOutcome.ToString() -> string
+~override Semdis.Extensions.AI.Scoping.ChatScopeResolution.Equals(object obj) -> bool
+~override Semdis.Extensions.AI.Scoping.ChatScopeResolution.ToString() -> string

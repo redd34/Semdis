@@ -1,6 +1,5 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
-using Semdis.InMemory;
 
 namespace Semdis.Tests;
 

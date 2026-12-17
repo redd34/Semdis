@@ -1,10 +1,16 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Semdis.Extensions.AI.Admission;
+using Semdis.Extensions.AI.Interfaces;
+using Semdis.Extensions.AI.Options;
+using Semdis.Extensions.AI.Runtime;
 
-namespace Semdis;
+namespace Semdis.Extensions.AI;
 
-/// <summary>The replaceable parts of <see cref="SemdisChatClient"/>, assembled by <c>UseSemdis</c> or by hand.</summary>
-public sealed class SemdisChatDependencies
+/// <summary>
+/// A data type: the bag of replaceable parts of <see cref="SemdisChatClient"/>, assembled by <c>UseSemdis</c> or by hand. It holds init-only properties and no behavior, so it has no interface.
+/// </summary>
+public class SemdisChatDependencies
 {
     /// <summary>Gets the options monitor. The mode and the other settings are re-read when it changes.</summary>
     public required IOptionsMonitor<SemdisChatOptions> Options { get; init; }
@@ -26,6 +32,9 @@ public sealed class SemdisChatDependencies
 
     /// <summary>Gets the outcome observers.</summary>
     public IReadOnlyList<ISemdisChatObserver> Observers { get; init; } = [];
+
+    /// <summary>Gets the probe runner.</summary>
+    public IChatProbeRunner ProbeRunner { get; init; } = ChatProbeRunner.Default;
 
     /// <summary>Gets the logger factory, or <see langword="null"/> for no logging.</summary>
     public ILoggerFactory? LoggerFactory { get; init; }

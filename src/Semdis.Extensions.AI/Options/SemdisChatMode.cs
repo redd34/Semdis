@@ -1,4 +1,4 @@
-namespace Semdis;
+namespace Semdis.Extensions.AI.Options;
 
 /// <summary>How the chat middleware treats traffic. <c>Serve</c> arrives in a later phase as an additive value.</summary>
 public enum SemdisChatMode

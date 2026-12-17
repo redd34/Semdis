@@ -1,4 +1,6 @@
-namespace Semdis;
+using Semdis.Abstractions.Embeddings;
+
+namespace Semdis.Abstractions.Scoping;
 
 /// <summary>A scope without model fields. The facade adds the embedder identity to make a <see cref="CacheScope"/>.</summary>
 public sealed record SemdisScope

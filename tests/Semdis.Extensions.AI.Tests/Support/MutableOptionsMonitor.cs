@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 
-namespace Semdis.Extensions.AI.Tests;
+namespace Semdis.Extensions.AI.Tests.Support;
 
 /// <summary>An options monitor tests can change at run time, to exercise live reload.</summary>
 internal sealed class MutableOptionsMonitor(SemdisChatOptions initial) : IOptionsMonitor<SemdisChatOptions>

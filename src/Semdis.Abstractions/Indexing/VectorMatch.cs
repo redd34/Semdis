@@ -1,4 +1,6 @@
-namespace Semdis;
+using Semdis.Abstractions.Interfaces;
+
+namespace Semdis.Abstractions.Indexing;
 
 /// <summary>The best slot found by an <see cref="IVectorIndex"/> and its cosine similarity.</summary>
 /// <param name="Slot">The slot of the best vector.</param>

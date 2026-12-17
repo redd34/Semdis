@@ -1,0 +1,603 @@
+using Semdis.Extensions.AI.Options;
+
+namespace Semdis.Extensions.AI.Constants;
+
+/// <summary>Every constant of the Semdis.Extensions.AI package: option defaults, limits, codes, telemetry names, fingerprint tags, log templates and fixed messages.</summary>
+internal static class ChatConstants
+{
+    /// <summary>Default values.</summary>
+    internal static class Defaults
+    {
+        /// <summary>The name of the cache that unkeyed resolution falls back to.</summary>
+        internal const string CacheName = "default";
+
+        /// <summary>The tenant id of a single-tenant scope resolver when none is given.</summary>
+        internal const string TenantId = "default";
+
+        /// <summary>Defaults of <see cref="SemdisChatOptions"/>.</summary>
+        internal static class Options
+        {
+            internal const SemdisChatMode Mode = SemdisChatMode.Observe;
+            internal const bool ConcurrentProbe = true;
+            internal const bool ObserveStreaming = true;
+            internal const float MaxTemperature = 0.2f;
+            internal const UnsetTemperaturePolicy UnsetTemperature = UnsetTemperaturePolicy.Bypass;
+            internal const int MaxQuestionChars = 4_096;
+            internal const int MaxAdmitChars = 16_384;
+            internal const int MaxStreamBufferChars = 16_384;
+            internal const bool RequireFinishReasonStop = true;
+            internal const int MaxCapturedChars = 256;
+            internal static readonly TimeSpan LogThrottle = TimeSpan.FromSeconds(30);
+        }
+
+        /// <summary>Defaults of <see cref="SemdisChatTimeouts"/>.</summary>
+        internal static class Timeouts
+        {
+            internal static readonly TimeSpan ScopeResolution = TimeSpan.FromMilliseconds(50);
+            internal static readonly TimeSpan ExactLookup = TimeSpan.FromMilliseconds(25);
+            internal static readonly TimeSpan Embedding = TimeSpan.FromMilliseconds(300);
+            internal static readonly TimeSpan SemanticLookup = TimeSpan.FromMilliseconds(50);
+            internal static readonly TimeSpan Admission = TimeSpan.FromMilliseconds(100);
+            internal static readonly TimeSpan MaxPostProviderWait = TimeSpan.FromMilliseconds(100);
+            internal static readonly TimeSpan TotalPreProviderBudget = TimeSpan.FromMilliseconds(400);
+        }
+
+        /// <summary>Defaults of <see cref="SemdisChatBypassToggles"/>: every built-in rule is active.</summary>
+        internal static class BypassToggles
+        {
+            internal const bool Tools = true;
+            internal const bool NonTextContent = true;
+            internal const bool ConversationId = true;
+            internal const bool MultiTurn = true;
+            internal const bool Temperature = true;
+            internal const bool RawRepresentation = true;
+            internal const bool UnknownAdditionalProperties = true;
+            internal const bool BackgroundResponses = true;
+        }
+    }
+
+    /// <summary>Numeric limits.</summary>
+    internal static class Limits
+    {
+        internal const float MinTemperature = 0f;
+        internal const float MaxTemperature = 2f;
+        internal const int MinCapturedChars = 1;
+        internal const int MaxCapturedChars = 4096;
+        internal static readonly TimeSpan MaxTimeout = TimeSpan.FromSeconds(30);
+    }
+
+    /// <summary>Configuration section names.</summary>
+    internal static class Configuration
+    {
+        internal const string DefaultsSection = "Defaults";
+        internal const string CachesSection = "Caches";
+        internal const string ChatSection = "Chat";
+    }
+
+    /// <summary>Short codes that explain a bypass or an admission decision.</summary>
+    internal static class Codes
+    {
+        /// <summary>Stable snake_case bypass reason codes.</summary>
+        internal static class Bypass
+        {
+            internal const string ModeBypass = "mode_bypass";
+            internal const string StreamingDisabled = "streaming_disabled";
+            internal const string Background = "background_response";
+            internal const string ContinuationToken = "continuation_token";
+            internal const string ConversationId = "conversation_id";
+            internal const string Tools = "tools";
+            internal const string ToolMode = "tool_mode";
+            internal const string MultiTurn = "multi_turn";
+            internal const string UnsupportedRole = "unsupported_role";
+            internal const string NonText = "non_text";
+            internal const string EmptyQuestion = "empty_question";
+            internal const string QuestionTooLong = "question_too_long";
+            internal const string Temperature = "temperature";
+            internal const string TemperatureUnset = "temperature_unset";
+            internal const string RawRepresentation = "raw_representation";
+            internal const string UnknownProperties = "unknown_properties";
+            internal const string UnknownOptions = "unknown_options";
+            internal const string ProviderUnknown = "provider_unknown";
+            internal const string FingerprintUnavailable = "fingerprint_unavailable";
+            internal const string ScopeUnresolved = "scope_unresolved";
+            internal const string ScopeError = "scope_error";
+            internal const string ScopeTimeout = "scope_timeout";
+            internal const string EligibilityError = "eligibility_error";
+        }
+
+        /// <summary>Admission decision codes.</summary>
+        internal static class Admission
+        {
+            internal const string Allowed = "allowed";
+            internal const string FinishReason = "finish_reason";
+            internal const string FinishReasonMissing = "finish_reason_missing";
+            internal const string NoSingleAssistantMessage = "no_single_assistant_message";
+            internal const string NonText = "non_text";
+            internal const string ContinuationToken = "continuation_token";
+            internal const string Background = "background";
+            internal const string TooLarge = "too_large";
+            internal const string Empty = "empty";
+            internal const string Rejected = "rejected";
+            internal const string ProbeIncomplete = "probe_incomplete";
+        }
+    }
+
+    /// <summary>Admitted entries.</summary>
+    internal static class Cache
+    {
+        /// <summary>The tag stored on every entry the observe mode admits.</summary>
+        internal const string ObserveTag = "semdis:observe";
+    }
+
+    /// <summary>Names of the cache-side stages.</summary>
+    internal static class Stages
+    {
+        internal const string Scope = "scope";
+        internal const string Exact = "exact";
+        internal const string Embedding = "embedding";
+        internal const string Semantic = "semantic";
+        internal const string Probe = "probe";
+        internal const string Admission = "admission";
+        internal const string Eligibility = "eligibility";
+        internal const string Fingerprint = "fingerprint";
+    }
+
+    /// <summary>Why a stage fell back.</summary>
+    internal static class Reasons
+    {
+        internal const string Timeout = "timeout";
+        internal const string Error = "error";
+        internal const string Abandoned = "abandoned";
+    }
+
+    /// <summary>Roles the middleware treats specially.</summary>
+    internal static class Roles
+    {
+        /// <summary>The system and developer role names, in that order.</summary>
+        internal static readonly string[] SystemRoleNames =
+        [
+            "system",
+            "developer",
+        ];
+    }
+
+    /// <summary>The <c>ChatOptions</c> properties this version of Semdis has made a decision about.</summary>
+    internal static class KnownChatOptions
+    {
+        /// <summary>The property names, one per line.</summary>
+        internal static readonly string[] Properties =
+        [
+            "AdditionalProperties",
+            "AllowBackgroundResponses",
+            "AllowMultipleToolCalls",
+            "ContinuationToken",
+            "ConversationId",
+            "FrequencyPenalty",
+            "Instructions",
+            "MaxOutputTokens",
+            "ModelId",
+            "PresencePenalty",
+            "RawRepresentationFactory",
+            "ResponseFormat",
+            "Seed",
+            "StopSequences",
+            "Temperature",
+            "ToolMode",
+            "Tools",
+            "TopK",
+            "TopP",
+        ];
+    }
+
+    /// <summary>Metric, activity and tag names.</summary>
+    internal static class Telemetry
+    {
+        /// <summary>The meter and activity source.</summary>
+        internal static class Source
+        {
+            internal const string Name = "Semdis";
+            internal const string FallbackVersion = "0.0.0";
+        }
+
+        /// <summary>Tag keys.</summary>
+        internal static class Tags
+        {
+            internal const string CacheName = "semdis.cache.name";
+            internal const string Mode = "semdis.mode";
+            internal const string Outcome = "semdis.outcome";
+            internal const string Match = "semdis.match";
+            internal const string BypassReason = "semdis.bypass.reason";
+            internal const string Streaming = "semdis.streaming";
+            internal const string Stage = "semdis.stage";
+            internal const string Status = "semdis.status";
+            internal const string Reason = "semdis.reason";
+            internal const string AdmissionResult = "semdis.admission.result";
+            internal const string TokenType = "gen_ai.token.type";
+            internal const string RequestModel = "gen_ai.request.model";
+            internal const string ErrorType = "error.type";
+            internal const string Question = "semdis.question";
+            internal const string Similarity = "semdis.similarity";
+            internal const string FallbackStage = "semdis.fallback.stage";
+            internal const string FallbackReason = "semdis.fallback.reason";
+        }
+
+        /// <summary>The bounded tag values.</summary>
+        internal static class Values
+        {
+            internal const string OutcomeBypassed = "bypassed";
+            internal const string OutcomeWouldHit = "would_hit";
+            internal const string OutcomeWouldMiss = "would_miss";
+            internal const string OutcomeCacheUnavailable = "cache_unavailable";
+            internal const string MatchExact = "exact";
+            internal const string MatchSemantic = "semantic";
+            internal const string MatchNone = "none";
+            internal const string ModeBypass = "bypass";
+            internal const string ModeObserve = "observe";
+            internal const string AdmissionNotApplicable = "not_applicable";
+            internal const string AdmissionStored = "stored";
+            internal const string AdmissionReplaced = "replaced";
+            internal const string AdmissionRejectedByPolicy = "rejected_by_policy";
+            internal const string AdmissionRejectedStaleScope = "rejected_stale_scope";
+            internal const string AdmissionRejectedTooLarge = "rejected_too_large";
+            internal const string AdmissionSkippedWouldHit = "skipped_would_hit";
+            internal const string AdmissionSkippedIncomplete = "skipped_incomplete";
+            internal const string AdmissionSkippedModeChanged = "skipped_mode_changed";
+            internal const string AdmissionFailed = "failed";
+            internal const string AdmissionTimedOut = "timed_out";
+            internal const string Other = "other";
+            internal const string TokenInput = "input";
+            internal const string TokenOutput = "output";
+            internal const string StatusOk = "ok";
+            internal const string StatusTimeout = "timeout";
+            internal const string StatusError = "error";
+            internal const string ProbeConcurrent = "concurrent";
+            internal const string ProbeSequential = "sequential";
+            internal const string None = "none";
+        }
+
+        /// <summary>Instrument names.</summary>
+        internal static class Metrics
+        {
+            internal const string Requests = "semdis.chat.requests";
+            internal const string Tokens = "semdis.chat.tokens";
+            internal const string ProviderDuration = "semdis.chat.provider.duration";
+            internal const string OverheadDuration = "semdis.chat.overhead.duration";
+            internal const string LookupDuration = "semdis.chat.lookup.duration";
+            internal const string EmbeddingDuration = "semdis.chat.embedding.duration";
+            internal const string Similarity = "semdis.chat.similarity";
+            internal const string Admissions = "semdis.chat.admissions";
+            internal const string Fallbacks = "semdis.chat.fallbacks";
+            internal const string ProviderErrors = "semdis.chat.provider.errors";
+            internal const string ObserverErrors = "semdis.chat.observer.errors";
+            internal const string ReloadFailures = "semdis.chat.config.reload.failures";
+            internal const string Mode = "semdis.chat.mode";
+        }
+
+        /// <summary>Instrument units.</summary>
+        internal static class Units
+        {
+            internal const string Request = "{request}";
+            internal const string Token = "{token}";
+            internal const string Seconds = "s";
+            internal const string One = "1";
+            internal const string Entry = "{entry}";
+            internal const string Event = "{event}";
+            internal const string Error = "{error}";
+            internal const string Mode = "{mode}";
+        }
+
+        /// <summary>Instrument descriptions.</summary>
+        internal static class Descriptions
+        {
+            internal const string Requests = "Chat requests handled by the Semdis middleware.";
+            internal const string Tokens = "Tokens of fresh provider responses, by would-be cache outcome.";
+            internal const string ProviderDuration = "Provider call duration.";
+            internal const string OverheadDuration = "Latency the middleware added to the caller.";
+            internal const string LookupDuration = "Cache lookup duration.";
+            internal const string EmbeddingDuration = "Question embedding duration.";
+            internal const string Similarity = "Similarity of semantic would-hits.";
+            internal const string Admissions = "Admission decisions.";
+            internal const string Fallbacks = "Cache-side stages that fell back to the provider.";
+            internal const string ProviderErrors = "Provider exceptions (propagated unchanged).";
+            internal const string ObserverErrors = "Outcome observers that threw.";
+            internal const string ReloadFailures = "Rejected options reloads; the last good options stay in force.";
+            internal const string Mode = "Current mode per cache: 0 bypass, 1 observe.";
+        }
+
+        /// <summary>Histogram bucket boundaries.</summary>
+        internal static class Buckets
+        {
+            internal static readonly double[] ProviderDuration =
+            [
+                0.1,
+                0.25,
+                0.5,
+                1,
+                2,
+                5,
+                10,
+                30,
+                60,
+            ];
+            internal static readonly double[] OverheadDuration =
+            [
+                0.00005,
+                0.0001,
+                0.00025,
+                0.0005,
+                0.001,
+                0.0025,
+                0.005,
+                0.01,
+                0.05,
+                0.1,
+                0.25,
+            ];
+            internal static readonly double[] LookupDuration =
+            [
+                0.0001,
+                0.0005,
+                0.001,
+                0.0025,
+                0.005,
+                0.01,
+                0.025,
+                0.05,
+                0.1,
+            ];
+            internal static readonly double[] EmbeddingDuration =
+            [
+                0.005,
+                0.01,
+                0.025,
+                0.05,
+                0.1,
+                0.25,
+                0.5,
+                1,
+                2.5,
+            ];
+            internal static readonly double[] Similarity =
+            [
+                0.80,
+                0.85,
+                0.88,
+                0.90,
+                0.92,
+                0.94,
+                0.96,
+                0.98,
+                0.99,
+                1.0,
+            ];
+        }
+
+        /// <summary>Activity and activity event names.</summary>
+        internal static class Activities
+        {
+            internal const string Chat = "semdis.chat";
+            internal const string StageFailedEvent = "semdis.stage_failed";
+            internal const string ScopeResolve = "semdis.scope.resolve";
+            internal const string Embed = "semdis.embed";
+            internal const string CacheLookup = "semdis.cache.lookup";
+            internal const string CacheAdmit = "semdis.cache.admit";
+        }
+    }
+
+    /// <summary>The request fingerprint: version, prefix, domain text, canonical-stream tags and values.</summary>
+    internal static class Fingerprint
+    {
+        internal const int Version = 1;
+        internal const string Prefix = "chatctx-v1:";
+        internal const string DomainText = "Semdis.ChatRequestContext\0v1\0";
+
+        /// <summary>Field tags.</summary>
+        internal static class Tags
+        {
+            internal const string Version = "v";
+            internal const string Provider = "provider";
+            internal const string Endpoint = "endpoint";
+            internal const string Model = "model";
+            internal const string Instructions = "instructions";
+            internal const string System = "system";
+            internal const string SystemRole = "system.role";
+            internal const string SystemAuthor = "system.author";
+            internal const string SystemText = "system.text";
+            internal const string SystemContent = "system.content";
+            internal const string UserAuthor = "user.author";
+            internal const string Format = "format";
+            internal const string FormatName = "format.name";
+            internal const string FormatDescription = "format.description";
+            internal const string FormatSchema = "format.schema";
+            internal const string Temperature = "temperature";
+            internal const string TopP = "topP";
+            internal const string TopK = "topK";
+            internal const string MaxOutputTokens = "maxOutputTokens";
+            internal const string FrequencyPenalty = "frequencyPenalty";
+            internal const string PresencePenalty = "presencePenalty";
+            internal const string Seed = "seed";
+            internal const string Stop = "stop";
+            internal const string Tools = "tools";
+            internal const string ToolsCount = "tools.count";
+            internal const string ToolType = "tool.type";
+            internal const string ToolName = "tool.name";
+            internal const string ToolDescription = "tool.description";
+            internal const string ToolSchema = "tool.schema";
+            internal const string ToolsMode = "tools.mode";
+            internal const string ToolsRequired = "tools.required";
+            internal const string ToolsMultiple = "tools.multiple";
+            internal const string ConversationId = "conversationId";
+            internal const string Background = "background";
+            internal const string Continuation = "continuation";
+            internal const string Salt = "salt";
+            internal const string History = "history";
+            internal const string HistoryMessages = "history.messages";
+            internal const string HistoryIndex = "h.index";
+            internal const string HistoryRole = "h.role";
+            internal const string HistoryAuthor = "h.author";
+            internal const string HistoryQuestion = "h.question";
+            internal const string HistoryContent = "h";
+            internal const string TrustedOptions = "trusted.options";
+            internal const string TrustedOptionsKey = "trusted.options.key";
+            internal const string TrustedOptionsValue = "trusted.options.value";
+            internal const string TrustedMessages = "trusted.messages";
+            internal const string TrustedMessagesIndex = "trusted.messages.index";
+            internal const string TrustedMessagesKey = "trusted.messages.key";
+            internal const string TrustedMessagesValue = "trusted.messages.value";
+            internal const string TrustedContents = "trusted.contents";
+            internal const string TrustedContentsIndex = "trusted.contents.index";
+            internal const string TrustedContentsContent = "trusted.contents.content";
+            internal const string TrustedContentsKey = "trusted.contents.key";
+            internal const string TrustedContentsValue = "trusted.contents.value";
+            internal const string Contributor = "contrib";
+        }
+
+        /// <summary>Tag suffixes appended to a content tag.</summary>
+        internal static class Suffixes
+        {
+            internal const string Contents = ".contents";
+            internal const string Kind = ".kind";
+            internal const string Text = ".text";
+            internal const string Protected = ".protected";
+            internal const string Uri = ".uri";
+            internal const string Media = ".media";
+            internal const string Sha256 = ".sha256";
+            internal const string Name = ".name";
+            internal const string CallId = ".callId";
+            internal const string Args = ".args";
+            internal const string Result = ".result";
+            internal const string Id = ".id";
+            internal const string Message = ".message";
+            internal const string Code = ".code";
+            internal const string Details = ".details";
+        }
+
+        /// <summary>Content kind values.</summary>
+        internal static class Kinds
+        {
+            internal const string Text = "text";
+            internal const string Reasoning = "reasoning";
+            internal const string Uri = "uri";
+            internal const string Data = "data";
+            internal const string Call = "call";
+            internal const string Result = "result";
+            internal const string File = "file";
+            internal const string VectorStore = "vectorstore";
+            internal const string Error = "error";
+        }
+
+        /// <summary>Other fixed values.</summary>
+        internal static class Values
+        {
+            internal const string FormatSchema = "schema";
+            internal const string FormatJson = "json";
+            internal const string FormatText = "text";
+            internal const string FormatUnknownPrefix = "unknown:";
+            internal const string NoTools = "<no-tools>";
+            internal const string ToolsPresent = "<tools>";
+        }
+
+        /// <summary>Endpoint normalisation.</summary>
+        internal static class Endpoint
+        {
+            internal const char QueryDelimiter = '?';
+            internal const char FragmentDelimiter = '#';
+        }
+
+        /// <summary>The canonical stream.</summary>
+        internal static class Canonical
+        {
+            internal const int InitialBufferBytes = 512;
+            internal const int JsonBufferBytes = 256;
+            internal const int Int64Bytes = 8;
+            internal const int Int32Bytes = 4;
+            internal const int BoolBytes = 1;
+            internal const int TagTerminatorBytes = 2;
+            internal const string ContributorPrefix = "c:";
+            internal const string ContributorSeparator = ":";
+        }
+    }
+
+    /// <summary>Source-generated logging.</summary>
+    internal static class Logging
+    {
+        internal const string Category = "Semdis.Chat";
+
+        /// <summary>Throttle key parts.</summary>
+        internal static class ThrottleKeys
+        {
+            internal const string Separator = "|";
+            internal const string ObserverSegment = "|observer|";
+        }
+
+        /// <summary>Source-generated log event ids.</summary>
+        internal static class EventIds
+        {
+            internal const int ChatBypassed = 2001;
+            internal const int ModeChanged = 2002;
+            internal const int BypassToggleDisabled = 2003;
+            internal const int ChatObserved = 2004;
+            internal const int ScopeResolverFailed = 2005;
+            internal const int CacheStageTimedOut = 2006;
+            internal const int CacheStageFailed = 2007;
+            internal const int SlowSyncLookup = 2008;
+            internal const int AdmissionSkipped = 2009;
+            internal const int OptionsReloadRejected = 2010;
+            internal const int ObserverFailed = 2011;
+            internal const int FailureDetail = 2012;
+            internal const int QuestionCaptured = 2013;
+            internal const int ChatClientStarted = 2014;
+            internal const int EngineAccessUnavailable = 2015;
+            internal const int ProviderUnknown = 2016;
+        }
+
+        /// <summary>Source-generated log event names.</summary>
+        internal static class EventNames
+        {
+            internal const string ChatBypassed = "ChatBypassed";
+            internal const string ModeChanged = "ModeChanged";
+            internal const string BypassToggleDisabled = "BypassToggleDisabled";
+            internal const string ChatObserved = "ChatObserved";
+            internal const string ScopeResolverFailed = "ScopeResolverFailed";
+            internal const string CacheStageTimedOut = "CacheStageTimedOut";
+            internal const string CacheStageFailed = "CacheStageFailed";
+            internal const string SlowSyncLookup = "SlowSyncLookup";
+            internal const string AdmissionSkipped = "AdmissionSkipped";
+            internal const string OptionsReloadRejected = "OptionsReloadRejected";
+            internal const string ObserverFailed = "ObserverFailed";
+            internal const string FailureDetail = "FailureDetail";
+            internal const string QuestionCaptured = "QuestionCaptured";
+            internal const string ChatClientStarted = "ChatClientStarted";
+            internal const string EngineAccessUnavailable = "EngineAccessUnavailable";
+            internal const string ProviderUnknown = "ProviderUnknown";
+        }
+
+        /// <summary>Source-generated log message templates.</summary>
+        internal static class Messages
+        {
+            internal const string ChatBypassed = "Semdis chat request bypassed the cache on cache {Cache}: {Reason}";
+            internal const string ModeChanged = "Semdis chat mode of cache {Cache} changed from {OldMode} to {NewMode}";
+            internal const string BypassToggleDisabled = "Semdis chat bypass rule {Toggle} is disabled on cache {Cache}: requests that rule protects are no longer bypassed";
+            internal const string ChatObserved = "Semdis chat on cache {Cache}: {Kind} match={MatchKind} similarity={Similarity} admission={Admission} streaming={Streaming} overheadMs={OverheadMs} providerMs={ProviderMs}";
+            internal const string ScopeResolverFailed = "Semdis scope resolver failed on cache {Cache} ({ExceptionType}); the request bypasses the cache. Suppressed since last log: {Suppressed}";
+            internal const string CacheStageTimedOut = "Semdis cache stage {Stage} timed out after {TimeoutMs} ms on cache {Cache}; the provider is called without cache work. Suppressed since last log: {Suppressed}";
+            internal const string CacheStageFailed = "Semdis cache stage {Stage} failed on cache {Cache} ({ExceptionType}); the provider is called without cache work. Suppressed since last log: {Suppressed}";
+            internal const string SlowSyncLookup = "Semdis synchronous stage {Stage} on cache {Cache} took {ElapsedMs} ms against a deadline of {DeadlineMs} ms; its result was discarded. Suppressed since last log: {Suppressed}";
+            internal const string AdmissionSkipped = "Semdis did not admit a response on cache {Cache}: {Result} ({Code})";
+            internal const string OptionsReloadRejected = "Semdis chat options reload of cache {Cache} was rejected (failure {FailureCount}); the last good options stay in force";
+            internal const string ObserverFailed = "Semdis outcome observer {ObserverType} failed on cache {Cache} ({ExceptionType}). Suppressed since last log: {Suppressed}";
+            internal const string FailureDetail = "Semdis failure detail";
+            internal const string QuestionCaptured = "Semdis captured question on cache {Cache}: {Text}";
+            internal const string ChatClientStarted = "Semdis chat middleware started on cache {Cache}: mode {Mode}, probe {ProbeStrategy}";
+            internal const string EngineAccessUnavailable = "Semdis cache {Cache} does not implement ISemdisCacheEngine: the chat middleware uses a degraded path (one combined lookup deadline, the question is embedded twice on admission)";
+            internal const string ProviderUnknown = "Semdis chat requests on cache {Cache} are bypassed because the inner client reports no provider or model identity. Set ChatOptions.ModelId or SemdisChatOptions.ProviderIdentityOverride";
+        }
+    }
+
+    /// <summary>Fixed message texts.</summary>
+    internal static class Messages
+    {
+        internal const string TagContainsNul = "A fingerprint tag cannot contain a NUL character.";
+        internal const string EmbedderWrongDimension = "The embedder returned a vector of the wrong dimension.";
+    }
+}

@@ -1,82 +1,103 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Composition;
+using Semdis.Interfaces;
 
-namespace Semdis;
+namespace Semdis.DependencyInjection;
 
-internal sealed class SemdisCacheBuilder(string name, IServiceCollection services, SemdisRegistrations? registrations) : ISemdisCacheBuilder
+/// <summary>The default <see cref="ISemdisCacheBuilder"/>: collects the configuration of one named cache.</summary>
+/// <param name="name">The cache name.</param>
+/// <param name="services">The service collection.</param>
+/// <param name="registrations">The shared registration state, or <see langword="null"/> when built without dependency injection.</param>
+public class SemdisCacheBuilder(string name, IServiceCollection services, ISemdisRegistrations? registrations) : ISemdisCacheBuilder, IRegisteredCacheBuilder
 {
-    public ComponentRegistry Registry { get; } = new();
+    /// <inheritdoc/>
+    public IComponentRegistry Registry { get; } = new ComponentRegistry();
 
+    /// <inheritdoc/>
     public string Name { get; } = name;
 
+    /// <inheritdoc/>
     public IServiceCollection Services { get; } = services;
 
-    public ISemdisCacheBuilder Configure(Action<SemdisCacheOptions> configure)
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder Configure(Action<SemdisCacheOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
         Registry.ConfigureActions.Add(configure);
         return this;
     }
 
-    public ISemdisCacheBuilder UseEmbeddingGenerator(IEmbeddingGenerator<string, Embedding<float>> instance)
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseEmbeddingGenerator(IEmbeddingGenerator<string, Embedding<float>> instance)
     {
         ArgumentNullException.ThrowIfNull(instance);
         Registry.Generator = _ => instance;
         return this;
     }
 
-    public ISemdisCacheBuilder UseEmbeddingGenerator(Func<IServiceProvider, IEmbeddingGenerator<string, Embedding<float>>> factory)
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseEmbeddingGenerator(Func<IServiceProvider, IEmbeddingGenerator<string, Embedding<float>>> factory)
     {
         ArgumentNullException.ThrowIfNull(factory);
         Registry.Generator = sp => factory(sp ?? throw new InvalidOperationException($"Cache '{Name}': a generator factory needs a service provider."));
         return this;
     }
 
-    public ISemdisCacheBuilder UseEmbeddingGeneratorKey(object serviceKey)
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseEmbeddingGeneratorKey(object serviceKey)
     {
         ArgumentNullException.ThrowIfNull(serviceKey);
         Registry.GeneratorKey = serviceKey;
         return this;
     }
 
-    public ISemdisCacheBuilder UseEmbedder(Func<ComponentContext, IEmbedder> factory)
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseEmbedder(Func<ComponentContext, IEmbedder> factory)
     {
         Registry.Embedder = factory ?? throw new ArgumentNullException(nameof(factory));
         return this;
     }
 
-    public ISemdisCacheBuilder UseNormalizer(Func<ComponentContext, IQuestionNormalizer> factory)
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseNormalizer(Func<ComponentContext, IQuestionNormalizer> factory)
     {
         Registry.Normalizer = factory ?? throw new ArgumentNullException(nameof(factory));
         return this;
     }
 
-    public ISemdisCacheBuilder UseVectorIndex(Func<ComponentContext, IVectorIndexFactory> factory)
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseVectorIndex(Func<ComponentContext, IVectorIndexFactory> factory)
     {
         Registry.VectorIndex = factory ?? throw new ArgumentNullException(nameof(factory));
         return this;
     }
 
-    public ISemdisCacheBuilder UseEvictionPolicy(Func<ComponentContext, IEvictionPolicy> factory)
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseEvictionPolicy(Func<ComponentContext, IEvictionPolicy> factory)
     {
         Registry.EvictionPolicy = factory ?? throw new ArgumentNullException(nameof(factory));
         return this;
     }
 
-    public ISemdisCacheBuilder UseSizeEstimator(Func<ComponentContext, ISizeEstimator> factory)
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseSizeEstimator(Func<ComponentContext, ISizeEstimator> factory)
     {
         Registry.SizeEstimator = factory ?? throw new ArgumentNullException(nameof(factory));
         return this;
     }
 
-    public ISemdisCacheBuilder UseMatchGuard(Func<ComponentContext, IMatchGuard> factory)
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseMatchGuard(Func<ComponentContext, IMatchGuard> factory)
     {
         Registry.MatchGuard = factory ?? throw new ArgumentNullException(nameof(factory));
         return this;
     }
 
-    public ISemdisCacheBuilder ConfigureComponent<TOptions>(string sectionName, Action<TOptions>? configure = null)
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder ConfigureComponent<TOptions>(string sectionName, Action<TOptions>? configure = null)
         where TOptions : class, new()
     {
         ArgumentException.ThrowIfNullOrEmpty(sectionName);

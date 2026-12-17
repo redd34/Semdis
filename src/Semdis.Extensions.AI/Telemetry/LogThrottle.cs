@@ -1,12 +1,15 @@
 using System.Collections.Concurrent;
+using Semdis.Extensions.AI.Interfaces;
 
-namespace Semdis;
+namespace Semdis.Extensions.AI.Telemetry;
 
 /// <summary>A per-key gate that lets the first event through and then at most one per interval, counting what it suppressed. Driven by a <see cref="TimeProvider"/>.</summary>
-internal sealed class LogThrottle(TimeProvider timeProvider)
+/// <param name="timeProvider">The time provider that drives the intervals.</param>
+public class LogThrottle(TimeProvider timeProvider) : ILogThrottle
 {
     private readonly ConcurrentDictionary<string, Gate> _gates = new(StringComparer.Ordinal);
 
+    /// <inheritdoc/>
     public bool TryAcquire(string key, TimeSpan interval, out int suppressed)
     {
         Gate gate = _gates.GetOrAdd(key, static _ => new Gate());

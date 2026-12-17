@@ -1,11 +1,13 @@
 using Microsoft.Extensions.AI;
+using Semdis.Abstractions.Embeddings;
+using Semdis.Abstractions.Interfaces;
 
-namespace Semdis;
+namespace Semdis.Embeddings;
 
 /// <summary>Adapts a Microsoft.Extensions.AI embedding generator to <see cref="IEmbedder"/>. The only class that touches MEAI types.</summary>
 /// <param name="generator">The generator.</param>
 /// <param name="identity">The resolved model id and dimensions.</param>
-public sealed class MeaiEmbedder(IEmbeddingGenerator<string, Embedding<float>> generator, EmbedderIdentity identity) : IEmbedder
+public class MeaiEmbedder(IEmbeddingGenerator<string, Embedding<float>> generator, EmbedderIdentity identity) : IEmbedder
 {
     private readonly IEmbeddingGenerator<string, Embedding<float>> _generator = generator ?? throw new ArgumentNullException(nameof(generator));
 

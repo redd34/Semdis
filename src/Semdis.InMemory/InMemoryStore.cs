@@ -1,6 +1,20 @@
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
+using Semdis.Abstractions.Caching;
+using Semdis.Abstractions.Indexing;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Matching;
+using Semdis.Abstractions.Results;
+using Semdis.Abstractions.Scoping;
+using Semdis.InMemory.Constants;
+using Semdis.InMemory.Eviction;
+using Semdis.InMemory.Expiry;
+using Semdis.InMemory.Indexing;
+using Semdis.InMemory.Matching;
+using Semdis.InMemory.Partitioning;
+using Semdis.InMemory.Sizing;
+using Semdis.InMemory.Validation;
 
 namespace Semdis.InMemory;
 
@@ -50,7 +64,7 @@ namespace Semdis.InMemory;
 /// }
 /// </code>
 /// </example>
-public sealed class InMemoryStore : ISemdisStore
+public class InMemoryStore : ISemdisStore
 {
     // Concurrency model
     // -----------------
@@ -73,12 +87,6 @@ public sealed class InMemoryStore : ISemdisStore
     //   store's own structures consistent; the index's internal state is then the plug-in's responsibility.
     // * Exactly one thread unlinks an entry (setting Removed under the partition write lock), and only
     //   that thread refunds its bytes, decrements the count and removes it from the id index.
-
-    /// <summary>Expired entries a single write removes before returning.</summary>
-    internal const int DrainPerWrite = 64;
-
-    /// <summary>Empty partitions tolerated beyond the entry count before a write sweeps them.</summary>
-    internal const int EmptyPartitionSlack = 1024;
 
     private readonly TimeProvider _time;
     private readonly IQuestionNormalizer _normalizer;
@@ -125,11 +133,11 @@ public sealed class InMemoryStore : ISemdisStore
         ArgumentNullException.ThrowIfNull(options);
         if (options.MaxEntryBytes is long entryCap && options.MaxBytes is long totalCap && entryCap > totalCap)
         {
-            throw new ArgumentException("MaxEntryBytes must not exceed MaxBytes.", nameof(options));
+            throw new ArgumentException(InMemoryConstants.Messages.MaxEntryBytesExceedsMaxBytes, nameof(options));
         }
 
         SimilarityThreshold = options.SimilarityThreshold;
-        _normalizer = components.Normalizer ?? QuestionNormalizerFactory.Create(options.ExactMatch);
+        _normalizer = components.Normalizer ?? new QuestionNormalizerFactory().Create(options.ExactMatch);
         _indexFactory = components.VectorIndexFactory ?? new FlatVectorIndexFactory();
         _matchGuard = components.MatchGuard;
         _eviction = components.EvictionPolicy ?? new ClockEvictionPolicy();
@@ -189,7 +197,7 @@ public sealed class InMemoryStore : ISemdisStore
     {
         if (options?.ExpectedScopeVersion is not null)
         {
-            throw new ArgumentException("Store cannot report a stale scope. Use TryStore with ExpectedScopeVersion.", nameof(options));
+            throw new ArgumentException(InMemoryConstants.Messages.StoreCannotReportStaleScope, nameof(options));
         }
 
         StoreResult result = TryStore(scope, question, response, embedding, options);
@@ -300,7 +308,7 @@ public sealed class InMemoryStore : ISemdisStore
             }
         }
 
-        DrainExpired(now, DrainPerWrite);
+        DrainExpired(now, InMemoryConstants.Store.DrainPerWrite);
         EvictUntilWithinBudget(entry);
         SweepEmptyPartitionsIfMany();
         return new StoreResult(replaced ? StoreStatus.Replaced : StoreStatus.Stored, entry, bytes);
@@ -364,7 +372,7 @@ public sealed class InMemoryStore : ISemdisStore
     {
         if (!(threshold > 0f && threshold <= 1f))
         {
-            throw new ArgumentOutOfRangeException(nameof(threshold), threshold, "The similarity threshold must be greater than 0 and at most 1.");
+            throw new ArgumentOutOfRangeException(nameof(threshold), threshold, InMemoryConstants.Messages.SimilarityThreshold);
         }
 
         return FindSimilarCore(scope, embedding, threshold);
@@ -547,8 +555,8 @@ public sealed class InMemoryStore : ISemdisStore
         }
 
         char[]? rented = null;
-        Span<char> buffer = question.Length <= QuestionKey.StackBufferLength
-            ? stackalloc char[QuestionKey.StackBufferLength]
+        Span<char> buffer = question.Length <= InMemoryConstants.Buffers.StackBufferLength
+            ? stackalloc char[InMemoryConstants.Buffers.StackBufferLength]
             : (rented = ArrayPool<char>.Shared.Rent(question.Length));
         try
         {
@@ -680,7 +688,7 @@ public sealed class InMemoryStore : ISemdisStore
     }
 
     private static ArgumentException WhiteSpaceQuestion(string paramName) =>
-        new("The question must contain a non-white-space character.", paramName);
+        new(InMemoryConstants.Messages.WhiteSpaceQuestion, paramName);
 
     private TimeSpan? ResolveTimeToLive(TimeSpan? requested, string paramName)
     {
@@ -696,7 +704,7 @@ public sealed class InMemoryStore : ISemdisStore
 
         return ttl > TimeSpan.Zero
             ? ttl
-            : throw new ArgumentOutOfRangeException(paramName, ttl, "The time to live must be positive or infinite.");
+            : throw new ArgumentOutOfRangeException(paramName, ttl, InMemoryConstants.Messages.TimeToLiveInvalid);
     }
 
     private static bool ContainsOrdinal(List<string> values, string value)
@@ -818,7 +826,7 @@ public sealed class InMemoryStore : ISemdisStore
     /// <summary>Sweeps empty partitions once they outnumber entries by more than the slack. Amortized O(1) per write.</summary>
     private void SweepEmptyPartitionsIfMany()
     {
-        if (Volatile.Read(ref _partitionCount) <= Volatile.Read(ref _count) + EmptyPartitionSlack
+        if (Volatile.Read(ref _partitionCount) <= Volatile.Read(ref _count) + InMemoryConstants.Store.EmptyPartitionSlack
             || Interlocked.CompareExchange(ref _sweeping, 1, 0) != 0)
         {
             return;
@@ -943,12 +951,12 @@ public sealed class InMemoryStore : ISemdisStore
         }
 
         DrainExpired(_time.GetTimestamp(), int.MaxValue);
-        int reprieveBudget = Volatile.Read(ref _count) + 16;
+        int reprieveBudget = Volatile.Read(ref _count) + InMemoryConstants.Store.EvictionReprieveSlack;
 
         // A policy may keep returning victims that are already gone or belong to another store. Skipping them
         // is cheap, but an unbounded run of them would spin the writer forever, so give up after a generous bound.
         int futile = 0;
-        int futileLimit = (2 * (Volatile.Read(ref _count) + 1)) + 1024;
+        int futileLimit = (2 * (Volatile.Read(ref _count) + 1)) + InMemoryConstants.Store.FutileSlack;
         while (OverBudget())
         {
             if (!_eviction.TryTakeVictim(ref justStored, ref reprieveBudget, out CacheEntry? victim))
@@ -994,7 +1002,7 @@ public sealed class InMemoryStore : ISemdisStore
             partition.ValidateAlignment();
             if (partition.IndexByKey.Count != partition.Entries.Count)
             {
-                throw new InvalidOperationException("Index and entry list sizes differ.");
+                throw new InvalidOperationException(InMemoryConstants.Messages.IndexAndEntrySizesDiffer);
             }
 
             for (int i = 0; i < partition.Entries.Count; i++)
@@ -1002,7 +1010,7 @@ public sealed class InMemoryStore : ISemdisStore
                 CacheEntry entry = partition.Entries[i];
                 if (entry.IsRemoved || partition.IndexByKey[entry.CanonicalKey] != i || !_byId.TryGetValue(entry.Id, out CacheEntry? byId) || !ReferenceEquals(byId, entry))
                 {
-                    throw new InvalidOperationException("A linked entry is inconsistent with the indexes.");
+                    throw new InvalidOperationException(InMemoryConstants.Messages.LinkedEntryInconsistent);
                 }
 
                 bytes += entry.EstimatedBytes;

@@ -1,4 +1,8 @@
-namespace Semdis.InMemory;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Results;
+using Semdis.InMemory.Constants;
+
+namespace Semdis.InMemory.Partitioning;
 
 /// <summary>The entries of one scope: an exact-match index, a dense entry list, slot-aligned expiry timestamps and a vector index.</summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "A dropped partition may still be locked by a thread that fetched it earlier; disposing the lock would turn its retry into an exception.")]
@@ -13,7 +17,7 @@ internal sealed class Partition
     public readonly IVectorIndex Index;
     public long Version;
     public bool Dead;
-    private long[] _expiresAt = new long[4];
+    private long[] _expiresAt = new long[InMemoryConstants.PartitionStorage.InitialExpiryCapacity];
 
     public Partition(StringComparer comparer, IVectorIndex index, long version)
     {
@@ -97,14 +101,14 @@ internal sealed class Partition
     {
         if (Index.Count != Entries.Count)
         {
-            throw new InvalidOperationException("Vector index and entry list sizes differ.");
+            throw new InvalidOperationException(InMemoryConstants.Messages.VectorIndexAndEntryListSizesDiffer);
         }
 
         for (int i = 0; i < Entries.Count; i++)
         {
             if (_expiresAt[i] != Entries[i].ExpiresAtTimestamp)
             {
-                throw new InvalidOperationException("Expiry timestamps are not aligned with the entry list.");
+                throw new InvalidOperationException(InMemoryConstants.Messages.ExpiryTimestampsNotAligned);
             }
         }
     }

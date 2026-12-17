@@ -1,4 +1,4 @@
-namespace Semdis;
+namespace Semdis.Extensions.AI.Observation;
 
 /// <summary>What happened to admitting the provider response. An open set.</summary>
 public enum ChatAdmissionResult

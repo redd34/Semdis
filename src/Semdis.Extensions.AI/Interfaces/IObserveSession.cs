@@ -1,0 +1,71 @@
+using Semdis.Extensions.AI.Admission;
+using Semdis.Extensions.AI.Observation;
+
+namespace Semdis.Extensions.AI.Interfaces;
+
+/// <summary>The per-request state of an observed call: the probe, the provider timing, admission and the one outcome. Owned by a single request.</summary>
+public interface IObserveSession
+{
+    /// <summary>Gets how the provider call ended.</summary>
+    ChatProviderResult ProviderResult { get; }
+
+    /// <summary>Gets the provider exception, if any.</summary>
+    Exception? ProviderError { get; }
+
+    /// <summary>Gets or sets the input tokens of the provider response.</summary>
+    long? InputTokens { get; set; }
+
+    /// <summary>Gets or sets the output tokens of the provider response.</summary>
+    long? OutputTokens { get; set; }
+
+    /// <summary>Gets or sets the model id the provider reported.</summary>
+    string? ResponseModelId { get; set; }
+
+    /// <summary>Gets a value indicating whether the request is eligible, meaning it was not bypassed.</summary>
+    bool Eligible { get; }
+
+    /// <summary>Gets a value indicating whether the outcome was already emitted.</summary>
+    bool Emitted { get; }
+
+    /// <summary>Starts the probe, when the request is eligible.</summary>
+    void StartProbe();
+
+    /// <summary>Sequential mode: waits for the probe, under the total budget, before the provider is called.</summary>
+    /// <returns>A task that completes when the probe finished or the budget ran out.</returns>
+    ValueTask BeforeProviderAsync();
+
+    /// <summary>Records that the provider call is starting.</summary>
+    void ProviderStarting();
+
+    /// <summary>Records that the provider returned normally.</summary>
+    void ProviderSucceeded();
+
+    /// <summary>Records that the provider threw.</summary>
+    /// <param name="exception">The exception.</param>
+    void ProviderFailed(Exception exception);
+
+    /// <summary>Records that a streaming consumer stopped before the end, if the provider was called and reported no result.</summary>
+    void ProviderAbandonedIfStarted();
+
+    /// <summary>Concurrent mode: after the provider returned, waits a bounded time for the probe.</summary>
+    /// <returns>A task that completes when the probe finished or the wait ran out.</returns>
+    ValueTask AfterProviderAsync();
+
+    /// <summary>Admission: only a would-miss with a vector, a live observe mode and an accepting policy stores anything.</summary>
+    /// <param name="candidate">What the admission policy sees of the response.</param>
+    /// <param name="text">Reads the response text, called only when the response is stored.</param>
+    /// <returns>A task that completes when admission is decided.</returns>
+    ValueTask AdmitAsync(ChatAdmissionCandidate candidate, Func<string> text);
+
+    /// <summary>Cancels an unfinished probe and, when it already finished, adopts its result. Never waits.</summary>
+    /// <returns>A task that completes at once.</returns>
+    ValueTask AbandonAsync();
+
+    /// <summary>Abandons the probe and emits the outcome after a failure.</summary>
+    /// <param name="exception">The exception.</param>
+    /// <returns>A task that completes when the outcome was emitted.</returns>
+    ValueTask FailAsync(Exception exception);
+
+    /// <summary>Emits the one outcome of the request. Later calls do nothing.</summary>
+    void Emit();
+}

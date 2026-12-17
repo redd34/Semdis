@@ -1,4 +1,8 @@
-namespace Semdis;
+using Semdis.Abstractions.Results;
+using Semdis.Extensions.AI.Eligibility;
+using Semdis.Extensions.AI.Options;
+
+namespace Semdis.Extensions.AI.Observation;
 
 /// <summary>
 /// What the middleware did and measured for one request. There is deliberately no tenant, scope, fingerprint or vector member.

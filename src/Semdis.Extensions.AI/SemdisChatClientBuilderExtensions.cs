@@ -1,8 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Semdis;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Extensions.AI;
+using Semdis.Extensions.AI.Constants;
+using Semdis.Extensions.AI.Interfaces;
+using Semdis.Extensions.AI.Options;
 
+#pragma warning disable IDE0130 // Namespace does not match folder structure: standard .NET discoverability convention for AddX/UseX extensions
 namespace Microsoft.Extensions.AI;
+#pragma warning restore IDE0130
 
 /// <summary>Adds the Semdis semantic cache middleware to a chat client pipeline.</summary>
 public static class SemdisChatClientBuilderExtensions
@@ -29,14 +35,14 @@ public static class SemdisChatClientBuilderExtensions
     /// <param name="configure">Optional builder configuration.</param>
     /// <returns>The builder.</returns>
     /// <exception cref="InvalidOperationException">No scope resolver is configured. Tenant isolation is never guessed.</exception>
-    public static ChatClientBuilder UseSemdis(this ChatClientBuilder builder, string cacheName, Action<SemdisChatBuilder>? configure)
+    public static ChatClientBuilder UseSemdis(this ChatClientBuilder builder, string cacheName, Action<ISemdisChatBuilder>? configure)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(cacheName);
         return UseSemdisCore(builder, cacheName, configure);
     }
 
-    private static ChatClientBuilder UseSemdisCore(ChatClientBuilder builder, string? requestedName, Action<SemdisChatBuilder>? configure)
+    private static ChatClientBuilder UseSemdisCore(ChatClientBuilder builder, string? requestedName, Action<ISemdisChatBuilder>? configure)
     {
         ArgumentNullException.ThrowIfNull(builder);
         return builder.Use((inner, services) =>
@@ -46,7 +52,7 @@ public static class SemdisChatClientBuilderExtensions
             ISemdisCache cache = provider.GetCache(cacheName);
             var local = new SemdisChatBuilder(cacheName);
             configure?.Invoke(local);
-            SemdisChatBuilder effective = (services as IKeyedServiceProvider)?.GetKeyedService<SemdisChatRegistration>(cacheName)?.Builder.Merge(local) ?? local;
+            ISemdisChatBuilder effective = (services as IKeyedServiceProvider)?.GetKeyedService<ISemdisChatRegistration>(cacheName)?.Builder.Merge(local) ?? local;
             SemdisChatDependencies dependencies = effective.Build(services, services.GetService<IOptionsMonitor<SemdisChatOptions>>(), local.OptionsActions);
             return new SemdisChatClient(inner, cache, dependencies);
         });
@@ -57,7 +63,7 @@ public static class SemdisChatClientBuilderExtensions
     /// <param name="cache">The cache. It is never disposed by the middleware.</param>
     /// <param name="configure">Builder configuration; it must supply a scope resolver.</param>
     /// <returns>The builder.</returns>
-    public static ChatClientBuilder UseSemdis(this ChatClientBuilder builder, ISemdisCache cache, Action<SemdisChatBuilder> configure)
+    public static ChatClientBuilder UseSemdis(this ChatClientBuilder builder, ISemdisCache cache, Action<ISemdisChatBuilder> configure)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(cache);
@@ -79,9 +85,9 @@ public static class SemdisChatClientBuilderExtensions
             return names.First();
         }
 
-        if (names.Contains("default", StringComparer.Ordinal))
+        if (names.Contains(ChatConstants.Defaults.CacheName, StringComparer.Ordinal))
         {
-            return "default";
+            return ChatConstants.Defaults.CacheName;
         }
 
         throw new InvalidOperationException(

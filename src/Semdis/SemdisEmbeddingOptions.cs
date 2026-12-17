@@ -1,7 +1,7 @@
 namespace Semdis;
 
 /// <summary>Embedding model settings. Values override what the generator's metadata reports; a conflict fails validation.</summary>
-public sealed class SemdisEmbeddingOptions
+public class SemdisEmbeddingOptions
 {
     /// <summary>Gets or sets the model id folded into every scope. Defaults to the generator's metadata.</summary>
     public string? ModelId { get; set; }

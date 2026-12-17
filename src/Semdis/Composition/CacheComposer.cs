@@ -1,18 +1,26 @@
+using Semdis.Abstractions.Interfaces;
+using Semdis.Embeddings;
 using Semdis.InMemory;
+using Semdis.InMemory.Interfaces;
+using Semdis.Interfaces;
 
-namespace Semdis;
+namespace Semdis.Composition;
 
 /// <summary>The single composition root: both the DI and the non-DI path end here.</summary>
-internal static class CacheComposer
+public class CacheComposer(IQuestionNormalizerFactory? normalizerFactory = null, IEmbedderResolver? embedderResolver = null) : ICacheComposer
 {
-    public static SemdisCache Compose(CacheBuildContext context)
+    private readonly IQuestionNormalizerFactory? _normalizerFactory = normalizerFactory;
+    private readonly IEmbedderResolver _embedderResolver = embedderResolver ?? new EmbedderResolver();
+
+    /// <inheritdoc/>
+    public virtual SemdisCache Compose(CacheBuildContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         SemdisCacheOptions options = context.Options;
-        ComponentRegistry registry = context.Registry;
+        IComponentRegistry registry = context.Registry;
         var component = new ComponentContext(context.Name, context.Services, context.TimeProvider, options) { Registry = registry };
 
-        IEmbedder embedder = EmbedderResolver.Resolve(context, component);
+        IEmbedder embedder = _embedderResolver.Resolve(context, component);
 
         var storeOptions = new InMemoryStoreOptions
         {
@@ -27,7 +35,7 @@ internal static class CacheComposer
 
         var components = new InMemoryStoreComponents
         {
-            Normalizer = registry.Normalizer?.Invoke(component),
+            Normalizer = registry.Normalizer?.Invoke(component) ?? _normalizerFactory?.Create(options.ExactMatch),
             VectorIndexFactory = registry.VectorIndex?.Invoke(component),
             EvictionPolicy = registry.EvictionPolicy?.Invoke(component),
             SizeEstimator = registry.SizeEstimator?.Invoke(component),

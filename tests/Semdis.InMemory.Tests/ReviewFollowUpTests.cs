@@ -340,7 +340,7 @@ public sealed class ReviewFollowUpTests
         }
 
         Assert.Equal(10, cache.Count);
-        Assert.InRange(cache.PartitionCount, 10, 10 + InMemoryStore.EmptyPartitionSlack + 1);
+        Assert.InRange(cache.PartitionCount, 10, 10 + InMemoryConstants.Store.EmptyPartitionSlack + 1);
         cache.ValidateInvariants();
     }
 

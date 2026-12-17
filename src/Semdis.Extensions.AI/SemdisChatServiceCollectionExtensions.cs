@@ -1,9 +1,17 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using Semdis;
+using Semdis.Extensions.AI;
+using Semdis.Extensions.AI.Eligibility;
+using Semdis.Extensions.AI.Eligibility.Rules;
+using Semdis.Extensions.AI.Interfaces;
+using Semdis.Extensions.AI.Options;
+using Semdis.Extensions.AI.Registration;
+using Semdis.Extensions.AI.Runtime;
 
+#pragma warning disable IDE0130 // Namespace does not match folder structure: standard .NET discoverability convention for AddX/UseX extensions
 namespace Microsoft.Extensions.DependencyInjection;
+#pragma warning restore IDE0130
 
 /// <summary>Registers the Semdis chat middleware's options and parts.</summary>
 public static class SemdisChatServiceCollectionExtensions
@@ -17,30 +25,54 @@ public static class SemdisChatServiceCollectionExtensions
     /// <param name="semdisSection">The same <c>Semdis</c> configuration section given to <c>AddSemdis</c>, or <see langword="null"/>.</param>
     /// <param name="configure">Builder configuration, recorded now and applied when the pipeline is built.</param>
     /// <returns>The service collection.</returns>
-    public static IServiceCollection AddSemdisChat(this IServiceCollection services, string cacheName, IConfiguration? semdisSection = null, Action<SemdisChatBuilder>? configure = null)
+    public static IServiceCollection AddSemdisChat(this IServiceCollection services, string cacheName, IConfiguration? semdisSection = null, Action<ISemdisChatBuilder>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(cacheName);
 
-        SemdisChatRegistration? registration = services
-            .FirstOrDefault(d => d.IsKeyedService && d.ServiceType == typeof(SemdisChatRegistration) && Equals(d.ServiceKey, cacheName))?.KeyedImplementationInstance as SemdisChatRegistration;
+        services.TryAddSingleton<IChatOptionsPropertyCatalog, ChatOptionsProperties>();
+        services.TryAddSingleton<IBuiltInChatBypassRules, BuiltInChatBypassRules>();
+        services.TryAddSingleton<IChatProbeRunner, ChatProbeRunner>();
+
+        // Adopts a registration the caller registered before this call (as an instance), else creates and registers one.
+        ISemdisChatRegistration? registration = services
+            .FirstOrDefault(d => d.IsKeyedService && d.ServiceType == typeof(ISemdisChatRegistration) && Equals(d.ServiceKey, cacheName))?.KeyedImplementationInstance as ISemdisChatRegistration;
         if (registration is null)
         {
             registration = new SemdisChatRegistration(new SemdisChatBuilder(cacheName));
+            services.AddKeyedSingleton<ISemdisChatRegistration>(cacheName, registration);
+        }
+
+        // Wires the cache once, whether its registration was created here or adopted: the configurer marks a wired cache name.
+        bool wired = services.Any(d => d.ServiceType == typeof(IConfigureOptions<SemdisChatOptions>)
+            && d.ImplementationInstance is SemdisChatOptionsConfigurer configurer
+            && string.Equals(configurer.CacheName, cacheName, StringComparison.Ordinal));
+        if (!wired)
+        {
             services.AddOptions();
-            services.AddKeyedSingleton(cacheName, registration);
             services.AddSingleton<IConfigureOptions<SemdisChatOptions>>(new SemdisChatOptionsConfigurer(cacheName, semdisSection, registration));
             if (semdisSection is not null)
             {
                 services.AddSingleton<IOptionsChangeTokenSource<SemdisChatOptions>>(new ConfigurationChangeTokenSource<SemdisChatOptions>(cacheName, semdisSection));
             }
 
-            SemdisChatRegistry? registry = services.FirstOrDefault(d => d.ServiceType == typeof(SemdisChatRegistry))?.ImplementationInstance as SemdisChatRegistry;
-            if (registry is null)
+            // Build-time state: the registry instance is written now, before any container exists; consumers resolve ISemdisChatRegistry from the provider.
+            ServiceDescriptor? registryDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(ISemdisChatRegistry) && d.ServiceKey is null);
+            ISemdisChatRegistry registry;
+            if (registryDescriptor is null)
             {
                 registry = new SemdisChatRegistry();
                 services.AddSingleton(registry);
-                services.AddSingleton<IValidateOptions<SemdisChatStartupCheck>>(sp => new SemdisChatStartupValidator(sp, registry));
+            }
+            else
+            {
+                registry = registryDescriptor.ImplementationInstance as ISemdisChatRegistry
+                    ?? throw new InvalidOperationException("A replacement ISemdisChatRegistry must be registered as an instance, because AddSemdisChat records cache names into it before the container is built.");
+            }
+
+            if (!services.Any(d => d.ServiceType == typeof(IValidateOptions<SemdisChatStartupCheck>)))
+            {
+                services.AddSingleton<IValidateOptions<SemdisChatStartupCheck>, SemdisChatStartupValidator>();
                 services.AddOptions<SemdisChatStartupCheck>().ValidateOnStart();
             }
 

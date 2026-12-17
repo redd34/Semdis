@@ -1,4 +1,4 @@
-namespace Semdis;
+namespace Semdis.Extensions.AI.Observation;
 
 /// <summary>How the provider call ended.</summary>
 public enum ChatProviderResult

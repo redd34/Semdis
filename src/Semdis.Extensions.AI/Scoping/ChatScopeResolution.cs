@@ -1,4 +1,4 @@
-namespace Semdis;
+namespace Semdis.Extensions.AI.Scoping;
 
 /// <summary>The per-request result of resolving who is asking: the isolation scope of a cache entry.</summary>
 public readonly record struct ChatScopeResolution
