@@ -29,7 +29,7 @@ public sealed class CacheScopeTests
         Assert.False(scope.Equals(null));
         Assert.False(scope == null);
         Assert.True(scope != null);
-        Assert.False(scope.Equals((object?)"contoso"));
+        Assert.False(scope.Equals("contoso"));
     }
 
     [Theory]

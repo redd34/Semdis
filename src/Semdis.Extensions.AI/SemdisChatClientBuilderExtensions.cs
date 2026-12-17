@@ -42,22 +42,6 @@ public static class SemdisChatClientBuilderExtensions
         return UseSemdisCore(builder, cacheName, configure);
     }
 
-    private static ChatClientBuilder UseSemdisCore(ChatClientBuilder builder, string? requestedName, Action<ISemdisChatBuilder>? configure)
-    {
-        ArgumentNullException.ThrowIfNull(builder);
-        return builder.Use((inner, services) =>
-        {
-            ISemdisCacheProvider provider = services.GetRequiredService<ISemdisCacheProvider>();
-            string cacheName = requestedName ?? ResolveDefaultName(provider);
-            ISemdisCache cache = provider.GetCache(cacheName);
-            var local = new SemdisChatBuilder(cacheName);
-            configure?.Invoke(local);
-            ISemdisChatBuilder effective = (services as IKeyedServiceProvider)?.GetKeyedService<ISemdisChatRegistration>(cacheName)?.Builder.Merge(local) ?? local;
-            SemdisChatDependencies dependencies = effective.Build(services, services.GetService<IOptionsMonitor<SemdisChatOptions>>(), local.OptionsActions);
-            return new SemdisChatClient(inner, cache, dependencies);
-        });
-    }
-
     /// <summary>Adds the Semdis middleware for a cache instance, without dependency injection. Options are fixed at pipeline build time.</summary>
     /// <param name="builder">The chat client builder.</param>
     /// <param name="cache">The cache. It is never disposed by the middleware.</param>
@@ -73,6 +57,22 @@ public static class SemdisChatClientBuilderExtensions
             var local = new SemdisChatBuilder(cache.Name);
             configure(local);
             SemdisChatDependencies dependencies = local.Build(services, monitor: null, local.OptionsActions);
+            return new SemdisChatClient(inner, cache, dependencies);
+        });
+    }
+
+    private static ChatClientBuilder UseSemdisCore(ChatClientBuilder builder, string? requestedName, Action<ISemdisChatBuilder>? configure)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder.Use((inner, services) =>
+        {
+            ISemdisCacheProvider provider = services.GetRequiredService<ISemdisCacheProvider>();
+            string cacheName = requestedName ?? ResolveDefaultName(provider);
+            ISemdisCache cache = provider.GetCache(cacheName);
+            var local = new SemdisChatBuilder(cacheName);
+            configure?.Invoke(local);
+            ISemdisChatBuilder effective = (services as IKeyedServiceProvider)?.GetKeyedService<ISemdisChatRegistration>(cacheName)?.Builder.Merge(local) ?? local;
+            SemdisChatDependencies dependencies = effective.Build(services, services.GetService<IOptionsMonitor<SemdisChatOptions>>(), local.OptionsActions);
             return new SemdisChatClient(inner, cache, dependencies);
         });
     }

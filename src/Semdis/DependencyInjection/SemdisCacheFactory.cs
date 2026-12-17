@@ -25,7 +25,16 @@ public class SemdisCacheFactory(ICacheComposer composer, ISemdisRegistrations re
     public virtual ISemdisCache ResolveUnkeyed(IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        string? name = registrations.Names.Count == 1 ? registrations.Names.First() : (registrations.TryGet(SemdisConstants.Defaults.CacheName, out _) ? SemdisConstants.Defaults.CacheName : null);
+        string? name;
+        if (registrations.Names.Count == 1)
+        {
+            name = registrations.Names.First();
+        }
+        else
+        {
+            name = registrations.TryGet(SemdisConstants.Defaults.CacheName, out _) ? SemdisConstants.Defaults.CacheName : null;
+        }
+
         return name is null
             ? throw new InvalidOperationException($"Several Semdis caches are registered ({string.Join(", ", registrations.Names)}) and none is named 'default'. Resolve one with [FromKeyedServices(\"name\")] or ISemdisCacheProvider.")
             : services.GetRequiredKeyedService<ISemdisCache>(name);

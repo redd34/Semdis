@@ -139,7 +139,7 @@ internal static class ChatConstants
         internal const string Probe = "probe";
         internal const string Admission = "admission";
         internal const string Eligibility = "eligibility";
-        internal const string Fingerprint = "fingerprint";
+        internal const string RequestFingerprint = "fingerprint";
     }
 
     /// <summary>Why a stage fell back.</summary>
@@ -394,9 +394,9 @@ internal static class ChatConstants
         /// <summary>Field tags.</summary>
         internal static class Tags
         {
-            internal const string Version = "v";
+            internal const string VersionTag = "v";
             internal const string Provider = "provider";
-            internal const string Endpoint = "endpoint";
+            internal const string EndpointTag = "endpoint";
             internal const string Model = "model";
             internal const string Instructions = "instructions";
             internal const string System = "system";
@@ -573,7 +573,7 @@ internal static class ChatConstants
         }
 
         /// <summary>Source-generated log message templates.</summary>
-        internal static class Messages
+        internal static class MessageTemplates
         {
             internal const string ChatBypassed = "Semdis chat request bypassed the cache on cache {Cache}: {Reason}";
             internal const string ModeChanged = "Semdis chat mode of cache {Cache} changed from {OldMode} to {NewMode}";

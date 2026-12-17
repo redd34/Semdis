@@ -439,7 +439,9 @@ public sealed class LateResponseTests
                             }
                         }
                     },
-                    TaskCreationOptions.LongRunning));
+                    CancellationToken.None,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default));
             }
 
             tasks.Add(Task.Factory.StartNew(
@@ -448,7 +450,9 @@ public sealed class LateResponseTests
                     start.SignalAndWait();
                     cache.RemoveScope(scope);
                 },
-                TaskCreationOptions.LongRunning));
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default));
 
             await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
@@ -505,14 +509,18 @@ public sealed class LateResponseTests
                         }
                     }
                 },
-                TaskCreationOptions.LongRunning);
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
             Task remover = Task.Factory.StartNew(
                 () =>
                 {
                     start.SignalAndWait();
                     cache.RemoveScope(scope);
                 },
-                TaskCreationOptions.LongRunning);
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
             Task compactor = Task.Factory.StartNew(
                 () =>
                 {
@@ -522,7 +530,9 @@ public sealed class LateResponseTests
                         cache.Compact();
                     }
                 },
-                TaskCreationOptions.LongRunning);
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
 
             await Task.WhenAll(writer, remover, compactor).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 

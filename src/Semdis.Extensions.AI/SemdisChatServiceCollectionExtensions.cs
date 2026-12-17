@@ -40,7 +40,7 @@ public static class SemdisChatServiceCollectionExtensions
         if (registration is null)
         {
             registration = new SemdisChatRegistration(new SemdisChatBuilder(cacheName));
-            services.AddKeyedSingleton<ISemdisChatRegistration>(cacheName, registration);
+            services.AddKeyedSingleton(cacheName, registration);
         }
 
         // Wires the cache once, whether its registration was created here or adopted: the configurer marks a wired cache name.

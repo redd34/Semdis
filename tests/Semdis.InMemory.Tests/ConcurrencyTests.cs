@@ -193,7 +193,7 @@ public sealed class ConcurrencyTests
         });
         CacheScope[] scopes = [TestData.Scope("a"), TestData.Scope("b"), TestData.Scope("c")];
 
-        void Verify(CacheEntry entry, CacheScope scope)
+        static void Verify(CacheEntry entry, CacheScope scope)
         {
             Assert.True(entry.Scope.Equals(scope));
             int k = int.Parse(entry.Question.AsSpan(1), System.Globalization.CultureInfo.InvariantCulture);

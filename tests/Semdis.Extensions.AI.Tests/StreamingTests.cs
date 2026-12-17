@@ -55,9 +55,9 @@ public sealed class StreamingTests
     public async Task Early_break_does_not_store()
     {
         using var rig = Rig.Create();
-        await foreach (ChatResponseUpdate _ in rig.Client.GetStreamingResponseAsync(Rig.Ask(Q), Rig.Opts(), TestContext.Current.CancellationToken))
+        await using (IAsyncEnumerator<ChatResponseUpdate> enumerator = rig.Client.GetStreamingResponseAsync(Rig.Ask(Q), Rig.Opts(), TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken))
         {
-            break;
+            Assert.True(await enumerator.MoveNextAsync(), "stream produced no update to break after");
         }
 
         Assert.Equal(0, rig.Store.StoreCalls);
@@ -71,16 +71,13 @@ public sealed class StreamingTests
     {
         using var rig = Rig.Create();
         using var cts = new CancellationTokenSource();
-        rig.Inner.AfterUpdate = (_, _) =>
-        {
-            cts.Cancel();
-            return Task.CompletedTask;
-        };
+        rig.Inner.AfterUpdate = (_, _) => cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
         {
-            await foreach (ChatResponseUpdate _ in rig.Client.GetStreamingResponseAsync(Rig.Ask(Q), Rig.Opts(), cts.Token))
+            await foreach (ChatResponseUpdate update in rig.Client.GetStreamingResponseAsync(Rig.Ask(Q), Rig.Opts(), cts.Token))
             {
+                Assert.NotNull(update);
             }
         });
 

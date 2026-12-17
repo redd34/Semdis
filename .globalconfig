@@ -23,3 +23,18 @@ dotnet_diagnostic.RS0037.severity = warning
 dotnet_diagnostic.RS0041.severity = error
 # Log arguments here are enum-to-string lookups; the guard analyzer cannot see through the source-generated methods.
 dotnet_diagnostic.CA1873.severity = suggestion
+
+# ---- VS.Threading.Analyzers: this library does not use JoinableTaskFactory or a VS main thread ----
+# Keep the generic async hygiene rules (VSTHRD100/101/102/103/105/106/107/108/110/200); turn off the JTF/main-thread ones.
+# Awaiting a Task handed in as a parameter or field is normal without JTF; the rule only guards JTF deadlocks.
+dotnet_diagnostic.VSTHRD003.severity = none
+# JTF / UI-thread rules, irrelevant without a main thread.
+dotnet_diagnostic.VSTHRD001.severity = none
+dotnet_diagnostic.VSTHRD002.severity = none
+dotnet_diagnostic.VSTHRD004.severity = none
+dotnet_diagnostic.VSTHRD010.severity = none
+dotnet_diagnostic.VSTHRD011.severity = none
+dotnet_diagnostic.VSTHRD012.severity = none
+dotnet_diagnostic.VSTHRD109.severity = none
+# VSTHRD111 demands ConfigureAwait(true), contradicting CA2007 (ConfigureAwait(false)), which this repo enforces.
+dotnet_diagnostic.VSTHRD111.severity = none

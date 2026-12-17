@@ -273,13 +273,14 @@ public sealed class ReviewFollowUpTests
         }
 
         Span<char> pair = stackalloc char[2];
+        ReadOnlySpan<char> view = pair;
         foreach (char a in outside.Where(c => c < 0x1000))
         {
             foreach (char b in outside.Where(c => c < 0x1000))
             {
                 pair[0] = a;
                 pair[1] = b;
-                Assert.True(((ReadOnlySpan<char>)pair).IsNormalized(NormalizationForm.FormC), $"U+{(int)a:X4} U+{(int)b:X4}");
+                Assert.True(view.IsNormalized(), $"U+{(int)a:X4} U+{(int)b:X4}");
             }
         }
 
@@ -288,7 +289,7 @@ public sealed class ReviewFollowUpTests
         {
             pair[0] = outside[random.Next(outside.Count)];
             pair[1] = outside[random.Next(outside.Count)];
-            Assert.True(((ReadOnlySpan<char>)pair).IsNormalized(NormalizationForm.FormC), $"U+{(int)pair[0]:X4} U+{(int)pair[1]:X4}");
+            Assert.True(view.IsNormalized(), $"U+{(int)pair[0]:X4} U+{(int)pair[1]:X4}");
         }
     }
 

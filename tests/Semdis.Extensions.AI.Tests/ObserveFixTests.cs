@@ -121,11 +121,9 @@ public sealed class ObserveFixTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
         {
-            await foreach (ChatResponseUpdate update in rig.Client.GetStreamingResponseAsync(Rig.Ask(Q), Rig.Opts(), TestContext.Current.CancellationToken))
-            {
-                Assert.NotNull(update);
-                break;
-            }
+            await using IAsyncEnumerator<ChatResponseUpdate> enumerator = rig.Client.GetStreamingResponseAsync(Rig.Ask(Q), Rig.Opts(), TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+            Assert.True(await enumerator.MoveNextAsync(), "stream produced no update before the enumerator was disposed");
+            Assert.NotNull(enumerator.Current);
         });
 
         ChatCacheOutcome outcome = Assert.Single(rig.Observer.Outcomes);

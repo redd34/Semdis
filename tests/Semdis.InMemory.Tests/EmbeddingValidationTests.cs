@@ -10,7 +10,7 @@ public sealed class EmbeddingValidationTests
         { "negative infinity", WithComponent(float.NegativeInfinity) },
         { "magnitude overflows", Filled(float.MaxValue) },
         { "magnitude underflows", Filled(1e-30f) },
-        { "subnormal sum of squares", new float[] { 4.5e-23f, 0, 0, 0, 0, 0, 0, 0 } },
+        { "subnormal sum of squares", new[] { 4.5e-23f, 0, 0, 0, 0, 0, 0, 0 } },
         { "too few dimensions", new float[TestData.Dimensions - 1].Select(_ => 1f).ToArray() },
         { "too many dimensions", new float[TestData.Dimensions + 1].Select(_ => 1f).ToArray() },
         { "empty", [] },

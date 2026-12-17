@@ -79,7 +79,70 @@ dotnet_naming_style.pascal_case.capitalization = pascal_case
 [src/Semdis.InMemory/InMemoryStoreOptions.cs]
 dotnet_diagnostic.MA0015.severity = none
 dotnet_diagnostic.CA2208.severity = none
+dotnet_diagnostic.S3236.severity = none
 
 [src/Semdis.Abstractions/Scoping/CacheScope.cs]
 dotnet_diagnostic.MA0015.severity = none
 dotnet_diagnostic.CA2208.severity = none
+
+# ---- Scoped analyzer policy (see the lint policy; each entry says why) ----
+
+# CacheScope: init accessors pass nameof(Property) as paramName (pinned by tests), which S3236 flags as hiding caller info.
+# GetHashCode only reads a lazily computed cache of immutable state (S2328 / ReSharper NonReadonlyMemberInGetHashCode).
+[src/Semdis.Abstractions/Scoping/CacheScope.cs]
+dotnet_diagnostic.S3236.severity = none
+dotnet_diagnostic.S2328.severity = none
+resharper_non_readonly_member_in_get_hash_code_highlighting = none
+
+# Chat hot path (fingerprinting and bypass rules): plain loops are deliberate to avoid per-request closure/iterator allocations (S3267).
+[src/Semdis.Extensions.AI/Fingerprinting/Sha256ChatRequestFingerprinter.cs]
+dotnet_diagnostic.S3267.severity = none
+
+[src/Semdis.Extensions.AI/Eligibility/Rules/BuiltInChatBypassRules.cs]
+dotnet_diagnostic.S3267.severity = none
+
+# Marker options types resolved by ValidateOnStart; they are intentionally empty (S2094).
+[src/Semdis/DependencyInjection/SemdisStartupCheck.cs]
+dotnet_diagnostic.S2094.severity = none
+
+[src/Semdis.Extensions.AI/Registration/SemdisChatStartupCheck.cs]
+dotnet_diagnostic.S2094.severity = none
+
+# Core engine files: rewriting these would change engine logic or structure, which is frozen until the planned engine redesign.
+[src/Semdis.InMemory/InMemoryStore.cs]
+dotnet_diagnostic.S3267.severity = none
+dotnet_diagnostic.S1121.severity = none
+resharper_convert_type_check_pattern_to_null_check_highlighting = none
+resharper_inconsistently_synchronized_field_highlighting = none
+
+[src/Semdis.InMemory/Matching/QuestionKey.cs]
+resharper_redundant_argument_default_value_highlighting = none
+
+# Tests
+[tests/**/*.cs]
+# Test names follow Method_Scenario_Expectation, so the Async suffix on awaitable methods does not apply.
+dotnet_diagnostic.VSTHRD200.severity = none
+# Concurrency/cancellation tests intentionally capture CancellationTokenSource/disposables in tasks awaited before scope exit.
+resharper_access_to_disposed_closure_highlighting = none
+# Helpers deliberately take parameters only to assert on them.
+resharper_parameter_only_used_for_precondition_check_local_highlighting = none
+# Equality tests deliberately compare unrelated types to pin Equals behaviour.
+resharper_suspicious_type_conversion_global_highlighting = none
+
+# This test deliberately forces GC.Collect to prove unobserved-exception isolation.
+[tests/Semdis.Extensions.AI.Tests/FailureIsolationTests.cs]
+dotnet_diagnostic.S1215.severity = none
+
+# ---- ReSharper (jb inspectcode) rules turned off for the whole repo ----
+[*.cs]
+# Duplicate of IDE1006 / the naming rules above, which stay the single source of truth for naming.
+resharper_inconsistent_naming_highlighting = none
+# Duplicate of IDE0130 (error), which already enforces namespace == folder.
+resharper_check_namespace_highlighting = none
+# Public library surface: properties and positional members exist for consumers, not for in-repo use.
+resharper_unused_auto_property_accessor_global_highlighting = none
+resharper_not_accessed_positional_property_global_highlighting = none
+# Intentional defensive null handling for callers without nullable annotations; removing it would change behaviour.
+resharper_condition_is_always_true_or_false_according_to_nullable_api_contract_highlighting = none
+resharper_conditional_access_qualifier_is_non_nullable_according_to_api_contract_highlighting = none
+resharper_null_coalescing_condition_is_always_not_null_according_to_api_contract_highlighting = none

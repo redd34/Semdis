@@ -122,7 +122,7 @@ public sealed class PrivacyTests
                         break;
                     default:
                         Assert.True(allowed.TryGetValue(key, out string[]? values), $"unexpected tag key {key}");
-                        Assert.Contains(text, values!);
+                        Assert.Contains(text, values);
                         break;
                 }
             }
