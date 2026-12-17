@@ -420,9 +420,11 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
 
         TimeSpan total = rt.TimeProvider.GetElapsedTime(_start);
         TimeSpan overhead = total > _providerDuration ? total - _providerDuration : TimeSpan.Zero;
-        string? question = options.CaptureText && prepared.View.Question is { } q
-            ? (q.Length > options.MaxCapturedChars ? q[..options.MaxCapturedChars] : q)
-            : null;
+        string? question = null;
+        if (options.CaptureText && prepared.View.Question is { } q)
+        {
+            question = q.Length > options.MaxCapturedChars ? q[..options.MaxCapturedChars] : q;
+        }
 
         return new ChatCacheOutcome
         {

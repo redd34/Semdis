@@ -141,7 +141,9 @@ public sealed class FingerprintTests
                     barrier.SignalAndWait();
                     results[i] = scope.Fingerprint;
                 },
-                TaskCreationOptions.LongRunning)).ToArray();
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default)).ToArray();
             await Task.WhenAll(tasks);
 
             Assert.All(results, r => Assert.Equal(expected, r));

@@ -82,7 +82,7 @@ internal sealed class ActivityCapture : IDisposable
         _listener = new ActivityListener
         {
             ShouldListenTo = source => source.Name == SemdisChatTelemetry.SourceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity =>
             {
                 lock (_activities)

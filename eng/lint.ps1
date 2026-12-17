@@ -1,0 +1,70 @@
+#!/usr/bin/env pwsh
+# Local quality gate. Mirrors CI and adds coverage, Roslynator and (optionally) deep inspections and mutation testing.
+# Usage: eng/lint.ps1 [-Deep] [-Mutation]
+[CmdletBinding()]
+param(
+    [switch]$Deep,
+    [switch]$Mutation
+)
+
+$ErrorActionPreference = 'Stop'
+Set-Location (Join-Path $PSScriptRoot '..')
+$sln = 'Semdis.slnx'
+$artifacts = 'artifacts'
+
+function Step([string]$Name) { Write-Host "`n==> $Name" }
+
+function Invoke-Checked {
+    param([Parameter(Mandatory, ValueFromRemainingArguments)][string[]]$Command)
+    & $Command[0] $Command[1..($Command.Length - 1)]
+    if ($LASTEXITCODE -ne 0) { throw "Command failed with exit code ${LASTEXITCODE}: $($Command -join ' ')" }
+}
+
+Step 'Restore tools'
+Invoke-Checked dotnet tool restore
+
+Step 'Restore packages'
+Invoke-Checked dotnet restore $sln
+
+Step 'Format (verify only)'
+Invoke-Checked dotnet format $sln --verify-no-changes --no-restore
+
+Step 'Build (analyzers, warnings as errors)'
+Invoke-Checked dotnet build $sln -c Release --no-restore
+
+Step 'Test with coverage'
+Remove-Item -Recurse -Force "$artifacts/test-results", "$artifacts/coverage" -ErrorAction SilentlyContinue
+Invoke-Checked dotnet test --solution $sln -c Release --no-build `
+    --results-directory "$artifacts/test-results" `
+    --coverage --coverage-output-format cobertura
+
+Step 'Coverage report'
+Invoke-Checked dotnet reportgenerator `
+    "-reports:$artifacts/test-results/**/*.cobertura.xml" `
+    "-targetdir:$artifacts/coverage" `
+    '-reporttypes:TextSummary;Html' `
+    '-assemblyfilters:+Semdis*;-*.Tests'
+Get-Content "$artifacts/coverage/Summary.txt"
+
+Step 'Roslynator analyze'
+# RS0025 is excluded: the Roslynator CLI loads the PublicAPI files twice and reports every symbol as a duplicate (the real build does not).
+Invoke-Checked dotnet roslynator analyze $sln --severity-level warning --ignore-compiler-diagnostics --ignored-diagnostics RS0025
+
+if ($Deep) {
+    Step 'ReSharper inspectcode'
+    New-Item -ItemType Directory -Force "$artifacts/inspectcode" | Out-Null
+    Invoke-Checked dotnet jb inspectcode $sln `
+        "--output=$artifacts/inspectcode/inspectcode.sarif" --format=Sarif `
+        --severity=WARNING --no-build --verbosity=WARN
+    # inspectcode exits 0 even with findings, so fail on any result in the SARIF.
+    if (Select-String -Path "$artifacts/inspectcode/inspectcode.sarif" -Pattern '"ruleId"' -Quiet) {
+        throw "inspectcode reported warnings; see $artifacts/inspectcode/inspectcode.sarif"
+    }
+}
+
+if ($Mutation) {
+    Step 'Stryker mutation testing'
+    Invoke-Checked dotnet dotnet-stryker --config-file stryker-config.json --output artifacts/stryker
+}
+
+Step 'All checks passed'

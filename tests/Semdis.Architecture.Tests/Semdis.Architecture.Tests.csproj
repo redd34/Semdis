@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="TngTech.ArchUnitNET" />
+    <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Semdis.Abstractions\Semdis.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\Semdis.InMemory\Semdis.InMemory.csproj" />
+    <ProjectReference Include="..\..\src\Semdis\Semdis.csproj" />
+    <ProjectReference Include="..\..\src\Semdis.Extensions.AI\Semdis.Extensions.AI.csproj" />
+  </ItemGroup>
+
+</Project>

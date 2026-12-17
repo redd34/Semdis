@@ -25,19 +25,19 @@ public static class SemdisChatTelemetry
 
     internal static readonly Counter<long> Tokens = Meter.CreateCounter<long>(ChatConstants.Telemetry.Metrics.Tokens, ChatConstants.Telemetry.Units.Token, ChatConstants.Telemetry.Descriptions.Tokens);
 
-    internal static readonly Histogram<double> ProviderDuration = Meter.CreateHistogram<double>(
+    internal static readonly Histogram<double> ProviderDuration = Meter.CreateHistogram(
         ChatConstants.Telemetry.Metrics.ProviderDuration, ChatConstants.Telemetry.Units.Seconds, ChatConstants.Telemetry.Descriptions.ProviderDuration, advice: Advice(ChatConstants.Telemetry.Buckets.ProviderDuration));
 
-    internal static readonly Histogram<double> OverheadDuration = Meter.CreateHistogram<double>(
+    internal static readonly Histogram<double> OverheadDuration = Meter.CreateHistogram(
         ChatConstants.Telemetry.Metrics.OverheadDuration, ChatConstants.Telemetry.Units.Seconds, ChatConstants.Telemetry.Descriptions.OverheadDuration, advice: Advice(ChatConstants.Telemetry.Buckets.OverheadDuration));
 
-    internal static readonly Histogram<double> LookupDuration = Meter.CreateHistogram<double>(
+    internal static readonly Histogram<double> LookupDuration = Meter.CreateHistogram(
         ChatConstants.Telemetry.Metrics.LookupDuration, ChatConstants.Telemetry.Units.Seconds, ChatConstants.Telemetry.Descriptions.LookupDuration, advice: Advice(ChatConstants.Telemetry.Buckets.LookupDuration));
 
-    internal static readonly Histogram<double> EmbeddingDuration = Meter.CreateHistogram<double>(
+    internal static readonly Histogram<double> EmbeddingDuration = Meter.CreateHistogram(
         ChatConstants.Telemetry.Metrics.EmbeddingDuration, ChatConstants.Telemetry.Units.Seconds, ChatConstants.Telemetry.Descriptions.EmbeddingDuration, advice: Advice(ChatConstants.Telemetry.Buckets.EmbeddingDuration));
 
-    internal static readonly Histogram<double> Similarity = Meter.CreateHistogram<double>(
+    internal static readonly Histogram<double> Similarity = Meter.CreateHistogram(
         ChatConstants.Telemetry.Metrics.Similarity, ChatConstants.Telemetry.Units.One, ChatConstants.Telemetry.Descriptions.Similarity, advice: Advice(ChatConstants.Telemetry.Buckets.Similarity));
 
     internal static readonly Counter<long> Admissions = Meter.CreateCounter<long>(ChatConstants.Telemetry.Metrics.Admissions, ChatConstants.Telemetry.Units.Entry, ChatConstants.Telemetry.Descriptions.Admissions);
@@ -64,9 +64,9 @@ public static class SemdisChatTelemetry
 
     private static IEnumerable<Measurement<int>> ObserveModes()
     {
-        foreach (KeyValuePair<SemdisChatClient, object> pair in s_clients)
+        foreach (SemdisChatClient client in s_clients.Select(pair => pair.Key))
         {
-            yield return new Measurement<int>((int)pair.Key.CurrentMode, new KeyValuePair<string, object?>(ChatTags.CacheName, pair.Key.CacheName));
+            yield return new Measurement<int>((int)client.CurrentMode, new KeyValuePair<string, object?>(ChatTags.CacheName, client.CacheName));
         }
     }
 }

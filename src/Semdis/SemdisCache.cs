@@ -21,7 +21,7 @@ public partial class SemdisCache : ISemdisCache, ISemdisCacheEngine
         Embedder = embedder;
     }
 
-    /// <inheritdoc/>
+    /// <summary>Gets the name of this cache.</summary>
     public string Name { get; }
 
     /// <summary>Gets the engine behind this cache, for callers that already have vectors.</summary>

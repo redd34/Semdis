@@ -385,6 +385,7 @@ public sealed class BypassZeroWorkTests
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S2094:Classes should not be empty", Justification = "Minimal ResponseContinuationToken subclass; the base type needs no members.")]
     private sealed class Token : ResponseContinuationToken;
 
     private sealed class DelegateRule(Func<ChatRequestView, BypassReason?> evaluate) : IChatBypassRule

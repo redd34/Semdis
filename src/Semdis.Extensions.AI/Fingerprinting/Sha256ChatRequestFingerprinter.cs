@@ -55,9 +55,9 @@ public class Sha256ChatRequestFingerprinter : ChatRequestFingerprinterBase
         ChatOptions? options = request.Options;
         ChatClientMetadata? metadata = request.ClientMetadata;
 
-        writer.WriteInt64(ChatConstants.Fingerprint.Tags.Version, ChatConstants.Fingerprint.Version);
+        writer.WriteInt64(ChatConstants.Fingerprint.Tags.VersionTag, ChatConstants.Fingerprint.Version);
         writer.WriteString(ChatConstants.Fingerprint.Tags.Provider, settings.ProviderIdentityOverride ?? metadata?.ProviderName);
-        writer.WriteString(ChatConstants.Fingerprint.Tags.Endpoint, NormalizeEndpoint(metadata?.ProviderUri));
+        writer.WriteString(ChatConstants.Fingerprint.Tags.EndpointTag, NormalizeEndpoint(metadata?.ProviderUri));
         writer.WriteString(ChatConstants.Fingerprint.Tags.Model, request.ModelId);
         writer.WriteString(ChatConstants.Fingerprint.Tags.Instructions, options?.Instructions);
         WriteSystem(writer, request);
@@ -101,9 +101,14 @@ public class Sha256ChatRequestFingerprinter : ChatRequestFingerprinterBase
             return null;
         }
 
-        return uri.IsAbsoluteUri
-            ? $"{uri.Scheme.ToLowerInvariant()}://{uri.Host.ToLowerInvariant()}:{uri.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)}{uri.AbsolutePath}"
-            : uri.OriginalString.Split(ChatConstants.Fingerprint.Endpoint.QueryDelimiter, ChatConstants.Fingerprint.Endpoint.FragmentDelimiter)[0];
+        if (uri.IsAbsoluteUri)
+        {
+            return $"{uri.Scheme.ToLowerInvariant()}://{uri.Host.ToLowerInvariant()}:{uri.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)}{uri.AbsolutePath}";
+        }
+
+        string original = uri.OriginalString;
+        int cut = original.AsSpan().IndexOfAny(ChatConstants.Fingerprint.Endpoint.QueryDelimiter, ChatConstants.Fingerprint.Endpoint.FragmentDelimiter);
+        return cut < 0 ? original : original[..cut];
     }
 
     private static void WriteSystem(ICanonicalWriter w, ChatRequestView request)

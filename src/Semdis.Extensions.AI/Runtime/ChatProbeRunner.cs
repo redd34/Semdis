@@ -236,10 +236,18 @@ public class ChatProbeRunner : IChatProbeRunner
         catch (OperationCanceledException ex)
         {
             error = ex;
-            status = callerToken.IsCancellationRequested ? StageStatus.CallerCanceled
-                : probeToken.IsCancellationRequested ? StageStatus.Abandoned
-                : deadline.Expired ? StageStatus.Timeout
-                : StageStatus.Error;
+            if (callerToken.IsCancellationRequested)
+            {
+                status = StageStatus.CallerCanceled;
+            }
+            else if (probeToken.IsCancellationRequested)
+            {
+                status = StageStatus.Abandoned;
+            }
+            else
+            {
+                status = deadline.Expired ? StageStatus.Timeout : StageStatus.Error;
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

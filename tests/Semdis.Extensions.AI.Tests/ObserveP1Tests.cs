@@ -186,5 +186,6 @@ public sealed class ObserveP1Tests
         Assert.Equal(0, rig.Store.Count);
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S2094:Classes should not be empty", Justification = "Minimal ResponseContinuationToken subclass; the base type needs no members.")]
     private sealed class TestToken : ResponseContinuationToken;
 }

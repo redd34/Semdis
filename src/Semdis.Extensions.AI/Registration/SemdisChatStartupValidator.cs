@@ -28,7 +28,7 @@ public class SemdisChatStartupValidator(IServiceProvider services, ISemdisChatRe
                 ValidateOptionsResult result = new SemdisChatOptionsValidator().Validate(cacheName, monitor.Get(cacheName));
                 if (result.Failed)
                 {
-                    failures.AddRange(result.Failures!);
+                    failures.AddRange(result.Failures);
                 }
             }
         }

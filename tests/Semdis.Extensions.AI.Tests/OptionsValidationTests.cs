@@ -77,7 +77,7 @@ public sealed class OptionsValidationTests
         ValidateOptionsResult result = new SemdisChatOptionsValidator().Validate("faq", options);
 
         Assert.True(result.Failed);
-        Assert.Contains("'faq'", string.Concat(result.Failures!), StringComparison.Ordinal);
+        Assert.Contains("'faq'", string.Concat(result.Failures), StringComparison.Ordinal);
     }
 
     [Fact]

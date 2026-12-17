@@ -213,7 +213,8 @@ public sealed class CacheScope : IEquatable<CacheScope>
 
     private static bool IsWellFormedUtf16(string value)
     {
-        for (int i = 0; i < value.Length; i++)
+        int i = 0;
+        while (i < value.Length)
         {
             char c = value[i];
             if (char.IsHighSurrogate(c))
@@ -223,12 +224,16 @@ public sealed class CacheScope : IEquatable<CacheScope>
                     return false;
                 }
 
-                i++;
+                i += 2;
+                continue;
             }
-            else if (char.IsLowSurrogate(c))
+
+            if (char.IsLowSurrogate(c))
             {
                 return false;
             }
+
+            i++;
         }
 
         return true;

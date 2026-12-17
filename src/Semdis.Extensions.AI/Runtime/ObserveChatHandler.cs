@@ -80,17 +80,7 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
 
     private static ChatAdmissionCandidate CandidateOf(ChatResponse response, ChatOptions? options)
     {
-        bool nonText = false;
-        foreach (ChatMessage message in response.Messages)
-        {
-            foreach (AIContent content in message.Contents)
-            {
-                if (content is not (TextContent or TextReasoningContent or UsageContent))
-                {
-                    nonText = true;
-                }
-            }
-        }
+        bool nonText = response.Messages.Any(message => message.Contents.Any(content => content is not (TextContent or TextReasoningContent or UsageContent)));
 
         bool single = response.Messages.Count == 1 && response.Messages[0].Role == ChatRole.Assistant;
         string text = response.Text;

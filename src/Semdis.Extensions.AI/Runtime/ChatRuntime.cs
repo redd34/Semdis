@@ -141,7 +141,7 @@ public partial class ChatRuntime : IChatRuntime
             value = null;
         }
 
-        holder = Interlocked.CompareExchange(ref _metadata, new MetadataHolder(value), null) ?? _metadata!;
+        holder = Interlocked.CompareExchange(ref _metadata, new MetadataHolder(value), null) ?? _metadata;
         return holder.Value;
     }
 
@@ -209,9 +209,9 @@ public partial class ChatRuntime : IChatRuntime
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             prepared.Bypass = BypassReason.FingerprintUnavailable;
-            prepared.FallbackStage = ChatConstants.Stages.Fingerprint;
+            prepared.FallbackStage = ChatConstants.Stages.RequestFingerprint;
             prepared.FallbackReason = ChatConstants.Reasons.Error;
-            RecordFallback(prepared, ChatConstants.Stages.Fingerprint, ChatConstants.Reasons.Error, ex, TimeSpan.Zero);
+            RecordFallback(prepared, ChatConstants.Stages.RequestFingerprint, ChatConstants.Reasons.Error, ex, TimeSpan.Zero);
         }
 
         return prepared;
@@ -238,7 +238,9 @@ public partial class ChatRuntime : IChatRuntime
         }
 
         Activity? previous = Activity.Current;
-        Activity? activity = SemdisChatTelemetry.ActivitySource.StartActivity(ChatConstants.Telemetry.Activities.Chat, ActivityKind.Internal);
+        // The argument is the span name; it is not meant to be the caller member name.
+        // ReSharper disable once ExplicitCallerInfoArgument
+        Activity? activity = SemdisChatTelemetry.ActivitySource.StartActivity(ChatConstants.Telemetry.Activities.Chat);
         Activity.Current = previous;
         prepared.Activity = activity;
         return activity;
@@ -333,12 +335,9 @@ public partial class ChatRuntime : IChatRuntime
             ChatRuntimeSettings next = BuildSettings(candidate);
             SemdisChatMode old = Settings.Mode;
             Volatile.Write(ref _settings, next);
-            if (old != next.Mode)
+            if (old != next.Mode && Log.IsEnabled(LogLevel.Information))
             {
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    SemdisChatLog.ModeChanged(Log, CacheName, ChatTags.ModeName(old), ChatTags.ModeName(next.Mode));
-                }
+                SemdisChatLog.ModeChanged(Log, CacheName, ChatTags.ModeName(old), ChatTags.ModeName(next.Mode));
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
