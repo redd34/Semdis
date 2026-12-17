@@ -106,7 +106,15 @@ public class StreamAccumulator(int maxChars) : IStreamAccumulator
     /// <inheritdoc/>
     public string Text() => _text.ToString();
 
-    private static long? Sum(long? left, long? right) => left is null ? right : right is null ? left : left + right;
+    private static long? Sum(long? left, long? right)
+    {
+        if (left is null)
+        {
+            return right;
+        }
+
+        return right is null ? left : left + right;
+    }
 
     private void Append(string? text)
     {

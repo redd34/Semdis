@@ -14,15 +14,13 @@ public sealed class TelemetryTests
     {
         using var rig = Rig.Create();
         var instruments = new Dictionary<string, (string? Unit, string Type)>(StringComparer.Ordinal);
-        using var listener = new MeterListener
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, _) =>
         {
-            InstrumentPublished = (instrument, _) =>
+            if (instrument.Meter.Name == "Semdis")
             {
-                if (instrument.Meter.Name == "Semdis")
-                {
-                    instruments[instrument.Name] = (instrument.Unit, instrument.GetType().Name);
-                }
-            },
+                instruments[instrument.Name] = (instrument.Unit, instrument.GetType().Name);
+            }
         };
         listener.Start();
 

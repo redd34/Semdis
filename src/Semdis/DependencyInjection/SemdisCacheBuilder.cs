@@ -16,7 +16,7 @@ public class SemdisCacheBuilder(string name, IServiceCollection services, ISemdi
     /// <inheritdoc/>
     public IComponentRegistry Registry { get; } = new ComponentRegistry();
 
-    /// <inheritdoc/>
+    /// <summary>Gets the name of the cache being built.</summary>
     public string Name { get; } = name;
 
     /// <inheritdoc/>

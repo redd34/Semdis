@@ -1,0 +1,72 @@
+using System.Reflection;
+using ArchUnitNET.Fluent;
+using ArchUnitNET.Loader;
+using ArchUnitNET.xUnitV3;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Extensions.AI;
+using Semdis.InMemory;
+
+namespace Semdis.Architecture.Tests;
+
+/// <summary>
+/// ArchUnitNET rules for the dependency graph and naming/visibility conventions of the four shipped assemblies.
+/// Where a rule overlaps a reflection check in <see cref="StructureRulesTests"/> the stronger reflection check is kept there and this file
+/// only adds what reflection cannot express (assembly layering, type-level dependency edges).
+/// </summary>
+public sealed class ArchitectureRulesTests
+{
+    private static readonly Assembly s_abstractions = typeof(ISemdisCache).Assembly;
+    private static readonly Assembly s_inMemory = typeof(InMemoryStore).Assembly;
+    private static readonly Assembly s_di = typeof(SemdisCache).Assembly;
+    private static readonly Assembly s_chat = typeof(SemdisChatClient).Assembly;
+
+    private static readonly ArchUnitNET.Domain.Architecture s_architecture = new ArchLoader()
+        .LoadAssemblies(
+            s_abstractions,
+            s_inMemory,
+            s_di,
+            s_chat)
+        .Build();
+
+    [Fact]
+    public void Abstractions_Depends_On_No_Other_Semdis_Assembly()
+        => ArchRuleDefinition.Types().That().ResideInAssembly(s_abstractions)
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
+                .Or().ResideInAssembly(s_di)
+                .Or().ResideInAssembly(s_chat))
+            .Check(s_architecture);
+
+    [Fact]
+    public void InMemory_Depends_Only_On_Abstractions()
+        => ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_di)
+                .Or().ResideInAssembly(s_chat))
+            .Check(s_architecture);
+
+    [Fact]
+    public void Semdis_Does_Not_Depend_On_Extensions_AI()
+        => ArchRuleDefinition.Types().That().ResideInAssembly(s_di)
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_chat))
+            .Check(s_architecture);
+
+    // Overlaps StructureRulesTests.A_Every_Public_Interface_Lives_In_An_Interfaces_Namespace (reflection, stronger: also checks the reverse direction).
+    // Kept here as the ArchUnit statement of the rule over every loaded type, including non-public ones.
+    [Fact]
+    public void Interfaces_Reside_In_Interfaces_Namespaces()
+        => ArchRuleDefinition.Interfaces().That().ResideInNamespaceMatching(@"^Semdis(\..*)?$")
+            .Should().ResideInNamespaceMatching(@"^Semdis(\..+)?\.Interfaces$")
+            .Check(s_architecture);
+
+    // Overlaps StructureRulesTests.F_Base_Classes_Exist_Are_Abstract_And_Implement_Their_Interface (reflection, stronger: pins the exact base list).
+    [Fact]
+    public void Base_Classes_Are_Abstract()
+        => ArchRuleDefinition.Classes().That().HaveNameEndingWith("Base")
+            .Should().BeAbstract()
+            .Check(s_architecture);
+
+    [Fact]
+    public void Constants_Namespaces_Hold_Only_Non_Public_Types()
+        => ArchRuleDefinition.Types().That().ResideInNamespaceMatching(@"^Semdis(\..*)?\.Constants$")
+            .Should().NotBePublic()
+            .Check(s_architecture);
+}

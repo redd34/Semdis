@@ -10,13 +10,13 @@ public sealed class TenantIsolationTests
     public async Task Resolver_called_per_request_not_captured_at_registration()
     {
         using var rig = Rig.Create();
-        string tenant = "tenant-A";
-        rig.Resolver.Resolve = (_, _) => new ValueTask<ChatScopeResolution>(ChatScopeResolution.Resolved(tenant, "auth-1", "rev-1"));
+        var tenant = new System.Runtime.CompilerServices.StrongBox<string>("tenant-A");
+        rig.Resolver.Resolve = (_, _) => new ValueTask<ChatScopeResolution>(ChatScopeResolution.Resolved(tenant.Value!, "auth-1", "rev-1"));
 
         await rig.SendAsync(Q);
-        tenant = "tenant-B";
+        tenant.Value = "tenant-B";
         await rig.SendAsync(Q);
-        tenant = "tenant-A";
+        tenant.Value = "tenant-A";
         await rig.SendAsync(Q);
 
         Assert.Equal(3, rig.Resolver.Calls);
@@ -30,17 +30,17 @@ public sealed class TenantIsolationTests
     public async Task Different_tenant_authorization_or_revision_never_share_entries(string dimension)
     {
         using var rig = Rig.Create();
-        bool variant = false;
+        var variant = new System.Runtime.CompilerServices.StrongBox<bool>(false);
         rig.Resolver.Resolve = (_, _) => new ValueTask<ChatScopeResolution>(ChatScopeResolution.Resolved(
-            variant && dimension == "tenant" ? "tenant-B" : "tenant-A",
-            variant && dimension == "authorization" ? "auth-2" : "auth-1",
-            variant && dimension == "revision" ? "rev-2" : "rev-1"));
+            variant.Value && dimension == "tenant" ? "tenant-B" : "tenant-A",
+            variant.Value && dimension == "authorization" ? "auth-2" : "auth-1",
+            variant.Value && dimension == "revision" ? "rev-2" : "rev-1"));
 
         await rig.SendAsync(Q);
-        variant = true;
+        variant.Value = true;
         await rig.SendAsync(Q);
         await rig.SendAsync("return an item how do i"); // even a semantically identical vector stays in its own partition
-        variant = false;
+        variant.Value = false;
         await rig.SendAsync(Q);
 
         Assert.Equal(

@@ -1,14 +1,19 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Extensions.AI;
+using Semdis.Extensions.AI.Interfaces;
 using Semdis.InMemory;
 
-namespace Semdis.Extensions.AI.Tests;
+namespace Semdis.Architecture.Tests;
 
 /// <summary>
 /// Reflection checks that keep the four shipped assemblies on the agreed structure: interfaces in Interfaces namespaces,
 /// public classes behind interfaces or base classes, sealing only where justified, internals only where justified,
 /// namespaces that start with the assembly name, and the template base classes.
 /// </summary>
+// Overlap with ArchitectureRulesTests: the reflection checks here (A_*, F_*) are the stronger ones (they also cover nested-free top-level types,
+// allowlists and the base/interface pairing), so ArchitectureRulesTests only adds the ArchUnit rules that have no reflection equivalent.
 public sealed class StructureRulesTests
 {
     private static readonly Assembly[] s_assemblies =
@@ -61,7 +66,6 @@ public sealed class StructureRulesTests
         "Semdis.Abstractions.Results.CacheEntry",
         "Semdis.Abstractions.Results.CachedResponse",
         "Semdis.Abstractions.Scoping.CacheScope", // equality value type; IEquatable<T> is a capability, not a service contract
-        "Semdis.Abstractions.Scoping.CacheScope",
         // Internal engine types (exceptions and equality records are exempt by rule and need no entry).
         "Semdis.InMemory.Partitioning.Partition",
         "Semdis.InMemory.Expiry.ExpiryTracker",
@@ -109,6 +113,8 @@ public sealed class StructureRulesTests
                 && !t.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false)
                 && !t.Name.StartsWith('<')
                 && t.Namespace is not "Microsoft.CodeAnalysis" and not "System.Runtime.CompilerServices"
+                // Static code coverage instrumentation injects a tracker type into every instrumented assembly.
+                && t.Namespace?.StartsWith("Microsoft.CodeCoverage", StringComparison.Ordinal) != true
                 && t.Namespace?.StartsWith("System.Diagnostics.CodeAnalysis", StringComparison.Ordinal) != true);
 
     private static bool IsSemdisInterfaceNamespace(string? ns) =>

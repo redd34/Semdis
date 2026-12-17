@@ -38,6 +38,9 @@ jobs:
             Directory.Packages.props
             **/*.csproj
 
+      - name: Restore tools
+        run: dotnet tool restore
+
       - name: Restore
         run: dotnet restore Semdis.slnx
 
@@ -51,6 +54,25 @@ jobs:
         run: >
           dotnet test --solution Semdis.slnx --configuration Release --no-build
           --results-directory TestResults --report-xunit-trx
+          --coverage --coverage-output-format cobertura
+
+      - name: Coverage summary
+        if: always() && matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          dotnet reportgenerator \
+            "-reports:TestResults/**/*.cobertura.xml" \
+            "-targetdir:TestResults/coverage" \
+            "-reporttypes:MarkdownSummaryGithub;Html;TextSummary" \
+            "-assemblyfilters:+Semdis*;-*.Tests" || true
+          if [ -f TestResults/coverage/SummaryGithub.md ]; then
+            cat TestResults/coverage/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Roslynator analyze
+        if: matrix.os == 'ubuntu-latest'
+        # RS0025 is excluded: the Roslynator CLI loads the PublicAPI files twice and reports every symbol as a duplicate.
+        run: dotnet roslynator analyze Semdis.slnx --severity-level warning --ignore-compiler-diagnostics --ignored-diagnostics RS0025
 
       - name: Upload test results
         if: always()

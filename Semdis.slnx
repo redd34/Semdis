@@ -6,6 +6,7 @@
     <Project Path="src/Semdis/Semdis.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Semdis.Architecture.Tests/Semdis.Architecture.Tests.csproj" />
     <Project Path="tests/Semdis.Extensions.AI.Tests/Semdis.Extensions.AI.Tests.csproj" />
     <Project Path="tests/Semdis.InMemory.Tests/Semdis.InMemory.Tests.csproj" />
     <Project Path="tests/Semdis.Tests/Semdis.Tests.csproj" />

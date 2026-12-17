@@ -212,7 +212,7 @@ public sealed class LimitsTests(ITestOutputHelper output)
     public void EstimateBytes_Matches_Documented_Formula()
     {
         // Str(n) = Align8(22 + 2n); FloatArr(d) = Align8(24 + 4d); fixed overhead 232.
-        // Str(1)=24, Str(2)=32, Str(3)=32, Str(5)=32, Str(7)=40, Str(10)=48, Str(100)=224; FloatArr(8)=56.
+        // Expected sizes: strings of length 1, 2, 3, 5, 7, 10 and 100 take 24, 32, 32, 32, 40, 48 and 224 bytes; a float array of 8 takes 56.
         Assert.Equal(24, DefaultSizeEstimator.StringBytes(1));
         Assert.Equal(32, DefaultSizeEstimator.StringBytes(2));
         Assert.Equal(32, DefaultSizeEstimator.StringBytes(3));

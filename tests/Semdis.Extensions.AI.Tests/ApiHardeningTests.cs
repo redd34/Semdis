@@ -16,7 +16,7 @@ public sealed class ApiHardeningTests
 
         Assert.Throws<ArgumentNullException>(() => SemdisChatClientBuilderExtensions.UseSemdis(null!));
         Assert.Throws<ArgumentNullException>(() => SemdisChatClientBuilderExtensions.UseSemdis(null!, "x"));
-        Assert.ThrowsAny<ArgumentException>(() => builder.UseSemdis((string)null!));
+        Assert.ThrowsAny<ArgumentException>(() => builder.UseSemdis(null!));
         Assert.ThrowsAny<ArgumentException>(() => builder.UseSemdis(" "));
         Assert.Throws<ArgumentNullException>(() => builder.UseSemdis((ISemdisCache)null!, _ => { }));
         Assert.Throws<ArgumentNullException>(() => builder.UseSemdis(cache, null!));
