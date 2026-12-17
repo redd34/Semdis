@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <RootNamespace>Semdis</RootNamespace>
     <!-- ValidateDataAnnotations and the configuration binder are reflection based, so the DI package is not trim/AOT clean. The engine and abstractions are. -->
     <IsAotCompatible>false</IsAotCompatible>
     <Description>Semdis, the semantic dictionary server for .NET: named semantic caches with dependency injection, options and embedding generator plumbing.</Description>

@@ -1,14 +1,22 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Semdis.Extensions.AI.Admission;
+using Semdis.Extensions.AI.Constants;
+using Semdis.Extensions.AI.Eligibility;
+using Semdis.Extensions.AI.Fingerprinting;
+using Semdis.Extensions.AI.Interfaces;
+using Semdis.Extensions.AI.Options;
+using Semdis.Extensions.AI.Runtime;
+using Semdis.Extensions.AI.Scoping;
 
-namespace Semdis;
+namespace Semdis.Extensions.AI;
 
 /// <summary>
 /// Configures the chat middleware of one cache. Resolution order for every part: an explicit call here, then a service registered in dependency injection, then the built-in default
 /// (except the scope resolver, which has no default: tenant isolation is never guessed).
 /// </summary>
-public sealed class SemdisChatBuilder
+public class SemdisChatBuilder : ISemdisChatBuilder
 {
     private readonly List<Action<SemdisChatOptions>> _optionsActions = [];
     private readonly List<IChatBypassRule> _rules = [];
@@ -44,169 +52,147 @@ public sealed class SemdisChatBuilder
         }
     }
 
-    /// <summary>Adjusts the options after configuration binding, on every reload.</summary>
-    /// <param name="configure">The adjustment.</param>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder Configure(Action<SemdisChatOptions> configure)
+    /// <inheritdoc/>
+    public ISemdisChatBuilder Configure(Action<SemdisChatOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
         _optionsActions.Add(configure);
         return this;
     }
 
-    /// <summary>Uses a scope resolver instance. It is called per request, never at registration.</summary>
-    /// <param name="resolver">The resolver.</param>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder UseScopeResolver(ISemdisChatScopeResolver resolver)
+    /// <inheritdoc/>
+    public ISemdisChatBuilder UseScopeResolver(ISemdisChatScopeResolver resolver)
     {
         ArgumentNullException.ThrowIfNull(resolver);
         _resolver = _ => resolver;
         return this;
     }
 
-    /// <summary>Uses a scope resolver created by dependency injection (or activated) when the pipeline is built.</summary>
-    /// <typeparam name="T">The resolver type.</typeparam>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder UseScopeResolver<T>()
+    /// <inheritdoc/>
+    public ISemdisChatBuilder UseScopeResolver<T>()
         where T : class, ISemdisChatScopeResolver
     {
         _resolver = sp => ActivatorUtilities.GetServiceOrCreateInstance<T>(sp);
         return this;
     }
 
-    /// <summary>Uses a scope resolver created from the service provider when the pipeline is built.</summary>
-    /// <param name="factory">The factory.</param>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder UseScopeResolver(Func<IServiceProvider, ISemdisChatScopeResolver> factory)
+    /// <inheritdoc/>
+    public ISemdisChatBuilder UseScopeResolver(Func<IServiceProvider, ISemdisChatScopeResolver> factory)
     {
         ArgumentNullException.ThrowIfNull(factory);
         _resolver = factory;
         return this;
     }
 
-    /// <summary>Uses a delegate as the scope resolver.</summary>
-    /// <param name="resolve">The delegate, called per request.</param>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder UseScopeResolver(Func<ChatRequestView, CancellationToken, ValueTask<ChatScopeResolution>> resolve)
+    /// <inheritdoc/>
+    public ISemdisChatBuilder UseScopeResolver(Func<ChatRequestView, CancellationToken, ValueTask<ChatScopeResolution>> resolve)
     {
         ArgumentNullException.ThrowIfNull(resolve);
         _resolver = _ => new DelegateScopeResolver(resolve);
         return this;
     }
 
-    /// <summary>Opts a single-tenant application in to one fixed scope.</summary>
-    /// <param name="authorizationScope">The authorization boundary.</param>
-    /// <param name="knowledgeRevision">The knowledge revision.</param>
-    /// <param name="tenantId">The tenant.</param>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder UseSingleTenantScope(string authorizationScope, string knowledgeRevision, string tenantId = "default") =>
+    /// <inheritdoc/>
+    public ISemdisChatBuilder UseSingleTenantScope(string authorizationScope, string knowledgeRevision, string tenantId = ChatConstants.Defaults.TenantId) =>
         UseScopeResolver(new SingleTenantScopeResolver(authorizationScope, knowledgeRevision, tenantId));
 
-    /// <summary>Adds a bypass rule that runs after the built-in rules and can only add bypasses.</summary>
-    /// <param name="rule">The rule.</param>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder AddBypassRule(IChatBypassRule rule)
+    /// <inheritdoc/>
+    public ISemdisChatBuilder AddBypassRule(IChatBypassRule rule)
     {
         ArgumentNullException.ThrowIfNull(rule);
         _rules.Add(rule);
         return this;
     }
 
-    /// <summary>Replaces the whole eligibility policy, including the built-in safety rules. Advanced and unsafe: tenant and tool isolation are then your responsibility.</summary>
-    /// <param name="policy">The policy.</param>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder ReplaceEligibilityPolicy(IChatEligibilityPolicy policy)
+    /// <inheritdoc/>
+    public ISemdisChatBuilder ReplaceEligibilityPolicy(IChatEligibilityPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
         _eligibility = policy;
         return this;
     }
 
-    /// <summary>Adds a trusted provider adapter.</summary>
-    /// <param name="adapter">The adapter.</param>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder AddProviderAdapter(IChatProviderAdapter adapter)
+    /// <inheritdoc/>
+    public ISemdisChatBuilder AddProviderAdapter(IChatProviderAdapter adapter)
     {
         ArgumentNullException.ThrowIfNull(adapter);
         _adapters.Add(adapter);
         return this;
     }
 
-    /// <summary>Replaces the request fingerprinter.</summary>
-    /// <param name="fingerprinter">The fingerprinter.</param>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder UseFingerprinter(IChatRequestFingerprinter fingerprinter)
+    /// <inheritdoc/>
+    public ISemdisChatBuilder UseFingerprinter(IChatRequestFingerprinter fingerprinter)
     {
         ArgumentNullException.ThrowIfNull(fingerprinter);
         _fingerprinter = fingerprinter;
         return this;
     }
 
-    /// <summary>Adds a fingerprint contributor to the default fingerprinter.</summary>
-    /// <param name="contributor">The contributor.</param>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder AddFingerprintContributor(IFingerprintContributor contributor)
+    /// <inheritdoc/>
+    public ISemdisChatBuilder AddFingerprintContributor(IFingerprintContributor contributor)
     {
         ArgumentNullException.ThrowIfNull(contributor);
         _contributors.Add(contributor);
         return this;
     }
 
-    /// <summary>Replaces the admission policy.</summary>
-    /// <param name="policy">The policy.</param>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder UseAdmissionPolicy(IChatAdmissionPolicy policy)
+    /// <inheritdoc/>
+    public ISemdisChatBuilder UseAdmissionPolicy(IChatAdmissionPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
         _admission = policy;
         return this;
     }
 
-    /// <summary>Adds an outcome observer, in addition to those registered in dependency injection.</summary>
-    /// <param name="observer">The observer.</param>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder AddObserver(ISemdisChatObserver observer)
+    /// <inheritdoc/>
+    public ISemdisChatBuilder AddObserver(ISemdisChatObserver observer)
     {
         ArgumentNullException.ThrowIfNull(observer);
         _observers.Add(observer);
         return this;
     }
 
-    /// <summary>Uses a time provider for deadlines and durations. Defaults to the one in dependency injection, else the system clock.</summary>
-    /// <param name="timeProvider">The time provider.</param>
-    /// <returns>This builder.</returns>
-    public SemdisChatBuilder UseTimeProvider(TimeProvider timeProvider)
+    /// <inheritdoc/>
+    public ISemdisChatBuilder UseTimeProvider(TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
         _timeProvider = timeProvider;
         return this;
     }
 
-    internal IReadOnlyList<Action<SemdisChatOptions>> OptionsActions => _optionsActions;
+    /// <inheritdoc/>
+    public IReadOnlyList<Action<SemdisChatOptions>> OptionsActions => _optionsActions;
 
-    /// <summary>Layers a later builder over this one: single-valued parts of <paramref name="later"/> win, lists are appended.</summary>
-    internal SemdisChatBuilder Merge(SemdisChatBuilder later)
+    /// <inheritdoc/>
+    public ISemdisChatBuilder Merge(ISemdisChatBuilder later)
     {
-        var merged = new SemdisChatBuilder(CacheName) { OptionsName = later.OptionsName };
+        ArgumentNullException.ThrowIfNull(later);
+        if (later is not SemdisChatBuilder other)
+        {
+            throw new ArgumentException($"Only builders created by {nameof(SemdisChatBuilder)} can be merged.", nameof(later));
+        }
+
+        var merged = new SemdisChatBuilder(CacheName) { OptionsName = other.OptionsName };
         merged._optionsActions.AddRange(_optionsActions);
-        merged._optionsActions.AddRange(later._optionsActions);
+        merged._optionsActions.AddRange(other._optionsActions);
         merged._rules.AddRange(_rules);
-        merged._rules.AddRange(later._rules);
+        merged._rules.AddRange(other._rules);
         merged._adapters.AddRange(_adapters);
-        merged._adapters.AddRange(later._adapters);
+        merged._adapters.AddRange(other._adapters);
         merged._contributors.AddRange(_contributors);
-        merged._contributors.AddRange(later._contributors);
+        merged._contributors.AddRange(other._contributors);
         merged._observers.AddRange(_observers);
-        merged._observers.AddRange(later._observers);
-        merged._resolver = later._resolver ?? _resolver;
-        merged._eligibility = later._eligibility ?? _eligibility;
-        merged._fingerprinter = later._fingerprinter ?? _fingerprinter;
-        merged._admission = later._admission ?? _admission;
-        merged._timeProvider = later._timeProvider ?? _timeProvider;
+        merged._observers.AddRange(other._observers);
+        merged._resolver = other._resolver ?? _resolver;
+        merged._eligibility = other._eligibility ?? _eligibility;
+        merged._fingerprinter = other._fingerprinter ?? _fingerprinter;
+        merged._admission = other._admission ?? _admission;
+        merged._timeProvider = other._timeProvider ?? _timeProvider;
         return merged;
     }
 
-    internal SemdisChatDependencies Build(IServiceProvider? services, IOptionsMonitor<SemdisChatOptions>? monitor, IReadOnlyList<Action<SemdisChatOptions>> localOptionsActions)
+    /// <inheritdoc/>
+    public SemdisChatDependencies Build(IServiceProvider? services, IOptionsMonitor<SemdisChatOptions>? monitor, IReadOnlyList<Action<SemdisChatOptions>> localOptionsActions)
     {
         ISemdisChatScopeResolver resolver = _resolver?.Invoke(services ?? EmptyServices.Instance)
             ?? (services as IKeyedServiceProvider)?.GetKeyedService<ISemdisChatScopeResolver>(CacheName)
@@ -219,18 +205,20 @@ public sealed class SemdisChatBuilder
         IFingerprintContributor[] contributors = [.. Distinct<IFingerprintContributor>([.. _contributors, .. All<IFingerprintContributor>(services), .. adapters])];
         ISemdisChatObserver[] observers = [.. All<ISemdisChatObserver>(services), .. _observers];
 
+        IBuiltInChatBypassRules? builtInRules = services?.GetService<IBuiltInChatBypassRules>();
         IOptionsMonitor<SemdisChatOptions> effective = new LayeredOptionsMonitor(monitor, OptionsName, localOptionsActions);
         return new SemdisChatDependencies
         {
             Options = effective,
             OptionsName = OptionsName,
             ScopeResolver = resolver,
-            Eligibility = _eligibility ?? services?.GetService<IChatEligibilityPolicy>() ?? new DefaultChatEligibilityPolicy(rules, adapters),
-            Fingerprinter = _fingerprinter ?? services?.GetService<IChatRequestFingerprinter>() ?? new Sha256ChatRequestFingerprinter(contributors),
+            Eligibility = _eligibility ?? services?.GetService<IChatEligibilityPolicy>() ?? new DefaultChatEligibilityPolicy(rules, adapters, builtInRules),
+            Fingerprinter = _fingerprinter ?? services?.GetService<IChatRequestFingerprinter>() ?? new Sha256ChatRequestFingerprinter(contributors, builtInRules),
             Admission = _admission ?? services?.GetService<IChatAdmissionPolicy>() ?? DefaultChatAdmissionPolicy.Instance,
             Observers = observers,
             LoggerFactory = services?.GetService<Microsoft.Extensions.Logging.ILoggerFactory>(),
             TimeProvider = _timeProvider ?? services?.GetService<TimeProvider>() ?? TimeProvider.System,
+            ProbeRunner = services?.GetService<IChatProbeRunner>() ?? ChatProbeRunner.Default,
         };
     }
 

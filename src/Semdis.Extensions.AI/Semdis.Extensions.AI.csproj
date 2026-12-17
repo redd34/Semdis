@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <RootNamespace>Semdis</RootNamespace>
     <!-- The options binder and JSON helpers are reflection based, and Microsoft.Extensions.AI is not trim/AOT annotated end to end. -->
     <IsAotCompatible>false</IsAotCompatible>
     <!-- Background responses and continuation tokens are experimental MEAI APIs; the bypass rules need to look at them. -->

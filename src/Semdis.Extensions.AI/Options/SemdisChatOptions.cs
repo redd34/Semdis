@@ -1,22 +1,24 @@
-namespace Semdis;
+using Semdis.Extensions.AI.Constants;
+
+namespace Semdis.Extensions.AI.Options;
 
 /// <summary>Options of the chat middleware for one named cache. Bound from <c>Semdis:Defaults:Chat</c> then <c>Semdis:Caches:{name}:Chat</c>.</summary>
-public sealed class SemdisChatOptions
+public class SemdisChatOptions
 {
     /// <summary>Gets or sets the mode. Reloadable at run time: it applies to the next request.</summary>
-    public SemdisChatMode Mode { get; set; } = SemdisChatMode.Observe;
+    public SemdisChatMode Mode { get; set; } = ChatConstants.Defaults.Options.Mode;
 
     /// <summary>Gets or sets a value indicating whether the probe runs concurrently with the provider call (adds about zero latency) instead of before it.</summary>
-    public bool ConcurrentProbe { get; set; } = true;
+    public bool ConcurrentProbe { get; set; } = ChatConstants.Defaults.Options.ConcurrentProbe;
 
     /// <summary>Gets or sets a value indicating whether streaming calls are observed (pass-through plus admission on clean completion). When <see langword="false"/> they bypass.</summary>
-    public bool ObserveStreaming { get; set; } = true;
+    public bool ObserveStreaming { get; set; } = ChatConstants.Defaults.Options.ObserveStreaming;
 
     /// <summary>Gets or sets the highest temperature that is still eligible, in [0, 2].</summary>
-    public float MaxTemperature { get; set; } = 0.2f;
+    public float MaxTemperature { get; set; } = ChatConstants.Defaults.Options.MaxTemperature;
 
     /// <summary>Gets or sets what happens to requests without a temperature.</summary>
-    public UnsetTemperaturePolicy UnsetTemperature { get; set; } = UnsetTemperaturePolicy.Bypass;
+    public UnsetTemperaturePolicy UnsetTemperature { get; set; } = ChatConstants.Defaults.Options.UnsetTemperature;
 
     /// <summary>
     /// Gets or sets a value indicating whether the full exception (message and stack trace) of a cache, scope-resolver or observer failure is written to a debug log (event 2012). Off by default and independent of <see cref="CaptureText"/>:
@@ -25,16 +27,16 @@ public sealed class SemdisChatOptions
     public bool CaptureFailureDetail { get; set; }
 
     /// <summary>Gets or sets the longest eligible question, in characters.</summary>
-    public int MaxQuestionChars { get; set; } = 4_096;
+    public int MaxQuestionChars { get; set; } = ChatConstants.Defaults.Options.MaxQuestionChars;
 
     /// <summary>Gets or sets the longest response admitted, in characters. A longer response is not admitted.</summary>
-    public int MaxAdmitChars { get; set; } = 16_384;
+    public int MaxAdmitChars { get; set; } = ChatConstants.Defaults.Options.MaxAdmitChars;
 
     /// <summary>Gets or sets the accumulation cap for streamed text. Past it the stream still passes through but nothing is admitted.</summary>
-    public int MaxStreamBufferChars { get; set; } = 16_384;
+    public int MaxStreamBufferChars { get; set; } = ChatConstants.Defaults.Options.MaxStreamBufferChars;
 
     /// <summary>Gets or sets a value indicating whether only responses that finished with <c>Stop</c> are admitted.</summary>
-    public bool RequireFinishReasonStop { get; set; } = true;
+    public bool RequireFinishReasonStop { get; set; } = ChatConstants.Defaults.Options.RequireFinishReasonStop;
 
     /// <summary>Gets or sets a value indicating whether a request with no provider and model identity may be fingerprinted. When <see langword="false"/> it bypasses.</summary>
     public bool AllowUnknownProvider { get; set; }
@@ -61,10 +63,10 @@ public sealed class SemdisChatOptions
     public bool CaptureText { get; set; }
 
     /// <summary>Gets or sets the longest captured question, in characters, in [1, 4096].</summary>
-    public int MaxCapturedChars { get; set; } = 256;
+    public int MaxCapturedChars { get; set; } = ChatConstants.Defaults.Options.MaxCapturedChars;
 
     /// <summary>Gets or sets the minimum interval between repeated warning logs of the same kind.</summary>
-    public TimeSpan LogThrottle { get; set; } = TimeSpan.FromSeconds(30);
+    public TimeSpan LogThrottle { get; set; } = ChatConstants.Defaults.Options.LogThrottle;
 
     /// <summary>Gets or sets a binding failure recorded by the configuration layer; it makes the options invalid without throwing inside the options monitor.</summary>
     internal string? ConfigurationError { get; set; }

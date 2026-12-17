@@ -1,4 +1,4 @@
-namespace Semdis;
+namespace Semdis.Abstractions.Results;
 
 /// <summary>
 /// Describes how a lookup was satisfied.

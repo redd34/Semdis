@@ -1,15 +1,20 @@
 using Microsoft.Extensions.Options;
 
-namespace Semdis;
+namespace Semdis.Extensions.AI.Options;
 
 /// <summary>An options monitor that applies code adjustments over an optional inner monitor (configuration binding) or over defaults (no dependency injection).</summary>
-internal sealed class LayeredOptionsMonitor(IOptionsMonitor<SemdisChatOptions>? inner, string name, IReadOnlyList<Action<SemdisChatOptions>> actions) : IOptionsMonitor<SemdisChatOptions>
+/// <param name="inner">The monitor to layer over, or <see langword="null"/> for defaults.</param>
+/// <param name="defaultName">The options name used when none is given.</param>
+/// <param name="actions">The code adjustments, applied in order.</param>
+public class LayeredOptionsMonitor(IOptionsMonitor<SemdisChatOptions>? inner, string defaultName, IReadOnlyList<Action<SemdisChatOptions>> actions) : IOptionsMonitor<SemdisChatOptions>
 {
-    public SemdisChatOptions CurrentValue => Get(name);
+    /// <inheritdoc/>
+    public SemdisChatOptions CurrentValue => Get(defaultName);
 
-    public SemdisChatOptions Get(string? optionsName)
+    /// <inheritdoc/>
+    public SemdisChatOptions Get(string? name)
     {
-        SemdisChatOptions options = inner?.Get(optionsName ?? name).Clone() ?? new SemdisChatOptions();
+        SemdisChatOptions options = inner?.Get(name ?? defaultName).Clone() ?? new SemdisChatOptions();
         foreach (Action<SemdisChatOptions> action in actions)
         {
             action(options);
@@ -18,5 +23,6 @@ internal sealed class LayeredOptionsMonitor(IOptionsMonitor<SemdisChatOptions>? 
         return options;
     }
 
+    /// <inheritdoc/>
     public IDisposable? OnChange(Action<SemdisChatOptions, string?> listener) => inner?.OnChange(listener);
 }

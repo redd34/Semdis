@@ -1,18 +1,20 @@
-namespace Semdis.InMemory;
+using Semdis.Abstractions.Matching;
+
+namespace Semdis.InMemory.Matching;
 
 /// <summary>Trims, collapses white space and applies Unicode NFC; optionally compares ignoring case.</summary>
 /// <param name="ignoreCase">Whether keys compare ignoring case.</param>
-public sealed class UnicodeQuestionNormalizer(bool ignoreCase) : IQuestionNormalizer
+public class UnicodeQuestionNormalizer(bool ignoreCase) : QuestionNormalizerBase
 {
     /// <inheritdoc/>
-    public StringComparer KeyComparer { get; } = ignoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    public override StringComparer KeyComparer { get; } = ignoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     /// <inheritdoc/>
-    public bool IsCanonical(ReadOnlySpan<char> text) => QuestionKey.IsCanonical(text);
+    public override bool IsCanonical(ReadOnlySpan<char> text) => QuestionKey.IsCanonical(text);
 
     /// <inheritdoc/>
-    public string Canonicalize(string text) => QuestionKey.Canonicalize(text);
+    public override string Canonicalize(string text) => QuestionKey.Canonicalize(text);
 
     /// <inheritdoc/>
-    public int CanonicalizeInto(ReadOnlySpan<char> text, Span<char> destination) => QuestionKey.CanonicalizeInto(text, destination);
+    public override int CanonicalizeInto(ReadOnlySpan<char> text, Span<char> destination) => QuestionKey.CanonicalizeInto(text, destination);
 }

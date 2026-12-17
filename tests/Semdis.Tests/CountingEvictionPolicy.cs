@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using Semdis.InMemory;
 
 namespace Semdis.Tests;
 

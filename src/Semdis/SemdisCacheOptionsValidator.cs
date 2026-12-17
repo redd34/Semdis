@@ -1,21 +1,22 @@
 using Microsoft.Extensions.Options;
+using Semdis.Constants;
 
 namespace Semdis;
 
 /// <summary>Validates <see cref="SemdisCacheOptions"/> and names the cache in every message.</summary>
-public sealed class SemdisCacheOptionsValidator : IValidateOptions<SemdisCacheOptions>
+public class SemdisCacheOptionsValidator : IValidateOptions<SemdisCacheOptions>
 {
     /// <inheritdoc/>
     public ValidateOptionsResult Validate(string? name, SemdisCacheOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        string cache = string.IsNullOrEmpty(name) ? "(default)" : name;
+        string cache = string.IsNullOrEmpty(name) ? SemdisConstants.Defaults.UnnamedCacheDisplayName : name;
         List<string> failures = [];
         if (options.SimilarityThreshold is not { } threshold)
         {
             failures.Add($"Cache '{cache}': SimilarityThreshold is required (Semdis:Caches:{cache}:SimilarityThreshold or Configure(o => o.SimilarityThreshold = ...)). There is no default.");
         }
-        else if (!(threshold > 0f && threshold <= 1f))
+        else if (!(threshold > 0f && threshold <= SemdisConstants.Limits.MaxSimilarityThreshold))
         {
             failures.Add($"Cache '{cache}': SimilarityThreshold must be greater than 0 and at most 1, but was {threshold}.");
         }

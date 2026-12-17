@@ -1,19 +1,27 @@
 using Microsoft.Extensions.DependencyInjection;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Interfaces;
 
-namespace Semdis;
+namespace Semdis.DependencyInjection;
 
-internal sealed class SemdisBuilder(IServiceCollection services, SemdisRegistrations registrations) : ISemdisBuilder
+/// <summary>The default <see cref="ISemdisBuilder"/>: collects defaults and caches for one <c>AddSemdis</c> call.</summary>
+/// <param name="services">The service collection.</param>
+/// <param name="registrations">The shared registration state.</param>
+public class SemdisBuilder(IServiceCollection services, ISemdisRegistrations registrations) : ISemdisBuilder
 {
+    /// <inheritdoc/>
     public IServiceCollection Services { get; } = services;
 
-    public ISemdisBuilder ConfigureDefaults(Action<SemdisCacheOptions> configure)
+    /// <inheritdoc/>
+    public virtual ISemdisBuilder ConfigureDefaults(Action<SemdisCacheOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
         registrations.DefaultActions.Add(configure);
         return this;
     }
 
-    public ISemdisBuilder AddCache(string name, Action<ISemdisCacheBuilder>? configure = null)
+    /// <inheritdoc/>
+    public virtual ISemdisBuilder AddCache(string name, Action<ISemdisCacheBuilder>? configure = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         var cache = new SemdisCacheBuilder(name, Services, registrations);
@@ -21,7 +29,7 @@ internal sealed class SemdisBuilder(IServiceCollection services, SemdisRegistrat
         configure?.Invoke(cache);
 
         Services.AddOptions<SemdisCacheOptions>(name).ValidateDataAnnotations().ValidateOnStart();
-        Services.AddKeyedSingleton<ISemdisCache>(name, (sp, key) => SemdisCacheProvider.Create(sp, registrations, (string)key!));
+        Services.AddKeyedSingleton<ISemdisCache>(name, (sp, key) => sp.GetRequiredService<ISemdisCacheFactory>().Create(sp, (string)key!));
         return this;
     }
 }

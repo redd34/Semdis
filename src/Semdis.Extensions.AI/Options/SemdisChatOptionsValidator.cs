@@ -1,12 +1,11 @@
 using Microsoft.Extensions.Options;
+using Semdis.Extensions.AI.Constants;
 
-namespace Semdis;
+namespace Semdis.Extensions.AI.Options;
 
 /// <summary>Validates <see cref="SemdisChatOptions"/>.</summary>
-public sealed class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
+public class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
 {
-    private static readonly TimeSpan s_maxTimeout = TimeSpan.FromSeconds(30);
-
     /// <inheritdoc/>
     public ValidateOptionsResult Validate(string? name, SemdisChatOptions options)
     {
@@ -24,9 +23,9 @@ public sealed class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOpti
             failures.Add($"{prefix}: Mode '{options.Mode}' is not a defined mode.");
         }
 
-        if (options.MaxTemperature is < 0f or > 2f || float.IsNaN(options.MaxTemperature))
+        if (options.MaxTemperature is < ChatConstants.Limits.MinTemperature or > ChatConstants.Limits.MaxTemperature || float.IsNaN(options.MaxTemperature))
         {
-            failures.Add($"{prefix}: MaxTemperature must be in [0, 2].");
+            failures.Add($"{prefix}: MaxTemperature must be in [{ChatConstants.Limits.MinTemperature:0}, {ChatConstants.Limits.MaxTemperature:0}].");
         }
 
         if (!Enum.IsDefined(options.UnsetTemperature))
@@ -37,9 +36,9 @@ public sealed class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOpti
         Positive(failures, prefix, nameof(options.MaxQuestionChars), options.MaxQuestionChars);
         Positive(failures, prefix, nameof(options.MaxAdmitChars), options.MaxAdmitChars);
         Positive(failures, prefix, nameof(options.MaxStreamBufferChars), options.MaxStreamBufferChars);
-        if (options.MaxCapturedChars is < 1 or > 4096)
+        if (options.MaxCapturedChars is < ChatConstants.Limits.MinCapturedChars or > ChatConstants.Limits.MaxCapturedChars)
         {
-            failures.Add($"{prefix}: MaxCapturedChars must be in [1, 4096].");
+            failures.Add($"{prefix}: MaxCapturedChars must be in [{ChatConstants.Limits.MinCapturedChars}, {ChatConstants.Limits.MaxCapturedChars}].");
         }
 
         if (options.LogThrottle < TimeSpan.Zero)
@@ -57,9 +56,9 @@ public sealed class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOpti
         CheckTimeout(failures, prefix, nameof(t.ExactLookup), t.ExactLookup, t.TotalPreProviderBudget);
         CheckTimeout(failures, prefix, nameof(t.Embedding), t.Embedding, t.TotalPreProviderBudget);
         CheckTimeout(failures, prefix, nameof(t.SemanticLookup), t.SemanticLookup, t.TotalPreProviderBudget);
-        CheckTimeout(failures, prefix, nameof(t.Admission), t.Admission, s_maxTimeout);
-        CheckTimeout(failures, prefix, nameof(t.MaxPostProviderWait), t.MaxPostProviderWait, s_maxTimeout);
-        CheckTimeout(failures, prefix, nameof(t.TotalPreProviderBudget), t.TotalPreProviderBudget, s_maxTimeout);
+        CheckTimeout(failures, prefix, nameof(t.Admission), t.Admission, ChatConstants.Limits.MaxTimeout);
+        CheckTimeout(failures, prefix, nameof(t.MaxPostProviderWait), t.MaxPostProviderWait, ChatConstants.Limits.MaxTimeout);
+        CheckTimeout(failures, prefix, nameof(t.TotalPreProviderBudget), t.TotalPreProviderBudget, ChatConstants.Limits.MaxTimeout);
 
         if (options.TrustedAdditionalProperties.Any(string.IsNullOrWhiteSpace))
         {
@@ -79,9 +78,9 @@ public sealed class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOpti
 
     private static void CheckTimeout(List<string> failures, string prefix, string property, TimeSpan value, TimeSpan max)
     {
-        if (value <= TimeSpan.Zero || value > s_maxTimeout || value > max)
+        if (value <= TimeSpan.Zero || value > ChatConstants.Limits.MaxTimeout || value > max)
         {
-            failures.Add($"{prefix}: Timeouts.{property} must be positive, at most 30 seconds, and within its enclosing budget ({max.TotalMilliseconds:0} ms).");
+            failures.Add($"{prefix}: Timeouts.{property} must be positive, at most {ChatConstants.Limits.MaxTimeout.TotalSeconds:0} seconds, and within its enclosing budget ({max.TotalMilliseconds:0} ms).");
         }
     }
 }

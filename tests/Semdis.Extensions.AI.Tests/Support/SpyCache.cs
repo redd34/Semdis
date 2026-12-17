@@ -1,4 +1,4 @@
-namespace Semdis.Extensions.AI.Tests;
+namespace Semdis.Extensions.AI.Tests.Support;
 
 /// <summary>Wraps a real cache and counts every engine and embedder call. Exposes the stages like <c>SemdisCache</c> does.</summary>
 internal sealed class SpyCache : ISemdisCache, ISemdisCacheEngine

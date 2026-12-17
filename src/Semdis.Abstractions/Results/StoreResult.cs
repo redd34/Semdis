@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
+using Semdis.Abstractions.Interfaces;
 
-namespace Semdis;
+namespace Semdis.Abstractions.Results;
 
 /// <summary>
 /// The result of <see cref="ISemdisStore.TryStore"/>.

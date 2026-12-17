@@ -1,13 +1,12 @@
 using System.Numerics.Tensors;
+using Semdis.InMemory.Constants;
+using Semdis.InMemory.Interfaces;
 
-namespace Semdis.InMemory;
+namespace Semdis.InMemory.Indexing;
 
 /// <summary>Cosine similarity over unit-length stored vectors, with rounding noise near 1 snapped to 1.</summary>
 public readonly struct CosineUnitScorer : ISimilarityScorer
 {
-    /// <summary>Scores this close to 1 are reported as exactly 1 (absorbs float rounding).</summary>
-    internal const float NearIdenticalTolerance = 1e-5f;
-
     /// <inheritdoc/>
     public static float Score(ReadOnlySpan<float> query, float[] unitVector) => TensorPrimitives.Dot(query, unitVector);
 
@@ -15,7 +14,7 @@ public readonly struct CosineUnitScorer : ISimilarityScorer
     public static float Finish(float bestRawScore, float queryNorm)
     {
         float similarity = bestRawScore / queryNorm;
-        if (similarity >= 1f - NearIdenticalTolerance)
+        if (similarity >= 1f - InMemoryConstants.Scoring.NearIdenticalTolerance)
         {
             return 1f;
         }

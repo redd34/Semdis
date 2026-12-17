@@ -1,4 +1,7 @@
-namespace Semdis.InMemory;
+using Semdis.Abstractions.Results;
+using Semdis.InMemory.Constants;
+
+namespace Semdis.InMemory.Expiry;
 
 /// <summary>Orders entries with a time to live by expiry timestamp so writes can drain expired ones.</summary>
 internal sealed class ExpiryTracker
@@ -21,7 +24,7 @@ internal sealed class ExpiryTracker
 
     public void Add(CacheEntry entry, int liveCount)
     {
-        int liveBound = (2 * liveCount) + 1024;
+        int liveBound = (2 * liveCount) + InMemoryConstants.ExpiryHeap.HeapSlack;
         lock (_heapLock)
         {
             _expiry.Enqueue(entry, entry.ExpiresAtTimestamp);

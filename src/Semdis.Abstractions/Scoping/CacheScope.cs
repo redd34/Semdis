@@ -2,8 +2,9 @@ using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
+using Semdis.Abstractions.Constants;
 
-namespace Semdis;
+namespace Semdis.Abstractions.Scoping;
 
 /// <summary>
 /// Identifies the isolated partition that a cache entry belongs to.
@@ -35,8 +36,6 @@ namespace Semdis;
 /// </example>
 public sealed class CacheScope : IEquatable<CacheScope>
 {
-    private const string FingerprintDomain = "Semdis.CacheScope\0v1\0";
-
     private int _hashCode;
     private string? _fingerprint;
 
@@ -186,8 +185,8 @@ public sealed class CacheScope : IEquatable<CacheScope>
         // Domain prefix, then each text field as a little-endian int32 UTF-8 byte count followed by
         // its bytes, then the dimensions. Length prefixes keep ("ab","c") apart from ("a","bc").
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(Encoding.ASCII.GetBytes(FingerprintDomain));
-        Span<byte> number = stackalloc byte[4];
+        hash.AppendData(Encoding.ASCII.GetBytes(AbstractionsConstants.Fingerprint.Domain));
+        Span<byte> number = stackalloc byte[AbstractionsConstants.Fingerprint.Int32ByteCount];
         foreach (string field in (ReadOnlySpan<string>)[TenantId, AuthorizationScope, KnowledgeRevision, RequestContext, EmbeddingModel])
         {
             byte[] bytes = Encoding.UTF8.GetBytes(field);
@@ -198,7 +197,7 @@ public sealed class CacheScope : IEquatable<CacheScope>
 
         BinaryPrimitives.WriteInt32LittleEndian(number, EmbeddingDimensions);
         hash.AppendData(number);
-        return "v1:" + Convert.ToHexStringLower(hash.GetHashAndReset());
+        return AbstractionsConstants.Fingerprint.Prefix + Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
     private static string RequireText(string value, [CallerMemberName] string? paramName = null)
@@ -206,7 +205,7 @@ public sealed class CacheScope : IEquatable<CacheScope>
         ArgumentException.ThrowIfNullOrWhiteSpace(value, paramName);
         if (!IsWellFormedUtf16(value))
         {
-            throw new ArgumentException("The value contains an unpaired surrogate character.", paramName);
+            throw new ArgumentException(AbstractionsConstants.Messages.UnpairedSurrogate, paramName);
         }
 
         return value;

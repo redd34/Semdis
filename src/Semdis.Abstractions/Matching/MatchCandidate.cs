@@ -1,4 +1,7 @@
-namespace Semdis;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Results;
+
+namespace Semdis.Abstractions.Matching;
 
 /// <summary>The best semantic match of a lookup, offered to an <see cref="IMatchGuard"/>.</summary>
 /// <param name="query">The query embedding as supplied by the caller (not normalized).</param>

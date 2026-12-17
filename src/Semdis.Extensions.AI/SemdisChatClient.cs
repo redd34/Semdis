@@ -1,6 +1,11 @@
 using Microsoft.Extensions.AI;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Extensions.AI.Interfaces;
+using Semdis.Extensions.AI.Options;
+using Semdis.Extensions.AI.Runtime;
+using Semdis.Extensions.AI.Telemetry;
 
-namespace Semdis;
+namespace Semdis.Extensions.AI;
 
 /// <summary>
 /// An <see cref="IChatClient"/> decorator that measures a semantic cache against live chat traffic. In <see cref="SemdisChatMode.Observe"/> (the default) it never changes what the caller gets:
@@ -12,11 +17,11 @@ namespace Semdis;
 /// <para>The instance holds no per-request state, so it is safe as a singleton. It never disposes the cache or the embedder.</para>
 /// <para>For streaming calls, preparation and the cache probe start when the first update is requested (the first <c>MoveNextAsync</c>).</para>
 /// </remarks>
-public sealed class SemdisChatClient : DelegatingChatClient
+public class SemdisChatClient : DelegatingChatClient
 {
     private readonly ChatRuntime _runtime;
-    private readonly BypassChatHandler _bypass;
-    private readonly ObserveChatHandler _observe;
+    private readonly IChatModeHandler _bypass;
+    private readonly IChatModeHandler _observe;
 
     /// <summary>Initializes a new instance of the <see cref="SemdisChatClient"/> class.</summary>
     /// <param name="innerClient">The client to wrap. It is disposed with this client.</param>

@@ -1,15 +1,15 @@
 using System.Text;
 using Microsoft.Extensions.AI;
+using Semdis.Extensions.AI.Constants;
+using Semdis.Extensions.AI.Options;
 
-namespace Semdis;
+namespace Semdis.Extensions.AI.Eligibility;
 
 /// <summary>
 /// A read-only, per-request view of a chat call. It is built once, must not be retained after the call and must not be mutated.
 /// </summary>
-public sealed class ChatRequestView
+public class ChatRequestView
 {
-    private static readonly string[] s_roleSystem = ["system", "developer"];
-
     /// <summary>Initializes a new instance of the <see cref="ChatRequestView"/> class. It never throws on malformed content: a malformed shape leaves <see cref="Question"/> null.</summary>
     /// <param name="cacheName">The cache name.</param>
     /// <param name="messages">The messages.</param>
@@ -88,7 +88,7 @@ public sealed class ChatRequestView
     /// <param name="role">The role.</param>
     /// <returns><see langword="true"/> for system and developer.</returns>
     internal static bool IsSystemRole(ChatRole role) =>
-        role == ChatRole.System || string.Equals(role.Value, s_roleSystem[1], StringComparison.OrdinalIgnoreCase);
+        role == ChatRole.System || string.Equals(role.Value, ChatConstants.Roles.SystemRoleNames[1], StringComparison.OrdinalIgnoreCase);
 
     private static string TextOf(ChatMessage message)
     {

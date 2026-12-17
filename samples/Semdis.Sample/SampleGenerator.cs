@@ -1,6 +1,6 @@
 using Microsoft.Extensions.AI;
 
-namespace SemdisSample;
+namespace Semdis.Sample;
 
 internal sealed class SampleGenerator : IEmbeddingGenerator<string, Embedding<float>>
 {

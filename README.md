@@ -14,7 +14,6 @@ inside an explicit scope (tenant, permissions, knowledge revision, request conte
 | `Semdis.Abstractions` | Interfaces and contracts: `ISemdisCache`, `ISemdisStore`, scopes, entries, results, and the component interfaces for extending the engine | nothing |
 | `Semdis.InMemory` | The in-memory store (`InMemoryStore`) and its default components | Abstractions, System.Numerics.Tensors |
 | `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings and embedding support | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
-
 | `Semdis.Extensions.AI` | The `IChatClient` middleware (`UseSemdis`): passive Observe mode, scope resolution, request fingerprint, bypass rules, telemetry | Semdis, Microsoft.Extensions.AI |
 
 Most apps reference `Semdis`. Store providers (pgvector, Cosmos DB, MongoDB) will reference only
@@ -26,6 +25,10 @@ Register an embedding generator (any `IEmbeddingGenerator<string, Embedding<floa
 Microsoft.Extensions.AI), then add one or more named caches:
 
 ```csharp
+using System;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+
 builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(myEmbeddingGenerator);
 
 builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
@@ -36,6 +39,14 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
 Use it through a scope handle. The handle embeds for you, only after an exact match misses:
 
 ```csharp
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Semdis.Abstractions.Caching;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Results;
+using Semdis.Abstractions.Scoping;
+
 public sealed class FaqService([FromKeyedServices("faq")] ISemdisCache faq)
 {
     public async Task<string> AnswerAsync(string tenant, string question, CancellationToken ct)
@@ -61,11 +72,48 @@ public sealed class FaqService([FromKeyedServices("faq")] ISemdisCache faq)
 Without dependency injection:
 
 ```csharp
+using Semdis;
+using Semdis.Abstractions.Interfaces;
+
 ISemdisCache cache = SemdisCache.Create(myEmbeddingGenerator, threshold: 0.9f);
 ```
 
 The scope handle also has `GetAsync`, `SetAsync`, `RemoveAsync`, `RemoveByTagAsync` and
 `InvalidateScopeAsync`. There is no default tenant and no default threshold: both are always explicit.
+
+## Namespaces
+
+Each namespace matches its package and folder. The `AddSemdis`, `AddSemdisChat` and `UseSemdis`
+extension methods stay in `Microsoft.Extensions.*`, so they are found with the usual usings.
+
+```csharp
+using Microsoft.Extensions.AI;                     // IEmbeddingGenerator, UseSemdis (chat middleware)
+using Microsoft.Extensions.DependencyInjection;    // AddSemdis, AddSemdisChat
+using Semdis;                                      // SemdisCache
+using Semdis.Abstractions.Interfaces;              // ISemdisCache, ISemdisScopedCache, ISemdisStore, component interfaces
+using Semdis.Abstractions.Results;                 // CachedResponse, CacheLookupResult, StoreResult
+using Semdis.Abstractions.Scoping;                 // SemdisScope, CacheScope
+```
+
+Other namespaces you may need, by package:
+
+| Package | Namespace | Types you touch |
+|---|---|---|
+| `Semdis.Abstractions` | `Semdis.Abstractions.Interfaces` | `ISemdisCache`, `ISemdisScopedCache`, `ISemdisStore`, `ISemdisCacheProvider` and the component interfaces (`IVectorIndex`, `IVectorIndexFactory`, `IQuestionNormalizer`, `IEvictionPolicy`, `ISizeEstimator`, `IMatchGuard`) |
+| | `Semdis.Abstractions.Caching` | `ForScope` and the other scope-handle extensions (`SemdisScopedCacheExtensions`), `CacheEntryOptions` |
+| | `Semdis.Abstractions.Results` / `.Scoping` | `CachedResponse`, `CacheLookupResult`, `StoreResult` / `SemdisScope`, `CacheScope` |
+| | `Semdis.Abstractions.Matching` / `.Eviction` | `QuestionNormalizerBase`, `ExactMatchMode` / `EvictionPolicyBase` |
+| `Semdis.InMemory` | `Semdis.InMemory` | `InMemoryStore`, `InMemoryStoreOptions` |
+| | `Semdis.InMemory.Eviction` / `.Indexing` / `.Sizing` | `ClockEvictionPolicy` / `FlatVectorIndex`, `CosineUnitScorer` / `DefaultSizeEstimator` |
+| `Semdis` | `Semdis` | `SemdisCache`, `SemdisCacheOptions` |
+| | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ISemdisRegistrations` (replaceable: register an instance before `AddSemdis`) |
+| `Semdis.Extensions.AI` | `Semdis.Extensions.AI` | `SemdisChatClient`, `SemdisChatBuilder`, `SemdisChatDependencies` |
+| | `Semdis.Extensions.AI.Interfaces` | `ISemdisChatBuilder`, `ISemdisChatScopeResolver`, `IChatBypassRule`, `ISemdisChatObserver`, `ISemdisChatRegistry`, `IChatProbeRunner` |
+| | `Semdis.Extensions.AI.Options` / `.Observation` | `SemdisChatOptions`, `SemdisChatMode` / `ChatCacheOutcome`, `ChatOutcomeKind` |
+| | `Semdis.Extensions.AI.Eligibility` / `.Scoping` | `ChatRequestView` / `ChatScopeResolution`, `SingleTenantScopeResolver` |
+
+Every interface lives in the `Interfaces` folder and namespace of its package. Chat callbacks such as
+`AddSemdisChat(..., chat => ...)` and `UseSemdis("faq", chat => ...)` receive an `ISemdisChatBuilder`.
 
 ## Settings
 
@@ -112,6 +160,9 @@ instance, its exceptions propagate unchanged, and nothing from the cache is ever
 and none named `default` it throws when the pipeline is built, so pass `UseSemdis("name")`.
 
 ```csharp
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+
 services.AddSemdis(config.GetSection("Semdis")).AddCache("faq", c => c.UseEmbeddingGeneratorKey("embed"));
 services.AddSemdisChat("faq", config.GetSection("Semdis"), chat => chat
     .UseScopeResolver<HttpScopeResolver>()          // tenant, authorization and knowledge revision, per request
@@ -170,7 +221,7 @@ replayed orchestrator code; agent threads carry a conversation id or history tod
 
 ## Extending the engine
 
-The store is built from replaceable components. Each has a sealed, allocation-free default:
+The store is built from replaceable components. Each has an allocation-free default, which you can derive from or replace:
 
 | Component | Interface | Default |
 |---|---|---|
@@ -181,6 +232,9 @@ The store is built from replaceable components. Each has a sealed, allocation-fr
 | Match veto | `IMatchGuard` | none |
 
 ```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Semdis.InMemory.Eviction;
+
 services.AddSemdis()
     .AddCache("docs", c => c
         .Configure(o => o.SimilarityThreshold = 0.8f)
@@ -201,6 +255,11 @@ a vector index returns, so a faulty index causes a miss, not a wrong or expired 
 manage embeddings themselves:
 
 ```csharp
+using System;
+using Semdis.Abstractions.Caching;
+using Semdis.Abstractions.Results;
+using Semdis.InMemory;
+
 var store = new InMemoryStore(new InMemoryStoreOptions
 {
     SimilarityThreshold = 0.9f,

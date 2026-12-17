@@ -184,7 +184,7 @@ public sealed class ChatFingerprintTests
         string[] newerHandledByTheUnknownOptionsRule = ["Reasoning"];
         string[] actual = [.. typeof(ChatOptions).GetProperties().Select(p => p.Name).Order(StringComparer.Ordinal)];
         Assert.Equal(known.Order(StringComparer.Ordinal), actual.Except(newerHandledByTheUnknownOptionsRule, StringComparer.Ordinal));
-        Assert.Equal(known.Order(StringComparer.Ordinal), ChatOptionsProperties.Known.Order(StringComparer.Ordinal));
+        Assert.Equal(known.Order(StringComparer.Ordinal), ChatOptionsProperties.Default.Known.Order(StringComparer.Ordinal));
     }
 
     [Fact]

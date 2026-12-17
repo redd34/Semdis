@@ -1,7 +1,7 @@
 namespace Semdis;
 
 /// <summary>Size limits of one cache. <see langword="null"/> means unlimited.</summary>
-public sealed class SemdisLimitsOptions
+public class SemdisLimitsOptions
 {
     /// <summary>Gets or sets the most entries held.</summary>
     public int? MaxEntries { get; set; }

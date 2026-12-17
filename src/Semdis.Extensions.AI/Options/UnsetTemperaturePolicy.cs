@@ -1,4 +1,4 @@
-namespace Semdis;
+namespace Semdis.Extensions.AI.Options;
 
 /// <summary>What to do with requests that do not set a temperature.</summary>
 public enum UnsetTemperaturePolicy

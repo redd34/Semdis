@@ -1,6 +1,6 @@
 using Microsoft.Extensions.AI;
 
-namespace Semdis;
+namespace Semdis.Extensions.AI.Admission;
 
 /// <summary>What the admission policy sees of a completed provider response. Never the text itself.</summary>
 /// <param name="FinishReason">The finish reason, if reported.</param>

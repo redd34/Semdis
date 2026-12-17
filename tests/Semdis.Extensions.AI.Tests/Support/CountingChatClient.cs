@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.AI;
 
-namespace Semdis.Extensions.AI.Tests;
+namespace Semdis.Extensions.AI.Tests.Support;
 
 /// <summary>A scripted inner chat client that counts calls and records what it received. No network.</summary>
 internal sealed class CountingChatClient : IChatClient

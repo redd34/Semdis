@@ -1,4 +1,4 @@
-namespace Semdis;
+namespace Semdis.Extensions.AI.Fingerprinting;
 
 /// <summary>A stable fingerprint of everything in a chat request, besides the question, that can change the answer.</summary>
 /// <param name="Version">The algorithm version.</param>

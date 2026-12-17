@@ -1,30 +1,45 @@
 using Microsoft.Extensions.AI;
+using Semdis.Extensions.AI.Interfaces;
+using Semdis.Extensions.AI.Options;
 
-namespace Semdis;
+namespace Semdis.Extensions.AI.Eligibility.Rules;
 
 /// <summary>The built-in, safety-critical bypass rules in their fixed evaluation order (cheapest first). Custom rules run after these and can only add bypasses.</summary>
-internal static class BuiltInChatBypassRules
+public class BuiltInChatBypassRules : IBuiltInChatBypassRules
 {
-    public delegate BypassReason? Rule(ChatRequestView request, SemdisChatOptions options, IReadOnlyList<IChatProviderAdapter> adapters);
+    private readonly IChatOptionsPropertyCatalog _catalog;
+    private readonly ChatBypassRuleCheck[] _ordered;
 
-    public static readonly Rule[] Ordered =
-    [
-        Streaming,
-        Background,
-        ConversationId,
-        Tools,
-        ToolMode,
-        UnsupportedRole,
-        MultiTurn,
-        NonText,
-        EmptyQuestion,
-        QuestionTooLong,
-        Temperature,
-        UnsetTemperature,
-        RawRepresentation,
-        UnknownProperties,
-        UnknownOptions,
-    ];
+    /// <summary>Initializes a new instance of the <see cref="BuiltInChatBypassRules"/> class.</summary>
+    /// <param name="catalog">The catalog of known chat option properties, or <see langword="null"/> for the shared default.</param>
+    public BuiltInChatBypassRules(IChatOptionsPropertyCatalog? catalog = null)
+    {
+        _catalog = catalog ?? ChatOptionsProperties.Default;
+        _ordered =
+        [
+            Streaming,
+            Background,
+            ConversationId,
+            Tools,
+            ToolMode,
+            UnsupportedRole,
+            MultiTurn,
+            NonText,
+            EmptyQuestion,
+            QuestionTooLong,
+            Temperature,
+            UnsetTemperature,
+            RawRepresentation,
+            UnknownProperties,
+            UnknownOptions,
+        ];
+    }
+
+    /// <summary>Gets the shared instance.</summary>
+    public static BuiltInChatBypassRules Default { get; } = new();
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ChatBypassRuleCheck> Ordered => _ordered;
 
     private static BypassReason? Streaming(ChatRequestView r, SemdisChatOptions o, IReadOnlyList<IChatProviderAdapter> a) =>
         r.IsStreaming && !o.ObserveStreaming ? BypassReason.StreamingDisabled : null;
@@ -188,7 +203,7 @@ internal static class BuiltInChatBypassRules
         return false;
     }
 
-    private static BypassReason? UnknownProperties(ChatRequestView r, SemdisChatOptions o, IReadOnlyList<IChatProviderAdapter> adapters)
+    private BypassReason? UnknownProperties(ChatRequestView r, SemdisChatOptions o, IReadOnlyList<IChatProviderAdapter> adapters)
     {
         if (!o.Bypass.UnknownAdditionalProperties)
         {
@@ -224,7 +239,7 @@ internal static class BuiltInChatBypassRules
         return null;
     }
 
-    private static BypassReason? UnknownOptions(ChatRequestView r, SemdisChatOptions o, IReadOnlyList<IChatProviderAdapter> a)
+    private BypassReason? UnknownOptions(ChatRequestView r, SemdisChatOptions o, IReadOnlyList<IChatProviderAdapter> a)
     {
         // Forward safety: a ChatOptions property this version of Semdis does not know (a newer Microsoft.Extensions.AI, or a derived options type) may change the answer.
         if (r.Options is not { } options)
@@ -232,7 +247,7 @@ internal static class BuiltInChatBypassRules
             return null;
         }
 
-        foreach (System.Reflection.PropertyInfo property in ChatOptionsProperties.UnknownOf(options.GetType()))
+        foreach (System.Reflection.PropertyInfo property in _catalog.UnknownOf(options.GetType()))
         {
             object? value = property.GetValue(options);
             if (value is not null && !(property.PropertyType.IsValueType && value.Equals(Activator.CreateInstance(property.PropertyType))) && value is not System.Collections.ICollection { Count: 0 })
@@ -244,7 +259,7 @@ internal static class BuiltInChatBypassRules
         return null;
     }
 
-    private static bool HasUntrusted(IEnumerable<string> keys, ChatRequestView r, SemdisChatOptions o, IReadOnlyList<IChatProviderAdapter> adapters)
+    private bool HasUntrusted(IEnumerable<string> keys, ChatRequestView r, SemdisChatOptions o, IReadOnlyList<IChatProviderAdapter> adapters)
     {
         foreach (string key in keys)
         {
@@ -257,16 +272,17 @@ internal static class BuiltInChatBypassRules
         return false;
     }
 
-    internal static bool IsTrusted(string key, ChatRequestView r, SemdisChatOptions o, IReadOnlyList<IChatProviderAdapter> adapters)
+    /// <inheritdoc/>
+    public bool IsTrusted(string key, ChatRequestView request, SemdisChatOptions options, IReadOnlyList<IChatProviderAdapter> adapters)
     {
-        if (o.TrustedAdditionalProperties.Contains(key))
+        if (options.TrustedAdditionalProperties.Contains(key))
         {
             return true;
         }
 
         foreach (IChatProviderAdapter adapter in adapters)
         {
-            if (adapter.AppliesTo(r.ClientMetadata) && adapter.TrustsAdditionalProperty(key))
+            if (adapter.AppliesTo(request.ClientMetadata) && adapter.TrustsAdditionalProperty(key))
             {
                 return true;
             }

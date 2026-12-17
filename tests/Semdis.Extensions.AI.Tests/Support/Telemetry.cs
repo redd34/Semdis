@@ -3,7 +3,7 @@ using System.Diagnostics.Metrics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 
-namespace Semdis.Extensions.AI.Tests;
+namespace Semdis.Extensions.AI.Tests.Support;
 
 internal sealed record Measure(string Instrument, double Value, IReadOnlyDictionary<string, object?> Tags)
 {

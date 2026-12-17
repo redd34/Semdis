@@ -1,9 +1,14 @@
+using Semdis.Abstractions.Caching;
+using Semdis.Abstractions.Matching;
+using Semdis.Abstractions.Results;
+using Semdis.InMemory.Constants;
+
 namespace Semdis.InMemory;
 
 /// <summary>
 /// Configures a <see cref="InMemoryStore"/>. Values are copied when the cache is constructed.
 /// </summary>
-public sealed class InMemoryStoreOptions
+public class InMemoryStoreOptions
 {
     /// <summary>
     /// Gets the minimum cosine similarity, greater than <c>0</c> and at most <c>1</c>, that the
@@ -29,7 +34,7 @@ public sealed class InMemoryStoreOptions
         {
             if (!(value > 0f && value <= 1f))
             {
-                throw new ArgumentOutOfRangeException(nameof(SimilarityThreshold), value, "The similarity threshold must be greater than 0 and at most 1.");
+                throw new ArgumentOutOfRangeException(nameof(SimilarityThreshold), value, InMemoryConstants.Messages.SimilarityThreshold);
             }
 
             field = value;
@@ -45,12 +50,12 @@ public sealed class InMemoryStoreOptions
         {
             if (!Enum.IsDefined(value))
             {
-                throw new ArgumentOutOfRangeException(nameof(ExactMatch), value, "Unknown exact match mode.");
+                throw new ArgumentOutOfRangeException(nameof(ExactMatch), value, InMemoryConstants.Messages.UnknownExactMatchMode);
             }
 
             field = value;
         }
-    } = ExactMatchMode.Normalized;
+    } = InMemoryConstants.Defaults.ExactMatch;
 
     /// <summary>
     /// Gets how long entries live unless <see cref="CacheEntryOptions.TimeToLive"/> overrides it.
@@ -64,7 +69,7 @@ public sealed class InMemoryStoreOptions
         {
             if (value is { } ttl && ttl != Timeout.InfiniteTimeSpan && ttl <= TimeSpan.Zero)
             {
-                throw new ArgumentOutOfRangeException(nameof(TimeToLive), value, "The time to live must be positive or infinite.");
+                throw new ArgumentOutOfRangeException(nameof(TimeToLive), value, InMemoryConstants.Messages.TimeToLiveInvalid);
             }
 
             field = value;
@@ -80,7 +85,7 @@ public sealed class InMemoryStoreOptions
         {
             if (value is <= 0)
             {
-                throw new ArgumentOutOfRangeException(nameof(MaxEntries), value, "MaxEntries must be positive.");
+                throw new ArgumentOutOfRangeException(nameof(MaxEntries), value, InMemoryConstants.Messages.MaxEntriesPositive);
             }
 
             field = value;
@@ -99,7 +104,7 @@ public sealed class InMemoryStoreOptions
         {
             if (value is <= 0)
             {
-                throw new ArgumentOutOfRangeException(nameof(MaxBytes), value, "MaxBytes must be positive.");
+                throw new ArgumentOutOfRangeException(nameof(MaxBytes), value, InMemoryConstants.Messages.MaxBytesPositive);
             }
 
             field = value;
@@ -119,7 +124,7 @@ public sealed class InMemoryStoreOptions
         {
             if (value is <= 0)
             {
-                throw new ArgumentOutOfRangeException(nameof(MaxEntryBytes), value, "MaxEntryBytes must be positive.");
+                throw new ArgumentOutOfRangeException(nameof(MaxEntryBytes), value, InMemoryConstants.Messages.MaxEntryBytesPositive);
             }
 
             field = value;

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.AI;
 
-namespace Semdis.Extensions.AI.Tests;
+namespace Semdis.Extensions.AI.Tests.Support;
 
 /// <summary>Deterministic 8-dimensional bag-of-words embeddings with MEAI metadata.</summary>
 internal sealed class FakeEmbeddingGenerator(string modelId = "fake-8d", int dimensions = 8) : IEmbeddingGenerator<string, Embedding<float>>
