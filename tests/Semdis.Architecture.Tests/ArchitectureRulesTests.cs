@@ -5,6 +5,7 @@ using ArchUnitNET.xUnitV3;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Extensions.AI;
 using Semdis.InMemory;
+using Semdis.Testing.Interfaces;
 
 namespace Semdis.Architecture.Tests;
 
@@ -19,13 +20,15 @@ public sealed class ArchitectureRulesTests
     private static readonly Assembly s_inMemory = typeof(InMemoryStore).Assembly;
     private static readonly Assembly s_di = typeof(SemdisCache).Assembly;
     private static readonly Assembly s_chat = typeof(SemdisChatClient).Assembly;
+    private static readonly Assembly s_testing = typeof(IStoreConformanceSuite).Assembly;
 
     private static readonly ArchUnitNET.Domain.Architecture s_architecture = new ArchLoader()
         .LoadAssemblies(
             s_abstractions,
             s_inMemory,
             s_di,
-            s_chat)
+            s_chat,
+            s_testing)
         .Build();
 
     [Fact]
@@ -33,20 +36,36 @@ public sealed class ArchitectureRulesTests
         => ArchRuleDefinition.Types().That().ResideInAssembly(s_abstractions)
             .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
                 .Or().ResideInAssembly(s_di)
-                .Or().ResideInAssembly(s_chat))
+                .Or().ResideInAssembly(s_chat)
+                .Or().ResideInAssembly(s_testing))
             .Check(s_architecture);
 
     [Fact]
     public void InMemory_Depends_Only_On_Abstractions()
         => ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
             .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_di)
-                .Or().ResideInAssembly(s_chat))
+                .Or().ResideInAssembly(s_chat)
+                .Or().ResideInAssembly(s_testing))
             .Check(s_architecture);
 
     [Fact]
     public void Semdis_Does_Not_Depend_On_Extensions_AI()
         => ArchRuleDefinition.Types().That().ResideInAssembly(s_di)
             .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_chat))
+            .Check(s_architecture);
+
+    [Fact]
+    public void Semdis_Does_Not_Depend_On_Testing()
+        => ArchRuleDefinition.Types().That().ResideInAssembly(s_di)
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_testing))
+            .Check(s_architecture);
+
+    [Fact]
+    public void Testing_Depends_Only_On_Abstractions()
+        => ArchRuleDefinition.Types().That().ResideInAssembly(s_testing)
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
+                .Or().ResideInAssembly(s_di)
+                .Or().ResideInAssembly(s_chat))
             .Check(s_architecture);
 
     // Overlaps StructureRulesTests.A_Every_Public_Interface_Lives_In_An_Interfaces_Namespace (reflection, stronger: also checks the reverse direction).

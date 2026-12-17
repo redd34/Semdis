@@ -6,18 +6,28 @@ Semdis promises things that are easy to break quietly: no answer ever leaks betw
 
 ## Test projects
 
-All four use xUnit v3 on the Microsoft Testing Platform (package `xunit.v3.mtp-v2`), are `Exe` projects, and collect coverage through `Microsoft.Testing.Extensions.CodeCoverage`. The counts are the `[Fact]` and `[Theory]` methods found in each project when this page was written; a theory runs several cases, so the real number of test cases is higher (the commit that added the chat middleware reports 708 test cases in total at that time).
+All five use xUnit v3 on the Microsoft Testing Platform (package `xunit.v3.mtp-v2`), are `Exe` projects, and collect coverage through `Microsoft.Testing.Extensions.CodeCoverage`. The counts are the `[Fact]` and `[Theory]` methods found in each project when this page was written; a theory runs several cases, so the real number of test cases is higher (the commit that added the chat middleware reports 708 test cases in total at that time).
 
 | Project | Methods | What it covers | Main helpers |
 |---|---|---|---|
 | `tests/Semdis.InMemory.Tests` | 245 | The engine in `Semdis.InMemory`: exact and normalized lookup, cosine lookup, scope isolation, expiry, limits, eviction, removal and tags, late-response protection, immutability, embedding validation, concurrency, allocation. | `TestData` (synthetic 8-dimension vectors for a return-policy FAQ), `GatedVectorIndexFactory` (a vector index that runs a callback while the store holds its read lock) |
-| `tests/Semdis.Tests` | 64 | The `Semdis` package: the `SemdisCache` facade, dependency injection, options layering (defaults, per-cache, code), the composer, embedder precedence, provider lookup, component invocation. | `FakeEmbeddingGenerator` (deterministic bag-of-words embeddings with a call counter), `CoverageHelpers`, `CountingEvictionPolicy` |
+| `tests/Semdis.Tests` | 88 | The `Semdis` package: the `SemdisCache` facade, dependency injection, options layering (defaults, per-cache, code), the composer, store selection and capability checks, embedder precedence, provider lookup, component invocation. | `FakeEmbeddingGenerator` (deterministic bag-of-words embeddings with a call counter), `CoverageHelpers`, `CountingEvictionPolicy` |
 | `tests/Semdis.Extensions.AI.Tests` | 136 | The `IChatClient` middleware: Observe and Bypass behaviour, bypass rules, fingerprinting, scope resolution, tenant isolation, privacy of logs and metrics, cancellation, failure isolation, streaming, telemetry, option validation, DI. No network. | `Support/Rig` (a fully wired middleware over a real in-memory cache with spies, a fake clock, logs, metrics and activity capture), `CountingChatClient`, `SpyCache`, `MutableOptionsMonitor` |
-| `tests/Semdis.Architecture.Tests` | 18 | The repository's structure and layering rules (see [engineering overview](README.md#the-owners-rules)). `StructureRulesTests` uses reflection; `ArchitectureRulesTests` uses ArchUnitNET. | Allowlists inside the test files |
+| `tests/Semdis.Testing.Tests` | 11 | The store conformance kit in `Semdis.Testing`: runs it against the real in-memory store (all pass) and against deliberately broken stores (each must fail the kit tests that cover its bug). See [the store conformance kit](#the-store-conformance-kit). | `DelegatingStore`, `BrokenStoreFactory`, `ConformanceRunner` |
+| `tests/Semdis.Architecture.Tests` | 20 | The repository's structure and layering rules (see [engineering overview](README.md#the-owners-rules)). `StructureRulesTests` uses reflection; `ArchitectureRulesTests` uses ArchUnitNET. | Allowlists inside the test files |
 
-Layering of the test projects mirrors the packages: InMemory tests reference `Semdis.InMemory`, facade tests reference `Semdis` (and get `Semdis.InMemory` through it), middleware tests reference `Semdis.Extensions.AI`, and the architecture tests load all four packages.
+Layering of the test projects mirrors the packages: InMemory tests reference `Semdis.InMemory`, facade tests reference `Semdis` (and get `Semdis.InMemory` through it), middleware tests reference `Semdis.Extensions.AI`, the conformance-kit tests reference `Semdis.Testing` and `Semdis`, and the architecture tests load all five packages.
 
 Shared settings for every test project live in `tests/Directory.Build.props` (not packable, XML docs on, warning `CS1591` for missing docs off, `Microsoft.Extensions.Options` and `DependencyInjection.Abstractions` lifted to 11.x so tests can use `IAsyncStartupValidator`).
+
+## The store conformance kit
+
+`src/Semdis.Testing` ships `SemdisStoreConformanceTests`, an abstract xUnit class that checks any `ISemdisStoreFactory` against the `ISemdisStore` contract (43 tests: lookups, thresholds, scope isolation, version tokens, expiry with a fake clock, tags, limits, validation). A provider derives from it and overrides `CreateFactory()`; see [storage providers](../extending/storage-providers.md#run-the-conformance-kit). Tests for capabilities the factory does not report are skipped.
+
+How the kit is tested (`tests/Semdis.Testing.Tests`):
+
+- `InMemoryStoreConformanceTests` runs the whole kit against `InMemoryStoreFactory`. Every test passes (two refusal tests are skipped because the in-memory store reports every capability).
+- `BrokenStoreDetectionTests` proves the kit has teeth. `ConformanceRunner` runs every `[Fact]` of the kit by reflection against a factory, in the same process, and returns the names of the failing ones (xUnit has no way to run a derived suite and expect it to fail). Four deliberately broken stores are checked: one that ignores scopes (`ScopeIgnoringStore`), one that ignores expiry (the kit's fake clock never reaches it), one that ignores tags (`TagIgnoringStore`) and one that ignores version tokens (`VersionIgnoringStore`). Each must fail the specific kit tests that cover its bug and must not fail an unrelated test. A fifth case claims no tags and no time-to-live support but silently accepts them, and must fail the two refusal tests. A store that honestly refuses them (`RefusingStore`) passes. The control run against the real in-memory store must report no failure.
 
 ## Conventions
 

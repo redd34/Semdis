@@ -1,6 +1,6 @@
 # Overview: what Semdis is and how the repo fits together
 
-**What this is:** the first page to read. It explains what a semantic cache is in plain words, what Semdis does, the four packages and how they depend on each other, where things live in the repository, and the few entry points you will actually call. Read it before any other section. For a visual version of the folder tour, open [codebase.html](codebase.html). For word definitions, see the [glossary](glossary.md).
+**What this is:** the first page to read. It explains what a semantic cache is in plain words, what Semdis does, the four runtime packages (plus the `Semdis.Testing` test kit) and how they depend on each other, where things live in the repository, and the few entry points you will actually call. Read it before any other section. For a visual version of the folder tour, open [codebase.html](codebase.html). For word definitions, see the [glossary](glossary.md).
 
 ## What Semdis is
 
@@ -43,7 +43,7 @@ Imagine a support bot with the threshold set to 0.9. The numbers below are made 
 
 A **scope** says who may see an entry. `SemdisScope` has four required strings: `TenantId`, `AuthorizationScope`, `KnowledgeRevision` and `RequestContext` (see `src/Semdis.Abstractions/Scoping/SemdisScope.cs`). When a scope handle is created, Semdis adds the embedding model name and size to make a `CacheScope`, and every lookup stays inside that one scope. There is no default tenant and no default threshold: you always choose both. This prevents the worst cache bug in multi-user apps, which is leaking one user's answer to another.
 
-## The four packages
+## The four packages (and a test kit)
 
 | Package | Role | Depends on | Folder |
 |---|---|---|---|
@@ -51,6 +51,8 @@ A **scope** says who may see an entry. `SemdisScope` has four required strings: 
 | `Semdis.InMemory` | The engine: `InMemoryStore` plus its default parts (normalizer, vector index, eviction, size estimator). | Abstractions, `System.Numerics.Tensors` | `src/Semdis.InMemory/` |
 | `Semdis` | The easy front door: `SemdisCache`, `AddSemdis`, builders, options, embedder lookup. Most apps reference this one. | Abstractions, InMemory, Microsoft.Extensions.* | `src/Semdis/` |
 | `Semdis.Extensions.AI` | Middleware for `IChatClient` from Microsoft.Extensions.AI: `UseSemdis`, request fingerprint, bypass rules, telemetry. | Semdis (and so the other two) | `src/Semdis.Extensions.AI/` |
+
+`Semdis.Testing` is not a runtime package. It is the store conformance kit: provider authors derive from it in their own test project to check a store against the `ISemdisStore` contract (see [the store conformance kit](../engineering/testing.md#the-store-conformance-kit)). It references only `Semdis.Abstractions`, and nothing in the four packages references it.
 
 These references come from the `.csproj` files in each folder. The direction is enforced by tests in `tests/Semdis.Architecture.Tests/ArchitectureRulesTests.cs`: Abstractions depends on no other Semdis assembly, InMemory depends only on Abstractions, and Semdis does not depend on Extensions.AI.
 
