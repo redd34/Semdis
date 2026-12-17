@@ -1,9 +1,10 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
-using Semdis;
-using Semdis.InMemory;
-
-using SemdisSample;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Results;
+using Semdis.Abstractions.Scoping;
+using Semdis.InMemory.Eviction;
+using Semdis.Sample;
 
 var services = new ServiceCollection();
 services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(new SampleGenerator());

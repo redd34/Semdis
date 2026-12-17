@@ -1,14 +1,19 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Semdis.Abstractions.Embeddings;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Composition;
+using Semdis.Interfaces;
 
-namespace Semdis;
+namespace Semdis.Embeddings;
 
 /// <summary>Finds the embedder of a cache. First match wins; failures name the cache and list what was tried.</summary>
-internal static class EmbedderResolver
+public class EmbedderResolver : IEmbedderResolver
 {
-    public static IEmbedder Resolve(CacheBuildContext context, ComponentContext component)
+    /// <inheritdoc/>
+    public virtual IEmbedder Resolve(CacheBuildContext context, ComponentContext component)
     {
-        ComponentRegistry registry = context.Registry;
+        IComponentRegistry registry = context.Registry;
         if (registry.Embedder is { } explicitEmbedder)
         {
             return explicitEmbedder(component);
@@ -42,7 +47,7 @@ internal static class EmbedderResolver
 
     private static IEmbeddingGenerator<string, Embedding<float>> ResolveGenerator(CacheBuildContext context)
     {
-        ComponentRegistry registry = context.Registry;
+        IComponentRegistry registry = context.Registry;
         IServiceProvider? services = context.Services;
         if (registry.Generator is { } factory)
         {

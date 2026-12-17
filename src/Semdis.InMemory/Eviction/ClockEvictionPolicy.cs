@@ -1,18 +1,21 @@
 using System.Diagnostics.CodeAnalysis;
+using Semdis.Abstractions.Eviction;
+using Semdis.Abstractions.Results;
+using Semdis.InMemory.Constants;
 
-namespace Semdis.InMemory;
+namespace Semdis.InMemory.Eviction;
 
 /// <summary>Second-chance CLOCK eviction: insertion order, with a reprieve for entries hit since the last pass.</summary>
-public sealed class ClockEvictionPolicy : IEvictionPolicy
+public class ClockEvictionPolicy : EvictionPolicyBase
 {
     private readonly Lock _queueLock = new();
     private Queue<CacheEntry> _clock = new();
 
     /// <inheritdoc/>
-    public bool ObservesAccess => false; // the hit path sets the entry's own referenced flag
+    public override bool ObservesAccess => false; // the hit path sets the entry's own referenced flag
 
     /// <inheritdoc/>
-    public int Length
+    public override int Length
     {
         get
         {
@@ -27,9 +30,9 @@ public sealed class ClockEvictionPolicy : IEvictionPolicy
     internal bool IsLockHeldByCurrentThread => _queueLock.IsHeldByCurrentThread;
 
     /// <inheritdoc/>
-    public void OnAdded(CacheEntry entry, int liveCount)
+    public override void OnAdded(CacheEntry entry, int liveCount)
     {
-        int liveBound = (2 * liveCount) + 1024;
+        int liveBound = (2 * liveCount) + InMemoryConstants.EvictionQueue.QueueSlack;
         lock (_queueLock)
         {
             _clock.Enqueue(entry);
@@ -41,13 +44,13 @@ public sealed class ClockEvictionPolicy : IEvictionPolicy
     }
 
     /// <inheritdoc/>
-    public void OnAccessed(CacheEntry entry)
+    public override void OnAccessed(CacheEntry entry)
     {
         // Not observed: MarkReferenced on the entry is the whole hit-path cost.
     }
 
     /// <inheritdoc/>
-    public bool TryTakeVictim(ref CacheEntry? justAdded, ref int reprieveBudget, [NotNullWhen(true)] out CacheEntry? victim)
+    public override bool TryTakeVictim(ref CacheEntry? justAdded, ref int reprieveBudget, [NotNullWhen(true)] out CacheEntry? victim)
     {
         while (true)
         {
@@ -84,7 +87,7 @@ public sealed class ClockEvictionPolicy : IEvictionPolicy
     }
 
     /// <inheritdoc/>
-    public void Compact()
+    public override void Compact()
     {
         lock (_queueLock)
         {

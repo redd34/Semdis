@@ -1,0 +1,73 @@
+using System.Text;
+
+namespace Semdis.Abstractions.Constants;
+
+/// <summary>Constants shared by the Semdis.Abstractions package.</summary>
+internal static class AbstractionsConstants
+{
+    /// <summary>Limits on cache entry options.</summary>
+    internal static class Limits
+    {
+        /// <summary>The most tags one entry may carry.</summary>
+        internal const int MaxTags = 16;
+
+        /// <summary>The longest tag allowed, in characters.</summary>
+        internal const int MaxTagLength = 128;
+    }
+
+    /// <summary>Values used to fingerprint a cache scope.</summary>
+    internal static class Fingerprint
+    {
+        /// <summary>The domain separator written before the scope fields.</summary>
+        internal const string Domain = "Semdis.CacheScope\0v1\0";
+
+        /// <summary>The version prefix of the fingerprint text.</summary>
+        internal const string Prefix = "v1:";
+
+        /// <summary>The number of bytes in a little-endian 32-bit integer.</summary>
+        internal const int Int32ByteCount = 4;
+    }
+
+    /// <summary>Fixed exception and validation messages.</summary>
+    internal static class Messages
+    {
+        /// <summary>Message for text that contains an unpaired surrogate.</summary>
+        internal const string UnpairedSurrogate = "The value contains an unpaired surrogate character.";
+
+        /// <summary>Message for a canonical form that never fit the growing buffer.</summary>
+        internal const string CanonicalFormTooLong = "The canonical form did not fit the buffer after repeated growth.";
+
+        /// <summary>Composite format for the entry-too-large message: estimated bytes, then limit bytes.</summary>
+        internal const string EntryTooLargeFormat = "The entry's estimated size of {0} bytes exceeds the cache's limit of {1} bytes.";
+
+        /// <summary>The parsed form of <see cref="EntryTooLargeFormat"/>, cached for repeated use.</summary>
+        internal static readonly CompositeFormat EntryTooLarge = CompositeFormat.Parse(EntryTooLargeFormat);
+    }
+
+    /// <summary>Limits for the default canonicalization buffer growth.</summary>
+    internal static class Buffers
+    {
+        /// <summary>The most times the default canonicalization buffer is doubled before giving up.</summary>
+        internal const int MaxGrowthAttempts = 8;
+
+        /// <summary>The smallest buffer the default canonicalization starts with, in characters.</summary>
+        internal const int MinimumLength = 16;
+
+        /// <summary>The factor the default canonicalization buffer grows by on each attempt.</summary>
+        internal const int GrowthFactor = 2;
+    }
+
+    /// <summary>Default values.</summary>
+    internal static class Defaults
+    {
+        /// <summary>The similarity reported for an exact hit.</summary>
+        internal const float ExactMatchSimilarity = 1f;
+    }
+
+    /// <summary>Diagnostic identifiers.</summary>
+    internal static class Diagnostics
+    {
+        /// <summary>The diagnostic id of the experimental extension interfaces.</summary>
+        internal const string ExperimentalId = "SEMDIS001";
+    }
+}

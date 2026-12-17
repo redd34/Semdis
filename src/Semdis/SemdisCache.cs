@@ -1,15 +1,20 @@
 using System.Collections.Concurrent;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Scoping;
+using Semdis.Constants;
 
 namespace Semdis;
 
 /// <summary>The async, embedding-aware facade over an <see cref="ISemdisStore"/>.</summary>
-public sealed partial class SemdisCache : ISemdisCache
+public partial class SemdisCache : ISemdisCache, ISemdisCacheEngine
 {
-    private const int MaxMemoizedHandles = 1024;
-
     private readonly ConcurrentDictionary<SemdisScope, SemdisScopedCache> _handles = new();
 
-    internal SemdisCache(string name, ISemdisStore store, IEmbedder embedder)
+    /// <summary>Initializes a new instance of the <see cref="SemdisCache"/> class.</summary>
+    /// <param name="name">The cache name.</param>
+    /// <param name="store">The engine behind the cache.</param>
+    /// <param name="embedder">The embedder.</param>
+    public SemdisCache(string name, ISemdisStore store, IEmbedder embedder)
     {
         Name = name;
         Store = store;
@@ -37,7 +42,7 @@ public sealed partial class SemdisCache : ISemdisCache
         }
 
         var created = new SemdisScopedCache(this, scope.Bind(Embedder.Identity));
-        return _handles.Count < MaxMemoizedHandles ? _handles.GetOrAdd(scope, created) : created;
+        return _handles.Count < SemdisConstants.Limits.MaxMemoizedHandles ? _handles.GetOrAdd(scope, created) : created;
     }
 
     /// <inheritdoc/>

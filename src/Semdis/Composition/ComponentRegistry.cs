@@ -2,32 +2,44 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Interfaces;
 
-namespace Semdis;
+namespace Semdis.Composition;
 
-/// <summary>Per-cache registrations: typed component factories, option configuration and the embedder source. Internal on purpose.</summary>
-internal sealed class ComponentRegistry
+/// <summary>Per-cache registrations: typed component factories, option configuration and the embedder source.</summary>
+public class ComponentRegistry : IComponentRegistry
 {
     private readonly Dictionary<Type, List<Delegate>> _componentOptions = [];
 
-    public List<Action<SemdisCacheOptions>> ConfigureActions { get; } = [];
+    /// <inheritdoc/>
+    public IList<Action<SemdisCacheOptions>> ConfigureActions { get; } = [];
 
+    /// <inheritdoc/>
     public Func<ComponentContext, IEmbedder>? Embedder { get; set; }
 
+    /// <inheritdoc/>
     public Func<IServiceProvider?, IEmbeddingGenerator<string, Embedding<float>>>? Generator { get; set; }
 
+    /// <inheritdoc/>
     public object? GeneratorKey { get; set; }
 
+    /// <inheritdoc/>
     public Func<ComponentContext, IQuestionNormalizer>? Normalizer { get; set; }
 
+    /// <inheritdoc/>
     public Func<ComponentContext, IVectorIndexFactory>? VectorIndex { get; set; }
 
+    /// <inheritdoc/>
     public Func<ComponentContext, IEvictionPolicy>? EvictionPolicy { get; set; }
 
+    /// <inheritdoc/>
     public Func<ComponentContext, ISizeEstimator>? SizeEstimator { get; set; }
 
+    /// <inheritdoc/>
     public Func<ComponentContext, IMatchGuard>? MatchGuard { get; set; }
 
+    /// <inheritdoc/>
     public void AddComponentOptions<TOptions>(Action<TOptions> configure)
         where TOptions : class, new()
     {
@@ -39,6 +51,7 @@ internal sealed class ComponentRegistry
         list.Add(configure);
     }
 
+    /// <inheritdoc/>
     public TOptions ResolveOptions<TOptions>(string cacheName, IServiceProvider? services)
         where TOptions : class, new()
     {

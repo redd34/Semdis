@@ -1,11 +1,17 @@
 using Microsoft.Extensions.Options;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Constants;
+using Semdis.Interfaces;
 
-namespace Semdis;
+namespace Semdis.DependencyInjection;
 
 /// <summary>Resolves every registered cache at startup so embedder and composition errors surface when the host starts, naming the cache.</summary>
-internal sealed class SemdisStartupValidator(IServiceProvider services, SemdisRegistrations registrations) : IValidateOptions<SemdisStartupCheck>
+/// <param name="services">The container.</param>
+/// <param name="registrations">The shared registration state.</param>
+public class SemdisStartupValidator(IServiceProvider services, ISemdisRegistrations registrations) : IValidateOptions<SemdisStartupCheck>
 {
-    public ValidateOptionsResult Validate(string? name, SemdisStartupCheck options)
+    /// <inheritdoc/>
+    public virtual ValidateOptionsResult Validate(string? name, SemdisStartupCheck options)
     {
         List<string>? failures = null;
         var provider = (ISemdisCacheProvider?)services.GetService(typeof(ISemdisCacheProvider));
@@ -13,7 +19,7 @@ internal sealed class SemdisStartupValidator(IServiceProvider services, SemdisRe
         {
             try
             {
-                _ = provider is null ? throw new InvalidOperationException("ISemdisCacheProvider is not registered.") : provider.GetCache(cacheName);
+                _ = provider is null ? throw new InvalidOperationException(SemdisConstants.Messages.ProviderNotRegistered) : provider.GetCache(cacheName);
             }
             catch (OptionsValidationException)
             {

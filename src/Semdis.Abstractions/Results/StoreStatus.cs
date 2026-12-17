@@ -1,4 +1,7 @@
-namespace Semdis;
+using Semdis.Abstractions.Caching;
+using Semdis.Abstractions.Interfaces;
+
+namespace Semdis.Abstractions.Results;
 
 /// <summary>
 /// The outcome of <see cref="ISemdisStore.TryStore"/>.

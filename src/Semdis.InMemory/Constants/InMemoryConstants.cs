@@ -1,0 +1,183 @@
+using Semdis.Abstractions.Constants;
+using Semdis.Abstractions.Matching;
+
+namespace Semdis.InMemory.Constants;
+
+/// <summary>Constants shared by the Semdis.InMemory package.</summary>
+internal static class InMemoryConstants
+{
+    /// <summary>Default option values.</summary>
+    internal static class Defaults
+    {
+        /// <summary>The default exact match mode. Mirrors the default of the Semdis package, which cannot see this class.</summary>
+        internal const ExactMatchMode ExactMatch = ExactMatchMode.Normalized;
+    }
+
+    /// <summary>Diagnostic ids.</summary>
+    internal static class Diagnostics
+    {
+        /// <summary>The id of the experimental diagnostic, shared with the Abstractions package.</summary>
+        internal const string ExperimentalId = AbstractionsConstants.Diagnostics.ExperimentalId;
+    }
+
+    /// <summary>Tuning values of the store.</summary>
+    internal static class Store
+    {
+        /// <summary>Expired entries a single write removes before returning.</summary>
+        internal const int DrainPerWrite = 64;
+
+        /// <summary>Empty partitions tolerated beyond the entry count before a write sweeps them.</summary>
+        internal const int EmptyPartitionSlack = 1024;
+
+        /// <summary>Extra reprieves the eviction loop grants on top of the live entry count.</summary>
+        internal const int EvictionReprieveSlack = 16;
+
+        /// <summary>Slack added to the futile-victim limit of the eviction loop.</summary>
+        internal const int FutileSlack = 1024;
+    }
+
+    /// <summary>Buffer sizes.</summary>
+    internal static class Buffers
+    {
+        /// <summary>Questions up to this length are canonicalized on the stack during lookups.</summary>
+        internal const int StackBufferLength = 512;
+    }
+
+    /// <summary>Text characters used when canonicalizing questions.</summary>
+    internal static class Text
+    {
+        /// <summary>A single space.</summary>
+        internal const char Space = ' ';
+
+        /// <summary>Two consecutive spaces.</summary>
+        internal const string DoubleSpace = "  ";
+    }
+
+    /// <summary>Unicode ranges.</summary>
+    internal static class Unicode
+    {
+        /// <summary>The first character of the Hangul Jamo block.</summary>
+        internal const int HangulJamoStart = 0x1100;
+
+        /// <summary>The last character of the Hangul Jamo block.</summary>
+        internal const int HangulJamoEnd = 0x11FF;
+    }
+
+    /// <summary>Byte costs used by the default size estimator.</summary>
+    internal static class SizeEstimator
+    {
+        /// <summary>
+        /// Fixed per-entry cost: entry object 96, response object 24, partition dictionary entry 40,
+        /// dense list slot 8, id index node 48, eviction queue slot 8, rounding 8.
+        /// </summary>
+        internal const long FixedOverhead = 232;
+
+        /// <summary>The expiry heap node of an entry with a time to live.</summary>
+        internal const long ExpiryNodeBytes = 24;
+
+        /// <summary>The tag array header (24) plus the read-only wrapper callers see (24).</summary>
+        internal const long TagArrayBytes = 48;
+
+        /// <summary>Each tag's array slot.</summary>
+        internal const long TagSlotBytes = 8;
+
+        /// <summary>The fixed part of a string: 8 header, 8 method table, 4 length, 2 terminator.</summary>
+        internal const long StringHeaderBytes = 22;
+
+        /// <summary>The bytes of one character.</summary>
+        internal const long CharBytes = 2;
+
+        /// <summary>The fixed part of a float array: 16 header, 8 length and padding.</summary>
+        internal const long ArrayHeaderBytes = 24;
+
+        /// <summary>The bytes of one float.</summary>
+        internal const long FloatBytes = 4;
+
+        /// <summary>The mask that rounds a size up to a multiple of 8.</summary>
+        internal const long AlignmentMask = 7;
+    }
+
+    /// <summary>Similarity scoring values.</summary>
+    internal static class Scoring
+    {
+        /// <summary>Scores this close to 1 are reported as exactly 1 (absorbs float rounding).</summary>
+        internal const float NearIdenticalTolerance = 1e-5f;
+    }
+
+    /// <summary>Values of the flat vector index.</summary>
+    internal static class FlatIndex
+    {
+        /// <summary>The initial number of vector slots.</summary>
+        internal const int InitialCapacity = 4;
+    }
+
+    /// <summary>Values of partition storage.</summary>
+    internal static class PartitionStorage
+    {
+        /// <summary>The initial number of expiry timestamp slots.</summary>
+        internal const int InitialExpiryCapacity = 4;
+    }
+
+    /// <summary>Values of the expiry heap.</summary>
+    internal static class ExpiryHeap
+    {
+        /// <summary>Slack added to twice the live count before the heap is rebuilt.</summary>
+        internal const int HeapSlack = 1024;
+    }
+
+    /// <summary>Values of the eviction queue.</summary>
+    internal static class EvictionQueue
+    {
+        /// <summary>Slack added to twice the live count before the queue is rebuilt.</summary>
+        internal const int QueueSlack = 1024;
+    }
+
+    /// <summary>Fixed exception and validation messages.</summary>
+    internal static class Messages
+    {
+        /// <summary>Message for a similarity threshold outside (0, 1].</summary>
+        internal const string SimilarityThreshold = "The similarity threshold must be greater than 0 and at most 1.";
+
+        /// <summary>Message for an undefined exact match mode.</summary>
+        internal const string UnknownExactMatchMode = "Unknown exact match mode.";
+
+        /// <summary>Message for a non-positive time to live.</summary>
+        internal const string TimeToLiveInvalid = "The time to live must be positive or infinite.";
+
+        /// <summary>Message for a non-positive entry limit.</summary>
+        internal const string MaxEntriesPositive = "MaxEntries must be positive.";
+
+        /// <summary>Message for a non-positive byte limit.</summary>
+        internal const string MaxBytesPositive = "MaxBytes must be positive.";
+
+        /// <summary>Message for a non-positive single-entry byte limit.</summary>
+        internal const string MaxEntryBytesPositive = "MaxEntryBytes must be positive.";
+
+        /// <summary>Message for a single-entry limit above the total limit.</summary>
+        internal const string MaxEntryBytesExceedsMaxBytes = "MaxEntryBytes must not exceed MaxBytes.";
+
+        /// <summary>Message for a stale scope reported to a plain store call.</summary>
+        internal const string StoreCannotReportStaleScope = "Store cannot report a stale scope. Use TryStore with ExpectedScopeVersion.";
+
+        /// <summary>Message for a question without content.</summary>
+        internal const string WhiteSpaceQuestion = "The question must contain a non-white-space character.";
+
+        /// <summary>Message for index and entry list sizes that differ.</summary>
+        internal const string IndexAndEntrySizesDiffer = "Index and entry list sizes differ.";
+
+        /// <summary>Message for a linked entry that disagrees with the indexes.</summary>
+        internal const string LinkedEntryInconsistent = "A linked entry is inconsistent with the indexes.";
+
+        /// <summary>Message for a vector index and entry list that differ in size.</summary>
+        internal const string VectorIndexAndEntryListSizesDiffer = "Vector index and entry list sizes differ.";
+
+        /// <summary>Message for expiry timestamps that do not line up with the entry list.</summary>
+        internal const string ExpiryTimestampsNotAligned = "Expiry timestamps are not aligned with the entry list.";
+
+        /// <summary>Message for an embedding with NaN, infinite or overflowing values.</summary>
+        internal const string EmbeddingNotFinite = "The embedding contains NaN or infinite values, or its magnitude is too large.";
+
+        /// <summary>Message for a zero or vanishingly small embedding.</summary>
+        internal const string EmbeddingZeroOrTooSmall = "The embedding is a zero vector or its magnitude is too small.";
+    }
+}

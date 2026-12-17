@@ -1,6 +1,7 @@
 using System.Numerics.Tensors;
+using Semdis.InMemory.Constants;
 
-namespace Semdis.InMemory;
+namespace Semdis.InMemory.Validation;
 
 /// <summary>
 /// Validates and normalizes embedding vectors.
@@ -33,8 +34,8 @@ internal static class EmbeddingValidator
         {
             throw new ArgumentException(
                 !float.IsFinite(squaredNorm)
-                    ? "The embedding contains NaN or infinite values, or its magnitude is too large."
-                    : "The embedding is a zero vector or its magnitude is too small.",
+                    ? InMemoryConstants.Messages.EmbeddingNotFinite
+                    : InMemoryConstants.Messages.EmbeddingZeroOrTooSmall,
                 paramName);
         }
 

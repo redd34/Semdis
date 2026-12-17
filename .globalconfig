@@ -2,6 +2,7 @@ is_global = true
 dotnet_diagnostic.IDE0005.severity = warning
 dotnet_diagnostic.IDE0055.severity = warning
 dotnet_diagnostic.IDE0161.severity = warning
+dotnet_diagnostic.IDE0130.severity = error
 dotnet_diagnostic.MA0048.severity = warning
 dotnet_diagnostic.MA0049.severity = warning
 dotnet_diagnostic.CA1852.severity = error
@@ -20,3 +21,5 @@ dotnet_diagnostic.RS0017.severity = error
 dotnet_diagnostic.RS0026.severity = warning
 dotnet_diagnostic.RS0037.severity = warning
 dotnet_diagnostic.RS0041.severity = error
+# Log arguments here are enum-to-string lookups; the guard analyzer cannot see through the source-generated methods.
+dotnet_diagnostic.CA1873.severity = suggestion

@@ -1,4 +1,9 @@
-namespace Semdis.InMemory;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Results;
+using Semdis.Abstractions.Scoping;
+using Semdis.InMemory.Constants;
+
+namespace Semdis.InMemory.Sizing;
 
 /// <summary>
 /// Estimates the memory an entry costs, including its share of the cache's indexes. This is the
@@ -8,23 +13,8 @@ namespace Semdis.InMemory;
 /// Assumes a 64-bit runtime. Not counted: the shared <see cref="CacheScope"/>, per-scope partition
 /// objects, and queue slots of removed entries waiting to be cleaned up.
 /// </remarks>
-public sealed class DefaultSizeEstimator : ISizeEstimator
+public class DefaultSizeEstimator : ISizeEstimator
 {
-    /// <summary>
-    /// Fixed per-entry cost: entry object 96, response object 24, partition dictionary entry 40,
-    /// dense list slot 8, id index node 48, eviction queue slot 8, rounding 8.
-    /// </summary>
-    internal const long FixedOverhead = 232;
-
-    /// <summary>The expiry heap node of an entry with a time to live.</summary>
-    internal const long ExpiryNodeBytes = 24;
-
-    /// <summary>The tag array header (24) plus the read-only wrapper callers see (24).</summary>
-    internal const long TagArrayBytes = 48;
-
-    /// <summary>Each tag's array slot.</summary>
-    internal const long TagSlotBytes = 8;
-
     /// <inheritdoc/>
     public long Estimate(string question, string canonicalKey, string response, int dimensions, string[] tags, bool hasExpiry) =>
         EstimateEntryBytes(question, canonicalKey, response, dimensions, tags, hasExpiry);
@@ -39,7 +29,7 @@ public sealed class DefaultSizeEstimator : ISizeEstimator
     /// <returns>The estimated bytes.</returns>
     public static long EstimateEntryBytes(string question, string canonicalKey, string response, int dimensions, string[] tags, bool hasExpiry)
     {
-        long bytes = FixedOverhead
+        long bytes = InMemoryConstants.SizeEstimator.FixedOverhead
             + StringBytes(question.Length)
             + (ReferenceEquals(canonicalKey, question) ? 0 : StringBytes(canonicalKey.Length))
             + StringBytes(response.Length)
@@ -47,26 +37,26 @@ public sealed class DefaultSizeEstimator : ISizeEstimator
 
         if (tags.Length > 0)
         {
-            bytes += TagArrayBytes;
+            bytes += InMemoryConstants.SizeEstimator.TagArrayBytes;
             foreach (string tag in tags)
             {
-                bytes += StringBytes(tag.Length) + TagSlotBytes;
+                bytes += StringBytes(tag.Length) + InMemoryConstants.SizeEstimator.TagSlotBytes;
             }
         }
 
         if (hasExpiry)
         {
-            bytes += ExpiryNodeBytes;
+            bytes += InMemoryConstants.SizeEstimator.ExpiryNodeBytes;
         }
 
         return bytes;
     }
 
     /// <summary>8 header + 8 method table + 4 length + 2 per char + 2 terminator, rounded up to 8.</summary>
-    internal static long StringBytes(int length) => Align8(22L + (2L * length));
+    internal static long StringBytes(int length) => Align8(InMemoryConstants.SizeEstimator.StringHeaderBytes + (InMemoryConstants.SizeEstimator.CharBytes * length));
 
     /// <summary>16 header + 8 length and padding + 4 per float, rounded up to 8.</summary>
-    internal static long FloatArrayBytes(int dimensions) => Align8(24L + (4L * dimensions));
+    internal static long FloatArrayBytes(int dimensions) => Align8(InMemoryConstants.SizeEstimator.ArrayHeaderBytes + (InMemoryConstants.SizeEstimator.FloatBytes * dimensions));
 
-    private static long Align8(long value) => (value + 7) & ~7L;
+    private static long Align8(long value) => (value + InMemoryConstants.SizeEstimator.AlignmentMask) & ~InMemoryConstants.SizeEstimator.AlignmentMask;
 }

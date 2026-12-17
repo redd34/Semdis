@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
+using Semdis.Abstractions.Constants;
 
-namespace Semdis;
+namespace Semdis.Abstractions.Results;
 
 /// <summary>
 /// The outcome of a cache lookup.
@@ -41,7 +42,7 @@ public readonly struct CacheLookupResult
     /// <summary>Creates an exact hit with a similarity of <c>1</c>.</summary>
     /// <param name="entry">The matched entry.</param>
     /// <returns>The result.</returns>
-    public static CacheLookupResult ExactHit(CacheEntry entry) => new(entry, CacheMatchKind.Exact, 1f);
+    public static CacheLookupResult ExactHit(CacheEntry entry) => new(entry, CacheMatchKind.Exact, AbstractionsConstants.Defaults.ExactMatchSimilarity);
 
     /// <summary>Creates a semantic hit.</summary>
     /// <param name="entry">The matched entry.</param>

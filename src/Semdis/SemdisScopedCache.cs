@@ -1,13 +1,22 @@
+using Semdis.Abstractions.Caching;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Results;
+using Semdis.Abstractions.Scoping;
+
 namespace Semdis;
 
 /// <summary>A cache handle bound to one scope. Captures the scope version before any awaited work.</summary>
-internal sealed class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisScopedCache
+/// <param name="owner">The cache that created this handle.</param>
+/// <param name="scope">The scope the handle is bound to.</param>
+public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisScopedCache
 {
     private readonly ISemdisStore _store = owner.Store;
     private readonly IEmbedder _embedder = owner.Embedder;
 
+    /// <inheritdoc/>
     public long ScopeVersion => _store.GetScopeVersion(scope);
 
+    /// <inheritdoc/>
     public ValueTask<CacheLookupResult> GetAsync(string question, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(question);
@@ -16,6 +25,7 @@ internal sealed class SemdisScopedCache(SemdisCache owner, CacheScope scope) : I
         return exact.IsHit ? new ValueTask<CacheLookupResult>(exact) : GetSimilarAsync(question, cancellationToken);
     }
 
+    /// <inheritdoc/>
     public async ValueTask<CacheEntry?> SetAsync(string question, CachedResponse response, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(question);
@@ -26,6 +36,7 @@ internal sealed class SemdisScopedCache(SemdisCache owner, CacheScope scope) : I
         return TryStore(question, response, vector, options, version);
     }
 
+    /// <inheritdoc/>
     public async ValueTask<CachedResponse> GetOrCreateAsync<TState>(
         string question,
         TState state,
@@ -55,10 +66,13 @@ internal sealed class SemdisScopedCache(SemdisCache owner, CacheScope scope) : I
         return response;
     }
 
+    /// <inheritdoc/>
     public ValueTask<bool> RemoveAsync(Guid entryId, CancellationToken cancellationToken = default) => new(_store.Remove(entryId));
 
+    /// <inheritdoc/>
     public ValueTask<int> RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) => new(_store.RemoveByTag(scope, tag));
 
+    /// <inheritdoc/>
     public ValueTask<int> InvalidateScopeAsync(CancellationToken cancellationToken = default) => new(_store.RemoveScope(scope));
 
     private async ValueTask<CacheLookupResult> GetSimilarAsync(string question, CancellationToken cancellationToken)

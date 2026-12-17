@@ -1,15 +1,20 @@
-namespace Semdis;
+using Semdis.Abstractions.Constants;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Results;
+using Semdis.Abstractions.Scoping;
+
+namespace Semdis.Abstractions.Caching;
 
 /// <summary>
 /// Per-entry settings for <see cref="ISemdisStore.Store"/> and <see cref="ISemdisStore.TryStore"/>.
 /// </summary>
-public sealed class CacheEntryOptions
+public class CacheEntryOptions
 {
     /// <summary>The most tags one entry may carry.</summary>
-    public const int MaxTags = 16;
+    public const int MaxTags = AbstractionsConstants.Limits.MaxTags;
 
     /// <summary>The longest tag allowed, in characters.</summary>
-    public const int MaxTagLength = 128;
+    public const int MaxTagLength = AbstractionsConstants.Limits.MaxTagLength;
 
     /// <summary>
     /// Gets how long the entry lives. <see langword="null"/> uses the cache's

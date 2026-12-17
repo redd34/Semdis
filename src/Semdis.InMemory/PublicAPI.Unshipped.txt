@@ -1,63 +1,38 @@
-override Semdis.InMemory.InMemoryStoreComponents.Equals(object? obj) -> bool
-override Semdis.InMemory.InMemoryStoreComponents.GetHashCode() -> int
-override Semdis.InMemory.InMemoryStoreComponents.ToString() -> string!
-Semdis.InMemory.ClockEvictionPolicy
-Semdis.InMemory.ClockEvictionPolicy.ClockEvictionPolicy() -> void
-Semdis.InMemory.ClockEvictionPolicy.Compact() -> void
-Semdis.InMemory.ClockEvictionPolicy.Length.get -> int
-Semdis.InMemory.ClockEvictionPolicy.ObservesAccess.get -> bool
-Semdis.InMemory.ClockEvictionPolicy.OnAccessed(Semdis.CacheEntry! entry) -> void
-Semdis.InMemory.ClockEvictionPolicy.OnAdded(Semdis.CacheEntry! entry, int liveCount) -> void
-Semdis.InMemory.ClockEvictionPolicy.TryTakeVictim(ref Semdis.CacheEntry? justAdded, ref int reprieveBudget, out Semdis.CacheEntry? victim) -> bool
-Semdis.InMemory.CosineUnitScorer
-Semdis.InMemory.CosineUnitScorer.CosineUnitScorer() -> void
-Semdis.InMemory.DefaultSizeEstimator
-Semdis.InMemory.DefaultSizeEstimator.DefaultSizeEstimator() -> void
-Semdis.InMemory.DefaultSizeEstimator.Estimate(string! question, string! canonicalKey, string! response, int dimensions, string![]! tags, bool hasExpiry) -> long
-Semdis.InMemory.FlatVectorIndex<TScorer>
-Semdis.InMemory.FlatVectorIndex<TScorer>.Add(float[]! unitVector) -> int
-Semdis.InMemory.FlatVectorIndex<TScorer>.Clear() -> void
-Semdis.InMemory.FlatVectorIndex<TScorer>.Count.get -> int
-Semdis.InMemory.FlatVectorIndex<TScorer>.Dimensions.get -> int
-Semdis.InMemory.FlatVectorIndex<TScorer>.FlatVectorIndex(int dimensions) -> void
-Semdis.InMemory.FlatVectorIndex<TScorer>.RemoveAt(int slot) -> int
-Semdis.InMemory.FlatVectorIndex<TScorer>.Replace(int slot, float[]! unitVector) -> void
-Semdis.InMemory.FlatVectorIndex<TScorer>.TryFindBest(System.ReadOnlySpan<float> query, float queryNorm, float minScore, System.ReadOnlySpan<long> expiresAtTimestamps, long now, out Semdis.VectorMatch best) -> bool
-Semdis.InMemory.FlatVectorIndexFactory
-Semdis.InMemory.FlatVectorIndexFactory.Create(int dimensions) -> Semdis.IVectorIndex!
-Semdis.InMemory.FlatVectorIndexFactory.FlatVectorIndexFactory() -> void
+#nullable enable
+Semdis.InMemory.Eviction.ClockEvictionPolicy
+Semdis.InMemory.Eviction.ClockEvictionPolicy.ClockEvictionPolicy() -> void
 Semdis.InMemory.InMemoryStore
 Semdis.InMemory.InMemoryStore.Compact() -> int
 Semdis.InMemory.InMemoryStore.Count.get -> int
 Semdis.InMemory.InMemoryStore.EstimatedBytes.get -> long
-Semdis.InMemory.InMemoryStore.FindExact(Semdis.CacheScope! scope, string! question) -> Semdis.CacheLookupResult
-Semdis.InMemory.InMemoryStore.FindSimilar(Semdis.CacheScope! scope, System.ReadOnlySpan<float> embedding, float threshold) -> Semdis.CacheLookupResult
-Semdis.InMemory.InMemoryStore.FindSimilar(Semdis.CacheScope! scope, System.ReadOnlySpan<float> embedding) -> Semdis.CacheLookupResult
-Semdis.InMemory.InMemoryStore.GetScopeVersion(Semdis.CacheScope! scope) -> long
-Semdis.InMemory.InMemoryStore.InMemoryStore(Semdis.InMemory.InMemoryStoreOptions! options, Semdis.InMemory.InMemoryStoreComponents! components) -> void
+Semdis.InMemory.InMemoryStore.FindExact(Semdis.Abstractions.Scoping.CacheScope! scope, string! question) -> Semdis.Abstractions.Results.CacheLookupResult
+Semdis.InMemory.InMemoryStore.FindSimilar(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlySpan<float> embedding) -> Semdis.Abstractions.Results.CacheLookupResult
+Semdis.InMemory.InMemoryStore.FindSimilar(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlySpan<float> embedding, float threshold) -> Semdis.Abstractions.Results.CacheLookupResult
+Semdis.InMemory.InMemoryStore.GetScopeVersion(Semdis.Abstractions.Scoping.CacheScope! scope) -> long
 Semdis.InMemory.InMemoryStore.InMemoryStore(Semdis.InMemory.InMemoryStoreOptions! options) -> void
+Semdis.InMemory.InMemoryStore.InMemoryStore(Semdis.InMemory.InMemoryStoreOptions! options, Semdis.InMemory.InMemoryStoreComponents! components) -> void
 Semdis.InMemory.InMemoryStore.Remove(System.Guid entryId) -> bool
-Semdis.InMemory.InMemoryStore.RemoveByTag(Semdis.CacheScope! scope, string! tag) -> int
-Semdis.InMemory.InMemoryStore.RemoveScope(Semdis.CacheScope! scope) -> int
+Semdis.InMemory.InMemoryStore.RemoveByTag(Semdis.Abstractions.Scoping.CacheScope! scope, string! tag) -> int
+Semdis.InMemory.InMemoryStore.RemoveScope(Semdis.Abstractions.Scoping.CacheScope! scope) -> int
 Semdis.InMemory.InMemoryStore.SimilarityThreshold.get -> float
-Semdis.InMemory.InMemoryStore.Store(Semdis.CacheScope! scope, string! question, Semdis.CachedResponse! response, System.ReadOnlySpan<float> embedding, Semdis.CacheEntryOptions? options = null) -> Semdis.CacheEntry!
-Semdis.InMemory.InMemoryStore.TryStore(Semdis.CacheScope! scope, string! question, Semdis.CachedResponse! response, System.ReadOnlySpan<float> embedding, Semdis.CacheEntryOptions? options = null) -> Semdis.StoreResult
+Semdis.InMemory.InMemoryStore.Store(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlySpan<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null) -> Semdis.Abstractions.Results.CacheEntry!
+Semdis.InMemory.InMemoryStore.TryStore(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlySpan<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null) -> Semdis.Abstractions.Results.StoreResult
 Semdis.InMemory.InMemoryStoreComponents
 Semdis.InMemory.InMemoryStoreComponents.<Clone>$() -> Semdis.InMemory.InMemoryStoreComponents!
 Semdis.InMemory.InMemoryStoreComponents.Equals(Semdis.InMemory.InMemoryStoreComponents? other) -> bool
-Semdis.InMemory.InMemoryStoreComponents.EvictionPolicy.get -> Semdis.IEvictionPolicy?
+Semdis.InMemory.InMemoryStoreComponents.EvictionPolicy.get -> Semdis.Abstractions.Interfaces.IEvictionPolicy?
 Semdis.InMemory.InMemoryStoreComponents.EvictionPolicy.init -> void
 Semdis.InMemory.InMemoryStoreComponents.InMemoryStoreComponents() -> void
-Semdis.InMemory.InMemoryStoreComponents.MatchGuard.get -> Semdis.IMatchGuard?
+Semdis.InMemory.InMemoryStoreComponents.MatchGuard.get -> Semdis.Abstractions.Interfaces.IMatchGuard?
 Semdis.InMemory.InMemoryStoreComponents.MatchGuard.init -> void
-Semdis.InMemory.InMemoryStoreComponents.Normalizer.get -> Semdis.IQuestionNormalizer?
+Semdis.InMemory.InMemoryStoreComponents.Normalizer.get -> Semdis.Abstractions.Interfaces.IQuestionNormalizer?
 Semdis.InMemory.InMemoryStoreComponents.Normalizer.init -> void
-Semdis.InMemory.InMemoryStoreComponents.SizeEstimator.get -> Semdis.ISizeEstimator?
+Semdis.InMemory.InMemoryStoreComponents.SizeEstimator.get -> Semdis.Abstractions.Interfaces.ISizeEstimator?
 Semdis.InMemory.InMemoryStoreComponents.SizeEstimator.init -> void
-Semdis.InMemory.InMemoryStoreComponents.VectorIndexFactory.get -> Semdis.IVectorIndexFactory?
+Semdis.InMemory.InMemoryStoreComponents.VectorIndexFactory.get -> Semdis.Abstractions.Interfaces.IVectorIndexFactory?
 Semdis.InMemory.InMemoryStoreComponents.VectorIndexFactory.init -> void
 Semdis.InMemory.InMemoryStoreOptions
-Semdis.InMemory.InMemoryStoreOptions.ExactMatch.get -> Semdis.ExactMatchMode
+Semdis.InMemory.InMemoryStoreOptions.ExactMatch.get -> Semdis.Abstractions.Matching.ExactMatchMode
 Semdis.InMemory.InMemoryStoreOptions.ExactMatch.init -> void
 Semdis.InMemory.InMemoryStoreOptions.InMemoryStoreOptions() -> void
 Semdis.InMemory.InMemoryStoreOptions.MaxBytes.get -> long?
@@ -72,25 +47,54 @@ Semdis.InMemory.InMemoryStoreOptions.TimeProvider.get -> System.TimeProvider!
 Semdis.InMemory.InMemoryStoreOptions.TimeProvider.init -> void
 Semdis.InMemory.InMemoryStoreOptions.TimeToLive.get -> System.TimeSpan?
 Semdis.InMemory.InMemoryStoreOptions.TimeToLive.init -> void
-Semdis.InMemory.ISimilarityScorer
-Semdis.InMemory.ISimilarityScorer.Finish(float bestRawScore, float queryNorm) -> float
-Semdis.InMemory.ISimilarityScorer.Score(System.ReadOnlySpan<float> query, float[]! unitVector) -> float
-Semdis.InMemory.OrdinalQuestionNormalizer
-Semdis.InMemory.OrdinalQuestionNormalizer.Canonicalize(string! text) -> string!
-Semdis.InMemory.OrdinalQuestionNormalizer.CanonicalizeInto(System.ReadOnlySpan<char> text, System.Span<char> destination) -> int
-Semdis.InMemory.OrdinalQuestionNormalizer.IsCanonical(System.ReadOnlySpan<char> text) -> bool
-Semdis.InMemory.OrdinalQuestionNormalizer.KeyComparer.get -> System.StringComparer!
-Semdis.InMemory.OrdinalQuestionNormalizer.OrdinalQuestionNormalizer() -> void
-Semdis.InMemory.QuestionNormalizerFactory
-Semdis.InMemory.UnicodeQuestionNormalizer
-Semdis.InMemory.UnicodeQuestionNormalizer.Canonicalize(string! text) -> string!
-Semdis.InMemory.UnicodeQuestionNormalizer.CanonicalizeInto(System.ReadOnlySpan<char> text, System.Span<char> destination) -> int
-Semdis.InMemory.UnicodeQuestionNormalizer.IsCanonical(System.ReadOnlySpan<char> text) -> bool
-Semdis.InMemory.UnicodeQuestionNormalizer.KeyComparer.get -> System.StringComparer!
-Semdis.InMemory.UnicodeQuestionNormalizer.UnicodeQuestionNormalizer(bool ignoreCase) -> void
-static Semdis.InMemory.CosineUnitScorer.Finish(float bestRawScore, float queryNorm) -> float
-static Semdis.InMemory.CosineUnitScorer.Score(System.ReadOnlySpan<float> query, float[]! unitVector) -> float
-static Semdis.InMemory.DefaultSizeEstimator.EstimateEntryBytes(string! question, string! canonicalKey, string! response, int dimensions, string![]! tags, bool hasExpiry) -> long
+Semdis.InMemory.Indexing.CosineUnitScorer
+Semdis.InMemory.Indexing.CosineUnitScorer.CosineUnitScorer() -> void
+Semdis.InMemory.Indexing.FlatVectorIndex<TScorer>
+Semdis.InMemory.Indexing.FlatVectorIndex<TScorer>.Add(float[]! unitVector) -> int
+Semdis.InMemory.Indexing.FlatVectorIndex<TScorer>.Clear() -> void
+Semdis.InMemory.Indexing.FlatVectorIndex<TScorer>.Count.get -> int
+Semdis.InMemory.Indexing.FlatVectorIndex<TScorer>.Dimensions.get -> int
+Semdis.InMemory.Indexing.FlatVectorIndex<TScorer>.FlatVectorIndex(int dimensions) -> void
+Semdis.InMemory.Indexing.FlatVectorIndex<TScorer>.RemoveAt(int slot) -> int
+Semdis.InMemory.Indexing.FlatVectorIndex<TScorer>.Replace(int slot, float[]! unitVector) -> void
+Semdis.InMemory.Indexing.FlatVectorIndex<TScorer>.TryFindBest(System.ReadOnlySpan<float> query, float queryNorm, float minScore, System.ReadOnlySpan<long> expiresAtTimestamps, long now, out Semdis.Abstractions.Indexing.VectorMatch best) -> bool
+Semdis.InMemory.Indexing.FlatVectorIndexFactory
+Semdis.InMemory.Indexing.FlatVectorIndexFactory.Create(int dimensions) -> Semdis.Abstractions.Interfaces.IVectorIndex!
+Semdis.InMemory.Indexing.FlatVectorIndexFactory.FlatVectorIndexFactory() -> void
+Semdis.InMemory.Interfaces.ISimilarityScorer
+Semdis.InMemory.Interfaces.ISimilarityScorer.Finish(float bestRawScore, float queryNorm) -> float
+Semdis.InMemory.Interfaces.ISimilarityScorer.Score(System.ReadOnlySpan<float> query, float[]! unitVector) -> float
+Semdis.InMemory.Matching.OrdinalQuestionNormalizer
+Semdis.InMemory.Matching.OrdinalQuestionNormalizer.OrdinalQuestionNormalizer() -> void
+Semdis.InMemory.Matching.QuestionNormalizerFactory
+Semdis.InMemory.Matching.QuestionNormalizerFactory.QuestionNormalizerFactory() -> void
+Semdis.InMemory.Matching.UnicodeQuestionNormalizer
+Semdis.InMemory.Matching.UnicodeQuestionNormalizer.UnicodeQuestionNormalizer(bool ignoreCase) -> void
+Semdis.InMemory.Sizing.DefaultSizeEstimator
+Semdis.InMemory.Sizing.DefaultSizeEstimator.DefaultSizeEstimator() -> void
+Semdis.InMemory.Sizing.DefaultSizeEstimator.Estimate(string! question, string! canonicalKey, string! response, int dimensions, string![]! tags, bool hasExpiry) -> long
+[SEMDIS001]Semdis.InMemory.Interfaces.IQuestionNormalizerFactory
+[SEMDIS001]Semdis.InMemory.Interfaces.IQuestionNormalizerFactory.Create(Semdis.Abstractions.Matching.ExactMatchMode mode) -> Semdis.Abstractions.Interfaces.IQuestionNormalizer!
+override Semdis.InMemory.Eviction.ClockEvictionPolicy.Compact() -> void
+override Semdis.InMemory.Eviction.ClockEvictionPolicy.Length.get -> int
+override Semdis.InMemory.Eviction.ClockEvictionPolicy.ObservesAccess.get -> bool
+override Semdis.InMemory.Eviction.ClockEvictionPolicy.OnAccessed(Semdis.Abstractions.Results.CacheEntry! entry) -> void
+override Semdis.InMemory.Eviction.ClockEvictionPolicy.OnAdded(Semdis.Abstractions.Results.CacheEntry! entry, int liveCount) -> void
+override Semdis.InMemory.Eviction.ClockEvictionPolicy.TryTakeVictim(ref Semdis.Abstractions.Results.CacheEntry? justAdded, ref int reprieveBudget, out Semdis.Abstractions.Results.CacheEntry? victim) -> bool
+override Semdis.InMemory.InMemoryStoreComponents.Equals(object? obj) -> bool
+override Semdis.InMemory.InMemoryStoreComponents.GetHashCode() -> int
+override Semdis.InMemory.InMemoryStoreComponents.ToString() -> string!
+override Semdis.InMemory.Matching.OrdinalQuestionNormalizer.Canonicalize(string! text) -> string!
+override Semdis.InMemory.Matching.OrdinalQuestionNormalizer.CanonicalizeInto(System.ReadOnlySpan<char> text, System.Span<char> destination) -> int
+override Semdis.InMemory.Matching.OrdinalQuestionNormalizer.IsCanonical(System.ReadOnlySpan<char> text) -> bool
+override Semdis.InMemory.Matching.OrdinalQuestionNormalizer.KeyComparer.get -> System.StringComparer!
+override Semdis.InMemory.Matching.UnicodeQuestionNormalizer.Canonicalize(string! text) -> string!
+override Semdis.InMemory.Matching.UnicodeQuestionNormalizer.CanonicalizeInto(System.ReadOnlySpan<char> text, System.Span<char> destination) -> int
+override Semdis.InMemory.Matching.UnicodeQuestionNormalizer.IsCanonical(System.ReadOnlySpan<char> text) -> bool
+override Semdis.InMemory.Matching.UnicodeQuestionNormalizer.KeyComparer.get -> System.StringComparer!
 static Semdis.InMemory.InMemoryStoreComponents.operator !=(Semdis.InMemory.InMemoryStoreComponents? left, Semdis.InMemory.InMemoryStoreComponents? right) -> bool
 static Semdis.InMemory.InMemoryStoreComponents.operator ==(Semdis.InMemory.InMemoryStoreComponents? left, Semdis.InMemory.InMemoryStoreComponents? right) -> bool
-static Semdis.InMemory.QuestionNormalizerFactory.Create(Semdis.ExactMatchMode mode) -> Semdis.IQuestionNormalizer!
+static Semdis.InMemory.Indexing.CosineUnitScorer.Finish(float bestRawScore, float queryNorm) -> float
+static Semdis.InMemory.Indexing.CosineUnitScorer.Score(System.ReadOnlySpan<float> query, float[]! unitVector) -> float
+static Semdis.InMemory.Sizing.DefaultSizeEstimator.EstimateEntryBytes(string! question, string! canonicalKey, string! response, int dimensions, string![]! tags, bool hasExpiry) -> long
+virtual Semdis.InMemory.Matching.QuestionNormalizerFactory.Create(Semdis.Abstractions.Matching.ExactMatchMode mode) -> Semdis.Abstractions.Interfaces.IQuestionNormalizer!

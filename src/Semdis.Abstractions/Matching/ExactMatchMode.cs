@@ -1,4 +1,6 @@
-namespace Semdis;
+using Semdis.Abstractions.Interfaces;
+
+namespace Semdis.Abstractions.Matching;
 
 /// <summary>
 /// How <see cref="ISemdisStore.FindExact"/> compares question text.

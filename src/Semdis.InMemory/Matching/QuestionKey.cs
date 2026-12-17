@@ -1,8 +1,9 @@
 using System.Buffers;
 using System.Globalization;
 using System.Text;
+using Semdis.InMemory.Constants;
 
-namespace Semdis.InMemory;
+namespace Semdis.InMemory.Matching;
 
 /// <summary>
 /// Builds the canonical form of question text used as the exact-match key: trimmed, runs of white
@@ -10,9 +11,6 @@ namespace Semdis.InMemory;
 /// </summary>
 internal static class QuestionKey
 {
-    /// <summary>Questions up to this length are canonicalized on the stack during lookups.</summary>
-    internal const int StackBufferLength = 512;
-
     private static readonly SearchValues<char> s_whiteSpaceExceptSpace = SearchValues.Create(BuildWhiteSpaceExceptSpace());
 
     // Characters whose presence means the text might not be NFC: characters NFC changes on their own
@@ -38,7 +36,7 @@ internal static class QuestionKey
 
             UnicodeCategory category = char.GetUnicodeCategory(c);
             if (category is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark
-                || i is >= 0x1100 and <= 0x11FF)
+                || i is >= InMemoryConstants.Unicode.HangulJamoStart and <= InMemoryConstants.Unicode.HangulJamoEnd)
             {
                 include[i] = true;
             }
@@ -80,7 +78,7 @@ internal static class QuestionKey
         var builder = new StringBuilder();
         for (int c = 0; c <= char.MaxValue; c++)
         {
-            if (c != ' ' && char.IsWhiteSpace((char)c))
+            if (c != InMemoryConstants.Text.Space && char.IsWhiteSpace((char)c))
             {
                 builder.Append((char)c);
             }
@@ -103,7 +101,7 @@ internal static class QuestionKey
             return true;
         }
 
-        if (text[0] == ' ' || text[^1] == ' ')
+        if (text[0] == InMemoryConstants.Text.Space || text[^1] == InMemoryConstants.Text.Space)
         {
             return false;
         }
@@ -113,7 +111,7 @@ internal static class QuestionKey
             return false;
         }
 
-        if (text.Length > 1 && text.IndexOf("  ".AsSpan()) >= 0)
+        if (text.Length > 1 && text.IndexOf(InMemoryConstants.Text.DoubleSpace.AsSpan()) >= 0)
         {
             return false;
         }
@@ -203,7 +201,7 @@ internal static class QuestionKey
 
             if (pendingSpace)
             {
-                destination[written++] = ' ';
+                destination[written++] = InMemoryConstants.Text.Space;
                 pendingSpace = false;
             }
 

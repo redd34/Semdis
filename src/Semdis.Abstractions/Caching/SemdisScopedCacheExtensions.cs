@@ -1,4 +1,7 @@
-namespace Semdis;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Results;
+
+namespace Semdis.Abstractions.Caching;
 
 /// <summary>Convenience overloads for <see cref="ISemdisScopedCache"/>.</summary>
 public static class SemdisScopedCacheExtensions

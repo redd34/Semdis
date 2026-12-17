@@ -277,7 +277,7 @@ public sealed class NormalizedExactTests
         InMemoryStore cache = TestData.Cache();
         CacheScope scope = TestData.Scope();
         string clean = string.Join(' ', Enumerable.Repeat("word", 150)); // 749 chars
-        Assert.True(clean.Length > QuestionKey.StackBufferLength);
+        Assert.True(clean.Length > InMemoryConstants.Buffers.StackBufferLength);
         CacheEntry stored = cache.Store(scope, clean, TestData.ReturnAnswer, TestData.ReturnVector);
 
         string messy = "  " + clean.Replace(" ", "  ", StringComparison.Ordinal) + "\t\n";
@@ -374,12 +374,12 @@ public sealed class NormalizedExactTests
             messy = messy[..^1] + " ";
         }
 
-        Assert.True(messy.Length <= QuestionKey.StackBufferLength);
+        Assert.True(messy.Length <= InMemoryConstants.Buffers.StackBufferLength);
         Assert.False(QuestionKey.IsCanonical(messy));
         string key = QuestionKey.Canonicalize(messy);
         CacheEntry stored = cache.Store(scope, key, TestData.ReturnAnswer, TestData.ReturnVector);
         string missing = messy.TrimEnd() + "!  ";
-        if (missing.Length > QuestionKey.StackBufferLength)
+        if (missing.Length > InMemoryConstants.Buffers.StackBufferLength)
         {
             missing = missing[1..];
         }
@@ -481,7 +481,7 @@ public sealed class NormalizedExactTests
     [InlineData("\t", "")]
     public void QuestionKey_CanonicalizeInto_Matches_Canonicalize(string text, string expected)
     {
-        Span<char> buffer = stackalloc char[QuestionKey.StackBufferLength];
+        Span<char> buffer = stackalloc char[InMemoryConstants.Buffers.StackBufferLength];
 
         int length = QuestionKey.CanonicalizeInto(text, buffer);
 

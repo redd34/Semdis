@@ -1,0 +1,72 @@
+using Semdis.Abstractions.Results;
+using Semdis.Extensions.AI.Eligibility;
+using Semdis.Extensions.AI.Options;
+
+namespace Semdis.Extensions.AI.Observation;
+
+/// <summary>
+/// What the middleware did and measured for one request. There is deliberately no tenant, scope, fingerprint or vector member.
+/// Savings can be estimated from <c>WouldHit*</c> kinds plus <see cref="InputTokens"/> and <see cref="OutputTokens"/>.
+/// </summary>
+public readonly record struct ChatCacheOutcome
+{
+    /// <summary>Gets the cache name.</summary>
+    public required string CacheName { get; init; }
+
+    /// <summary>Gets the mode in force for the request.</summary>
+    public required SemdisChatMode Mode { get; init; }
+
+    /// <summary>Gets what the cache would have done.</summary>
+    public required ChatOutcomeKind Kind { get; init; }
+
+    /// <summary>Gets why the request bypassed, when it did.</summary>
+    public BypassReason? BypassReason { get; init; }
+
+    /// <summary>Gets a value indicating whether the call was a streaming call.</summary>
+    public bool Streaming { get; init; }
+
+    /// <summary>Gets how a would-hit matched.</summary>
+    public CacheMatchKind? MatchKind { get; init; }
+
+    /// <summary>Gets the similarity of a would-hit.</summary>
+    public float? Similarity { get; init; }
+
+    /// <summary>Gets the id of the entry a would-hit matched.</summary>
+    public Guid? MatchedEntryId { get; init; }
+
+    /// <summary>Gets what happened to admission.</summary>
+    public ChatAdmissionResult Admission { get; init; }
+
+    /// <summary>Gets a short code that explains an admission decision.</summary>
+    public string? AdmissionCode { get; init; }
+
+    /// <summary>Gets how the provider call ended.</summary>
+    public ChatProviderResult ProviderResult { get; init; }
+
+    /// <summary>Gets the stage that fell back: scope, exact, embedding, semantic, admission, probe, eligibility or fingerprint.</summary>
+    public string? FallbackStage { get; init; }
+
+    /// <summary>Gets why the stage fell back: timeout or error (or abandoned for a probe that was cancelled with its request).</summary>
+    public string? FallbackReason { get; init; }
+
+    /// <summary>Gets the model id.</summary>
+    public string? ModelId { get; init; }
+
+    /// <summary>Gets the input tokens of the fresh provider response, when reported.</summary>
+    public long? InputTokens { get; init; }
+
+    /// <summary>Gets the output tokens of the fresh provider response, when reported.</summary>
+    public long? OutputTokens { get; init; }
+
+    /// <summary>Gets what the middleware added to the caller's latency.</summary>
+    public TimeSpan OverheadDuration { get; init; }
+
+    /// <summary>Gets how long the probe ran.</summary>
+    public TimeSpan ProbeDuration { get; init; }
+
+    /// <summary>Gets how long the provider call took.</summary>
+    public TimeSpan ProviderDuration { get; init; }
+
+    /// <summary>Gets the question, only when <see cref="SemdisChatOptions.CaptureText"/> is on; truncated to <see cref="SemdisChatOptions.MaxCapturedChars"/>.</summary>
+    public string? Question { get; init; }
+}

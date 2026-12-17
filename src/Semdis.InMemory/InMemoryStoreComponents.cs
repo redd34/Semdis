@@ -1,3 +1,6 @@
+using Semdis.Abstractions.Interfaces;
+using Semdis.InMemory.Sizing;
+
 namespace Semdis.InMemory;
 
 /// <summary>Replaceable parts of an <see cref="InMemoryStore"/>. A <see langword="null"/> member selects the default.</summary>

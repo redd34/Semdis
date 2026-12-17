@@ -241,14 +241,14 @@ public sealed class TtlTests
         Assert.Equal(Expired, cache.Count);
 
         cache.Store(scope, "live", TestData.Answer("l"), TestData.Axis);
-        Assert.Equal(Expired - InMemoryStore.DrainPerWrite + 1, cache.Count);
+        Assert.Equal(Expired - InMemoryConstants.Store.DrainPerWrite + 1, cache.Count);
         cache.ValidateInvariants();
 
         cache.Store(scope, "live 2", TestData.Answer("l"), TestData.Axis);
-        Assert.Equal(Expired - (2 * InMemoryStore.DrainPerWrite) + 2, cache.Count);
+        Assert.Equal(Expired - (2 * InMemoryConstants.Store.DrainPerWrite) + 2, cache.Count);
 
         int removed = cache.Compact();
-        Assert.Equal(Expired - (2 * InMemoryStore.DrainPerWrite), removed);
+        Assert.Equal(Expired - (2 * InMemoryConstants.Store.DrainPerWrite), removed);
         Assert.Equal(2, cache.Count);
         Assert.Equal(0, cache.Compact());
         Assert.True(cache.FindExact(scope, "live").IsHit);

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- The options binder and JSON helpers are reflection based, and Microsoft.Extensions.AI is not trim/AOT annotated end to end. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <!-- Background responses and continuation tokens are experimental MEAI APIs; the bypass rules need to look at them. -->
+    <NoWarn>$(NoWarn);MEAI001</NoWarn>
+    <Description>Semdis chat middleware for Microsoft.Extensions.AI: an IChatClient decorator that observes (and, in later phases, serves) semantic cache hits with strict scope isolation.</Description>
+    <PackageTags>$(PackageTags);ichatclient;microsoft-extensions-ai</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Semdis.Extensions.AI.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.AI" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <ProjectReference Include="..\Semdis\Semdis.csproj" />
+  </ItemGroup>
+
+</Project>

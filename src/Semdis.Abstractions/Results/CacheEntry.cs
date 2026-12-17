@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
+using Semdis.Abstractions.Scoping;
 
-namespace Semdis;
+namespace Semdis.Abstractions.Results;
 
 /// <summary>
 /// An immutable question, answer and embedding stored in one cache scope.

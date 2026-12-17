@@ -1,14 +1,19 @@
-namespace Semdis.InMemory;
+using Semdis.Abstractions.Indexing;
+using Semdis.Abstractions.Interfaces;
+using Semdis.InMemory.Constants;
+using Semdis.InMemory.Interfaces;
+
+namespace Semdis.InMemory.Indexing;
 
 /// <summary>
 /// An exhaustive scan over the vectors of one partition. The scorer is a struct type argument, so
 /// scoring is devirtualized and inlined; the loop makes no allocations and no interface calls.
 /// </summary>
 /// <typeparam name="TScorer">The similarity function.</typeparam>
-public sealed class FlatVectorIndex<TScorer> : IVectorIndex
+public class FlatVectorIndex<TScorer> : IVectorIndex
     where TScorer : struct, ISimilarityScorer
 {
-    private float[][] _vectors = new float[4][];
+    private float[][] _vectors = new float[InMemoryConstants.FlatIndex.InitialCapacity][];
     private int _count;
 
     /// <summary>Initializes a new instance of the <see cref="FlatVectorIndex{TScorer}"/> class.</summary>

@@ -1,4 +1,4 @@
-namespace Semdis;
+namespace Semdis.Abstractions.Results;
 
 /// <summary>
 /// An immutable answer stored in the cache.

@@ -1,0 +1,86 @@
+using Microsoft.Extensions.Options;
+using Semdis.Extensions.AI.Constants;
+
+namespace Semdis.Extensions.AI.Options;
+
+/// <summary>Validates <see cref="SemdisChatOptions"/>.</summary>
+public class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
+{
+    /// <inheritdoc/>
+    public ValidateOptionsResult Validate(string? name, SemdisChatOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var failures = new List<string>();
+        string prefix = $"Semdis chat options for cache '{name}'";
+
+        if (options.ConfigurationError is { } error)
+        {
+            failures.Add($"{prefix}: configuration could not be bound ({error}).");
+        }
+
+        if (!Enum.IsDefined(options.Mode))
+        {
+            failures.Add($"{prefix}: Mode '{options.Mode}' is not a defined mode.");
+        }
+
+        if (options.MaxTemperature is < ChatConstants.Limits.MinTemperature or > ChatConstants.Limits.MaxTemperature || float.IsNaN(options.MaxTemperature))
+        {
+            failures.Add($"{prefix}: MaxTemperature must be in [{ChatConstants.Limits.MinTemperature:0}, {ChatConstants.Limits.MaxTemperature:0}].");
+        }
+
+        if (!Enum.IsDefined(options.UnsetTemperature))
+        {
+            failures.Add($"{prefix}: UnsetTemperature is not a defined value.");
+        }
+
+        Positive(failures, prefix, nameof(options.MaxQuestionChars), options.MaxQuestionChars);
+        Positive(failures, prefix, nameof(options.MaxAdmitChars), options.MaxAdmitChars);
+        Positive(failures, prefix, nameof(options.MaxStreamBufferChars), options.MaxStreamBufferChars);
+        if (options.MaxCapturedChars is < ChatConstants.Limits.MinCapturedChars or > ChatConstants.Limits.MaxCapturedChars)
+        {
+            failures.Add($"{prefix}: MaxCapturedChars must be in [{ChatConstants.Limits.MinCapturedChars}, {ChatConstants.Limits.MaxCapturedChars}].");
+        }
+
+        if (options.LogThrottle < TimeSpan.Zero)
+        {
+            failures.Add($"{prefix}: LogThrottle cannot be negative.");
+        }
+
+        if (options.EntryTimeToLive is { } ttl && ttl <= TimeSpan.Zero && ttl != Timeout.InfiniteTimeSpan)
+        {
+            failures.Add($"{prefix}: EntryTimeToLive must be positive or infinite.");
+        }
+
+        SemdisChatTimeouts t = options.Timeouts;
+        CheckTimeout(failures, prefix, nameof(t.ScopeResolution), t.ScopeResolution, t.TotalPreProviderBudget);
+        CheckTimeout(failures, prefix, nameof(t.ExactLookup), t.ExactLookup, t.TotalPreProviderBudget);
+        CheckTimeout(failures, prefix, nameof(t.Embedding), t.Embedding, t.TotalPreProviderBudget);
+        CheckTimeout(failures, prefix, nameof(t.SemanticLookup), t.SemanticLookup, t.TotalPreProviderBudget);
+        CheckTimeout(failures, prefix, nameof(t.Admission), t.Admission, ChatConstants.Limits.MaxTimeout);
+        CheckTimeout(failures, prefix, nameof(t.MaxPostProviderWait), t.MaxPostProviderWait, ChatConstants.Limits.MaxTimeout);
+        CheckTimeout(failures, prefix, nameof(t.TotalPreProviderBudget), t.TotalPreProviderBudget, ChatConstants.Limits.MaxTimeout);
+
+        if (options.TrustedAdditionalProperties.Any(string.IsNullOrWhiteSpace))
+        {
+            failures.Add($"{prefix}: TrustedAdditionalProperties cannot contain an empty key.");
+        }
+
+        return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+
+    private static void Positive(List<string> failures, string prefix, string property, int value)
+    {
+        if (value <= 0)
+        {
+            failures.Add($"{prefix}: {property} must be positive.");
+        }
+    }
+
+    private static void CheckTimeout(List<string> failures, string prefix, string property, TimeSpan value, TimeSpan max)
+    {
+        if (value <= TimeSpan.Zero || value > ChatConstants.Limits.MaxTimeout || value > max)
+        {
+            failures.Add($"{prefix}: Timeouts.{property} must be positive, at most {ChatConstants.Limits.MaxTimeout.TotalSeconds:0} seconds, and within its enclosing budget ({max.TotalMilliseconds:0} ms).");
+        }
+    }
+}
