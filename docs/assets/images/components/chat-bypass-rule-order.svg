@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 420" role="img" aria-labelledby="t d">
+<title id="t">Chat middleware: the 15 built-in bypass rules in order</title>
+<desc id="d">Fifteen numbered boxes in three rows of five, in the order the rules run. The first rule that matches bypasses the cache. The last row ends in the catch-all unknown_options rule.</desc>
+<style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .label { font-size: 18px; font-weight: 700; }
+    .sub { font-size: 14px; }
+    .num { font-size: 16px; font-weight: 700; }
+    .grp { font-size: 14px; font-weight: 700; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .support { fill: #78BCC4; stroke: #002C3E; stroke-width: 2; }
+    .planned { fill: #FFFFFF; stroke: #F7444E; stroke-width: 3; stroke-dasharray: 8 6; }
+    .group { fill: none; stroke: #E4E7E0; stroke-width: 2; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .light { fill: #FFFFFF; }
+  </style>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/></marker></defs>
+<rect x="0" y="0" width="1000" height="420" fill="#F7F8F3"/>
+<text class="grp" x="20" y="32">Rules run top-left to bottom-right, cheapest first. First match wins; the reason code is the semdis.bypass.reason tag.</text>
+<rect class="box" x="20" y="60" width="170" height="70" rx="10"/>
+<text class="sub" x="105" y="102" text-anchor="middle" style="font-weight:700">streaming_disabled</text>
+<circle cx="36" cy="60" r="14" fill="#F7444E"/><text class="num" x="36" y="66" text-anchor="middle">1</text>
+<path class="arrow" d="M190,95 H214"/>
+<rect class="box" x="216" y="60" width="170" height="70" rx="10"/>
+<text class="sub" x="301" y="102" text-anchor="middle" style="font-weight:700">background_response</text>
+<circle cx="232" cy="60" r="14" fill="#F7444E"/><text class="num" x="232" y="66" text-anchor="middle">2</text>
+<path class="arrow" d="M386,95 H410"/>
+<rect class="box" x="412" y="60" width="170" height="70" rx="10"/>
+<text class="sub" x="497" y="102" text-anchor="middle" style="font-weight:700">conversation_id</text>
+<circle cx="428" cy="60" r="14" fill="#F7444E"/><text class="num" x="428" y="66" text-anchor="middle">3</text>
+<path class="arrow" d="M582,95 H606"/>
+<rect class="box" x="608" y="60" width="170" height="70" rx="10"/>
+<text class="sub" x="693" y="102" text-anchor="middle" style="font-weight:700">tools</text>
+<circle cx="624" cy="60" r="14" fill="#F7444E"/><text class="num" x="624" y="66" text-anchor="middle">4</text>
+<path class="arrow" d="M778,95 H802"/>
+<rect class="box" x="804" y="60" width="170" height="70" rx="10"/>
+<text class="sub" x="889" y="102" text-anchor="middle" style="font-weight:700">tool_mode</text>
+<circle cx="820" cy="60" r="14" fill="#F7444E"/><text class="num" x="820" y="66" text-anchor="middle">5</text>
+<rect class="box" x="20" y="170" width="170" height="70" rx="10"/>
+<text class="sub" x="105" y="212" text-anchor="middle" style="font-weight:700">unsupported_role</text>
+<circle cx="36" cy="170" r="14" fill="#F7444E"/><text class="num" x="36" y="176" text-anchor="middle">6</text>
+<path class="arrow" d="M190,205 H214"/>
+<rect class="box" x="216" y="170" width="170" height="70" rx="10"/>
+<text class="sub" x="301" y="212" text-anchor="middle" style="font-weight:700">multi_turn</text>
+<circle cx="232" cy="170" r="14" fill="#F7444E"/><text class="num" x="232" y="176" text-anchor="middle">7</text>
+<path class="arrow" d="M386,205 H410"/>
+<rect class="box" x="412" y="170" width="170" height="70" rx="10"/>
+<text class="sub" x="497" y="212" text-anchor="middle" style="font-weight:700">non_text</text>
+<circle cx="428" cy="170" r="14" fill="#F7444E"/><text class="num" x="428" y="176" text-anchor="middle">8</text>
+<path class="arrow" d="M582,205 H606"/>
+<rect class="box" x="608" y="170" width="170" height="70" rx="10"/>
+<text class="sub" x="693" y="212" text-anchor="middle" style="font-weight:700">empty_question</text>
+<circle cx="624" cy="170" r="14" fill="#F7444E"/><text class="num" x="624" y="176" text-anchor="middle">9</text>
+<path class="arrow" d="M778,205 H802"/>
+<rect class="box" x="804" y="170" width="170" height="70" rx="10"/>
+<text class="sub" x="889" y="212" text-anchor="middle" style="font-weight:700">question_too_long</text>
+<circle cx="820" cy="170" r="14" fill="#F7444E"/><text class="num" x="820" y="176" text-anchor="middle">10</text>
+<rect class="box" x="20" y="280" width="170" height="70" rx="10"/>
+<text class="sub" x="105" y="322" text-anchor="middle" style="font-weight:700">temperature</text>
+<circle cx="36" cy="280" r="14" fill="#F7444E"/><text class="num" x="36" y="286" text-anchor="middle">11</text>
+<path class="arrow" d="M190,315 H214"/>
+<rect class="box" x="216" y="280" width="170" height="70" rx="10"/>
+<text class="sub" x="301" y="322" text-anchor="middle" style="font-weight:700">temperature_unset</text>
+<circle cx="232" cy="280" r="14" fill="#F7444E"/><text class="num" x="232" y="286" text-anchor="middle">12</text>
+<path class="arrow" d="M386,315 H410"/>
+<rect class="box" x="412" y="280" width="170" height="70" rx="10"/>
+<text class="sub" x="497" y="322" text-anchor="middle" style="font-weight:700">raw_representation</text>
+<circle cx="428" cy="280" r="14" fill="#F7444E"/><text class="num" x="428" y="286" text-anchor="middle">13</text>
+<path class="arrow" d="M582,315 H606"/>
+<rect class="box" x="608" y="280" width="170" height="70" rx="10"/>
+<text class="sub" x="693" y="322" text-anchor="middle" style="font-weight:700">unknown_properties</text>
+<circle cx="624" cy="280" r="14" fill="#F7444E"/><text class="num" x="624" y="286" text-anchor="middle">14</text>
+<path class="arrow" d="M778,315 H802"/>
+<rect class="core" x="804" y="280" width="170" height="70" rx="10"/>
+<text class="sub light" x="889" y="322" text-anchor="middle" style="font-weight:700">unknown_options</text>
+<circle cx="820" cy="280" r="14" fill="#F7444E"/><text class="num" x="820" y="286" text-anchor="middle">15</text>
+</svg>

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codebase tour - Semdis docs</title>
+  <meta name="description" content="A visual tour of the Semdis repository: packages, layers, folders and where to find things.">
+  <link rel="stylesheet" href="../assets/css/docs.css">
+</head>
+<body>
+  <nav class="site-nav" aria-label="Documentation sections">
+    <div class="inner">
+      <a class="brand" href="../index.html">Sem<span>dis</span> docs</a>
+      <a href="../index.html">Home</a>
+      <a href="../overview/README.md" aria-current="page">Overview</a>
+      <a href="../code-flow/index.html">Code flow</a>
+      <a href="../components/README.md">Components</a>
+      <a href="../extending/README.md">Extending</a>
+      <a href="../engineering/README.md">Engineering</a>
+      <a href="../decisions/README.md">Decisions</a>
+    </div>
+  </nav>
+
+  <main class="page">
+    <header class="page-header">
+      <p class="eyebrow">Overview</p>
+      <h1>Codebase tour</h1>
+      <p class="lead"><strong>What this is:</strong> a picture-first walk through the Semdis repository. It shows the four packages and how they depend on each other, what is inside each package folder, and a quick table for finding things. Read it after the <a href="README.md">overview</a> and before you open the code.</p>
+    </header>
+
+    <div class="content wide">
+      <h2>1. The four packages</h2>
+      <p>Semdis is split into four packages so that each one can be used, replaced or extended on its own. The lowest package, Abstractions, depends on nothing. Each higher package depends on the ones below it, never the other way. A test in <code>tests/Semdis.Architecture.Tests/ArchitectureRulesTests.cs</code> fails the test run (and so CI) if that direction is broken.</p>
+      <figure class="diagram">
+        <img src="../assets/images/overview/package-dependencies.svg" alt="Four Semdis packages stacked from Extensions.AI at the top to Abstractions at the bottom, with the NuGet packages each one uses and a dashed box for planned store providers">
+        <figcaption><strong>Figure 1.</strong> Package dependencies. Arrows point at what a package depends on. The dashed box is planned and does not exist yet.</figcaption>
+      </figure>
+
+      <h2>2. The layers</h2>
+      <p>Think of the packages as layers. Your app calls the top layers. The engine sits near the bottom and only knows the contracts below it. Planned store providers would sit beside InMemory and implement the same contracts, which is why the contracts get their own package.</p>
+      <figure class="diagram">
+        <img src="../assets/images/overview/layers.svg" alt="Layered view from your application down through Extensions.AI, Semdis, InMemory and a planned store providers box, to Abstractions">
+        <figcaption><strong>Figure 2.</strong> Layers. Each layer depends only on the layers beneath it.</figcaption>
+      </figure>
+
+      <div class="callout planned">
+        <span class="callout-title">Store providers</span>
+        <p>The dashed box is a plan. Today <code>CacheComposer</code> (<code>src/Semdis/Composition/CacheComposer.cs</code>) creates an <code>InMemoryStore</code> directly, so swapping the store will need a new seam in the Semdis package. Nothing for PostgreSQL, Cosmos DB, MongoDB, Redis or Qdrant exists yet.</p>
+      </div>
+
+      <h2>3. One lookup in one picture</h2>
+      <p>This is what happens when you call <code>GetOrCreateAsync</code> on a scope handle. Steps match the <a href="README.md#how-a-lookup-works">overview page</a> and <code>src/Semdis/SemdisScopedCache.cs</code>.</p>
+      <figure class="diagram">
+        <img src="../assets/images/overview/request-at-a-glance.svg" alt="Flow of a cache lookup: question, exact lookup, embed, similar lookup, call the model and store on a miss, answer returned">
+        <figcaption><strong>Figure 3.</strong> Exact lookup first, embed only on a miss, then a similarity search inside the same scope.</figcaption>
+      </figure>
+
+      <h2>4. What is inside each package</h2>
+      <p>Folders group types by topic. Every package keeps its interfaces in <code>Interfaces/</code> and its constants in <code>Constants/</code>. Namespaces follow the folders, so <code>src/Semdis.Abstractions/Scoping/SemdisScope.cs</code> is in <code>Semdis.Abstractions.Scoping</code>.</p>
+
+      <h3>Semdis.Abstractions</h3>
+      <p>The contracts. No dependencies. Path: <code>src/Semdis.Abstractions/</code>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Folder</th><th>What is in it</th></tr></thead>
+          <tbody>
+            <tr><td><code>Interfaces/</code></td><td>12 interfaces: <code>ISemdisCache</code>, <code>ISemdisScopedCache</code>, <code>ISemdisStore</code>, <code>ISemdisCacheEngine</code>, <code>ISemdisCacheProvider</code>, <code>IEmbedder</code>, <code>IQuestionNormalizer</code>, <code>IEvictionPolicy</code>, <code>ISizeEstimator</code>, <code>IVectorIndex</code>, <code>IVectorIndexFactory</code>, <code>IMatchGuard</code></td></tr>
+            <tr><td><code>Scoping/</code></td><td><code>SemdisScope</code> (what you write) and <code>CacheScope</code> (what the engine keys on)</td></tr>
+            <tr><td><code>Results/</code></td><td><code>CacheEntry</code>, <code>CachedResponse</code>, <code>CacheLookupResult</code>, <code>CacheMatchKind</code>, <code>StoreResult</code>, <code>StoreStatus</code>, <code>CacheEntryTooLargeException</code></td></tr>
+            <tr><td><code>Caching/</code></td><td><code>CacheEntryOptions</code> (TTL, tags, expected scope version), <code>SemdisScopedCacheExtensions</code></td></tr>
+            <tr><td><code>Matching/</code></td><td><code>ExactMatchMode</code>, <code>MatchCandidate</code>, <code>QuestionNormalizerBase</code></td></tr>
+            <tr><td><code>Eviction/</code></td><td><code>EvictionPolicyBase</code></td></tr>
+            <tr><td><code>Embeddings/</code></td><td><code>EmbedderIdentity</code></td></tr>
+            <tr><td><code>Indexing/</code></td><td><code>VectorMatch</code></td></tr>
+            <tr><td><code>Constants/</code></td><td><code>AbstractionsConstants</code> (internal)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Semdis.InMemory</h3>
+      <p>The engine. Depends on Abstractions and <code>System.Numerics.Tensors</code>. Path: <code>src/Semdis.InMemory/</code>. Core engine logic here is frozen until the owner's redesign (a project policy, not a marker in the code).</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Folder</th><th>What is in it</th></tr></thead>
+          <tbody>
+            <tr><td>(root)</td><td><code>InMemoryStore</code>, <code>InMemoryStoreOptions</code>, <code>InMemoryStoreComponents</code></td></tr>
+            <tr><td><code>Interfaces/</code></td><td><code>IQuestionNormalizerFactory</code>, <code>ISimilarityScorer</code></td></tr>
+            <tr><td><code>Matching/</code></td><td><code>OrdinalQuestionNormalizer</code>, <code>UnicodeQuestionNormalizer</code>, <code>QuestionNormalizerFactory</code>, <code>QuestionKey</code> (internal)</td></tr>
+            <tr><td><code>Indexing/</code></td><td><code>FlatVectorIndex&lt;TScorer&gt;</code>, <code>FlatVectorIndexFactory</code>, <code>CosineUnitScorer</code></td></tr>
+            <tr><td><code>Eviction/</code></td><td><code>ClockEvictionPolicy</code></td></tr>
+            <tr><td><code>Sizing/</code></td><td><code>DefaultSizeEstimator</code></td></tr>
+            <tr><td><code>Expiry/</code></td><td><code>ExpiryTracker</code> (internal)</td></tr>
+            <tr><td><code>Partitioning/</code></td><td><code>Partition</code> (internal)</td></tr>
+            <tr><td><code>Validation/</code></td><td><code>EmbeddingValidator</code> (internal)</td></tr>
+            <tr><td><code>Constants/</code></td><td><code>InMemoryConstants</code> (internal)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Semdis</h3>
+      <p>The facade, dependency injection and wiring. Path: <code>src/Semdis/</code>. The <code>AddSemdis</code> extension is declared in the <code>Microsoft.Extensions.DependencyInjection</code> namespace on purpose.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Folder</th><th>What is in it</th></tr></thead>
+          <tbody>
+            <tr><td>(root)</td><td><code>SemdisCache</code>, <code>SemdisScopedCache</code>, <code>SemdisCacheOptions</code>, <code>SemdisCacheOptionsValidator</code>, <code>SemdisEmbeddingOptions</code>, <code>SemdisLimitsOptions</code></td></tr>
+            <tr><td><code>DependencyInjection/</code></td><td><code>SemdisServiceCollectionExtensions</code> (<code>AddSemdis</code>), <code>SemdisBuilder</code>, <code>SemdisCacheBuilder</code>, <code>SemdisCacheFactory</code>, <code>SemdisCacheProvider</code>, <code>SemdisRegistrations</code>, startup validation</td></tr>
+            <tr><td><code>Composition/</code></td><td><code>CacheComposer</code>, <code>ComponentRegistry</code>, <code>ComponentContext</code>, <code>CacheBuildContext</code></td></tr>
+            <tr><td><code>Embeddings/</code></td><td><code>EmbedderResolver</code>, <code>MeaiEmbedder</code></td></tr>
+            <tr><td><code>Interfaces/</code></td><td>8 interfaces, for example <code>ISemdisBuilder</code>, <code>ISemdisCacheBuilder</code>, <code>ISemdisCacheFactory</code>, <code>ICacheComposer</code></td></tr>
+            <tr><td><code>Constants/</code></td><td><code>SemdisConstants</code> (internal)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Semdis.Extensions.AI</h3>
+      <p>The chat middleware. Path: <code>src/Semdis.Extensions.AI/</code>. <code>UseSemdis</code> is declared in the <code>Microsoft.Extensions.AI</code> namespace on purpose.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Folder</th><th>What is in it</th></tr></thead>
+          <tbody>
+            <tr><td>(root)</td><td><code>SemdisChatClient</code>, <code>SemdisChatBuilder</code>, <code>SemdisChatDependencies</code>, <code>SemdisChatClientBuilderExtensions</code> (<code>UseSemdis</code>), <code>SemdisChatServiceCollectionExtensions</code> (<code>AddSemdisChat</code>)</td></tr>
+            <tr><td><code>Eligibility/</code></td><td>Who may touch the cache: <code>DefaultChatEligibilityPolicy</code>, <code>BypassReason</code>, <code>ChatRequestView</code>, built-in rules in <code>Rules/</code></td></tr>
+            <tr><td><code>Fingerprinting/</code></td><td><code>Sha256ChatRequestFingerprinter</code>, <code>ChatFingerprint</code>, <code>CanonicalWriter</code></td></tr>
+            <tr><td><code>Admission/</code></td><td><code>DefaultChatAdmissionPolicy</code>, <code>ChatAdmissionDecision</code></td></tr>
+            <tr><td><code>Runtime/</code></td><td>The request lifecycle: <code>ChatRuntime</code>, <code>ChatProbeRunner</code>, <code>ObserveChatHandler</code>, <code>BypassChatHandler</code>, <code>StreamAccumulator</code></td></tr>
+            <tr><td><code>Observation/</code></td><td><code>ChatCacheOutcome</code>, <code>ChatOutcomeKind</code>, <code>SemdisChatObserverBase</code></td></tr>
+            <tr><td><code>Options/</code></td><td><code>SemdisChatOptions</code>, <code>SemdisChatMode</code>, timeouts, bypass toggles, validator</td></tr>
+            <tr><td><code>Scoping/</code></td><td><code>SingleTenantScopeResolver</code>, <code>ChatScopeResolution</code></td></tr>
+            <tr><td><code>Registration/</code></td><td><code>SemdisChatRegistry</code>, <code>SemdisChatRegistration</code>, startup checks</td></tr>
+            <tr><td><code>Telemetry/</code></td><td><code>SemdisChatTelemetry</code>, <code>ChatTags</code>, <code>LogThrottle</code>, <code>SemdisChatLog</code> (internal)</td></tr>
+            <tr><td><code>Interfaces/</code></td><td>21 interfaces, for example <code>ISemdisChatScopeResolver</code>, <code>IChatBypassRule</code>, <code>ISemdisChatObserver</code>, <code>IChatProviderAdapter</code></td></tr>
+            <tr><td><code>Constants/</code></td><td><code>ChatConstants</code> (internal)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Tests, sample and tooling</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Path</th><th>What it is</th></tr></thead>
+          <tbody>
+            <tr><td><code>tests/Semdis.InMemory.Tests/</code></td><td>Engine tests: lookups, expiry, limits, eviction, scope isolation, concurrency.</td></tr>
+            <tr><td><code>tests/Semdis.Tests/</code></td><td>Facade, DI, options layering and embedder lookup tests.</td></tr>
+            <tr><td><code>tests/Semdis.Extensions.AI.Tests/</code></td><td>Middleware tests. Fakes only, no network.</td></tr>
+            <tr><td><code>tests/Semdis.Architecture.Tests/</code></td><td>Rules about dependencies, namespaces, interfaces, constants and sealed types.</td></tr>
+            <tr><td><code>samples/Semdis.Sample/</code></td><td>A small console program that registers two caches and runs lookups.</td></tr>
+            <tr><td><code>eng/</code></td><td>Lint scripts (<code>lint.sh</code>, <code>lint.ps1</code>).</td></tr>
+            <tr><td><code>.github/workflows/</code></td><td><code>ci.yml</code>, <code>codeql.yml</code>, <code>deep-quality.yml</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>5. Where do I find X?</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>I want to...</th><th>Look at</th></tr></thead>
+          <tbody>
+            <tr><td>Start a cache with DI</td><td><code>src/Semdis/DependencyInjection/SemdisServiceCollectionExtensions.cs</code></td></tr>
+            <tr><td>Start a cache without DI</td><td><code>src/Semdis/SemdisCache.Create.cs</code></td></tr>
+            <tr><td>The handle you call (Get, Set, GetOrCreate)</td><td><code>src/Semdis/SemdisScopedCache.cs</code></td></tr>
+            <tr><td>The store contract</td><td><code>src/Semdis.Abstractions/Interfaces/ISemdisStore.cs</code></td></tr>
+            <tr><td>The in-memory engine</td><td><code>src/Semdis.InMemory/InMemoryStore.cs</code></td></tr>
+            <tr><td>Scopes and tenant isolation</td><td><code>src/Semdis.Abstractions/Scoping/</code></td></tr>
+            <tr><td>Exact-match text cleaning</td><td><code>src/Semdis.InMemory/Matching/</code></td></tr>
+            <tr><td>Vector search</td><td><code>src/Semdis.InMemory/Indexing/</code></td></tr>
+            <tr><td>Eviction</td><td><code>src/Semdis.InMemory/Eviction/</code> and <code>src/Semdis.Abstractions/Eviction/EvictionPolicyBase.cs</code></td></tr>
+            <tr><td>How parts are wired together</td><td><code>src/Semdis/Composition/CacheComposer.cs</code></td></tr>
+            <tr><td>Finding the embedding model</td><td><code>src/Semdis/Embeddings/EmbedderResolver.cs</code></td></tr>
+            <tr><td>Settings and validation</td><td><code>src/Semdis/SemdisCacheOptions.cs</code>, <code>src/Semdis/SemdisCacheOptionsValidator.cs</code></td></tr>
+            <tr><td>Defaults and constants</td><td><code>src/*/Constants/*Constants.cs</code> (one per package)</td></tr>
+            <tr><td>Chat middleware entry</td><td><code>src/Semdis.Extensions.AI/SemdisChatClient.cs</code></td></tr>
+            <tr><td>Which chat requests are skipped</td><td><code>src/Semdis.Extensions.AI/Eligibility/</code></td></tr>
+            <tr><td>Chat telemetry</td><td><code>src/Semdis.Extensions.AI/Telemetry/</code></td></tr>
+            <tr><td>A runnable example</td><td><code>samples/Semdis.Sample/Program.cs</code></td></tr>
+            <tr><td>Dependency and structure rules</td><td><code>tests/Semdis.Architecture.Tests/</code></td></tr>
+            <tr><td>Lint and quality scripts</td><td><code>eng/lint.sh</code>, <code>eng/lint.ps1</code></td></tr>
+            <tr><td>CI</td><td><code>.github/workflows/</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>6. Rules that shape the folders</h2>
+      <ul>
+        <li>Namespaces follow folders (enforced by <code>.globalconfig</code> rule <code>IDE0130</code> and the structure tests).</li>
+        <li>One <code>Constants/&lt;X&gt;Constants.cs</code> per package holds all constants and defaults.</li>
+        <li>Public types are used through interfaces that live in the package's <code>Interfaces/</code> folder.</li>
+        <li>Extension points have an abstract <code>&lt;Concept&gt;Base</code> class.</li>
+        <li><code>sealed</code> only on value and result types. <code>internal</code> only on engine bookkeeping, constants classes and the logger-message holder.</li>
+      </ul>
+      <p>The full rules are in the <a href="../engineering/README.md">engineering section</a>.</p>
+
+      <aside class="related" aria-labelledby="related-h">
+        <h2 id="related-h">Related</h2>
+        <ul>
+          <li><a href="README.md">Overview (Markdown)</a></li>
+          <li><a href="glossary.md">Glossary</a></li>
+          <li><a href="../code-flow/index.html">Code flow</a></li>
+          <li><a href="../components/README.md">Components</a></li>
+          <li><a href="../extending/README.md">Extending Semdis</a></li>
+        </ul>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="inner">
+      <p>Semdis, the SEMantic DIctionary Server. MIT licensed. Written by Saurav Lall.
+         Docs live in <code>docs/</code>; see <a href="../CONTRIBUTING.md">how to contribute to the docs</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

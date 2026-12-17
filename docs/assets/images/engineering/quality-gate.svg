@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" role="img" aria-labelledby="qg-t qg-d">
+  <title id="qg-t">The local quality gate, eng/lint.sh</title>
+  <desc id="qg-d">Eight steps run in order. Steps 1 to 6 always run. Step 7 (ReSharper InspectCode) runs with --deep and step 8 (Stryker mutation testing) runs with --mutation.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#002C3E"/></marker>
+    <marker id="arrowc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#F7444E"/></marker>
+  </defs>
+  <rect width="1000" height="500" fill="#F7F8F3"/>
+  <rect x="35" y="70" width="180" height="90" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2" />
+  <text x="125" y="112" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#002C3E" text-anchor="middle">Restore</text>
+  <text x="125" y="136" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">tools and packages</text>
+  <circle cx="51" cy="70" r="14" fill="#F7444E"/>
+  <text x="51" y="76" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="bold" fill="#002C3E" text-anchor="middle">1</text>
+  <rect x="285" y="70" width="180" height="90" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2" />
+  <text x="375" y="112" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#002C3E" text-anchor="middle">Format check</text>
+  <text x="375" y="136" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">dotnet format</text>
+  <circle cx="301" cy="70" r="14" fill="#F7444E"/>
+  <text x="301" y="76" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="bold" fill="#002C3E" text-anchor="middle">2</text>
+  <rect x="535" y="70" width="180" height="90" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2" />
+  <text x="625" y="112" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#002C3E" text-anchor="middle">Build</text>
+  <text x="625" y="136" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">warnings are errors</text>
+  <circle cx="551" cy="70" r="14" fill="#F7444E"/>
+  <text x="551" y="76" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="bold" fill="#002C3E" text-anchor="middle">3</text>
+  <rect x="785" y="70" width="180" height="90" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2" />
+  <text x="875" y="112" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#002C3E" text-anchor="middle">Test + coverage</text>
+  <text x="875" y="136" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">MTP, Cobertura</text>
+  <circle cx="801" cy="70" r="14" fill="#F7444E"/>
+  <text x="801" y="76" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="bold" fill="#002C3E" text-anchor="middle">4</text>
+  <rect x="35" y="260" width="180" height="90" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2" />
+  <text x="125" y="302" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#002C3E" text-anchor="middle">Coverage report</text>
+  <text x="125" y="326" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">ReportGenerator</text>
+  <circle cx="51" cy="260" r="14" fill="#F7444E"/>
+  <text x="51" y="266" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="bold" fill="#002C3E" text-anchor="middle">5</text>
+  <rect x="285" y="260" width="180" height="90" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2" />
+  <text x="375" y="302" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#002C3E" text-anchor="middle">Roslynator</text>
+  <text x="375" y="326" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">CLI analyze</text>
+  <circle cx="301" cy="260" r="14" fill="#F7444E"/>
+  <text x="301" y="266" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="bold" fill="#002C3E" text-anchor="middle">6</text>
+  <rect x="535" y="260" width="180" height="90" rx="10" fill="#78BCC4" stroke="#002C3E" stroke-width="2" />
+  <text x="625" y="302" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#002C3E" text-anchor="middle">InspectCode</text>
+  <text x="625" y="326" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">only with --deep</text>
+  <circle cx="551" cy="260" r="14" fill="#F7444E"/>
+  <text x="551" y="266" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="bold" fill="#002C3E" text-anchor="middle">7</text>
+  <rect x="785" y="260" width="180" height="90" rx="10" fill="#78BCC4" stroke="#002C3E" stroke-width="2" />
+  <text x="875" y="302" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#002C3E" text-anchor="middle">Stryker</text>
+  <text x="875" y="326" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">only with --mutation</text>
+  <circle cx="801" cy="260" r="14" fill="#F7444E"/>
+  <text x="801" y="266" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="bold" fill="#002C3E" text-anchor="middle">8</text>
+  <line x1="215" y1="115" x2="285" y2="115" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="465" y1="115" x2="535" y2="115" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="715" y1="115" x2="785" y2="115" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <path d="M875 160 V210 H125 V260" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="215" y1="305" x2="285" y2="305" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="465" y1="305" x2="535" y2="305" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="715" y1="305" x2="785" y2="305" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <path d="M875 350 V390" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="35" y="390" width="930" height="70" rx="10" fill="#002C3E" stroke="#002C3E" stroke-width="2" />
+  <text x="500" y="420" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">All checks passed (exit code 0)</text>
+  <text x="500" y="444" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#FFFFFF" text-anchor="middle">CI runs steps 1 to 6; the weekly deep-quality workflow runs all eight</text>
+  <text x="500" y="36" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">Teal boxes are optional. Any failing step stops the script.</text>
+</svg>

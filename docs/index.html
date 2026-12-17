@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semdis docs</title>
+  <meta name="description" content="Documentation for Semdis, the SEMantic DIctionary Server: a .NET semantic cache.">
+  <link rel="stylesheet" href="assets/css/docs.css">
+</head>
+<body>
+  <nav class="site-nav" aria-label="Documentation sections">
+    <div class="inner">
+      <a class="brand" href="index.html">Sem<span>dis</span> docs</a>
+      <a href="index.html" aria-current="page">Home</a>
+      <a href="overview/README.md">Overview</a>
+      <a href="code-flow/index.html">Code flow</a>
+      <a href="components/README.md">Components</a>
+      <a href="extending/README.md">Extending</a>
+      <a href="engineering/README.md">Engineering</a>
+      <a href="decisions/README.md">Decisions</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="inner">
+      <p class="tagline">SEMantic DIctionary Server</p>
+      <h1>Semdis <span class="accent">docs</span></h1>
+      <p>Semdis is an open-source .NET 10 semantic cache. It answers a repeated or near-identical question from memory instead of calling the model again. These docs show how it is built and how to extend it.</p>
+    </div>
+  </header>
+
+  <main class="page">
+    <h2>Start with your goal</h2>
+    <p>Pick the path that fits. Each one lists the pages to read, in order.</p>
+    <ul class="card-grid three">
+      <li class="card accent">
+        <span class="path-num" aria-hidden="true">1</span>
+        <h3>I want to use Semdis</h3>
+        <p>Register a cache, set a similarity threshold, and cache chat calls.</p>
+        <ul>
+          <li><a href="overview/README.md">Overview</a></li>
+          <li><a href="components/hosting-and-di/README.md">Hosting and DI</a></li>
+          <li><a href="components/configuration/README.md">Configuration</a></li>
+          <li><a href="components/chat-middleware/README.md">Chat middleware</a></li>
+        </ul>
+      </li>
+      <li class="card accent">
+        <span class="path-num" aria-hidden="true">2</span>
+        <h3>I want to understand the engine</h3>
+        <p>Follow a request through the code, then look at each part.</p>
+        <ul>
+          <li><a href="code-flow/index.html">Code flow</a></li>
+          <li><a href="components/abstractions/README.md">Abstractions</a></li>
+          <li><a href="components/cache-engine/README.md">Cache engine</a></li>
+          <li><a href="engineering/README.md">Engineering rules</a></li>
+        </ul>
+      </li>
+      <li class="card accent">
+        <span class="path-num" aria-hidden="true">3</span>
+        <h3>I want to add a provider, algorithm or server</h3>
+        <p>Learn the extension points: stores, vector indexes, and more.</p>
+        <ul>
+          <li><a href="components/abstractions/README.md">Abstractions</a></li>
+          <li><a href="extending/README.md">Extending</a></li>
+          <li><a href="components/cache-engine/README.md">Reference engine</a></li>
+          <li><a href="decisions/README.md">Decisions</a></li>
+        </ul>
+      </li>
+    </ul>
+
+    <h2>Sections</h2>
+    <ul class="card-grid three">
+      <li class="card"><h3>Overview</h3><p>What Semdis is, vocabulary and the four packages.</p><a class="go" href="overview/README.md">Open overview</a></li>
+      <li class="card"><h3>Code flow</h3><p>Step-by-step request paths, with diagrams.</p><a class="go" href="code-flow/index.html">Open code flow</a></li>
+      <li class="card"><h3>Components</h3><p>One folder per part of the product.</p><a class="go" href="components/README.md">Open components</a></li>
+      <li class="card"><h3>Extending</h3><p>Add databases, algorithms and servers.</p><a class="go" href="extending/README.md">Open extending</a></li>
+      <li class="card"><h3>Engineering</h3><p>Repo rules, build, lint, tests and CI.</p><a class="go" href="engineering/README.md">Open engineering</a></li>
+      <li class="card"><h3>Decisions</h3><p>Why we chose what we chose.</p><a class="go" href="decisions/README.md">Open decisions</a></li>
+    </ul>
+
+    <h2>Components</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Part</th><th>Package</th><th>What it is</th></tr></thead>
+        <tbody>
+          <tr><td><a href="components/abstractions/README.md">Abstractions</a></td><td><code>Semdis.Abstractions</code></td><td>Contracts and result types. No dependencies.</td></tr>
+          <tr><td><a href="components/cache-engine/README.md">Cache engine</a></td><td><code>Semdis.InMemory</code></td><td>The in-memory store, vector index, eviction and expiry.</td></tr>
+          <tr><td><a href="components/hosting-and-di/README.md">Hosting and DI</a></td><td><code>Semdis</code></td><td><code>AddSemdis</code>, builders and composition.</td></tr>
+          <tr><td><a href="components/chat-middleware/README.md">Chat middleware</a></td><td><code>Semdis.Extensions.AI</code></td><td><code>IChatClient</code> middleware (Observe mode).</td></tr>
+          <tr><td><a href="components/telemetry/README.md">Telemetry</a></td><td>cross-cutting</td><td>Traces, metrics and logs.</td></tr>
+          <tr><td><a href="components/configuration/README.md">Configuration</a></td><td>cross-cutting</td><td>Options and layering.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Visual pages</h2>
+    <p>These pages are written as HTML so the diagrams get room to breathe.</p>
+    <ul class="card-grid three">
+      <li class="card"><h3>Codebase tour</h3><p>The four packages, their dependencies and what is in each folder.</p><a class="go" href="overview/codebase.html">Open codebase tour</a></li>
+      <li class="card"><h3>Code flow</h3><p>Startup, write, read, invalidation, eviction and chat flows with figures and step tables.</p><a class="go" href="code-flow/index.html">Open code flow</a></li>
+      <li class="card"><h3>Cache engine internals</h3><p>A partition, the flat index scan and the lookup decision.</p><a class="go" href="components/cache-engine/internals.html">Open engine internals</a></li>
+      <li class="card"><h3>Extension points map</h3><p>Every seam by package, with planned database, algorithm and server work dashed.</p><a class="go" href="extending/extension-points.html">Open extension map</a></li>
+    </ul>
+
+    <div class="callout planned">
+      <span class="callout-title">Where Semdis is going</span>
+      <p>The docs prepare for storage providers for many databases (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others), more vector index algorithms (HNSW, IVF, quantization), hybrid lexical matching, a standalone dockerized Semdis server, and serve mode in the chat middleware. None of this exists yet. Today there is one in-memory store. See <a href="extending/README.md">Extending</a>.</p>
+    </div>
+
+    <h2>Writing the docs</h2>
+    <p>Want to add or fix a page? Read the <a href="CONTRIBUTING.md">contributing guide</a>, the <a href="assets/images/README.md">diagram style guide</a>, and copy a template: <a href="_templates/page.html">HTML</a> or <a href="_templates/page.md">Markdown</a>. The plain-text version of this page is <a href="README.md">README.md</a>.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="inner">
+      <p>Semdis, the SEMantic DIctionary Server. MIT licensed. Written by Saurav Lall.
+         See <a href="CONTRIBUTING.md">how to contribute to the docs</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

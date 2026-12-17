@@ -1,0 +1,284 @@
+# Configuration reference
+
+**What this is:** every option you can set in Semdis, with its type, its default, what it means and what values are valid. It covers the cache options, the embedding settings, the limits, the in-memory store options and the chat middleware options (including timeouts and bypass switches). It ends with a full `appsettings.json` example, the same settings in code, and the reason constants live in one file per package. Read it when you tune a cache or when a startup validation message tells you a value is wrong.
+
+Defaults on this page come from the constants files, so they are the real values: `src/Semdis/Constants/SemdisConstants.cs`, `src/Semdis.InMemory/Constants/InMemoryConstants.cs` and `src/Semdis.Extensions.AI/Constants/ChatConstants.cs`. How layers combine is explained in [hosting-and-di](../hosting-and-di/README.md#options-layering).
+
+## Which options class is for what
+
+| Class | Package | Used for | Source |
+|---|---|---|---|
+| `SemdisCacheOptions` | `Semdis` | One named cache: threshold, matching mode, TTL | `src/Semdis/SemdisCacheOptions.cs` |
+| `SemdisLimitsOptions` | `Semdis` | Size limits, at `SemdisCacheOptions.Limits` | `src/Semdis/SemdisLimitsOptions.cs` |
+| `SemdisEmbeddingOptions` | `Semdis` | Embedding model identity, at `SemdisCacheOptions.Embedding` | `src/Semdis/SemdisEmbeddingOptions.cs` |
+| `InMemoryStoreOptions` | `Semdis.InMemory` | The engine itself. You set it directly only when you build an `InMemoryStore` by hand. `CacheComposer` fills it from `SemdisCacheOptions`. | `src/Semdis.InMemory/InMemoryStoreOptions.cs` |
+| `SemdisChatOptions` | `Semdis.Extensions.AI` | The chat middleware of one cache, with `Timeouts` and `Bypass` inside | `src/Semdis.Extensions.AI/Options/SemdisChatOptions.cs` |
+
+## SemdisCacheOptions
+
+Config path: `Semdis:Defaults:<name>` (all caches) or `Semdis:Caches:{cacheName}:<name>` (one cache). In code: `ConfigureDefaults(o => ...)` or `AddCache("x", c => c.Configure(o => ...))`.
+
+| Name | Type | Default | Meaning | Valid range |
+|---|---|---|---|---|
+| `SimilarityThreshold` | `float?` | none, **required** | Minimum cosine similarity the nearest entry must reach for a semantic hit. There is no default on purpose: the right value depends on your embedding model and your data. | greater than 0 and at most 1 |
+| `ExactMatch` | `ExactMatchMode` | `Normalized` (`SemdisConstants.Defaults.ExactMatch`) | How the exact lookup compares question text. | `Normalized`, `NormalizedIgnoreCase`, `Ordinal` |
+| `TimeToLive` | `TimeSpan?` | `null` (no expiry) | How long entries live. A single entry can override it. | positive, or `Timeout.InfiniteTimeSpan` |
+| `Limits` | `SemdisLimitsOptions` | all unlimited | See next table. | |
+| `Embedding` | `SemdisEmbeddingOptions` | all from the generator | See the table after next. | |
+
+The three `ExactMatch` values (`src/Semdis.Abstractions/Matching/ExactMatchMode.cs`):
+
+- `Normalized`: trim, collapse runs of white space to one space, apply Unicode NFC, compare ordinally. Case still matters.
+- `NormalizedIgnoreCase`: the same normalization, compared ignoring letter case.
+- `Ordinal`: compare the text exactly as given.
+
+Why `SimilarityThreshold` has no default: a threshold that is good for one embedding model can return wrong answers on another. Making you choose it removes a quiet way to get wrong cache hits. The range check is `[Range(SemdisConstants.Limits.MinSimilarityThreshold, SemdisConstants.Limits.MaxSimilarityThresholdRange)]`, that is 0.0000001 to 1.0.
+
+### SemdisLimitsOptions (`Limits`)
+
+| Name | Type | Default | Meaning | Valid range |
+|---|---|---|---|---|
+| `MaxEntries` | `int?` | `null` (unlimited) | Most entries across all scopes of the cache. | greater than 0 when set |
+| `MaxBytes` | `long?` | `null` (unlimited) | Most estimated bytes across all scopes. | greater than 0 when set |
+| `MaxEntryBytes` | `long?` | `null` | Largest single entry; bigger entries are rejected. If null, the limit is `MaxBytes` when that is set. | greater than 0 when set, and not above `MaxBytes` |
+
+### SemdisEmbeddingOptions (`Embedding`)
+
+These describe the embedding model. They are optional when your generator reports its own metadata. If you set them and they disagree with the metadata, startup fails.
+
+| Name | Type | Default | Meaning | Valid range |
+|---|---|---|---|---|
+| `ModelId` | `string?` | `null`: taken from the generator's metadata | Model name. It becomes part of every scope, so changing it starts an empty partition. | not blank after resolution; must equal the generator's model id when both are known (ordinal compare) |
+| `Dimensions` | `int?` | `null`: taken from the generator's metadata | Vector length. Also part of every scope. | greater than 0 after resolution; must equal the metadata value when both are known |
+| `GeneratorKey` | `string?` | `null` | Key of the `IEmbeddingGenerator<string, Embedding<float>>` in DI (looked up as a keyed service). Config can only supply a string. | a registered key |
+
+### Fixed values in SemdisConstants
+
+These are not options, but they shape behavior (`src/Semdis/Constants/SemdisConstants.cs`):
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `Defaults.CacheName` | `"default"` | The cache that unkeyed `ISemdisCache` resolution falls back to. |
+| `Defaults.UnnamedCacheDisplayName` | `"(default)"` | Name shown in validation messages when no name is given. |
+| `Limits.MaxMemoizedHandles` | 1024 | How many scoped-cache handles one cache remembers. Past this a new handle is made per call. |
+| `Configuration.DefaultsSection` / `CachesSection` / `ComponentsSection` | `"Defaults"` / `"Caches"` / `"Components"` | Section names under the Semdis section. |
+
+## InMemoryStoreOptions
+
+Set by `CacheComposer` from the cache options. Setters are `init`-only and **throw `ArgumentOutOfRangeException` immediately** on a bad value. The relation between `MaxEntryBytes` and `MaxBytes` is checked when the `InMemoryStore` is constructed (`ArgumentException`).
+
+| Name | Type | Default | Meaning | Valid range |
+|---|---|---|---|---|
+| `SimilarityThreshold` | `float` (`required`) | none | Minimum cosine similarity for a semantic hit. The comparison is inclusive. Scores within `1e-5` of 1 count as exactly 1 to absorb rounding (`InMemoryConstants.Scoring.NearIdenticalTolerance`). | finite, greater than 0, at most 1 |
+| `ExactMatch` | `ExactMatchMode` | `Normalized` (`InMemoryConstants.Defaults.ExactMatch`) | Exact-lookup comparison. | a defined enum value |
+| `TimeToLive` | `TimeSpan?` | `null` (never expires) | Default entry lifetime unless an entry sets its own. | positive, or infinite |
+| `MaxEntries` | `int?` | `null` | Entry cap across all scopes. | greater than 0 |
+| `MaxBytes` | `long?` | `null` | Estimated-byte cap across all scopes. | greater than 0 |
+| `MaxEntryBytes` | `long?` | `null` | Per-entry cap; falls back to `MaxBytes` if that is set. | greater than 0; not above `MaxBytes` (checked by the store constructor) |
+| `TimeProvider` | `TimeProvider` | `TimeProvider.System` | Clock used for expiry. Replace it in tests. | not null |
+
+The engine has more internal tuning numbers (buffer sizes, size-estimator constants, slack values). They are engine bookkeeping, are not options, and live in `src/Semdis.InMemory/Constants/InMemoryConstants.cs`. The engine is frozen pending a redesign, so this page does not document them one by one.
+
+## SemdisChatOptions
+
+Config path: `Semdis:Defaults:Chat:<name>` (all caches) then `Semdis:Caches:{cacheName}:Chat:<name>` (one cache), then code from `AddSemdisChat(..., configure)`. The chat options are **reloadable** at run time: change the configuration and the next request sees the new value (`Mode` is explicitly documented this way).
+
+| Name | Type | Default | Meaning | Valid range |
+|---|---|---|---|---|
+| `Mode` | `SemdisChatMode` | `Observe` | `Bypass`: pure pass-through, no cache work. `Observe`: measure only; the provider is always called once and a cached answer is never returned. | `Bypass`, `Observe` |
+| `ConcurrentProbe` | `bool` | `true` | Run the cache probe at the same time as the provider call (adds about zero latency) instead of before it. | |
+| `ObserveStreaming` | `bool` | `true` | Observe streaming calls (pass through, then admit on clean completion). When false, streaming calls bypass. | |
+| `MaxTemperature` | `float` | `0.2` | Highest request temperature that is still eligible. | 0 to 2 |
+| `UnsetTemperature` | `UnsetTemperaturePolicy` | `Bypass` | What to do with requests that set no temperature. `Allow` treats them as eligible (the fingerprint still separates "unset" from explicit values). | `Bypass`, `Allow` |
+| `MaxQuestionChars` | `int` | `4096` | Longest eligible question, in characters. | greater than 0 |
+| `MaxAdmitChars` | `int` | `16384` | Longest response that may be admitted. | greater than 0 |
+| `MaxStreamBufferChars` | `int` | `16384` | Stream accumulation cap. Past it the stream still passes through but nothing is admitted. | greater than 0 |
+| `RequireFinishReasonStop` | `bool` | `true` | Admit only responses that finished with `Stop`. | |
+| `AllowUnknownProvider` | `bool` | `false` | Allow fingerprinting when provider and model identity are unknown. When false such requests bypass. | |
+| `ProviderIdentityOverride` | `string?` | `null` | Replaces the provider name in the fingerprint. | |
+| `FingerprintSalt` | `string?` | `null` | Application salt (for example a prompt template version) mixed into the fingerprint. | |
+| `EntryTimeToLive` | `TimeSpan?` | `null` (use the cache default) | Lifetime of admitted entries. | positive, or infinite |
+| `TrustedAdditionalProperties` | `ISet<string>` | empty | `AdditionalProperties` keys that are safe to ignore for isolation; their values are mixed into the fingerprint. | no blank keys |
+| `CaptureText` | `bool` | `false` | May question text be captured into the outcome, an activity tag and a debug log. | |
+| `MaxCapturedChars` | `int` | `256` | Longest captured question. | 1 to 4096 |
+| `CaptureFailureDetail` | `bool` | `false` | Write the full exception of a cache, scope-resolver or observer failure to a debug log (event 2012). Exception text can hold question text, tenant ids or credentials, so turn it on only while diagnosing. Independent of `CaptureText`. | |
+| `LogThrottle` | `TimeSpan` | 30 seconds | Minimum gap between repeated warning logs of the same kind. | not negative |
+| `Timeouts` | `SemdisChatTimeouts` | see below | Stage deadlines. | |
+| `Bypass` | `SemdisChatBypassToggles` | all `true` | Switches for the built-in bypass rules. | |
+
+Privacy note: `CaptureText` and `CaptureFailureDetail` are separate switches on purpose, and both default to off.
+
+### Timeouts (`SemdisChatTimeouts`)
+
+A stage that overruns is a **fallback, never an error for the caller**: the request goes to the provider as if there were no cache. The engine's `FindExact`, `FindSimilar` and `TryStore` are synchronous, so their deadlines are *detective*: the time is measured, a slow call is logged and counted as a timeout and its result is discarded, but it cannot be cut short.
+
+Config path: `Chat:Timeouts:<name>`. Values are `TimeSpan` strings such as `00:00:00.050`.
+
+| Name | Default | Meaning | Kind |
+|---|---|---|---|
+| `ScopeResolution` | 50 ms | Resolving the tenant scope. | |
+| `ExactLookup` | 25 ms | Exact lookup. | detective |
+| `Embedding` | 300 ms | Embedding the question. | |
+| `SemanticLookup` | 50 ms | Semantic lookup. | detective |
+| `Admission` | 100 ms | Storing a response. | detective |
+| `MaxPostProviderWait` | 100 ms | How long to wait for a concurrent probe after the provider returned. Used only when `ConcurrentProbe` is on. | |
+| `TotalPreProviderBudget` | 400 ms | Total time a sequential probe may take before the provider call. Used only when `ConcurrentProbe` is off. | |
+
+Valid range: every timeout must be greater than zero and at most 30 seconds (`ChatConstants.Limits.MaxTimeout`). In addition, `ScopeResolution`, `ExactLookup`, `Embedding` and `SemanticLookup` must each fit inside `TotalPreProviderBudget`. Validation messages state the enclosing budget.
+
+### Bypass toggles (`SemdisChatBypassToggles`)
+
+Config path: `Chat:Bypass:<name>`. `true` means the rule is **active** (the request bypasses the cache when it matches). All default to `true`. Turning one off is allowed but is logged as a warning, because it can make a response unsafe to share.
+
+| Name | When active, a request bypasses if... |
+|---|---|
+| `Tools` | it has tools or a tool mode |
+| `NonTextContent` | it has non-text content |
+| `ConversationId` | it has a conversation id |
+| `MultiTurn` | it has multi-turn history |
+| `Temperature` | its temperature is above `MaxTemperature` |
+| `RawRepresentation` | it uses a raw representation factory |
+| `UnknownAdditionalProperties` | it has additional properties that are not trusted |
+| `BackgroundResponses` | it uses background responses or continuation tokens |
+
+> **PLANNED - not built yet:** `SemdisChatMode.Serve`. The enum comment says it "arrives in a later phase as an additive value". Today only `Bypass` and `Observe` exist.
+
+## A full appsettings.json
+
+Pass `builder.Configuration.GetSection("Semdis")` to `AddSemdis` (and to `AddSemdisChat`). Declare each cache in code too, because config alone does not create a cache.
+
+```json
+{
+  "Semdis": {
+    "Defaults": {
+      "ExactMatch": "Normalized",
+      "TimeToLive": "06:00:00",
+      "Limits": {
+        "MaxEntries": 10000,
+        "MaxBytes": 104857600,
+        "MaxEntryBytes": 1048576
+      },
+      "Chat": {
+        "Mode": "Observe",
+        "MaxTemperature": 0.2
+      }
+    },
+    "Caches": {
+      "faq": {
+        "SimilarityThreshold": 0.9,
+        "ExactMatch": "NormalizedIgnoreCase",
+        "TimeToLive": "1.00:00:00",
+        "Limits": { "MaxEntries": 500 },
+        "Embedding": {
+          "ModelId": "text-embedding-3-small",
+          "Dimensions": 1536,
+          "GeneratorKey": "openai-embeddings"
+        },
+        "Chat": {
+          "ConcurrentProbe": true,
+          "FingerprintSalt": "faq-prompt-v3",
+          "Timeouts": {
+            "Embedding": "00:00:00.500",
+            "TotalPreProviderBudget": "00:00:00.800"
+          },
+          "Bypass": { "MultiTurn": true }
+        }
+      },
+      "docs": {
+        "SimilarityThreshold": 0.8
+      }
+    }
+  }
+}
+```
+
+Notes:
+
+- `SimilarityThreshold` must be set for every cache, here or in `Defaults`.
+- `TimeToLive` uses the .NET `TimeSpan` text format: `d.hh:mm:ss`.
+- `ExactMatch` accepts `Normalized`, `NormalizedIgnoreCase` or `Ordinal`.
+- The `Embedding` values are optional when the generator reports its metadata; they must not conflict with it.
+- The matching code registers a keyed generator under `"openai-embeddings"`:
+
+```csharp
+services.AddKeyedSingleton<IEmbeddingGenerator<string, Embedding<float>>>("openai-embeddings", generator);
+services.AddSemdis(builder.Configuration.GetSection("Semdis"))
+    .AddCache("faq")
+    .AddCache("docs");
+```
+
+## The same settings in code
+
+```csharp
+services.AddSemdis()
+    .ConfigureDefaults(o =>
+    {
+        o.TimeToLive = TimeSpan.FromHours(6);
+        o.Limits.MaxEntries = 10_000;
+    })
+    .AddCache("faq", c => c.Configure(o =>
+    {
+        o.SimilarityThreshold = 0.9f;
+        o.ExactMatch = ExactMatchMode.NormalizedIgnoreCase;
+        o.Embedding.GeneratorKey = "openai-embeddings";
+    }));
+
+services.AddSemdisChat("faq", configure: b =>
+{
+    b.Configure(o =>
+    {
+        o.Mode = SemdisChatMode.Observe;
+        o.Timeouts.Embedding = TimeSpan.FromMilliseconds(500);
+    });
+    b.UseSingleTenantScope("public", "kb-1");   // a scope resolver is required
+});
+```
+
+A scope resolver is required: `UseSemdis("faq")` throws `InvalidOperationException` if none is configured, because tenant isolation is never guessed. `UseSingleTenantScope(authorizationScope, knowledgeRevision, tenantId)` is the shortest option. See [chat-middleware](../chat-middleware/README.md).
+
+`Limits` and `Embedding` are get-only properties already holding an instance, so you set their members (`o.Limits.MaxEntries = ...`) and never assign the property itself. `AddSemdisChat` is in `src/Semdis.Extensions.AI/SemdisChatServiceCollectionExtensions.cs`; add the middleware with `UseSemdis("faq")` (see [chat-middleware](../chat-middleware/README.md)).
+
+When the same value is set in several places, the later layer wins: config `Defaults`, then config `Caches:{name}`, then `ConfigureDefaults`, then the cache's `Configure`. For chat: config `Defaults:Chat`, then config `Caches:{name}:Chat`, then code.
+
+## Validation at a glance
+
+| Where | What fails | How it shows up |
+|---|---|---|
+| `SemdisCacheOptions` DataAnnotations | `SimilarityThreshold` outside 0 to 1 | `OptionsValidationException` at startup (or first resolve without a host) |
+| `SemdisCacheOptionsValidator` | missing threshold, undefined `ExactMatch`, bad TTL, non-positive limits, `MaxEntryBytes` above `MaxBytes` | all failures listed together, each naming the cache |
+| `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
+| `InMemoryStoreOptions` setters and `InMemoryStore` constructor | a bad value, or `MaxEntryBytes` above `MaxBytes` | `ArgumentOutOfRangeException` / `ArgumentException` at construction |
+| Embedder resolution | blank model id, missing dimensions, config versus metadata conflict | `InvalidOperationException` when the cache is first composed |
+
+A configuration value that cannot be converted (for example `"MaxTemperature": "hot"`) does not throw inside the options monitor. The chat configurer records the binding error and the validator reports it, so a live reload with a typo keeps the last good options instead of crashing a running service.
+
+## Where constants live, and why
+
+![Four option classes each read defaults from a constants file in the Constants folder of their own package](../../assets/images/components/config-where-constants-live.svg)
+
+The rule (see [engineering](../../engineering/README.md)): **one `Constants/<Name>Constants.cs` file per package holds every constant and default.** No magic numbers or default values are scattered through the classes.
+
+| Package | File | Holds |
+|---|---|---|
+| `Semdis.Abstractions` | `src/Semdis.Abstractions/Constants/AbstractionsConstants.cs` | limits on tags, the scope fingerprint domain and prefix, buffer growth numbers, fixed messages, the experimental diagnostic id |
+| `Semdis.InMemory` | `src/Semdis.InMemory/Constants/InMemoryConstants.cs` | store defaults, buffer and size-estimator numbers, scoring tolerance, validation messages |
+| `Semdis` | `src/Semdis/Constants/SemdisConstants.cs` | limits, defaults, configuration section names, fixed messages |
+| `Semdis.Extensions.AI` | `src/Semdis.Extensions.AI/Constants/ChatConstants.cs` | option defaults, timeouts, limits, bypass and admission codes, telemetry names, log templates |
+
+Why this way:
+
+- **One place to look.** To learn a default, or change it, open one file. This page lists defaults by reading those files.
+- **Options classes stay short.** They point at a constant instead of carrying a literal, so the default is documented once.
+- **Packages stay decoupled.** `Semdis` cannot see `Semdis.InMemory`'s internals, so `SemdisConstants.Defaults.ExactMatch` duplicates the engine default on purpose and says so in its comment. If you change one, change both.
+- **The classes are `internal`.** They are implementation detail, not public API, so users cannot depend on them. The values that users depend on are the option defaults, and those are documented here.
+
+When you add an option, add its default to the package's constants file first, reference it from the option class, then add a row to the tables above.
+
+## Related
+
+- [Components index](../README.md)
+- [Hosting and DI](../hosting-and-di/README.md): how layers combine, startup checks
+- [Cache engine](../cache-engine/README.md): what the store options do at run time
+- [Chat middleware](../chat-middleware/README.md): what the chat options control
+- [Telemetry](../telemetry/README.md): the telemetry names live in `ChatConstants`
+- [Engineering rules](../../engineering/README.md): the constants rule and the other repo rules

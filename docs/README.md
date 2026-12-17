@@ -1,0 +1,131 @@
+# Semdis documentation
+
+**What this is:** the start page for the Semdis docs. Semdis (SEMantic DIctionary Server) is an open-source .NET 10 / C# 14 semantic cache by Saurav Lall: it answers a repeated or near-identical question from memory instead of calling the model again. These docs explain how the code is built, how a request flows through it, and how to extend it with new databases, search algorithms and servers. Read this page first to pick your path.
+
+> **Status:** every section below is written. Anything marked **PLANNED** describes future work, not shipped code. Every type, path and default in these pages was checked against the code; if you find a mismatch, the code wins, so please fix the page.
+
+## How the docs are organised
+
+| Folder | What you find |
+|---|---|
+| [`overview/`](overview/README.md) | What Semdis is, vocabulary, the four packages, getting started |
+| [`code-flow/`](code-flow/README.md) | How a request moves through the code, with diagrams |
+| [`components/`](components/README.md) | One subfolder per part of the product (see below) |
+| [`extending/`](extending/README.md) | How to add database providers, index algorithms, servers (mostly PLANNED) |
+| [`engineering/`](engineering/README.md) | Repo rules, build, lint, tests, CI |
+| [`decisions/`](decisions/README.md) | Why we chose what we chose |
+| [`assets/`](assets/images/README.md) | Shared stylesheet and SVG diagrams, plus the diagram style guide |
+| [`_templates/`](_templates/page.md) | Copy-me templates for new pages |
+
+Component subfolders:
+
+| Folder | Package / topic |
+|---|---|
+| [`components/abstractions/`](components/abstractions/README.md) | `Semdis.Abstractions`: contracts, no dependencies |
+| [`components/cache-engine/`](components/cache-engine/README.md) | `Semdis.InMemory`: the in-memory engine |
+| [`components/hosting-and-di/`](components/hosting-and-di/README.md) | `Semdis`: dependency injection, builders, composition |
+| [`components/chat-middleware/`](components/chat-middleware/README.md) | `Semdis.Extensions.AI`: `IChatClient` middleware |
+| [`components/telemetry/`](components/telemetry/README.md) | Traces, metrics, logs |
+| [`components/configuration/`](components/configuration/README.md) | Options and configuration layering |
+
+There is also a visual landing page: open [`index.html`](index.html) in a browser.
+
+## Reading paths
+
+### I want to use Semdis
+
+1. [Overview](overview/README.md) for the concepts and packages.
+2. [Hosting and DI](components/hosting-and-di/README.md) to register a cache.
+3. [Configuration](components/configuration/README.md) for the settings.
+4. [Chat middleware](components/chat-middleware/README.md) if you cache `IChatClient` calls.
+5. The runnable sample: `samples/Semdis.Sample/Program.cs`.
+
+### I want to understand the engine
+
+1. [Code flow](code-flow/README.md) for the big picture.
+2. [Abstractions](components/abstractions/README.md) for the contracts.
+3. [Cache engine](components/cache-engine/README.md) for the store, index, eviction and expiry.
+4. [Engineering](engineering/README.md) for the rules the code follows.
+
+### I want to add a database provider, an algorithm or a server
+
+1. [Abstractions](components/abstractions/README.md): read `ISemdisStore`, `IVectorIndex` and the base classes.
+2. [Extending](extending/README.md): the extension points and the planned work.
+3. [Cache engine](components/cache-engine/README.md): see how the in-memory implementation does it today.
+4. [Decisions](decisions/README.md): check why things are shaped this way before changing them.
+
+> **PLANNED - not built yet:** storage providers for other databases (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others) through `ISemdisStore`; more vector index algorithms (HNSW, IVF, quantization); hybrid lexical and sparse matching; a standalone dockerized Semdis server; serve mode with streaming replay in the chat middleware. Today only the in-memory store exists, and the facade wires it in directly (`src/Semdis/Composition/CacheComposer.cs`).
+
+## All pages
+
+| Page | Description |
+|---|---|
+| [README.md](README.md) | This page: start here |
+| [index.html](index.html) | Visual landing page with reading paths as cards |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to write and maintain these docs |
+| [overview/README.md](overview/README.md) | What Semdis is, semantic caching in plain words, the four packages, repo map, engineering rules, entry-point snippets |
+| [overview/glossary.md](overview/glossary.md) | Plain-language definitions of the terms used in the docs |
+| [overview/codebase.html](overview/codebase.html) | Picture-first tour of the packages and folders |
+| [code-flow/README.md](code-flow/README.md) | Ten request flows in Markdown, with diagrams |
+| [code-flow/index.html](code-flow/index.html) | The same flows as one page with figures and step tables |
+| [components/README.md](components/README.md) | Index of the component pages |
+| [components/abstractions/README.md](components/abstractions/README.md) | `Semdis.Abstractions`: the contracts, results and scoping types |
+| [components/cache-engine/README.md](components/cache-engine/README.md) | `Semdis.InMemory`: store, index, eviction, expiry, options and defaults |
+| [components/cache-engine/internals.html](components/cache-engine/internals.html) | Pictures of a partition, the flat index scan and the lookup decision |
+| [components/hosting-and-di/README.md](components/hosting-and-di/README.md) | `Semdis`: `AddSemdis`, builders, composition, embedders, replaceable services |
+| [components/chat-middleware/README.md](components/chat-middleware/README.md) | `Semdis.Extensions.AI`: `IChatClient` middleware, modes, fingerprinting, scopes |
+| [components/telemetry/README.md](components/telemetry/README.md) | Metrics, traces and logs and their tags |
+| [components/configuration/README.md](components/configuration/README.md) | Options, defaults and how configuration layers |
+| [extending/README.md](extending/README.md) | Extension points and the PLANNED work |
+| [extending/extension-points.html](extending/extension-points.html) | One picture of every seam, with planned work dashed |
+| [extending/storage-providers.md](extending/storage-providers.md) | Adding a database through `ISemdisStore` (mostly PLANNED) |
+| [extending/indexes-and-algorithms.md](extending/indexes-and-algorithms.md) | Adding vector index algorithms and match guards (mostly PLANNED) |
+| [extending/servers-and-hosting.md](extending/servers-and-hosting.md) | A standalone Semdis server (PLANNED) |
+| [extending/embedders.md](extending/embedders.md) | Plugging in your own embedder |
+| [extending/chat-policies.md](extending/chat-policies.md) | Chat policies: scope, admission, fingerprinting and observers |
+| [engineering/README.md](engineering/README.md) | Repo rules, layering, the structure tests |
+| [engineering/quality-tools.md](engineering/quality-tools.md) | Analyzers, lint scripts, mutation testing and CI gates |
+| [engineering/testing.md](engineering/testing.md) | Test projects and how to run them |
+| [decisions/README.md](decisions/README.md) | Index of decision records |
+| [decisions/0001-namespaces-follow-folders.md](decisions/0001-namespaces-follow-folders.md) | ADR 0001: namespaces follow folders |
+| [decisions/0002-constants-in-one-file-per-package.md](decisions/0002-constants-in-one-file-per-package.md) | ADR 0002: constants in one file per package |
+| [decisions/0003-public-types-behind-interfaces-with-base-classes.md](decisions/0003-public-types-behind-interfaces-with-base-classes.md) | ADR 0003: public types behind interfaces, with base classes |
+| [decisions/0004-observe-mode-default-calls-provider-once.md](decisions/0004-observe-mode-default-calls-provider-once.md) | ADR 0004: Observe mode calls the provider exactly once |
+| [decisions/0005-cache-scope-partitions-and-sha256-fingerprint.md](decisions/0005-cache-scope-partitions-and-sha256-fingerprint.md) | ADR 0005: scope partitions and the SHA-256 fingerprint |
+| [decisions/0006-normalized-exact-matching-no-added-latency.md](decisions/0006-normalized-exact-matching-no-added-latency.md) | ADR 0006: normalized exact matching adds no latency |
+| [decisions/0007-core-engine-frozen-until-redesign.md](decisions/0007-core-engine-frozen-until-redesign.md) | ADR 0007: the core engine is frozen until a redesign |
+| [decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md](decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md) | ADR 0008: durable agents and the chat client |
+| [decisions/0009-unset-temperature-defaults-to-bypass.md](decisions/0009-unset-temperature-defaults-to-bypass.md) | ADR 0009: an unset temperature bypasses |
+| [decisions/0010-lint-and-quality-tooling.md](decisions/0010-lint-and-quality-tooling.md) | ADR 0010: lint and quality tooling |
+| [assets/images/README.md](assets/images/README.md) | Diagram style guide for SVG authors |
+| [assets/images/_template/example.svg](assets/images/_template/example.svg) | Example diagram that follows the guide |
+| [assets/css/docs.css](assets/css/docs.css) | The one shared stylesheet |
+| [_templates/page.md](_templates/page.md) | Markdown page template |
+| [_templates/page.html](_templates/page.html) | HTML page template |
+
+The SVG diagrams live in `assets/images/<section>/` and are embedded by the pages above. When you add a page, add it to this table and to [`index.html`](index.html).
+
+## HTML conventions
+
+HTML pages share `assets/css/docs.css`. Copy [`_templates/page.html`](_templates/page.html) and keep these class names:
+
+| Class | Use |
+|---|---|
+| `.site-nav` | Top navigation (Home, Overview, Code flow, Components, Extending, Engineering, Decisions). Mark the current section with `aria-current="page"` |
+| `.page`, `.content`, `.page-header` | Page wrapper, readable text column (about 46rem), header with `.eyebrow`, `h1`, `.lead` |
+| `.callout.note` / `.callout.planned` / `.callout.warning` | Callouts. Structure: `<div class="callout planned"><span class="callout-title">Title</span><p>Text</p></div>`. The planned callout adds the word "PLANNED" itself |
+| `figure.diagram` | Diagram: `<figure class="diagram"><img src="..." alt="..."><figcaption><strong>Figure 1.</strong> Caption</figcaption></figure>` |
+| `.table-wrap > table` | Tables (wrap for horizontal scroll on phones) |
+| `.card-grid` (`.three` for 3 columns) `> li.card` (`.card.accent`) | Card grids, with `h3`, `p` and `a.go` |
+| `.related` | The closing "Related" block |
+| `.tag`, `.tag.planned` | Small inline labels |
+| `.hero`, `.band` | Dark bands on the landing page |
+| `.site-footer` | Footer |
+
+Palette rules: coral is for fills, dots and large text only; teal text only on navy. Details in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Related
+
+- [Contributing to the docs](CONTRIBUTING.md)
+- [Diagram style guide](assets/images/README.md)
+- [Project README](../README.md)

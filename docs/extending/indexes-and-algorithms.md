@@ -1,0 +1,322 @@
+# Indexes and algorithms
+
+**What this is:** the guide to the parts that decide *which cached entry matches a question*: the vector index (how the nearest neighbour is found), the similarity scorer (the math), the match guard (a last veto), the question normalizer (exact-match keys) and the eviction policy (what to drop when full). Read it when you want a faster or smarter matcher, such as HNSW, IVF or quantization, or a simple custom rule. All of these plug into `Semdis.InMemory` today.
+
+> **Experimental:** `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IQuestionNormalizer`, `QuestionNormalizerBase`, `IEvictionPolicy`, `EvictionPolicyBase`, `ISizeEstimator` and `IQuestionNormalizerFactory` carry `[Experimental("SEMDIS001")]`. Add `<NoWarn>SEMDIS001</NoWarn>` to your project to use them. They may change before 1.0. `ISimilarityScorer` is not experimental.
+
+## Where these parts run
+
+`InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`) splits data into one partition per `CacheScope`. Each partition owns its own vector index, made by your `IVectorIndexFactory` with the scope's embedding dimensions. A reader-writer lock guards each partition: lookups take the read lock, changes take the write lock. Your index, guard and eviction hooks run **inside those locks**, which is why the rules below are strict.
+
+Lookup order for a semantic hit: normalizer (exact key, no embedding) then, on a miss, vector index (best neighbour at or above the threshold), then match guard (veto).
+
+## The vector index
+
+`IVectorIndex` is in `src/Semdis.Abstractions/Interfaces/IVectorIndex.cs`. The default is `FlatVectorIndex<CosineUnitScorer>`, an exhaustive scan (`src/Semdis.InMemory/Indexing/FlatVectorIndex.cs`).
+
+| Member | Contract |
+|---|---|
+| `int Dimensions`, `int Count` | Fixed dimensions; number of vectors held. |
+| `int Add(float[] unitVector)` | Add a unit-length vector and return its slot. Slots are **dense and positional**: slot `i` is entry `i` of the partition. |
+| `void Replace(int slot, float[] unitVector)` | Overwrite the vector in a slot (the exact-key replace path). |
+| `int RemoveAt(int slot)` | Remove with **swap-with-last**: the last vector moves into `slot`. Return the old slot of the moved vector, or -1 when none moved. The store depends on this. |
+| `void Clear()` | Drop everything. |
+| `bool TryFindBest(ReadOnlySpan<float> query, float queryNorm, float minScore, ReadOnlySpan<long> expiresAtTimestamps, long now, out VectorMatch best)` | Find the single best live slot with a score of at least `minScore`. `VectorMatch` is `(int Slot, float Score)`. |
+
+Rules the store relies on (from the XML docs and `tests/Semdis.InMemory.Tests`):
+
+- **Not thread-safe by itself.** The partition lock protects it. Search runs under the read lock, so concurrent searches must be safe and must not mutate anything. Add, replace, remove and clear run under the write lock.
+- **Mutators must not throw.** The store calls them before it changes its own state.
+- **Skip expired slots.** A slot is expired when `now >= expiresAtTimestamps[slot]`. `long.MaxValue` means never expires.
+- **Vectors are unit length; the query is not.** Divide a raw dot product by `queryNorm` to get cosine.
+- **Return a cosine-like score in [-1, 1].** Scores within 1e-5 of 1 are snapped to 1 (`InMemoryConstants.Scoring.NearIdenticalTolerance`).
+- **Single best only.** There is no top-k and no tag filter.
+- **The store does not trust you.** A slot out of range, an expired entry, a NaN or a score under the threshold is treated as a miss.
+- **No async, no persistence.**
+
+`IVectorIndexFactory.Create(int dimensions)` is called once per scope partition.
+
+### Sketch: wrap the flat index (compiles)
+
+Start from a decorator. It shows every member without writing search code, and it is the skeleton where an HNSW index would go.
+
+```csharp
+using Semdis.Abstractions.Indexing;
+using Semdis.Abstractions.Interfaces;
+using Semdis.InMemory.Indexing;
+
+public class CountingIndex(IVectorIndex inner) : IVectorIndex
+{
+    public long Searches { get; private set; }
+    public int Dimensions => inner.Dimensions;
+    public int Count => inner.Count;
+    public int Add(float[] unitVector) => inner.Add(unitVector);
+    public void Replace(int slot, float[] unitVector) => inner.Replace(slot, unitVector);
+    public int RemoveAt(int slot) => inner.RemoveAt(slot);
+    public void Clear() => inner.Clear();
+
+    public bool TryFindBest(ReadOnlySpan<float> query, float queryNorm, float minScore,
+        ReadOnlySpan<long> expiresAtTimestamps, long now, out VectorMatch best)
+    {
+        Searches++; // sketch only; real code would use Interlocked
+        return inner.TryFindBest(query, queryNorm, minScore, expiresAtTimestamps, now, out best);
+    }
+}
+
+public class CountingIndexFactory : IVectorIndexFactory
+{
+    public IVectorIndex Create(int dimensions) =>
+        new CountingIndex(new FlatVectorIndex<CosineUnitScorer>(dimensions));
+}
+
+// Plug it in:
+var cache = SemdisCache.Create("faq", b => b
+    .UseEmbeddingGenerator(generator)
+    .Configure(o => o.SimilarityThreshold = 0.9f)
+    .UseVectorIndex(_ => new CountingIndexFactory()));
+```
+
+## The similarity scorer
+
+`ISimilarityScorer` (`src/Semdis.InMemory/Interfaces/ISimilarityScorer.cs`) has two **static abstract** members:
+
+```csharp
+static abstract float Score(ReadOnlySpan<float> query, float[] unitVector);
+static abstract float Finish(float bestRawScore, float queryNorm);
+```
+
+`Score` runs for every stored vector; `Finish` runs once on the winner to turn the raw best score into the reported similarity.
+
+**Why a struct with static members?** `FlatVectorIndex<TScorer>` requires `where TScorer : struct, ISimilarityScorer`. The JIT builds a separate copy of the scan loop for each scorer struct and inlines `Score`. There is no interface call and no allocation in the hottest loop. The cost is that you cannot hold a scorer as a normal interface instance, and it is not reachable from the builder.
+
+```csharp
+using Semdis.InMemory.Indexing;
+using Semdis.InMemory.Interfaces;
+
+public readonly struct PlainDotScorer : ISimilarityScorer
+{
+    public static float Score(ReadOnlySpan<float> query, float[] unitVector)
+    {
+        float sum = 0f;
+        for (int i = 0; i < unitVector.Length; i++) { sum += query[i] * unitVector[i]; }
+        return sum;
+    }
+
+    public static float Finish(float bestRawScore, float queryNorm) =>
+        Math.Clamp(bestRawScore / queryNorm, -1f, 1f);
+}
+
+public class PlainDotIndexFactory : IVectorIndexFactory
+{
+    public IVectorIndex Create(int dimensions) => new FlatVectorIndex<PlainDotScorer>(dimensions);
+}
+```
+
+The shipped `CosineUnitScorer` does the same with `TensorPrimitives.Dot` and snaps near-1 results to 1 (`src/Semdis.InMemory/Indexing/CosineUnitScorer.cs`). Copy its `Finish`, because the store re-checks the score against the threshold. The metric is assumed to be cosine over unit vectors. A different metric (L2, say) must still report a value comparable with a cosine threshold, or the threshold loses its meaning.
+
+## Adding HNSW, IVF or quantization (PLANNED)
+
+> **PLANNED - not built yet:** no approximate index ships. The flat scan is exact and fine for thousands of entries per scope; it is linear in the number of entries. The notes below say how to add one *today* through `IVectorIndexFactory`, and where the contract fights you.
+
+| Algorithm | Idea | Fit with the contract | Watch out for |
+|---|---|---|---|
+| **HNSW** (graph) | Layered proximity graph, greedy search | Good: search is read-only. Keep a `slot -> node` map | `RemoveAt` swap-with-last renumbers one slot, so update the map and graph edges. Deleting from a graph needs a repair or tombstone strategy. Inserts happen under the write lock, so a slow insert blocks readers of that scope |
+| **IVF** (clusters) | Cluster vectors, search only the nearest clusters | Good for large scopes | Needs training data to build centroids. Start flat, train after N entries, rebuild when the data drifts. A rebuild must not break the "mutators must not throw" rule |
+| **Quantization** (scalar, product, binary) | Store smaller vectors, score faster | Good as an inner step | The index receives the full `float[]` and may keep it. Keep a compact copy for the scan, then **re-score the best few with the exact vector** so the reported score is a true cosine. The store re-checks the threshold on what you return |
+| **Flat with SIMD or GPU** | Same search, faster math | Use `ISimilarityScorer` | Only the scoring step changes |
+
+Constraints that apply to all of them (from the contract above):
+
+1. One index per scope partition, created by your factory. Many small scopes means many small indexes. Make small indexes cheap, for example fall back to a flat scan below a size limit.
+2. Slots are dense. If your structure uses its own ids, keep a map and honour swap-remove.
+3. Return only live results. Check `expiresAtTimestamps[slot]` and keep searching if the best candidate is expired.
+4. Only one result. If your algorithm finds top-k internally, re-rank and return the best.
+5. Keep memory in mind: the in-memory size budget (`ISizeEstimator`) counts the entry, not your index structure. A graph index adds memory the budget cannot see. Provide your own `ISizeEstimator` if that matters.
+6. Add tests in the style of `tests/Semdis.InMemory.Tests` (`EngineHardeningTests` covers misbehaving indexes): a result with a bad slot, an expired entry and a result below the threshold must each be a miss.
+
+> **PLANNED:** a recall test harness (compare an approximate index to the flat index on the same data) would be the right gate for any approximate index. It does not exist yet.
+
+## The match guard and hybrid lexical matching
+
+`IMatchGuard` (`src/Semdis.Abstractions/Interfaces/IMatchGuard.cs`) is a single method:
+
+```csharp
+bool Accept(in MatchCandidate candidate);
+```
+
+`MatchCandidate` is a `readonly ref struct` with `Query` (the query vector span), `Entry` (the winning `CacheEntry`) and `Score`. The store calls it **once, on the winner only**, while the scope read lock is held. If you reject, the result is a miss; the store does not try the second-best.
+
+```csharp
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Matching;
+
+public class StrictTagGuard(float minScoreForUntagged) : IMatchGuard
+{
+    public bool Accept(in MatchCandidate candidate) =>
+        candidate.Entry.Tags.Count > 0 || candidate.Score >= minScoreForUntagged;
+}
+
+// .UseMatchGuard(_ => new StrictTagGuard(0.95f))
+```
+
+Rules: fast, thread-safe, no calls back into the store, and any lock you take must be a leaf lock.
+
+> **PLANNED - not built yet:** a hybrid lexical guard (also require shared keywords, numbers or names between the question and the cached question) would stop "How do I cancel my order?" matching "How do I cancel my subscription?" when the embedding score is high but the nouns differ. **It cannot be written on today's signature.** The guard sees the cached entry's `Question`, but not the *query text*: `ISemdisStore.FindSimilar(scope, embedding[, threshold])` takes only a vector. Two designs are possible and neither is decided: (a) pass the query text through `FindSimilar` and `MatchCandidate`, which changes `ISemdisStore` and every provider; (b) add a separate "re-rank" step in the facade before the store result is returned, which keeps the store contract stable. Also note the guard vetoes but cannot promote the second-best candidate.
+
+## Sparse and lexical retrieval (PLANNED)
+
+There is no seam for sparse retrieval (BM25, SPLADE and similar). `IEmbedder` returns only a dense `ReadOnlyMemory<float>`, `IVectorIndex.TryFindBest` takes only a dense span, and `ISemdisStore.FindSimilar` has no text or sparse input.
+
+A plan would need, in order:
+
+1. A way for an embedder (or a second component) to produce a sparse representation next to the dense one. Pseudocode only, names not decided: `ISparseEncoder.Encode(string) -> SparseVector`.
+2. A store or index method that accepts dense and sparse queries and fuses the scores, for example reciprocal-rank fusion or a weighted sum. Pseudocode: `FindHybrid(scope, dense, sparse, text)`.
+3. A scope rule: sparse vocabulary or model changes must also change the scope, as dense model id does now.
+4. Provider support: pgvector plus full-text search, Redis search, Qdrant sparse vectors and MongoDB text search could carry it natively, which argues for doing it in the store contract rather than the in-memory index.
+
+This is a design direction, not a commitment.
+
+## Question normalizers
+
+The normalizer defines when two questions are "the same text" for the exact-match fast path. It does not affect semantic matching.
+
+`IQuestionNormalizer` (`src/Semdis.Abstractions/Interfaces/IQuestionNormalizer.cs`) has `KeyComparer`, `IsCanonical(ReadOnlySpan<char>)`, `Canonicalize(string)` and `CanonicalizeInto(ReadOnlySpan<char>, Span<char>)`. Derive from `QuestionNormalizerBase` (`src/Semdis.Abstractions/Matching/QuestionNormalizerBase.cs`): you write `KeyComparer`, `IsCanonical` and `CanonicalizeInto`, and the base builds `Canonicalize` with a growing buffer.
+
+Contract:
+
+- `IsCanonical(text)` is true when `Canonicalize(text)` would return the same text. It must not allocate; the store uses it to skip work on already-clean input.
+- `CanonicalizeInto` writes into `destination` and returns the length, or **-1** when the buffer is too small. The base class then retries with a bigger buffer (starts at 16 chars, doubles up to 8 times, then throws `InvalidOperationException`; constants in `AbstractionsConstants.Buffers`).
+- `KeyComparer` compares canonical keys. It must also implement `IAlternateEqualityComparer<ReadOnlySpan<char>, string>`, so the store can look up without allocating. `StringComparer.Ordinal` does.
+- Thread-safe. An empty canonical form means "no content": the store rejects the question with `ArgumentException`.
+- The normalizer decides *exact* matches only. If you strip too much, two different questions can share a key and the second **replaces** the first.
+
+```csharp
+using Semdis.Abstractions.Matching;
+
+public class PunctuationFreeNormalizer : QuestionNormalizerBase
+{
+    public override StringComparer KeyComparer => StringComparer.Ordinal;
+
+    public override bool IsCanonical(ReadOnlySpan<char> text)
+    {
+        bool previousSpace = true; // also catches a leading space
+        foreach (char c in text)
+        {
+            if (char.IsUpper(c) || !(char.IsLetterOrDigit(c) || c == ' ') || (c == ' ' && previousSpace))
+            {
+                return false;
+            }
+            previousSpace = c == ' ';
+        }
+        return text.IsEmpty || !previousSpace;
+    }
+
+    public override int CanonicalizeInto(ReadOnlySpan<char> text, Span<char> destination)
+    {
+        int written = 0;
+        bool pendingSpace = false;
+        foreach (char c in text)
+        {
+            if (!char.IsLetterOrDigit(c)) { pendingSpace = true; continue; }
+            int needed = written + (pendingSpace && written > 0 ? 2 : 1);
+            if (needed > destination.Length) { return -1; }
+            if (pendingSpace && written > 0) { destination[written++] = ' '; }
+            pendingSpace = false;
+            destination[written++] = char.ToLowerInvariant(c);
+        }
+        return written;
+    }
+}
+
+// .UseNormalizer(_ => new PunctuationFreeNormalizer())
+```
+
+Built-ins for comparison: `UnicodeQuestionNormalizer` (trim, collapse whitespace, Unicode NFC, optional ignore-case) and `OrdinalQuestionNormalizer` (no change), both in `src/Semdis.InMemory/Matching/`. `ExactMatchMode` (`Normalized`, `NormalizedIgnoreCase`, `Ordinal`) picks between them through `IQuestionNormalizerFactory`.
+
+## Eviction policies
+
+When the cache goes over `MaxEntries` or `MaxBytes`, the store asks the eviction policy for victims. Derive from `EvictionPolicyBase` (`src/Semdis.Abstractions/Eviction/EvictionPolicyBase.cs`). You must write `Length`, `OnAdded`, `TryTakeVictim` and `Compact`. `ObservesAccess` (default `false`) and `OnAccessed` (default no-op) are virtual.
+
+| Member | Called | Rules |
+|---|---|---|
+| `OnAdded(entry, liveCount)` | Under the entry's partition **write** lock | Track the entry. Do not call back into the store |
+| `OnAccessed(entry)` | Under the partition **read** lock, only if `ObservesAccess` is true | Must be wait-free |
+| `TryTakeVictim(ref justAdded, ref reprieveBudget, out victim)` | No partition lock | Return a *distinct, still-tracked* entry each time, or false when empty. The store skips victims it cannot remove and gives up after a bounded number of failures |
+| `Compact()` | No partition lock | Drop bookkeeping for removed entries |
+| `Length` | Any time | Number of tracked entries |
+
+All members can run concurrently, so the policy locks itself, and any lock it takes must be a **leaf** lock (never held while calling the store). One policy instance serves one store, which is why `UseEvictionPolicy` takes a factory. `ISemdisCacheBuilder.UseEvictionPolicy(ctx => policy)` is the entry point.
+
+```csharp
+using System.Diagnostics.CodeAnalysis;
+using Semdis.Abstractions.Eviction;
+using Semdis.Abstractions.Results;
+
+public class FifoEvictionPolicy : EvictionPolicyBase
+{
+    private readonly Lock _gate = new();
+    private readonly Queue<CacheEntry> _queue = new();
+
+    public override int Length { get { lock (_gate) { return _queue.Count; } } }
+
+    public override void OnAdded(CacheEntry entry, int liveCount)
+    {
+        lock (_gate) { _queue.Enqueue(entry); }
+    }
+
+    public override bool TryTakeVictim(ref CacheEntry? justAdded, ref int reprieveBudget,
+        [NotNullWhen(true)] out CacheEntry? victim)
+    {
+        lock (_gate)
+        {
+            while (_queue.TryDequeue(out victim))
+            {
+                if (!victim.IsRemoved) { return true; }
+            }
+        }
+        victim = null;
+        return false;
+    }
+
+    public override void Compact()
+    {
+        lock (_gate)
+        {
+            var live = _queue.Where(e => !e.IsRemoved).ToArray();
+            _queue.Clear();
+            foreach (var e in live) { _queue.Enqueue(e); }
+        }
+    }
+}
+```
+
+The default `ClockEvictionPolicy` (`src/Semdis.InMemory/Eviction/ClockEvictionPolicy.cs`) is a second-chance CLOCK. It sets only a flag on the entry on a hit (`CacheEntry.MarkReferenced`), so hits stay allocation-free. A policy that needs every access (LFU, LRU) sets `ObservesAccess` to true and pays a cost on the read path, so keep `OnAccessed` tiny.
+
+> **Careful:** `ObservesAccess` is read once when the store is created. Do not change it later.
+
+## Size estimators
+
+`ISizeEstimator.Estimate(question, canonicalKey, response, dimensions, tags, hasExpiry)` returns the byte count that becomes `CacheEntry.EstimatedBytes` and is counted against `MaxBytes` and `MaxEntryBytes`. It runs with no lock held. The default, `DefaultSizeEstimator` (`src/Semdis.InMemory/Sizing/DefaultSizeEstimator.cs`), assumes 64-bit .NET object layout. Replace it only if you add structures (like a graph index) that use memory the default cannot see.
+
+## Putting it together
+
+```csharp
+var cache = SemdisCache.Create("faq", b => b
+    .UseEmbeddingGenerator(generator)
+    .Configure(o => o.SimilarityThreshold = 0.9f)
+    .UseVectorIndex(_ => new CountingIndexFactory())
+    .UseMatchGuard(_ => new StrictTagGuard(0.95f))
+    .UseEvictionPolicy(_ => new FifoEvictionPolicy()));
+```
+
+All sketches on this page were compiled against the repo with `SEMDIS001` suppressed. They are illustrations, not tuned or tested for production.
+
+## Related
+
+- [Extending Semdis](README.md)
+- [Storage providers](storage-providers.md), where a database index replaces `IVectorIndex`
+- [Embedders](embedders.md)
+- [Components: cache engine](../components/cache-engine/README.md)
+- [Components: abstractions](../components/abstractions/README.md)
+- [Code flow](../code-flow/README.md)
+- [Decisions](../decisions/README.md)

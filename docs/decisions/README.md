@@ -1,0 +1,54 @@
+# Decisions
+
+**What this is:** the list of architecture decision records (ADRs) for Semdis. An ADR is a short page that records one decision: what we faced, what we chose and what follows from it. Read this index when you wonder "why is it done this way?", and add a record when you make a choice that someone will later question.
+
+Code shows *what* the system does. It rarely shows *why*, or what was rejected. ADRs keep the why next to the code, in git, where reviewers can challenge it.
+
+## Index
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-namespaces-follow-folders.md) | Namespaces follow folders | Accepted |
+| [0002](0002-constants-in-one-file-per-package.md) | Constants live in one file per package | Accepted |
+| [0003](0003-public-types-behind-interfaces-with-base-classes.md) | Public types behind interfaces, with template base classes | Accepted |
+| [0004](0004-observe-mode-default-calls-provider-once.md) | Observe mode is the default and must call the provider exactly once | Accepted |
+| [0005](0005-cache-scope-partitions-and-sha256-fingerprint.md) | Cache scope partitions and the SHA-256 scope fingerprint | Accepted |
+| [0006](0006-normalized-exact-matching-no-added-latency.md) | Normalized exact matching must not add latency | Accepted |
+| [0007](0007-core-engine-frozen-until-redesign.md) | The core in-memory engine is frozen until a redesign | Accepted (redesign planned, not specified) |
+| [0008](0008-durable-agents-semdis-in-the-agent-chat-client.md) | Durable agents: Semdis lives in the agent's `IChatClient`, no durable-entity store | Accepted as guidance |
+| [0009](0009-unset-temperature-defaults-to-bypass.md) | A request with no temperature bypasses by default | **Proposed / open** |
+| [0010](0010-lint-and-quality-tooling.md) | Lint and quality tooling | Accepted |
+
+## Statuses
+
+| Status | Meaning |
+|---|---|
+| Proposed | Written down, not yet decided. The code may already do one of the options. |
+| Accepted | Decided and in effect. |
+| Superseded by NNNN | Replaced by a later record. Keep the old one; do not delete history. |
+
+## How to add a record
+
+1. Copy the shape of an existing record. The next number is 0011.
+2. Name the file `NNNN-kebab-title.md`. Numbers are never reused.
+3. Use these sections: **Status**, **Context**, **Decision**, **Consequences**, then **Related**.
+4. Keep it to one decision, one to two pages. Ground it in code: cite repo-relative paths and, where it helps, the commit hash.
+5. Mark anything not built yet with the planned callout (`**PLANNED - not built yet:**`). Say "not decided" for open points.
+6. Add a row to the index above and link the record from the docs pages that depend on it.
+7. To change a decision, write a new record and mark the old one "Superseded by NNNN".
+
+Dates in these records come from `git log` (the project history so far runs from 2026-12-16). Where git shows no single commit for a decision, the record says so.
+
+## How the records fit together
+
+- Structure rules: [0001](0001-namespaces-follow-folders.md), [0002](0002-constants-in-one-file-per-package.md), [0003](0003-public-types-behind-interfaces-with-base-classes.md). Enforced by tests; see [engineering](../engineering/README.md).
+- Behaviour promises: [0004](0004-observe-mode-default-calls-provider-once.md), [0005](0005-cache-scope-partitions-and-sha256-fingerprint.md), [0006](0006-normalized-exact-matching-no-added-latency.md).
+- Boundaries and direction: [0007](0007-core-engine-frozen-until-redesign.md), [0008](0008-durable-agents-semdis-in-the-agent-chat-client.md).
+- Open question: [0009](0009-unset-temperature-defaults-to-bypass.md).
+- Process: [0010](0010-lint-and-quality-tooling.md).
+
+## Related
+
+- [Engineering](../engineering/README.md)
+- [Overview](../overview/README.md)
+- [Docs writing guide](../CONTRIBUTING.md)

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 380" role="img" aria-labelledby="t d">
+  <title id="t">Where constants and option defaults live</title>
+  <desc id="d">Each of four packages has one Constants folder with one constants file. The option classes read their defaults from that file. The Semdis.Extensions.AI options classes read ChatConstants, the Semdis options read SemdisConstants, and the InMemory options read InMemoryConstants. AbstractionsConstants holds the contract-level constants.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .label { font-size: 16px; font-weight: 700; }
+    .sub { font-size: 14px; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .light { fill: #FFFFFF; }
+  </style>
+  <rect x="0" y="0" width="1000" height="380" fill="#F7F8F3"/>
+  <text class="label" x="40" y="36">Option classes (top) read their defaults from one constants file per package (bottom)</text>
+
+  <rect class="box" x="40" y="60" width="200" height="96" rx="10"/>
+  <text class="label" x="140" y="96" text-anchor="middle">SemdisChatOptions</text>
+  <text class="sub" x="140" y="120" text-anchor="middle">Timeouts, Bypass</text>
+  <text class="sub" x="140" y="140" text-anchor="middle">Semdis.Extensions.AI</text>
+
+  <rect class="box" x="270" y="60" width="200" height="96" rx="10"/>
+  <text class="label" x="370" y="96" text-anchor="middle">SemdisCacheOptions</text>
+  <text class="sub" x="370" y="120" text-anchor="middle">Limits, Embedding</text>
+  <text class="sub" x="370" y="140" text-anchor="middle">Semdis</text>
+
+  <rect class="box" x="500" y="60" width="200" height="96" rx="10"/>
+  <text class="label" x="600" y="96" text-anchor="middle">InMemoryStoreOptions</text>
+  <text class="sub" x="600" y="120" text-anchor="middle">limits, TTL, clock</text>
+  <text class="sub" x="600" y="140" text-anchor="middle">Semdis.InMemory</text>
+
+  <rect class="box" x="730" y="60" width="230" height="96" rx="10"/>
+  <text class="label" x="845" y="96" text-anchor="middle">Contracts</text>
+  <text class="sub" x="845" y="120" text-anchor="middle">interfaces and types</text>
+  <text class="sub" x="845" y="140" text-anchor="middle">Semdis.Abstractions</text>
+
+  <path class="arrow" d="M140,160 L140,218"/>
+  <path class="arrow" d="M370,160 L370,218"/>
+  <path class="arrow" d="M600,160 L600,218"/>
+  <path class="arrow" d="M845,160 L845,218"/>
+
+  <rect class="core" x="40" y="222" width="200" height="110" rx="10"/>
+  <text class="label light" x="140" y="258" text-anchor="middle">ChatConstants</text>
+  <text class="sub light" x="140" y="282" text-anchor="middle">Constants/</text>
+  <text class="sub light" x="140" y="302" text-anchor="middle">ChatConstants.cs</text>
+
+  <rect class="core" x="270" y="222" width="200" height="110" rx="10"/>
+  <text class="label light" x="370" y="258" text-anchor="middle">SemdisConstants</text>
+  <text class="sub light" x="370" y="282" text-anchor="middle">Constants/</text>
+  <text class="sub light" x="370" y="302" text-anchor="middle">SemdisConstants.cs</text>
+
+  <rect class="core" x="500" y="222" width="200" height="110" rx="10"/>
+  <text class="label light" x="600" y="258" text-anchor="middle">InMemoryConstants</text>
+  <text class="sub light" x="600" y="282" text-anchor="middle">Constants/</text>
+  <text class="sub light" x="600" y="302" text-anchor="middle">InMemoryConstants.cs</text>
+
+  <rect class="core" x="730" y="222" width="230" height="110" rx="10"/>
+  <text class="label light" x="845" y="258" text-anchor="middle">AbstractionsConstants</text>
+  <text class="sub light" x="845" y="282" text-anchor="middle">Constants/</text>
+  <text class="sub light" x="845" y="302" text-anchor="middle">AbstractionsConstants.cs</text>
+</svg>

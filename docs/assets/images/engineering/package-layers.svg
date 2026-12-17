@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 540" role="img" aria-labelledby="pl-t pl-d">
+  <title id="pl-t">Package layers and the rules that guard them</title>
+  <desc id="pl-d">Four packages stack from Semdis.Extensions.AI at the top down to Semdis.Abstractions at the bottom. Each package depends only on packages below it. Planned store providers would depend on Abstractions only.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#002C3E"/></marker>
+    <marker id="arrowc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#F7444E"/></marker>
+  </defs>
+  <rect width="1000" height="540" fill="#F7F8F3"/>
+  <rect x="40" y="50" width="420" height="80" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2" />
+  <text x="250" y="84" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#002C3E" text-anchor="middle">Semdis.Extensions.AI</text>
+  <text x="250" y="108" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">Depends on Semdis (and so on all below)</text>
+  <rect x="40" y="180" width="420" height="80" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2" />
+  <text x="250" y="214" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#002C3E" text-anchor="middle">Semdis</text>
+  <text x="250" y="238" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">Rule: never references Semdis.Extensions.AI</text>
+  <rect x="40" y="310" width="420" height="80" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2" />
+  <text x="250" y="344" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#002C3E" text-anchor="middle">Semdis.InMemory</text>
+  <text x="250" y="368" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">Rule: depends only on Semdis.Abstractions</text>
+  <rect x="40" y="440" width="420" height="80" rx="10" fill="#002C3E" stroke="#002C3E" stroke-width="2" />
+  <text x="250" y="474" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Semdis.Abstractions</text>
+  <text x="250" y="498" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#FFFFFF" text-anchor="middle">Rule: depends on no other Semdis assembly</text>
+  <line x1="250" y1="130" x2="250" y2="180" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="250" y1="260" x2="250" y2="310" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="250" y1="390" x2="250" y2="440" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="600" y="50" width="360" height="150" rx="10" fill="#002C3E" stroke="#002C3E" stroke-width="2" />
+  <text x="780" y="90" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">How the arrows are enforced</text>
+  <text x="780" y="122" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#FFFFFF" text-anchor="middle">Project references in each .csproj</text>
+  <text x="780" y="146" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#FFFFFF" text-anchor="middle">ArchUnitNET layering rules</text>
+  <text x="780" y="170" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#FFFFFF" text-anchor="middle">tests/Semdis.Architecture.Tests</text>
+  <rect x="600" y="400" width="360" height="120" rx="10" fill="#FFFFFF" stroke="#F7444E" stroke-dasharray="8 6" stroke-width="3"/>
+  <text x="780" y="436" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="bold" fill="#002C3E" text-anchor="middle">Store providers (Planned)</text>
+  <text x="780" y="462" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">pgvector, Cosmos DB, MongoDB, ...</text>
+  <text x="780" y="486" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="normal" fill="#002C3E" text-anchor="middle">would reference Abstractions only</text>
+  <line x1="600" y1="480" x2="462" y2="480" stroke="#F7444E" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#arrowc)"/>
+</svg>

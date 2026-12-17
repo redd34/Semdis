@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" role="img" aria-labelledby="eld-t eld-d">
+<title id="eld-t">Lookup decision tree</title>
+<desc id="eld-d">Two paths: exact lookup by question text, then semantic lookup by embedding. Each check either continues or ends in a miss; only the last box is a hit.</desc>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#002C3E"/></marker></defs>
+<rect width="1000" height="700" fill="#F7F8F3"/>
+<text x="500" y="30" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#002C3E" text-anchor="middle">Call FindExact first. Compute an embedding only if it misses.</text>
+<text x="200" y="70" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#002C3E" text-anchor="middle">Exact path: FindExact(scope, question)</text>
+<text x="690" y="70" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#002C3E" text-anchor="middle">Semantic path: FindSimilar(scope, embedding)</text>
+<rect x="50" y="100" width="300" height="64" rx="10" fill="#78BCC4" stroke="#002C3E" stroke-width="2"/>
+<text x="200.0" y="127.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">Is the text canonical?</text>
+<text x="200.0" y="148.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">yes: use as is, no: canonicalize</text>
+<circle cx="30" cy="132" r="14" fill="#F7444E"/>
+<text x="30" y="138" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#002C3E" text-anchor="middle">1</text>
+<path d="M200 164 L200 200" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="50" y="200" width="300" height="64" rx="10" fill="#78BCC4" stroke="#002C3E" stroke-width="2"/>
+<text x="200.0" y="227.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">Scope partition exists?</text>
+<text x="200.0" y="248.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">match by CacheScope equality</text>
+<circle cx="30" cy="232" r="14" fill="#F7444E"/>
+<text x="30" y="238" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#002C3E" text-anchor="middle">2</text>
+<rect x="400" y="208" width="90" height="48" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2"/>
+<text x="445.0" y="237.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">MISS</text>
+<path d="M350 232 L400 232" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="375.0" y="224" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">no</text>
+<path d="M200 264 L200 300" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="50" y="300" width="300" height="64" rx="10" fill="#78BCC4" stroke="#002C3E" stroke-width="2"/>
+<text x="200.0" y="327.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">Key in the partition?</text>
+<text x="200.0" y="348.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">read lock, then key -&gt; slot</text>
+<circle cx="30" cy="332" r="14" fill="#F7444E"/>
+<text x="30" y="338" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#002C3E" text-anchor="middle">3</text>
+<rect x="400" y="308" width="90" height="48" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2"/>
+<text x="445.0" y="337.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">MISS</text>
+<path d="M350 332 L400 332" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="375.0" y="324" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">no</text>
+<path d="M200 364 L200 400" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="50" y="400" width="300" height="64" rx="10" fill="#78BCC4" stroke="#002C3E" stroke-width="2"/>
+<text x="200.0" y="427.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">Entry expired?</text>
+<text x="200.0" y="448.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">now &gt;= expiry time</text>
+<circle cx="30" cy="432" r="14" fill="#F7444E"/>
+<text x="30" y="438" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#002C3E" text-anchor="middle">4</text>
+<rect x="400" y="408" width="90" height="48" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2"/>
+<text x="445.0" y="437.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">MISS</text>
+<path d="M350 432 L400 432" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="375.0" y="424" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">yes</text>
+<path d="M200 464 L200 500" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="50" y="500" width="300" height="64" rx="10" fill="#002C3E" stroke="#002C3E" stroke-width="2"/>
+<text x="200.0" y="527.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF" text-anchor="middle">HIT: Exact</text>
+<text x="200.0" y="548.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#FFFFFF" text-anchor="middle">similarity is 1</text>
+<rect x="540" y="100" width="300" height="64" rx="10" fill="#78BCC4" stroke="#002C3E" stroke-width="2"/>
+<text x="690.0" y="127.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">Embedding valid?</text>
+<text x="690.0" y="148.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">right length, finite, norm ok</text>
+<circle cx="520" cy="132" r="14" fill="#F7444E"/>
+<text x="520" y="138" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#002C3E" text-anchor="middle">1</text>
+<rect x="890" y="108" width="90" height="48" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2"/>
+<text x="935.0" y="137.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">Throws</text>
+<path d="M840 132 L890 132" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="865.0" y="124" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">bad</text>
+<path d="M690 164 L690 200" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="540" y="200" width="300" height="64" rx="10" fill="#78BCC4" stroke="#002C3E" stroke-width="2"/>
+<text x="690.0" y="227.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">Scope partition exists?</text>
+<text x="690.0" y="248.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">match by CacheScope equality</text>
+<circle cx="520" cy="232" r="14" fill="#F7444E"/>
+<text x="520" y="238" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#002C3E" text-anchor="middle">2</text>
+<rect x="890" y="208" width="90" height="48" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2"/>
+<text x="935.0" y="237.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">MISS</text>
+<path d="M840 232 L890 232" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="865.0" y="224" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">no</text>
+<path d="M690 264 L690 300" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="540" y="300" width="300" height="64" rx="10" fill="#78BCC4" stroke="#002C3E" stroke-width="2"/>
+<text x="690.0" y="327.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">Best match &gt;= threshold?</text>
+<text x="690.0" y="348.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">scan skips expired entries</text>
+<circle cx="520" cy="332" r="14" fill="#F7444E"/>
+<text x="520" y="338" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#002C3E" text-anchor="middle">3</text>
+<rect x="890" y="308" width="90" height="48" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2"/>
+<text x="935.0" y="337.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">MISS</text>
+<path d="M840 332 L890 332" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="865.0" y="324" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">no</text>
+<path d="M690 364 L690 400" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="540" y="400" width="300" height="64" rx="10" fill="#78BCC4" stroke="#002C3E" stroke-width="2"/>
+<text x="690.0" y="427.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">Plug-in answer sane?</text>
+<text x="690.0" y="448.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">slot, score, expiry rechecked</text>
+<circle cx="520" cy="432" r="14" fill="#F7444E"/>
+<text x="520" y="438" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#002C3E" text-anchor="middle">4</text>
+<rect x="890" y="408" width="90" height="48" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2"/>
+<text x="935.0" y="437.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">MISS</text>
+<path d="M840 432 L890 432" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="865.0" y="424" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">no</text>
+<path d="M690 464 L690 500" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="540" y="500" width="300" height="64" rx="10" fill="#78BCC4" stroke="#002C3E" stroke-width="2"/>
+<text x="690.0" y="527.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">Match guard accepts?</text>
+<text x="690.0" y="548.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">default: no guard, accepts</text>
+<circle cx="520" cy="532" r="14" fill="#F7444E"/>
+<text x="520" y="538" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#002C3E" text-anchor="middle">5</text>
+<rect x="890" y="508" width="90" height="48" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2"/>
+<text x="935.0" y="537.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">MISS</text>
+<path d="M840 532 L890 532" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="865.0" y="524" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">no</text>
+<path d="M690 564 L690 600" fill="none" stroke="#002C3E" stroke-width="2.5" marker-end="url(#arr)"/>
+<rect x="540" y="600" width="300" height="64" rx="10" fill="#002C3E" stroke="#002C3E" stroke-width="2"/>
+<text x="690.0" y="627.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF" text-anchor="middle">HIT: Semantic</text>
+<text x="690.0" y="648.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#FFFFFF" text-anchor="middle">similarity = measured score</text>
+</svg>

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 390" role="img" aria-labelledby="t d">
+  <title id="t">Read path: semantic match</title>
+  <desc id="d">Seven numbered boxes. After an exact miss the question is embedded, the vector is validated, the scope partition is found, the vector index scans for the best live score, the threshold and defensive checks run, an optional match guard decides, and the store returns a semantic hit or a miss.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .title { font-size: 18px; font-weight: 700; }
+    .sub { font-size: 14px; }
+    .lane { font-size: 14px; font-weight: 700; }
+    .num { font-size: 16px; font-weight: 700; }
+    .light { fill: #FFFFFF; }
+    .halo { stroke: #F7F8F3; stroke-width: 5; paint-order: stroke; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .support { fill: #78BCC4; stroke: #002C3E; stroke-width: 2; }
+    .group { fill: #FFFFFF; stroke: #E4E7E0; stroke-width: 2; }
+    .band { fill: #F7F8F3; stroke: #E4E7E0; stroke-width: 2; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .darrow { stroke: #002C3E; stroke-width: 2.5; fill: none; stroke-dasharray: 7 5; marker-end: url(#arrow); }
+    .life { stroke: #E4E7E0; stroke-width: 2; stroke-dasharray: 4 5; }
+  </style>
+  <rect x="0" y="0" width="1000" height="390" fill="#F7F8F3"/>
+  <rect class="support" x="40" y="30" width="200" height="130" rx="10"/>
+  <circle cx="64" cy="54" r="14" fill="#F7444E"/><text class="num" x="64" y="60" text-anchor="middle">1</text>
+  <text class="title" x="140" y="87" text-anchor="middle">Embed</text>
+  <text class="sub" x="140" y="113" text-anchor="middle">EmbedAsync(question)</text>
+  <text class="sub" x="140" y="133" text-anchor="middle">the slow, paid step</text>
+  <rect class="box" x="280" y="30" width="200" height="130" rx="10"/>
+  <circle cx="304" cy="54" r="14" fill="#F7444E"/><text class="num" x="304" y="60" text-anchor="middle">2</text>
+  <text class="title" x="380" y="87" text-anchor="middle">Validate</text>
+  <text class="sub" x="380" y="113" text-anchor="middle">vector length, finite,</text>
+  <text class="sub" x="380" y="133" text-anchor="middle">norm is normal</text>
+  <rect class="box" x="520" y="30" width="200" height="130" rx="10"/>
+  <circle cx="544" cy="54" r="14" fill="#F7444E"/><text class="num" x="544" y="60" text-anchor="middle">3</text>
+  <text class="title" x="620" y="87" text-anchor="middle">Partition</text>
+  <text class="sub" x="620" y="113" text-anchor="middle">scope equality picks</text>
+  <text class="sub" x="620" y="133" text-anchor="middle">the only one read</text>
+  <rect class="core" x="760" y="30" width="200" height="130" rx="10"/>
+  <circle cx="784" cy="54" r="14" fill="#F7444E"/><text class="num" x="784" y="60" text-anchor="middle">4</text>
+  <text class="title light" x="860" y="87" text-anchor="middle">Scan index</text>
+  <text class="sub light" x="860" y="113" text-anchor="middle">FlatVectorIndex: dot</text>
+  <text class="sub light" x="860" y="133" text-anchor="middle">product, best live slot</text>
+  <rect class="box" x="40" y="230" width="200" height="130" rx="10"/>
+  <circle cx="64" cy="254" r="14" fill="#F7444E"/><text class="num" x="64" y="260" text-anchor="middle">5</text>
+  <text class="title" x="140" y="287" text-anchor="middle">Threshold</text>
+  <text class="sub" x="140" y="313" text-anchor="middle">score &gt;= threshold</text>
+  <text class="sub" x="140" y="333" text-anchor="middle">(inclusive), re-checked</text>
+  <rect class="box" x="280" y="230" width="200" height="130" rx="10"/>
+  <circle cx="304" cy="254" r="14" fill="#F7444E"/><text class="num" x="304" y="260" text-anchor="middle">6</text>
+  <text class="title" x="380" y="287" text-anchor="middle">Match guard</text>
+  <text class="sub" x="380" y="313" text-anchor="middle">optional IMatchGuard</text>
+  <text class="sub" x="380" y="333" text-anchor="middle">sees only the top-1</text>
+  <rect class="core" x="520" y="230" width="200" height="130" rx="10"/>
+  <circle cx="544" cy="254" r="14" fill="#F7444E"/><text class="num" x="544" y="260" text-anchor="middle">7</text>
+  <text class="title light" x="620" y="287" text-anchor="middle">Result</text>
+  <text class="sub light" x="620" y="313" text-anchor="middle">SemanticHit(score)</text>
+  <text class="sub light" x="620" y="333" text-anchor="middle">or Miss</text>
+  <rect class="group" x="760" y="230" width="200" height="130" rx="10"/>
+  <text class="sub" x="860" y="258" text-anchor="middle">Top-1 only: if the best</text>
+  <text class="sub" x="860" y="278" text-anchor="middle">candidate fails any</text>
+  <text class="sub" x="860" y="298" text-anchor="middle">check, the result is a</text>
+  <text class="sub" x="860" y="318" text-anchor="middle">Miss (no runner-up).</text>
+  <path class="arrow" d="M242,95 L278,95"/>
+  <path class="arrow" d="M482,95 L518,95"/>
+  <path class="arrow" d="M722,95 L758,95"/>
+  <path class="arrow" d="M860,160 L860,194 L140,194 L140,228"/>
+  <path class="arrow" d="M242,295 L278,295"/>
+  <path class="arrow" d="M482,295 L518,295"/>
+</svg>

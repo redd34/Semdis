@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!--
+  Semdis docs HTML page template.
+  Copy to docs/<section>/<name>.html. This copy assumes the page sits ONE folder
+  below docs/ (so the root is "../"). For docs/<section>/<sub>/<name>.html use "../../".
+  Set aria-current="page" on the nav link of the section the page belongs to.
+  Only edit between the CONTENT markers. Style lives in assets/css/docs.css.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAGE TITLE - Semdis docs</title>
+  <meta name="description" content="One sentence that says what this page covers.">
+  <link rel="stylesheet" href="../assets/css/docs.css">
+</head>
+<body>
+  <nav class="site-nav" aria-label="Documentation sections">
+    <div class="inner">
+      <a class="brand" href="../index.html">Sem<span>dis</span> docs</a>
+      <a href="../index.html">Home</a>
+      <a href="../overview/README.md">Overview</a>
+      <a href="../code-flow/README.md">Code flow</a>
+      <a href="../components/README.md">Components</a>
+      <a href="../extending/README.md">Extending</a>
+      <a href="../engineering/README.md">Engineering</a>
+      <a href="../decisions/README.md">Decisions</a>
+    </div>
+  </nav>
+
+  <main class="page">
+    <header class="page-header">
+      <p class="eyebrow">SECTION NAME</p>
+      <h1>PAGE TITLE</h1>
+      <p class="lead">One paragraph: what this page is and when to read it.</p>
+    </header>
+
+    <!-- CONTENT START -->
+    <div class="content">
+      <h2>First topic</h2>
+      <p>Plain language. Short paragraphs. Explain why, not only what.
+         Cite sources like <code>src/Semdis.InMemory/InMemoryStore.cs</code>.</p>
+
+      <div class="callout note">
+        <span class="callout-title">Note</span>
+        <p>Extra context that helps but is not required.</p>
+      </div>
+
+      <div class="callout planned">
+        <span class="callout-title">Not built yet</span>
+        <p>Describe a future feature here. It must never read like it exists today.</p>
+      </div>
+
+      <div class="callout warning">
+        <span class="callout-title">Careful</span>
+        <p>Something that can break or surprise the reader.</p>
+      </div>
+
+      <figure class="diagram">
+        <img src="../assets/images/_template/example.svg" alt="What the diagram shows, in one sentence">
+        <figcaption><strong>Figure 1.</strong> Caption that repeats the key idea.</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>What it does</th><th>Source</th></tr></thead>
+          <tbody>
+            <tr><td><code>TypeName</code></td><td>Short description.</td><td><code>src/Project/File.cs</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+<pre><code>// Code samples: escape &lt; and &gt;
+var cache = SemdisCache.Create("name", b =&gt; { });</code></pre>
+
+      <aside class="related" aria-labelledby="related-h">
+        <h2 id="related-h">Related</h2>
+        <ul>
+          <li><a href="../overview/README.md">Another page</a></li>
+        </ul>
+      </aside>
+    </div>
+    <!-- CONTENT END -->
+  </main>
+
+  <footer class="site-footer">
+    <div class="inner">
+      <p>Semdis, the SEMantic DIctionary Server. MIT licensed. Written by Saurav Lall.
+         Docs live in <code>docs/</code>; see <a href="../CONTRIBUTING.md">how to contribute to the docs</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

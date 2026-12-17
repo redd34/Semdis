@@ -1,0 +1,94 @@
+# Code flow
+
+**What this is:** the ten main paths a request takes through Semdis, each with a diagram and a short summary. Read this page for a quick tour. For the full version, with a step table (type, method and file for every step) and "why it works this way" notes, open the illustrated page: [`index.html`](index.html). Locally, open that file in a browser; on GitHub, view it from a clone or a docs site, because GitHub shows HTML as source.
+
+Paths below are relative to the repository root. The engine in `src/Semdis.InMemory` is frozen while the owner plans a redesign, so flows 2 to 7 describe it as it is today. Anything that does not exist yet is marked PLANNED.
+
+> **PLANNED - not built yet:** other storage providers (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others), more vector index algorithms (HNSW, IVF, quantization), a hybrid lexical guard, a standalone dockerized server, and a Serve mode with streaming replay in the chat middleware. The flows below only describe what exists today.
+
+## The big picture
+
+You get an `ISemdisCache` from DI and call `ForScope(...)` to get an `ISemdisScopedCache`. The scoped cache (`src/Semdis/SemdisScopedCache.cs`) uses an `IEmbedder` to turn text into a vector and an `ISemdisStore` (today only `InMemoryStore`) to keep and find entries. The chat middleware (`src/Semdis.Extensions.AI`) sits in an `IChatClient` pipeline and uses the cache without changing the caller's request or response.
+
+## 1. Startup and composition
+
+![Six numbered boxes: AddSemdis, AddCache, optional AddSemdisChat, options layering, startup validation, and first resolve, which builds a SemdisCache around an InMemoryStore.](../assets/images/code-flow/startup-and-composition.svg)
+
+`AddSemdis` and `AddCache` register services and named options. Options are layered (config `Defaults`, config `Caches:{name}`, `ConfigureDefaults`, the cache's own `Configure`; later wins). Validators run at host start and force each cache to be composed. The first resolve builds a `SemdisCache` around an `InMemoryStore`. Store choice per cache is PLANNED: `CacheComposer` creates `InMemoryStore` directly today.
+Source: `src/Semdis/DependencyInjection/`, `src/Semdis/Composition/CacheComposer.cs`.
+
+## 2. Write path (`SetAsync`)
+
+![Sequence diagram: caller, SemdisScopedCache, IEmbedder and InMemoryStore. SetAsync reads the scope version, embeds, then TryStore validates, inserts under a write lock and runs housekeeping.](../assets/images/code-flow/write-path.svg)
+
+The scoped cache reads the scope version, embeds the question, then calls `TryStore` with the version as `ExpectedScopeVersion`. The store validates the vector and tags, builds a canonical key, estimates the size, then inserts or replaces under the partition write lock. It refuses only if the entry is too large or the version is stale. Afterwards it drains expired entries and evicts if over budget.
+Source: `src/Semdis/SemdisScopedCache.cs`, `src/Semdis.InMemory/InMemoryStore.cs`.
+
+## 3. Read path: exact match
+
+![Six numbered boxes: GetAsync, canonical form, find partition, key lookup, live check, result.](../assets/images/code-flow/read-exact.svg)
+
+`GetAsync` always tries `FindExact` first. The question is put in canonical form (no allocation when it already is), the scope's partition is found, the key is looked up under a read lock, and an expired entry counts as a miss. A hit has similarity 1.0 and never calls the embedding model. (The figure shows canonicalizing first. On the non-canonical path the code looks up the partition first, and an unknown scope returns a miss without canonicalizing; a white-space-only question still throws.)
+Source: `src/Semdis.InMemory/InMemoryStore.cs` (`FindExact`).
+
+## 4. Read path: semantic match
+
+![Seven numbered boxes: embed, validate, partition, scan index, threshold, match guard, result.](../assets/images/code-flow/read-semantic.svg)
+
+After an exact miss the question is embedded and `FindSimilar` scans the partition with a SIMD dot product. The best live score must reach the threshold (inclusive); the store re-checks it, and an optional `IMatchGuard` can veto it. Only the top candidate is considered.
+Source: `src/Semdis.InMemory/Indexing/FlatVectorIndex.cs`, `src/Semdis.InMemory/InMemoryStore.cs` (`FindSimilarCore`).
+
+## 5. GetOrCreate
+
+![Sequence diagram: GetOrCreateAsync reads the scope version, tries FindExact, embeds once, tries FindSimilar, calls the caller's factory, stores with the expected version.](../assets/images/code-flow/get-or-create.svg)
+
+Look up exactly, embed once, look up semantically, and only on a full miss call your factory and store the result. The vector from the lookup is reused for the store. You always get an answer, even if the store rejects the entry.
+Source: `src/Semdis/SemdisScopedCache.cs` (`GetOrCreateAsync`).
+
+## 6. Invalidation and late-write protection
+
+![Three removal operations lead to one unlink-and-bump-version step; below, a late TryStore with an old version is rejected as stale.](../assets/images/code-flow/invalidation.svg)
+
+`RemoveAsync`, `RemoveByTagAsync` and `InvalidateScopeAsync` unlink entries under the partition write lock. Explicit removals (`Remove` when it removes something, `RemoveByTag`, `RemoveScope`) bump the scope version. Eviction and expiry do not. A write that read an older version (because its slow work started before the invalidation) is rejected with `RejectedStaleScope`, so it cannot bring back removed data.
+> **Not scope-checked:** `RemoveAsync(entryId)` and `ISemdisStore.Remove` take only an entry id and do not check the handle's scope. A handle for tenant A can remove tenant B's entry if it knows the id, and that bumps tenant B's scope version. Entry ids are `Guid.CreateVersion7` values, so treat them as internal. Only `RemoveByTag` and `InvalidateScope` are limited to the scope.
+
+Source: `src/Semdis.InMemory/InMemoryStore.cs` (`Remove`, `RemoveByTag`, `RemoveScope`, `TryStore`).
+
+## 7. Eviction and expiry
+
+![Two lanes: expiry (stamp, queue, ignore, drain) and eviction (check budget, drop expired, pick a victim, unlink).](../assets/images/code-flow/eviction-and-expiry.svg)
+
+There is no background thread. Expired entries are hidden from lookups at once and removed later by writes (up to 64 each), by eviction, or by `CompactAsync`. When `MaxEntries` or `MaxBytes` is exceeded, expired entries go first, then the CLOCK policy picks victims until the store is within budget.
+Source: `src/Semdis.InMemory/Expiry/ExpiryTracker.cs`, `src/Semdis.InMemory/Eviction/ClockEvictionPolicy.cs`.
+
+## 8. Chat middleware: Observe mode, non-streaming
+
+![Sequence diagram: caller, ObserveChatHandler, cache side and provider. Prepare, then a probe and the provider call run at the same time; the handler waits briefly for the probe, admits a would-miss answer, emits one outcome and returns the provider's own response.](../assets/images/code-flow/chat-observe-request.svg)
+
+The provider is called exactly once with the caller's own data and its response is returned as the same object. Beside it, a probe resolves the scope, checks exact then semantic matches (embedding only after an exact miss) and reports "would hit" or "would miss". A would-miss answer is stored with the expected scope version. Every cache stage has a deadline; a failure falls back to the provider alone. Serve mode (answering from the cache) is PLANNED.
+Source: `src/Semdis.Extensions.AI/Runtime/ObserveChatHandler.cs`, `ObserveSession.cs`, `ChatProbeRunner.cs`.
+
+## 9. Chat middleware: streaming
+
+![Sequence diagram: the iterator starts on the first MoveNextAsync, each update is accumulated and yielded unchanged; only a clean end leads to admission.](../assets/images/code-flow/chat-streaming.svg)
+
+Updates reach the caller unchanged and immediately. A copy goes into a capped accumulator. Only a clean end can lead to admission; an early stop, error or cancellation emits an outcome with `ProviderResult = Abandoned` and stores nothing. The outcome kind still comes from the probe (or is `CacheUnavailable` if the probe did not finish); `Abandoned` is a provider result, not an outcome kind. Replaying a cached answer as a stream is PLANNED.
+Source: `src/Semdis.Extensions.AI/Runtime/ObserveChatHandler.cs`, `StreamAccumulator.cs`.
+
+## 10. Chat middleware: Bypass mode and bypass rules
+
+![Two lanes: Bypass mode counts one metric and calls the provider; in Observe mode a bypass rule matches in Prepare, the outcome is Bypassed and the provider is called once.](../assets/images/code-flow/chat-bypass.svg)
+
+Mode `Bypass` turns the middleware into a pass-through that counts one metric. In Observe mode, fifteen built-in rules (streaming, tools, conversation id, multi-turn, non-text content, temperature, and more) run in a fixed order, then custom rules; the first match skips the cache for that request only. See the full rule table in [`index.html`](index.html#chat-bypass).
+Source: `src/Semdis.Extensions.AI/Runtime/BypassChatHandler.cs`, `src/Semdis.Extensions.AI/Eligibility/Rules/BuiltInChatBypassRules.cs`.
+
+## Related
+
+- [Illustrated code flow (HTML)](index.html)
+- [Docs home](../README.md)
+- [Overview](../overview/README.md)
+- [Component: cache engine](../components/cache-engine/README.md)
+- [Component: hosting and DI](../components/hosting-and-di/README.md)
+- [Component: chat middleware](../components/chat-middleware/README.md)
+- [Extending Semdis](../extending/README.md)
+- [Decisions](../decisions/README.md)

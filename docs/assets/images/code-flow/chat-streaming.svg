@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 888" role="img" aria-labelledby="t d">
+  <title id="t">Chat middleware: the streaming variant in Observe mode</title>
+  <desc id="d">A sequence diagram with four actors: the caller, ObserveChatHandler, the cache side and the provider. The caller starts the stream, the iterator begins on the first MoveNextAsync, every update is accumulated and yielded unchanged, and only a clean end leads to admission. An early stop, error or cancellation emits an outcome with ProviderResult Abandoned and stores nothing.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .title { font-size: 18px; font-weight: 700; }
+    .sub { font-size: 14px; }
+    .lane { font-size: 14px; font-weight: 700; }
+    .num { font-size: 16px; font-weight: 700; }
+    .light { fill: #FFFFFF; }
+    .halo { stroke: #F7F8F3; stroke-width: 5; paint-order: stroke; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .support { fill: #78BCC4; stroke: #002C3E; stroke-width: 2; }
+    .group { fill: #FFFFFF; stroke: #E4E7E0; stroke-width: 2; }
+    .band { fill: #F7F8F3; stroke: #E4E7E0; stroke-width: 2; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .darrow { stroke: #002C3E; stroke-width: 2.5; fill: none; stroke-dasharray: 7 5; marker-end: url(#arrow); }
+    .life { stroke: #E4E7E0; stroke-width: 2; stroke-dasharray: 4 5; }
+  </style>
+  <rect x="0" y="0" width="1000" height="888" fill="#F7F8F3"/>
+  <rect class="band" x="14" y="436" width="972" height="220" rx="10"/>
+  <path class="life" d="M125,78 L125,870"/>
+  <path class="life" d="M375,78 L375,870"/>
+  <path class="life" d="M625,78 L625,870"/>
+  <path class="life" d="M875,78 L875,870"/>
+  <rect class="box" x="15" y="20" width="220" height="58" rx="10"/>
+  <text class="sub" x="125" y="54" text-anchor="middle" font-weight="700">Caller</text>
+  <rect class="core" x="265" y="20" width="220" height="58" rx="10"/>
+  <text class="sub light" x="375" y="54" text-anchor="middle" font-weight="700">ObserveChatHandler</text>
+  <rect class="support" x="515" y="20" width="220" height="58" rx="10"/>
+  <text class="sub" x="625" y="46" text-anchor="middle" font-weight="700">Cache side:</text>
+  <text class="sub" x="625" y="64" text-anchor="middle" font-weight="700">probe, store, embedder</text>
+  <rect class="box" x="765" y="20" width="220" height="58" rx="10"/>
+  <text class="sub" x="875" y="46" text-anchor="middle" font-weight="700">Provider</text>
+  <text class="sub" x="875" y="64" text-anchor="middle" font-weight="700">(inner IChatClient)</text>
+  <path class="arrow" d="M129,138 L369,138"/>
+  <circle cx="151" cy="138" r="14" fill="#F7444E"/><text class="num" x="151" y="144" text-anchor="middle">1</text>
+  <text class="sub halo" x="263" y="128" text-anchor="middle">GetStreamingResponseAsync</text>
+  <rect class="box" x="185" y="162" width="380" height="66" rx="10"/>
+  <circle cx="207" cy="184" r="14" fill="#F7444E"/><text class="num" x="207" y="190" text-anchor="middle">2</text>
+  <text class="sub" x="393" y="188" text-anchor="middle">Prepare runs now. Not eligible:</text>
+  <text class="sub" x="393" y="208" text-anchor="middle">return inner stream, emit outcome</text>
+  <path class="arrow" d="M129,278 L369,278"/>
+  <circle cx="151" cy="278" r="14" fill="#F7444E"/><text class="num" x="151" y="284" text-anchor="middle">3</text>
+  <text class="sub halo" x="263" y="268" text-anchor="middle">first MoveNextAsync</text>
+  <rect class="box" x="185" y="302" width="380" height="66" rx="10"/>
+  <circle cx="207" cy="324" r="14" fill="#F7444E"/><text class="num" x="207" y="330" text-anchor="middle">4</text>
+  <text class="sub" x="393" y="328" text-anchor="middle">Iterator starts: activity, session,</text>
+  <text class="sub" x="393" y="348" text-anchor="middle">StreamAccumulator, StartProbe</text>
+  <path class="arrow" d="M379,418 L869,418"/>
+  <circle cx="401" cy="418" r="14" fill="#F7444E"/><text class="num" x="401" y="424" text-anchor="middle">5</text>
+  <text class="sub halo" x="638" y="408" text-anchor="middle">GetStreamingResponseAsync (caller's data)</text>
+  <path class="darrow" d="M871,494 L381,494"/>
+  <circle cx="849" cy="494" r="14" fill="#F7444E"/><text class="num" x="849" y="500" text-anchor="middle">6</text>
+  <text class="sub halo" x="612" y="484" text-anchor="middle">update</text>
+  <rect class="box" x="185" y="518" width="380" height="66" rx="10"/>
+  <circle cx="207" cy="540" r="14" fill="#F7444E"/><text class="num" x="207" y="546" text-anchor="middle">7</text>
+  <text class="sub" x="393" y="544" text-anchor="middle">Accumulate: text (capped), tokens,</text>
+  <text class="sub" x="393" y="564" text-anchor="middle">finish reason, content kinds</text>
+  <path class="darrow" d="M371,634 L131,634"/>
+  <circle cx="349" cy="634" r="14" fill="#F7444E"/><text class="num" x="349" y="640" text-anchor="middle">8</text>
+  <text class="sub halo" x="237" y="624" text-anchor="middle">update, unchanged</text>
+  <text class="lane" x="26" y="454" text-anchor="start">For each update from the provider</text>
+  <rect class="box" x="185" y="672" width="380" height="86" rx="10"/>
+  <circle cx="207" cy="694" r="14" fill="#F7444E"/><text class="num" x="207" y="700" text-anchor="middle">9</text>
+  <text class="sub" x="393" y="698" text-anchor="middle">Clean end only: await the probe</text>
+  <text class="sub" x="393" y="718" text-anchor="middle">(max 100 ms), admit the text,</text>
+  <text class="sub" x="393" y="738" text-anchor="middle">emit the outcome</text>
+  <rect class="support" x="185" y="780" width="380" height="66" rx="10"/>
+  <circle cx="207" cy="802" r="14" fill="#F7444E"/><text class="num" x="207" y="808" text-anchor="middle">10</text>
+  <text class="sub" x="393" y="806" text-anchor="middle">Early stop, error or cancel:</text>
+  <text class="sub" x="393" y="826" text-anchor="middle">ProviderResult Abandoned, not stored</text>
+</svg>

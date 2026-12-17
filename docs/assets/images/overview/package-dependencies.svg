@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" role="img" aria-labelledby="t d">
+  <title id="t">Semdis package dependencies</title>
+  <desc id="d">Four Semdis packages stacked top to bottom. Semdis.Extensions.AI depends on Semdis, which depends on Semdis.InMemory, which depends on Semdis.Abstractions. Abstractions has no dependencies. Teal boxes on the right show the NuGet packages each one uses. A dashed box shows planned store providers that would depend only on Abstractions.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .label { font-size: 18px; font-weight: 700; }
+    .sub { font-size: 14px; }
+    .num { font-size: 16px; font-weight: 700; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .support { fill: #78BCC4; stroke: #002C3E; stroke-width: 2; }
+    .planned { fill: #FFFFFF; stroke: #F7444E; stroke-width: 3; stroke-dasharray: 8 6; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .light { fill: #FFFFFF; }
+  </style>
+  <rect x="0" y="0" width="1000" height="700" fill="#F7F8F3"/>
+
+  <rect class="box" x="40" y="30" width="340" height="110" rx="10"/>
+  <text class="label" x="210" y="76" text-anchor="middle">Semdis.Extensions.AI</text>
+  <text class="sub" x="210" y="102" text-anchor="middle">IChatClient middleware</text>
+  <text class="sub" x="210" y="122" text-anchor="middle">(UseSemdis, Observe mode)</text>
+
+  <rect class="box" x="40" y="190" width="340" height="110" rx="10"/>
+  <text class="label" x="210" y="236" text-anchor="middle">Semdis</text>
+  <text class="sub" x="210" y="262" text-anchor="middle">SemdisCache, AddSemdis,</text>
+  <text class="sub" x="210" y="282" text-anchor="middle">options, embeddings</text>
+
+  <rect class="box" x="40" y="350" width="340" height="110" rx="10"/>
+  <text class="label" x="210" y="396" text-anchor="middle">Semdis.InMemory</text>
+  <text class="sub" x="210" y="422" text-anchor="middle">InMemoryStore and its</text>
+  <text class="sub" x="210" y="442" text-anchor="middle">default components</text>
+
+  <rect class="core" x="40" y="510" width="340" height="110" rx="10"/>
+  <text class="label light" x="210" y="556" text-anchor="middle">Semdis.Abstractions</text>
+  <text class="sub light" x="210" y="582" text-anchor="middle">contracts and interfaces</text>
+  <text class="sub light" x="210" y="602" text-anchor="middle">no dependencies</text>
+
+  <path class="arrow" d="M210,142 L210,186"/>
+  <path class="arrow" d="M210,302 L210,346"/>
+  <path class="arrow" d="M210,462 L210,506"/>
+  <text class="sub" x="224" y="170">references</text>
+  <text class="sub" x="224" y="330">references</text>
+  <text class="sub" x="224" y="490">references</text>
+
+  <rect class="support" x="580" y="30" width="380" height="110" rx="10"/>
+  <text class="label" x="770" y="76" text-anchor="middle">Microsoft.Extensions.AI</text>
+  <text class="sub" x="770" y="102" text-anchor="middle">plus Logging.Abstractions,</text>
+  <text class="sub" x="770" y="122" text-anchor="middle">Diagnostics, Options</text>
+  <path class="arrow" d="M382,85 L576,85"/>
+
+  <rect class="support" x="580" y="190" width="380" height="110" rx="10"/>
+  <text class="label" x="770" y="236" text-anchor="middle">Microsoft.Extensions.*</text>
+  <text class="sub" x="770" y="262" text-anchor="middle">AI.Abstractions, DI.Abstractions,</text>
+  <text class="sub" x="770" y="282" text-anchor="middle">Options (+Configuration, DataAnnotations)</text>
+  <path class="arrow" d="M382,245 L576,245"/>
+
+  <rect class="support" x="580" y="350" width="380" height="110" rx="10"/>
+  <text class="label" x="770" y="396" text-anchor="middle">System.Numerics.Tensors</text>
+  <text class="sub" x="770" y="422" text-anchor="middle">fast vector math (SIMD)</text>
+  <path class="arrow" d="M382,405 L576,405"/>
+
+  <rect class="planned" x="580" y="510" width="380" height="110" rx="10"/>
+  <text class="label" x="770" y="556" text-anchor="middle">Store providers</text>
+  <text class="sub" x="770" y="582" text-anchor="middle">Planned: PostgreSQL, Cosmos DB,</text>
+  <text class="sub" x="770" y="602" text-anchor="middle">MongoDB, Redis, Qdrant</text>
+  <path class="arrow" d="M576,565 L382,565"/>
+  <text class="sub" x="480" y="555" text-anchor="middle">would reference</text>
+
+  <text class="sub" x="40" y="668">Arrows point from a package to what it depends on. Transitive references are not drawn.</text>
+</svg>

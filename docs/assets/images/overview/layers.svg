@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 720" role="img" aria-labelledby="t d">
+  <title id="t">Semdis layers</title>
+  <desc id="d">A layered view from top to bottom. Your application calls Semdis.Extensions.AI or Semdis. Semdis.Extensions.AI builds on Semdis. Semdis composes Semdis.InMemory. Semdis.InMemory implements the contracts in Semdis.Abstractions. A dashed box beside InMemory shows planned store providers that would also implement the Abstractions contracts.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .label { font-size: 18px; font-weight: 700; }
+    .sub { font-size: 14px; }
+    .num { font-size: 16px; font-weight: 700; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .support { fill: #78BCC4; stroke: #002C3E; stroke-width: 2; }
+    .planned { fill: #FFFFFF; stroke: #F7444E; stroke-width: 3; stroke-dasharray: 8 6; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .light { fill: #FFFFFF; }
+  </style>
+  <rect x="0" y="0" width="1000" height="720" fill="#F7F8F3"/>
+
+  <rect class="support" x="40" y="20" width="920" height="70" rx="10"/>
+  <text class="label" x="500" y="52" text-anchor="middle">Your application</text>
+  <text class="sub" x="500" y="74" text-anchor="middle">ASP.NET host, worker, console app, an IChatClient pipeline</text>
+
+  <rect class="box" x="40" y="140" width="920" height="100" rx="10"/>
+  <text class="label" x="500" y="176" text-anchor="middle">Semdis.Extensions.AI</text>
+  <text class="sub" x="500" y="200" text-anchor="middle">Wraps an IChatClient. Decides which requests may touch the cache, fingerprints them,</text>
+  <text class="sub" x="500" y="220" text-anchor="middle">measures would-be hits (Observe mode), emits telemetry.</text>
+
+  <rect class="box" x="40" y="290" width="920" height="100" rx="10"/>
+  <text class="label" x="500" y="326" text-anchor="middle">Semdis</text>
+  <text class="sub" x="500" y="350" text-anchor="middle">The easy front door. SemdisCache joins one store and one embedder. AddSemdis, builders,</text>
+  <text class="sub" x="500" y="370" text-anchor="middle">options, validation, embedder lookup, and wiring of replaceable parts.</text>
+
+  <rect class="box" x="40" y="440" width="540" height="100" rx="10"/>
+  <text class="label" x="310" y="476" text-anchor="middle">Semdis.InMemory</text>
+  <text class="sub" x="310" y="500" text-anchor="middle">The engine today: InMemoryStore, exact and semantic</text>
+  <text class="sub" x="310" y="520" text-anchor="middle">lookup, expiry, eviction, flat vector index.</text>
+
+  <rect class="planned" x="620" y="440" width="340" height="100" rx="10"/>
+  <text class="label" x="790" y="476" text-anchor="middle">Store providers</text>
+  <text class="sub" x="790" y="500" text-anchor="middle">Planned: other databases</text>
+  <text class="sub" x="790" y="520" text-anchor="middle">behind ISemdisStore</text>
+
+  <rect class="core" x="40" y="590" width="920" height="100" rx="10"/>
+  <text class="label light" x="500" y="626" text-anchor="middle">Semdis.Abstractions</text>
+  <text class="sub light" x="500" y="650" text-anchor="middle">The contracts: ISemdisCache, ISemdisStore, IEmbedder, scopes, results, and the</text>
+  <text class="sub light" x="500" y="670" text-anchor="middle">interfaces for replaceable parts. No dependencies.</text>
+
+  <path class="arrow" d="M500,92 L500,136"/>
+  <path class="arrow" d="M500,242 L500,286"/>
+  <path class="arrow" d="M310,392 L310,436"/>
+  <path class="arrow" d="M310,542 L310,586"/>
+  <path class="arrow" d="M790,542 L790,586"/>
+  <text class="sub" x="516" y="120">calls</text>
+  <text class="sub" x="516" y="270">builds on</text>
+  <text class="sub" x="326" y="420">composes</text>
+  <text class="sub" x="326" y="570">implements</text>
+  <text class="sub" x="806" y="570">would implement</text>
+</svg>
