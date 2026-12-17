@@ -105,15 +105,17 @@ public sealed class DependencyInjectionTests
 
         Assert.Equal(3, inner.Calls);
         Assert.Equal(2, observer.Outcomes.Count); // the middle request ran in Bypass
-        // A bad reload (Serve is not a mode) keeps the last good options.
-        config["Semdis:Caches:faq:Chat:Mode"] = "Serve";
+        // A bad reload ("Turbo" is not a mode) keeps the last good options.
+        config["Semdis:Caches:faq:Chat:Mode"] = "Turbo";
         config.Reload();
         await client.GetResponseAsync(Ask(), options, TestContext.Current.CancellationToken);
         Assert.Equal(3, observer.Outcomes.Count);
     }
 
     [Theory]
-    [InlineData("Mode", "Serve")]
+    [InlineData("Mode", "Turbo")]
+    [InlineData("ReplayChunkChars", "0")]
+    [InlineData("Timeouts:Verifier", "00:01:00")]
     [InlineData("MaxTemperature", "5")]
     [InlineData("Timeouts:Embedding", "00:01:00")]
     [InlineData("MaxQuestionChars", "0")]
@@ -128,6 +130,62 @@ public sealed class DependencyInjectionTests
         Exception ex = await Assert.ThrowsAnyAsync<Exception>(async () => await sp.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken));
 
         Assert.Contains("faq", ex.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Serve_mode_binds_from_configuration_and_a_verifier_from_dependency_injection_is_used()
+    {
+        var inner = new CountingChatClient();
+        var verifier = new ScriptedVerifier { Script = (_, _) => new ValueTask<Semdis.Extensions.AI.Verification.ChatHitVerdict>(Semdis.Extensions.AI.Verification.ChatHitVerdict.Reject("from_di")) };
+        var observer = new RecordingObserver();
+        IConfigurationRoot config = Config(new Dictionary<string, string?>
+        {
+            ["Semdis:Caches:faq:Chat:Mode"] = "Serve",
+            ["Semdis:Caches:faq:Chat:ReplayChunkChars"] = "8",
+            ["Semdis:Caches:faq:Chat:Timeouts:Verifier"] = "00:00:00.050",
+        });
+        ServiceCollection services = Services(config, inner);
+        services.AddSingleton<ISemdisChatObserver>(observer);
+        services.AddSingleton<IChatHitVerifier>(verifier);
+        services.AddSemdisChat("faq", config.GetSection("Semdis"), chat => chat.UseSingleTenantScope("public", "kb-1"));
+        services.AddChatClient(_ => inner).UseSemdis("faq");
+        await using ServiceProvider sp = services.BuildServiceProvider();
+        SemdisChatOptions options = sp.GetRequiredService<IOptionsMonitor<SemdisChatOptions>>().Get("faq");
+        IChatClient client = sp.GetRequiredService<IChatClient>();
+        var chatOptions = new ChatOptions { Temperature = 0f };
+
+        await client.GetResponseAsync(Ask(), chatOptions, TestContext.Current.CancellationToken);
+        await client.GetResponseAsync(Ask(), chatOptions, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SemdisChatMode.Serve, options.Mode);
+        Assert.Equal(8, options.ReplayChunkChars);
+        Assert.Equal(TimeSpan.FromMilliseconds(50), options.Timeouts.Verifier);
+        Assert.Equal(1, verifier.Calls);
+        Assert.Equal(2, inner.Calls); // the DI verifier rejected the hit
+        Assert.Equal("from_di", observer.Outcomes[1].RejectionCode);
+    }
+
+    [Fact]
+    public async Task Hit_verifier_set_on_the_builder_wins_over_the_one_in_dependency_injection()
+    {
+        var inner = new CountingChatClient();
+        var fromBuilder = ScriptedVerifier.Accepting();
+        var fromDi = ScriptedVerifier.Rejecting();
+        IConfigurationRoot config = Config(new Dictionary<string, string?> { ["Semdis:Caches:faq:Chat:Mode"] = "Serve" });
+        ServiceCollection services = Services(config, inner);
+        services.AddSingleton<IChatHitVerifier>(fromDi);
+        services.AddSemdisChat("faq", config.GetSection("Semdis"), chat => chat.UseSingleTenantScope("public", "kb-1").UseHitVerifier(fromBuilder));
+        services.AddChatClient(_ => inner).UseSemdis("faq");
+        await using ServiceProvider sp = services.BuildServiceProvider();
+        IChatClient client = sp.GetRequiredService<IChatClient>();
+        var chatOptions = new ChatOptions { Temperature = 0f };
+
+        await client.GetResponseAsync(Ask(), chatOptions, TestContext.Current.CancellationToken);
+        await client.GetResponseAsync(Ask(), chatOptions, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, inner.Calls);
+        Assert.Equal(1, fromBuilder.Calls);
+        Assert.Equal(0, fromDi.Calls);
     }
 
     [Fact]

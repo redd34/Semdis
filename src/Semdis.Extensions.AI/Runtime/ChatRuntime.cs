@@ -66,7 +66,7 @@ public partial class ChatRuntime : IChatRuntime
 
         if (Log.IsEnabled(LogLevel.Information))
         {
-            SemdisChatLog.ChatClientStarted(Log, CacheName, ChatTags.ModeName(_settings.Mode), _settings.Options.ConcurrentProbe ? ChatConstants.Telemetry.Values.ProbeConcurrent : ChatConstants.Telemetry.Values.ProbeSequential);
+            SemdisChatLog.ChatClientStarted(Log, CacheName, ChatTags.ModeName(_settings.Mode), _settings.Options.ConcurrentProbe && _settings.Mode != SemdisChatMode.Serve ? ChatConstants.Telemetry.Values.ProbeConcurrent : ChatConstants.Telemetry.Values.ProbeSequential);
         }
         SemdisChatTelemetry.Touch();
     }

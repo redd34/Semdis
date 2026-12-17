@@ -78,6 +78,17 @@ public interface ISemdisChatBuilder
     /// <returns>This builder.</returns>
     ISemdisChatBuilder UseAdmissionPolicy(IChatAdmissionPolicy policy);
 
+    /// <summary>Uses a hit verifier instance: a last check on every hit before it is served in serve mode. By default there is none.</summary>
+    /// <param name="verifier">The verifier.</param>
+    /// <returns>This builder.</returns>
+    ISemdisChatBuilder UseHitVerifier(IChatHitVerifier verifier);
+
+    /// <summary>Uses a hit verifier created by dependency injection (or activated) when the pipeline is built.</summary>
+    /// <typeparam name="T">The verifier type.</typeparam>
+    /// <returns>This builder.</returns>
+    ISemdisChatBuilder UseHitVerifier<T>()
+        where T : class, IChatHitVerifier;
+
     /// <summary>Adds an outcome observer, in addition to those registered in dependency injection.</summary>
     /// <param name="observer">The observer.</param>
     /// <returns>This builder.</returns>

@@ -6,7 +6,7 @@ namespace Semdis.Extensions.AI.Observation;
 
 /// <summary>
 /// What the middleware did and measured for one request. There is deliberately no tenant, scope, fingerprint or vector member.
-/// Savings can be estimated from <c>WouldHit*</c> kinds plus <see cref="InputTokens"/> and <see cref="OutputTokens"/>.
+/// Savings can be estimated from <c>WouldHit*</c> and <c>Served*</c> kinds plus <see cref="InputTokens"/> and <see cref="OutputTokens"/>.
 /// </summary>
 public readonly record struct ChatCacheOutcome
 {
@@ -33,6 +33,12 @@ public readonly record struct ChatCacheOutcome
 
     /// <summary>Gets the id of the entry a would-hit matched.</summary>
     public Guid? MatchedEntryId { get; init; }
+
+    /// <summary>
+    /// Gets why a hit was rejected, when <see cref="Kind"/> is <see cref="ChatOutcomeKind.HitRejected"/>; otherwise <see langword="null"/>.
+    /// For observers and logs only: verifier codes are not bounded, so it is never a metric tag.
+    /// </summary>
+    public string? RejectionCode { get; init; }
 
     /// <summary>Gets what happened to admission.</summary>
     public ChatAdmissionResult Admission { get; init; }

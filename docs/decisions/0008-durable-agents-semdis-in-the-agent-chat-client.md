@@ -24,7 +24,7 @@ Durable and agent frameworks (orchestrations that are replayed from history, age
 - Persistent or shared caching across processes is the job of the planned database providers behind `ISemdisStore`, not of a durable-entity feature.
 - Observe mode ([ADR 0004](0004-observe-mode-default-calls-provider-once.md)) writes real entries, so use a dedicated cache name in agent workflows.
 
-> **PLANNED - not built yet:** database store providers (see [ADR 0005](0005-cache-scope-partitions-and-sha256-fingerprint.md)) and serve mode. Nothing here is specific to any one agent framework; no framework adapter exists in the repository.
+> **PLANNED - not built yet:** database store providers (see [ADR 0005](0005-cache-scope-partitions-and-sha256-fingerprint.md)) and richer serving policies. Serve mode itself now exists ([ADR 0012](0012-serve-mode.md)): a retried step that sends the same prompt is served from the cache. Nothing here is specific to any one agent framework; no framework adapter exists in the repository.
 
 ## Related
 

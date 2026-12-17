@@ -231,7 +231,7 @@ services.AddChatClient(sp => openAiChatClient)
     .UseSemdis("faq");
 ```
 
-`UseSemdis` is in `src/Semdis.Extensions.AI/SemdisChatClientBuilderExtensions.cs`. A scope resolver is required: there is no default, and `UseSemdis` throws without one. Mode is `Observe` by default: the provider is always called exactly once and the cache never changes an answer. See the [chat middleware component](../components/chat-middleware/README.md).
+`UseSemdis` is in `src/Semdis.Extensions.AI/SemdisChatClientBuilderExtensions.cs`. A scope resolver is required: there is no default, and `UseSemdis` throws without one. Mode is `Observe` by default: the provider is always called exactly once and the cache never changes an answer. You can opt in to `Serve` mode, which returns a cached answer on a verified hit. See the [chat middleware component](../components/chat-middleware/README.md).
 
 ## What exists and what is planned
 
@@ -241,7 +241,7 @@ services.AddChatClient(sp => openAiChatClient)
 | Vector search | `FlatVectorIndex`, an exact brute-force scan | More algorithms: HNSW, IVF, quantization |
 | Match quality | Exact plus cosine similarity; an optional `IMatchGuard` veto exists but no default guard ships | Hybrid lexical guard and sparse matching |
 | Deployment | A library inside your app | A standalone, dockerized Semdis server that exposes the cache over the network |
-| Chat middleware | `Bypass` and `Observe` modes | Serve mode and streaming replay |
+| Chat middleware | `Bypass`, `Observe` and `Serve` modes (Serve includes streaming replay and an optional hit verifier) | A per-hit staleness policy and token-savings metrics for served hits |
 
 > **PLANNED - not built yet:** everything in the right-hand column. There is no database provider, no other vector index, no server and no Dockerfile in the repository. `ISemdisStore` and `IVectorIndexFactory` are the seams these will plug into. See the [extending section](../extending/README.md).
 
