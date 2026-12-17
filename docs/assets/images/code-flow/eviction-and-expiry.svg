@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 430" role="img" aria-labelledby="t d">
+  <title id="t">Eviction and expiry</title>
+  <desc id="d">Two lanes of four numbered boxes. Expiry lane: an entry gets an expiry timestamp, goes into a min-heap, is ignored by lookups once expired, and is physically removed later by writes, eviction or Compact. Eviction lane: after a write the store checks its budget, drops expired entries first, then asks the CLOCK policy for victims and unlinks them.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .title { font-size: 18px; font-weight: 700; }
+    .sub { font-size: 14px; }
+    .lane { font-size: 14px; font-weight: 700; }
+    .num { font-size: 16px; font-weight: 700; }
+    .light { fill: #FFFFFF; }
+    .halo { stroke: #F7F8F3; stroke-width: 5; paint-order: stroke; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .support { fill: #78BCC4; stroke: #002C3E; stroke-width: 2; }
+    .group { fill: #FFFFFF; stroke: #E4E7E0; stroke-width: 2; }
+    .band { fill: #F7F8F3; stroke: #E4E7E0; stroke-width: 2; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .darrow { stroke: #002C3E; stroke-width: 2.5; fill: none; stroke-dasharray: 7 5; marker-end: url(#arrow); }
+    .life { stroke: #E4E7E0; stroke-width: 2; stroke-dasharray: 4 5; }
+  </style>
+  <rect x="0" y="0" width="1000" height="430" fill="#F7F8F3"/>
+  <text class="lane" x="40" y="38" text-anchor="start">Expiry: lazy, with no background thread</text>
+  <text class="lane" x="40" y="238" text-anchor="start">Eviction: only when a limit is exceeded</text>
+  <rect class="box" x="40" y="50" width="200" height="120" rx="10"/>
+  <circle cx="64" cy="74" r="14" fill="#F7444E"/><text class="num" x="64" y="80" text-anchor="middle">1</text>
+  <text class="title" x="140" y="102" text-anchor="middle">Stamp TTL</text>
+  <text class="sub" x="140" y="128" text-anchor="middle">TryStore computes</text>
+  <text class="sub" x="140" y="148" text-anchor="middle">expiresAtTimestamp</text>
+  <rect class="box" x="280" y="50" width="200" height="120" rx="10"/>
+  <circle cx="304" cy="74" r="14" fill="#F7444E"/><text class="num" x="304" y="80" text-anchor="middle">2</text>
+  <text class="title" x="380" y="102" text-anchor="middle">Queue it</text>
+  <text class="sub" x="380" y="128" text-anchor="middle">ExpiryTracker min-heap,</text>
+  <text class="sub" x="380" y="148" text-anchor="middle">earliest expiry first</text>
+  <rect class="box" x="520" y="50" width="200" height="120" rx="10"/>
+  <circle cx="544" cy="74" r="14" fill="#F7444E"/><text class="num" x="544" y="80" text-anchor="middle">3</text>
+  <text class="title" x="620" y="102" text-anchor="middle">Ignore it</text>
+  <text class="sub" x="620" y="128" text-anchor="middle">lookups skip expired</text>
+  <text class="sub" x="620" y="148" text-anchor="middle">entries, always</text>
+  <rect class="core" x="760" y="50" width="200" height="120" rx="10"/>
+  <circle cx="784" cy="74" r="14" fill="#F7444E"/><text class="num" x="784" y="80" text-anchor="middle">4</text>
+  <text class="title light" x="860" y="102" text-anchor="middle">Drain it</text>
+  <text class="sub light" x="860" y="128" text-anchor="middle">writes (max 64), evict,</text>
+  <text class="sub light" x="860" y="148" text-anchor="middle">and Compact() remove it</text>
+  <rect class="box" x="40" y="250" width="200" height="120" rx="10"/>
+  <circle cx="64" cy="274" r="14" fill="#F7444E"/><text class="num" x="64" y="280" text-anchor="middle">5</text>
+  <text class="title" x="140" y="302" text-anchor="middle">Check budget</text>
+  <text class="sub" x="140" y="328" text-anchor="middle">count &gt; MaxEntries or</text>
+  <text class="sub" x="140" y="348" text-anchor="middle">bytes &gt; MaxBytes?</text>
+  <rect class="box" x="280" y="250" width="200" height="120" rx="10"/>
+  <circle cx="304" cy="274" r="14" fill="#F7444E"/><text class="num" x="304" y="280" text-anchor="middle">6</text>
+  <text class="title" x="380" y="302" text-anchor="middle">Drop expired</text>
+  <text class="sub" x="380" y="328" text-anchor="middle">DrainExpired first,</text>
+  <text class="sub" x="380" y="348" text-anchor="middle">before any live entry</text>
+  <rect class="core" x="520" y="250" width="200" height="120" rx="10"/>
+  <circle cx="544" cy="274" r="14" fill="#F7444E"/><text class="num" x="544" y="280" text-anchor="middle">7</text>
+  <text class="title light" x="620" y="302" text-anchor="middle">Pick a victim</text>
+  <text class="sub light" x="620" y="328" text-anchor="middle">ClockEvictionPolicy:</text>
+  <text class="sub light" x="620" y="348" text-anchor="middle">second chance (CLOCK)</text>
+  <rect class="box" x="760" y="250" width="200" height="120" rx="10"/>
+  <circle cx="784" cy="274" r="14" fill="#F7444E"/><text class="num" x="784" y="280" text-anchor="middle">8</text>
+  <text class="title" x="860" y="302" text-anchor="middle">Unlink it</text>
+  <text class="sub" x="860" y="328" text-anchor="middle">partition write lock,</text>
+  <text class="sub" x="860" y="348" text-anchor="middle">remove, refund bytes</text>
+  <path class="arrow" d="M242,110 L278,110"/>
+  <path class="arrow" d="M482,110 L518,110"/>
+  <path class="arrow" d="M722,110 L758,110"/>
+  <path class="arrow" d="M242,310 L278,310"/>
+  <path class="arrow" d="M482,310 L518,310"/>
+  <path class="arrow" d="M722,310 L758,310"/>
+  <text class="sub" x="40" y="398" text-anchor="start">Repeat steps 7 and 8 until the store is within budget. A bound on futile picks stops the loop.</text>
+</svg>

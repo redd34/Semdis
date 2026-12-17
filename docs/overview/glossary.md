@@ -1,0 +1,87 @@
+# Glossary
+
+**What this is:** plain-language definitions of the words used across the Semdis code and docs, each tied to the place in the code where the idea lives. Read it when a term in another page is unclear. Terms are grouped by topic; use your browser's find to jump to one. Paths are repo-relative.
+
+## Caching basics
+
+| Term | Meaning | Where in code |
+|---|---|---|
+| **Semantic cache** | A cache that can answer a question that means the same as an earlier one, not only the identical text. | whole repo |
+| **Embedding / vector** | A list of floating point numbers produced by an embedding model for a piece of text. Similar meaning gives similar vectors. | `IEmbedder` in `src/Semdis.Abstractions/Interfaces/IEmbedder.cs` |
+| **Embedder** | The part that turns a question into a vector. `IEmbedder` is the contract. `MeaiEmbedder` adapts a Microsoft.Extensions.AI `IEmbeddingGenerator<string, Embedding<float>>`. | `src/Semdis/Embeddings/MeaiEmbedder.cs` |
+| **Embedder identity** | Model id plus vector size (`EmbedderIdentity`: `ModelId`, `Dimensions`). Vectors from different models are never mixed. | `src/Semdis.Abstractions/Embeddings/EmbedderIdentity.cs` |
+| **Cosine similarity** | A score for how closely two vectors point the same way. The engine stores unit-length copies of vectors, so the score is a dot product. | `src/Semdis.InMemory/Indexing/CosineUnitScorer.cs` |
+| **Threshold** (`SimilarityThreshold`) | The lowest cosine score that counts as a semantic hit. A float above 0 and at most 1. It is required: there is no default, because the right value depends on the model and the workload. The comparison is inclusive. | `src/Semdis.InMemory/InMemoryStoreOptions.cs` |
+| **Hit / miss** | A hit returns a stored entry. `CacheLookupResult` has `IsHit`, `MatchKind` and `Similarity`. | `src/Semdis.Abstractions/Results/CacheLookupResult.cs` |
+| **Exact match** | A lookup by canonical question text, with no embedding. `FindExact` on the store. | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
+| **Exact match mode** | How strict "same text" is (`ExactMatchMode`): `Normalized` (default: trim, collapse whitespace, Unicode NFC, case-sensitive), `NormalizedIgnoreCase`, `Ordinal`. | `src/Semdis.Abstractions/Matching/ExactMatchMode.cs` |
+| **Canonical key** | The cleaned-up form of a question produced by `IQuestionNormalizer.Canonicalize`; the dictionary key for exact matches. | `src/Semdis.Abstractions/Interfaces/IQuestionNormalizer.cs`, `src/Semdis.InMemory/Matching/QuestionKey.cs` |
+| **Semantic match** | The entry with the highest cosine score in the scope, if that score reaches the threshold. `FindSimilar` on the store. An optional match guard can veto the winner. | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
+| **Match guard** (`IMatchGuard`) | A last check on the winning semantic candidate, for example a lexical check. None is installed by default. Planned hybrid matching would use this seam. | `src/Semdis.Abstractions/Interfaces/IMatchGuard.cs` |
+
+## Scope and isolation
+
+| Term | Meaning | Where in code |
+|---|---|---|
+| **Cache (named)** | One `ISemdisCache`: one store plus one embedder, registered by name (for example `AddCache("faq")`). The name `default` is used when none is given. | `src/Semdis/SemdisCache.cs` |
+| **Scope** (`SemdisScope`) | The user-facing partition key with four required strings: `TenantId`, `AuthorizationScope`, `KnowledgeRevision`, `RequestContext`. | `src/Semdis.Abstractions/Scoping/SemdisScope.cs` |
+| **CacheScope** | A `SemdisScope` plus `EmbeddingModel` and `EmbeddingDimensions`. This is what the engine uses. Equality is ordinal on every field; blank text is rejected. | `src/Semdis.Abstractions/Scoping/CacheScope.cs` |
+| **Bind** | `SemdisScope.Bind(EmbedderIdentity)` produces the `CacheScope`. | `src/Semdis.Abstractions/Scoping/SemdisScope.cs` |
+| **Scope handle** (`ISemdisScopedCache`) | What `ISemdisCache.ForScope(scope)` returns: `GetAsync`, `SetAsync`, `GetOrCreateAsync`, `RemoveAsync`, `RemoveByTagAsync`, `InvalidateScopeAsync`. Handles are memoized up to 1024 per cache. | `src/Semdis.Abstractions/Interfaces/ISemdisScopedCache.cs`, `src/Semdis/SemdisScopedCache.cs` |
+| **Partition** | Engine-internal storage for one `CacheScope`: the exact-key dictionary, the entries, expiry times, the vector index, a lock, a version and a dead flag. Lookups never cross partitions. Internal to the engine. | `src/Semdis.InMemory/Partitioning/Partition.cs` |
+| **Scope fingerprint** (`CacheScope.Fingerprint`) | A stable id for a scope: `v1:` plus 64 hex characters of a SHA-256 hash. It identifies a scope, it does not authorize access. | `src/Semdis.Abstractions/Scoping/CacheScope.cs` |
+| **Scope version token** | A `long` that changes when a scope is invalidated. Read it with `ScopeVersion` or `GetScopeVersion` before any `await`. | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
+| **ExpectedScopeVersion** | An option on `CacheEntryOptions`. If the scope was invalidated since the token was read, `TryStore` returns `RejectedStaleScope` and nothing is stored. This stops a late model answer from reviving cleared data. | `src/Semdis.Abstractions/Caching/CacheEntryOptions.cs` |
+| **Version floor** | `_versionFloor` in `InMemoryStore`: the lowest version a new or recreated partition may start at, raised when a partition is dropped so old tokens can never become valid again. Engine bookkeeping. | `src/Semdis.InMemory/InMemoryStore.cs` |
+| **InvalidateScope / RemoveScope** | Remove every entry of a scope and invalidate stores still in flight. | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
+
+## Entries and storage
+
+| Term | Meaning | Where in code |
+|---|---|---|
+| **Store** (`ISemdisStore`) | The synchronous, span-based contract for keeping and finding entries. The caller supplies the embedding. `InMemoryStore` is the only implementation today. | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
+| **Entry** (`CacheEntry`) | One stored item: id (`Guid`), scope, question, canonical key, response, a private unit-normalized copy of the embedding, tags, expiry, estimated size. | `src/Semdis.Abstractions/Results/CacheEntry.cs` |
+| **Response** (`CachedResponse`) | Wraps the answer `Text`. Text only. | `src/Semdis.Abstractions/Results/CachedResponse.cs` |
+| **Tag** | A label on an entry for `RemoveByTag`. At most 16 per entry, 1 to 128 characters, no leading or trailing whitespace, case-sensitive, duplicates removed. | `src/Semdis.Abstractions/Caching/CacheEntryOptions.cs` |
+| **TTL** (`TimeToLive`) | How long an entry lives. `null` means use the cache default; `Timeout.InfiniteTimeSpan` means never expire; otherwise it must be positive. Expiry uses a monotonic `TimeProvider` clock. | `src/Semdis.Abstractions/Caching/CacheEntryOptions.cs` |
+| **Lazy expiry** | There is no background thread. Expired entries are removed by later writes (up to 64 per write), by eviction, or by `Compact()`. | `src/Semdis.InMemory/InMemoryStore.cs`, `src/Semdis.InMemory/Expiry/ExpiryTracker.cs` |
+| **Limits** | `MaxEntries`, `MaxBytes`, `MaxEntryBytes`. All default to unbounded (`null`). An entry over `MaxEntryBytes` makes `Store` throw `CacheEntryTooLargeException` and `TryStore` return `RejectedTooLarge`. | `src/Semdis.InMemory/InMemoryStoreOptions.cs` |
+| **Size estimator** (`ISizeEstimator`) | Estimates the bytes an entry uses so limits can be enforced. Default: `DefaultSizeEstimator`. | `src/Semdis.InMemory/Sizing/DefaultSizeEstimator.cs` |
+| **Eviction** | When over a limit, an `IEvictionPolicy` picks victims. Default: `ClockEvictionPolicy` (second-chance CLOCK). Extend with `EvictionPolicyBase`. | `src/Semdis.InMemory/Eviction/ClockEvictionPolicy.cs` |
+| **Vector index** (`IVectorIndex`) | The per-partition structure that finds nearest vectors. Default: `FlatVectorIndex<CosineUnitScorer>`, an exact brute-force scan using SIMD math from `System.Numerics.Tensors`. Created by an `IVectorIndexFactory`. | `src/Semdis.InMemory/Indexing/FlatVectorIndex.cs` |
+| **StoreResult / StoreStatus** | What `TryStore` returns: `Stored`, `Replaced`, `RejectedTooLarge`, `RejectedStaleScope`. | `src/Semdis.Abstractions/Results/StoreResult.cs`, `StoreStatus.cs` |
+
+## Composition and extension
+
+| Term | Meaning | Where in code |
+|---|---|---|
+| **Component** | A replaceable part of the engine: question normalizer, vector index factory, eviction policy, size estimator, match guard. You register one through `ISemdisCacheBuilder.Use*`; a null part means the default. They travel together as `InMemoryStoreComponents`. | `src/Semdis.InMemory/InMemoryStoreComponents.cs`, `src/Semdis/Interfaces/ISemdisCacheBuilder.cs` |
+| **Composer** (`CacheComposer`) | Builds a `SemdisCache` from options, an embedder and components. It currently creates `InMemoryStore` directly. | `src/Semdis/Composition/CacheComposer.cs` |
+| **Registrations / registry** | `ISemdisRegistrations` holds what `AddSemdis` collected (names, builders, defaults, configuration). `ISemdisChatRegistry` holds the cache names from `AddSemdisChat`. You may replace them by registering an instance before the `Add*` call. | `src/Semdis/Interfaces/ISemdisRegistrations.cs`, `src/Semdis.Extensions.AI/Interfaces/ISemdisChatRegistry.cs` |
+| **Template (base) class** | An abstract `<Concept>Base` class that implements an extension-point interface and handles the boring parts, so you override only what you need. Six exist: `QuestionNormalizerBase`, `EvictionPolicyBase`, `ChatAdmissionPolicyBase`, `ChatEligibilityPolicyBase`, `ChatRequestFingerprinterBase`, `SemdisChatObserverBase`. | `tests/Semdis.Architecture.Tests/StructureRulesTests.cs` (rule F) |
+| **Experimental (SEMDIS001)** | An attribute on extension SPIs that may still change: `IEvictionPolicy`, `IMatchGuard`, `IQuestionNormalizer`, `ISizeEstimator`, `IVectorIndex`, `IVectorIndexFactory` and the two base classes. The repo suppresses the warning for itself. | `Directory.Build.props`, `src/Semdis.Abstractions/PublicAPI.Unshipped.txt` |
+
+## Chat middleware (`Semdis.Extensions.AI`)
+
+| Term | Meaning | Where in code |
+|---|---|---|
+| **Chat middleware** | `SemdisChatClient`, a `DelegatingChatClient` added with `UseSemdis`. | `src/Semdis.Extensions.AI/SemdisChatClient.cs` |
+| **Observe mode** | `SemdisChatMode.Observe`, the default. The provider is called exactly once, the cache never serves an answer, and the middleware records what would have happened and stores admitted answers. | `src/Semdis.Extensions.AI/Options/SemdisChatMode.cs` |
+| **Bypass mode** | `SemdisChatMode.Bypass`. A transparent pass-through with no cache work. | same file |
+| **Serve mode** | Not built. The XML docs say serving arrives in a later phase. PLANNED. | `src/Semdis.Extensions.AI/Options/SemdisChatMode.cs` |
+| **Bypass (per request)** | A request ruled ineligible. Outcome `Bypassed` with a `BypassReason` code such as `tools` or `temperature_unset`. | `src/Semdis.Extensions.AI/Eligibility/BypassReason.cs` |
+| **Eligibility policy** | `IChatEligibilityPolicy` decides whether a request may touch the cache. Built-in rules run first; custom `IChatBypassRule`s run after and can only add bypasses. | `src/Semdis.Extensions.AI/Eligibility/` |
+| **Request fingerprint** | `chatctx-v1:` plus a SHA-256 hash of everything that can change the answer (provider, model, options, system messages and so on). It becomes the scope's `RequestContext`. The question, tenant and embedder identity are not part of it. | `src/Semdis.Extensions.AI/Fingerprinting/Sha256ChatRequestFingerprinter.cs` |
+| **Scope resolver** | `ISemdisChatScopeResolver` works out tenant, authorization scope and knowledge revision for each request. There is no default; an unresolved scope means bypass. `SingleTenantScopeResolver` is a helper for one-tenant apps. | `src/Semdis.Extensions.AI/Interfaces/ISemdisChatScopeResolver.cs` |
+| **Provider adapter** | `IChatProviderAdapter`: a trusted adapter that declares which provider-specific options are safe to ignore and adds them to the fingerprint. | `src/Semdis.Extensions.AI/Interfaces/IChatProviderAdapter.cs` |
+| **Probe** | The cache-side lookup run beside the provider call: resolve scope, exact lookup, embed, similar lookup. Result type `ChatProbe`, run by `ChatProbeRunner`. It never throws; failures become fallbacks. | `src/Semdis.Extensions.AI/Runtime/ChatProbeRunner.cs` |
+| **Admission** | Deciding and performing the store of a completed answer. `IChatAdmissionPolicy` decides; the default accepts only complete, `Stop`-finished, single, text-only answers within a size limit. Entries carry the tag `semdis:observe`. | `src/Semdis.Extensions.AI/Admission/DefaultChatAdmissionPolicy.cs` |
+| **Outcome** | One `ChatCacheOutcome` per request, with a `ChatOutcomeKind`: `Bypassed`, `WouldHitExact`, `WouldHitSemantic`, `WouldMiss`, `CacheUnavailable`. Sent to `ISemdisChatObserver`s, trace tags and metrics. | `src/Semdis.Extensions.AI/Observation/ChatOutcomeKind.cs` |
+| **Fallback** | A cache-side stage that timed out, failed or was abandoned. The request still goes to the provider; the stage and reason are recorded. | `src/Semdis.Extensions.AI/Runtime/ChatProbeRunner.cs` |
+
+## Related
+
+- [Overview](README.md)
+- [Codebase tour](codebase.html)
+- [Components](../components/README.md)
+- [Extending Semdis](../extending/README.md)

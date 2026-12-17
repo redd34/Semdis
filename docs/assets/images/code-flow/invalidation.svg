@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" role="img" aria-labelledby="t d">
+  <title id="t">Invalidation and late-write protection</title>
+  <desc id="d">Top: three ways to invalidate (Remove, RemoveByTag, InvalidateScope) all unlink entries under the partition write lock and bump the scope version. Bottom: a sequence in which a slow answer reads version 7, the scope is invalidated to version 8, and the late TryStore is rejected as stale.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .title { font-size: 18px; font-weight: 700; }
+    .sub { font-size: 14px; }
+    .lane { font-size: 14px; font-weight: 700; }
+    .num { font-size: 16px; font-weight: 700; }
+    .light { fill: #FFFFFF; }
+    .halo { stroke: #F7F8F3; stroke-width: 5; paint-order: stroke; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .support { fill: #78BCC4; stroke: #002C3E; stroke-width: 2; }
+    .group { fill: #FFFFFF; stroke: #E4E7E0; stroke-width: 2; }
+    .band { fill: #F7F8F3; stroke: #E4E7E0; stroke-width: 2; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .darrow { stroke: #002C3E; stroke-width: 2.5; fill: none; stroke-dasharray: 7 5; marker-end: url(#arrow); }
+    .life { stroke: #E4E7E0; stroke-width: 2; stroke-dasharray: 4 5; }
+  </style>
+  <rect x="0" y="0" width="1000" height="800" fill="#F7F8F3"/>
+  <rect class="band" x="14" y="340" width="972" height="440" rx="10"/>
+  <path class="life" d="M125,420 L125,765"/>
+  <path class="life" d="M375,420 L375,765"/>
+  <path class="life" d="M625,420 L625,765"/>
+  <path class="life" d="M875,420 L875,765"/>
+  <text class="lane" x="40" y="28" text-anchor="start">Three ways to invalidate; all end in step 4</text>
+  <rect class="box" x="40" y="40" width="270" height="110" rx="10"/>
+  <circle cx="64" cy="64" r="14" fill="#F7444E"/><text class="num" x="64" y="70" text-anchor="middle">1</text>
+  <text class="title" x="175" y="87" text-anchor="middle">RemoveAsync(id)</text>
+  <text class="sub" x="175" y="113" text-anchor="middle">one entry, by Guid</text>
+  <text class="sub" x="175" y="133" text-anchor="middle">store.Remove</text>
+  <rect class="box" x="365" y="40" width="270" height="110" rx="10"/>
+  <circle cx="389" cy="64" r="14" fill="#F7444E"/><text class="num" x="389" y="70" text-anchor="middle">2</text>
+  <text class="title" x="500" y="87" text-anchor="middle">RemoveByTagAsync</text>
+  <text class="sub" x="500" y="113" text-anchor="middle">entries with that tag;</text>
+  <text class="sub" x="500" y="133" text-anchor="middle">bumps even if none match</text>
+  <rect class="box" x="690" y="40" width="270" height="110" rx="10"/>
+  <circle cx="714" cy="64" r="14" fill="#F7444E"/><text class="num" x="714" y="70" text-anchor="middle">3</text>
+  <text class="title" x="825" y="87" text-anchor="middle">InvalidateScope</text>
+  <text class="sub" x="825" y="113" text-anchor="middle">the whole scope; works</text>
+  <text class="sub" x="825" y="133" text-anchor="middle">on an empty scope too</text>
+  <rect class="core" x="40" y="200" width="920" height="100" rx="10"/>
+  <circle cx="64" cy="224" r="14" fill="#F7444E"/><text class="num" x="64" y="230" text-anchor="middle">4</text>
+  <text class="title light" x="500" y="242" text-anchor="middle">Write lock, unlink, bump version</text>
+  <text class="sub light" x="500" y="268" text-anchor="middle">unlink entries, refund bytes and count, then the</text>
+  <text class="sub light" x="500" y="288" text-anchor="middle">partition gets a new, larger scope version</text>
+  <path class="arrow" d="M175,150 L175,174 L500,174 L500,198"/>
+  <path class="arrow" d="M500,150 L500,198"/>
+  <path class="arrow" d="M825,150 L825,174 L500,174 L500,198"/>
+  <text class="lane" x="26" y="364" text-anchor="start">Late-write protection: a slow answer cannot bring back invalidated data</text>
+  <rect class="box" x="30" y="380" width="190" height="40" rx="10"/>
+  <text class="sub" x="125" y="406" text-anchor="middle" font-weight="700">Your code</text>
+  <rect class="core" x="280" y="380" width="190" height="40" rx="10"/>
+  <text class="sub light" x="375" y="406" text-anchor="middle" font-weight="700">SemdisScopedCache</text>
+  <rect class="core" x="530" y="380" width="190" height="40" rx="10"/>
+  <text class="sub light" x="625" y="406" text-anchor="middle" font-weight="700">InMemoryStore</text>
+  <rect class="box" x="780" y="380" width="190" height="40" rx="10"/>
+  <text class="sub" x="875" y="406" text-anchor="middle" font-weight="700">Another thread</text>
+  <path class="arrow" d="M129,456 L369,456"/>
+  <circle cx="151" cy="456" r="14" fill="#F7444E"/><text class="num" x="151" y="462" text-anchor="middle">5</text>
+  <text class="sub halo" x="263" y="446" text-anchor="middle">SetAsync(q, response)</text>
+  <rect class="box" x="210" y="496" width="330" height="66" rx="10"/>
+  <circle cx="232" cy="518" r="14" fill="#F7444E"/><text class="num" x="232" y="524" text-anchor="middle">6</text>
+  <text class="sub" x="393" y="522" text-anchor="middle">Reads ScopeVersion = 7</text>
+  <text class="sub" x="393" y="542" text-anchor="middle">(before the awaited work)</text>
+  <rect class="box" x="20" y="566" width="330" height="66" rx="10"/>
+  <circle cx="42" cy="588" r="14" fill="#F7444E"/><text class="num" x="42" y="594" text-anchor="middle">7</text>
+  <text class="sub" x="203" y="592" text-anchor="middle">Slow work: embedding and the</text>
+  <text class="sub" x="203" y="612" text-anchor="middle">provider call take time</text>
+  <path class="arrow" d="M871,648 L631,648"/>
+  <circle cx="849" cy="648" r="14" fill="#F7444E"/><text class="num" x="849" y="654" text-anchor="middle">8</text>
+  <text class="sub halo" x="737" y="638" text-anchor="middle">InvalidateScopeAsync()</text>
+  <path class="arrow" d="M379,700 L619,700"/>
+  <circle cx="401" cy="700" r="14" fill="#F7444E"/><text class="num" x="401" y="706" text-anchor="middle">9</text>
+  <text class="sub halo" x="513" y="690" text-anchor="middle">TryStore(Expected = 7)</text>
+  <path class="darrow" d="M621,752 L381,752"/>
+  <circle cx="599" cy="752" r="14" fill="#F7444E"/><text class="num" x="599" y="758" text-anchor="middle">10</text>
+  <text class="sub halo" x="487" y="742" text-anchor="middle">RejectedStaleScope</text>
+</svg>

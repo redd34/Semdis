@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 410" role="img" aria-labelledby="t d">
+  <title id="t">Chat middleware: Bypass mode and bypass rules</title>
+  <desc id="d">Two lanes of four numbered boxes. Top lane: with Mode set to Bypass the client counts one metric and calls the provider directly. Bottom lane: in Observe mode a built-in or custom rule matches in Prepare, the outcome is Bypassed with a reason code, no probe or cache work runs, and the provider is called once with the caller's own data.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .title { font-size: 18px; font-weight: 700; }
+    .sub { font-size: 14px; }
+    .lane { font-size: 14px; font-weight: 700; }
+    .num { font-size: 16px; font-weight: 700; }
+    .light { fill: #FFFFFF; }
+    .halo { stroke: #F7F8F3; stroke-width: 5; paint-order: stroke; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .support { fill: #78BCC4; stroke: #002C3E; stroke-width: 2; }
+    .group { fill: #FFFFFF; stroke: #E4E7E0; stroke-width: 2; }
+    .band { fill: #F7F8F3; stroke: #E4E7E0; stroke-width: 2; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .darrow { stroke: #002C3E; stroke-width: 2.5; fill: none; stroke-dasharray: 7 5; marker-end: url(#arrow); }
+    .life { stroke: #E4E7E0; stroke-width: 2; stroke-dasharray: 4 5; }
+  </style>
+  <rect x="0" y="0" width="1000" height="410" fill="#F7F8F3"/>
+  <text class="lane" x="40" y="38" text-anchor="start">Mode = Bypass: a transparent pass-through</text>
+  <text class="lane" x="40" y="248" text-anchor="start">Mode = Observe, but the request is not eligible</text>
+  <rect class="box" x="40" y="50" width="200" height="120" rx="10"/>
+  <circle cx="64" cy="74" r="14" fill="#F7444E"/><text class="num" x="64" y="80" text-anchor="middle">1</text>
+  <text class="title" x="140" y="102" text-anchor="middle">Request</text>
+  <text class="sub" x="140" y="128" text-anchor="middle">GetResponseAsync or</text>
+  <text class="sub" x="140" y="148" text-anchor="middle">the streaming variant</text>
+  <rect class="box" x="280" y="50" width="200" height="120" rx="10"/>
+  <circle cx="304" cy="74" r="14" fill="#F7444E"/><text class="num" x="304" y="80" text-anchor="middle">2</text>
+  <text class="title" x="380" y="102" text-anchor="middle">Pick handler</text>
+  <text class="sub" x="380" y="128" text-anchor="middle">mode is read on every</text>
+  <text class="sub" x="380" y="148" text-anchor="middle">call, so reload is live</text>
+  <rect class="support" x="520" y="50" width="200" height="120" rx="10"/>
+  <circle cx="544" cy="74" r="14" fill="#F7444E"/><text class="num" x="544" y="80" text-anchor="middle">3</text>
+  <text class="title" x="620" y="102" text-anchor="middle">Count once</text>
+  <text class="sub" x="620" y="128" text-anchor="middle">one counter increment,</text>
+  <text class="sub" x="620" y="148" text-anchor="middle">reason mode_bypass</text>
+  <rect class="core" x="760" y="50" width="200" height="120" rx="10"/>
+  <circle cx="784" cy="74" r="14" fill="#F7444E"/><text class="num" x="784" y="80" text-anchor="middle">4</text>
+  <text class="title light" x="860" y="102" text-anchor="middle">Provider</text>
+  <text class="sub light" x="860" y="128" text-anchor="middle">inner client called</text>
+  <text class="sub light" x="860" y="148" text-anchor="middle">directly, nothing else</text>
+  <rect class="box" x="40" y="260" width="200" height="120" rx="10"/>
+  <circle cx="64" cy="284" r="14" fill="#F7444E"/><text class="num" x="64" y="290" text-anchor="middle">5</text>
+  <text class="title" x="140" y="312" text-anchor="middle">Request</text>
+  <text class="sub" x="140" y="338" text-anchor="middle">eligibility rules run</text>
+  <text class="sub" x="140" y="358" text-anchor="middle">inside Prepare</text>
+  <rect class="box" x="280" y="260" width="200" height="120" rx="10"/>
+  <circle cx="304" cy="284" r="14" fill="#F7444E"/><text class="num" x="304" y="290" text-anchor="middle">6</text>
+  <text class="title" x="380" y="312" text-anchor="middle">Match rules</text>
+  <text class="sub" x="380" y="338" text-anchor="middle">built-ins, then custom;</text>
+  <text class="sub" x="380" y="358" text-anchor="middle">first match wins</text>
+  <rect class="support" x="520" y="260" width="200" height="120" rx="10"/>
+  <circle cx="544" cy="284" r="14" fill="#F7444E"/><text class="num" x="544" y="290" text-anchor="middle">7</text>
+  <text class="title" x="620" y="312" text-anchor="middle">Bypassed</text>
+  <text class="sub" x="620" y="338" text-anchor="middle">outcome + reason code,</text>
+  <text class="sub" x="620" y="358" text-anchor="middle">no probe, no cache work</text>
+  <rect class="core" x="760" y="260" width="200" height="120" rx="10"/>
+  <circle cx="784" cy="284" r="14" fill="#F7444E"/><text class="num" x="784" y="290" text-anchor="middle">8</text>
+  <text class="title light" x="860" y="312" text-anchor="middle">Provider</text>
+  <text class="sub light" x="860" y="338" text-anchor="middle">called once with the</text>
+  <text class="sub light" x="860" y="358" text-anchor="middle">caller's own data</text>
+  <path class="arrow" d="M242,110 L278,110"/>
+  <path class="arrow" d="M482,110 L518,110"/>
+  <path class="arrow" d="M722,110 L758,110"/>
+  <path class="arrow" d="M242,320 L278,320"/>
+  <path class="arrow" d="M482,320 L518,320"/>
+  <path class="arrow" d="M722,320 L758,320"/>
+</svg>

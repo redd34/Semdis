@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 380" role="img" aria-labelledby="t d">
+  <title id="t">Telemetry: three signals from the middleware to your exporter</title>
+  <desc id="d">The chat middleware emits metrics on a Meter named Semdis, traces on an ActivitySource named Semdis, and logs in the category Semdis.Chat. Each goes through your OpenTelemetry or logging setup to an exporter you choose. Semdis itself makes no network calls.</desc>
+  <style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .label { font-size: 18px; font-weight: 700; }
+    .sub { font-size: 14px; }
+    .num { font-size: 16px; font-weight: 700; }
+    .grp { font-size: 14px; font-weight: 700; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .support { fill: #78BCC4; stroke: #002C3E; stroke-width: 2; }
+    .planned { fill: #FFFFFF; stroke: #F7444E; stroke-width: 3; stroke-dasharray: 8 6; }
+    .group { fill: none; stroke: #E4E7E0; stroke-width: 2; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .light { fill: #FFFFFF; }
+  </style>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/></marker></defs>
+  <rect x="0" y="0" width="1000" height="380" fill="#F7F8F3"/>
+  <rect class="core" x="20" y="120" width="200" height="140" rx="10"/>
+  <text class="label light" x="120" y="180" text-anchor="middle">Semdis chat</text>
+  <text class="label light" x="120" y="204" text-anchor="middle">middleware</text>
+  <rect class="box" x="340" y="30" width="290" height="80" rx="10"/><text class="label" x="485" y="66" text-anchor="middle">Metrics</text><text class="sub" x="485" y="90" text-anchor="middle">Meter "Semdis"</text>
+  <rect class="box" x="340" y="150" width="290" height="80" rx="10"/><text class="label" x="485" y="186" text-anchor="middle">Traces</text><text class="sub" x="485" y="210" text-anchor="middle">ActivitySource "Semdis"</text>
+  <rect class="box" x="340" y="270" width="290" height="80" rx="10"/><text class="label" x="485" y="306" text-anchor="middle">Logs</text><text class="sub" x="485" y="330" text-anchor="middle">category "Semdis.Chat"</text>
+  <rect class="support" x="750" y="120" width="230" height="140" rx="10"/>
+  <text class="label" x="865" y="176" text-anchor="middle">Your pipeline</text>
+  <text class="sub" x="865" y="202" text-anchor="middle">OpenTelemetry or</text>
+  <text class="sub" x="865" y="222" text-anchor="middle">ILogger, then exporter</text>
+  <path class="arrow" d="M220,160 L336,75"/><path class="arrow" d="M220,190 H336"/><path class="arrow" d="M220,220 L336,310"/>
+  <path class="arrow" d="M630,70 L746,150"/><path class="arrow" d="M630,190 H746"/><path class="arrow" d="M630,310 L746,230"/>
+  <circle cx="340" cy="30" r="14" fill="#F7444E"/><text class="num" x="340" y="36" text-anchor="middle">1</text> <circle cx="340" cy="150" r="14" fill="#F7444E"/><text class="num" x="340" y="156" text-anchor="middle">2</text> <circle cx="340" cy="270" r="14" fill="#F7444E"/><text class="num" x="340" y="276" text-anchor="middle">3</text>
+</svg>

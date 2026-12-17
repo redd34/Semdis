@@ -1,0 +1,231 @@
+# Hosting and DI
+
+**What this is:** how the `Semdis` package plugs into a .NET application: `AddSemdis`, named caches, the two builders, how options are layered, how a cache is composed from its parts, how the embedder is chosen, which services you can replace, and what is checked at startup. Read it when you wire Semdis into `Program.cs`, when you want to swap a part (embedder, eviction policy, and so on), or before you add a new storage provider.
+
+All code is in `src/Semdis/`. The folders follow the namespaces: `DependencyInjection/`, `Composition/`, `Embeddings/`, `Interfaces/` and `Constants/`. The one exception is `src/Semdis/DependencyInjection/SemdisServiceCollectionExtensions.cs`, which uses the namespace `Microsoft.Extensions.DependencyInjection` so that `AddSemdis` shows up in IntelliSense next to every other `AddX` method (a documented, suppressed IDE0130 warning).
+
+## Quick start
+
+```csharp
+services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(myGenerator);
+
+services.AddSemdis(builder.Configuration.GetSection("Semdis"))   // the section is optional
+    .ConfigureDefaults(o => o.TimeToLive = TimeSpan.FromHours(6))
+    .AddCache("faq",  c => c.Configure(o => o.SimilarityThreshold = 0.9f))
+    .AddCache("docs", c => c.Configure(o => o.SimilarityThreshold = 0.8f));
+
+ISemdisCache faq = serviceProvider.GetRequiredKeyedService<ISemdisCache>("faq");
+```
+
+This is the shape used by `samples/Semdis.Sample/Program.cs`. The pieces are explained below.
+
+## AddSemdis
+
+`AddSemdis` has two overloads (`src/Semdis/DependencyInjection/SemdisServiceCollectionExtensions.cs`):
+
+- `AddSemdis(this IServiceCollection services)`
+- `AddSemdis(this IServiceCollection services, IConfiguration? configuration)`
+
+The `IConfiguration` you pass is the **Semdis section itself**, for example `GetSection("Semdis")`. The code never hard-codes the name `"Semdis"`. It only reads the children `Defaults` and `Caches` of whatever section you give it (constants in `src/Semdis/Constants/SemdisConstants.cs`).
+
+It returns an `ISemdisBuilder`. It is safe to call more than once: later calls reuse the first call's state, so every cache ends up visible to the same provider. If you pass two **different** non-null configuration sections, it throws `InvalidOperationException` ("AddSemdis was called more than once with different configuration sections...").
+
+### What it registers
+
+| Service | Lifetime | How it is registered | Source |
+|---|---|---|---|
+| `ISemdisRegistrations` (default `SemdisRegistrations`) | singleton instance | added at call time, or an instance you registered earlier is adopted | `DependencyInjection/SemdisRegistrations.cs` |
+| `IConfigureOptions<SemdisCacheOptions>` | singleton | `Add` (not replaceable); forwards to `ISemdisRegistrations` | `SemdisServiceCollectionExtensions.cs` |
+| `IValidateOptions<SemdisCacheOptions>` (`SemdisCacheOptionsValidator`) | singleton | `TryAddEnumerable`, so extra validators can be added | `SemdisCacheOptionsValidator.cs` |
+| `IValidateOptions<SemdisStartupCheck>` (`SemdisStartupValidator`) plus `ValidateOnStart` | singleton | `Add` (not replaceable) | `DependencyInjection/SemdisStartupValidator.cs` |
+| `IQuestionNormalizerFactory` (`QuestionNormalizerFactory`) | singleton | `TryAdd` | `src/Semdis.InMemory/Matching/QuestionNormalizerFactory.cs` |
+| `IEmbedderResolver` (`EmbedderResolver`) | singleton | `TryAdd` | `Embeddings/EmbedderResolver.cs` |
+| `ICacheComposer` (`CacheComposer`) | singleton | `TryAdd` | `Composition/CacheComposer.cs` |
+| `ISemdisCacheFactory` (`SemdisCacheFactory`) | singleton | `TryAdd` | `DependencyInjection/SemdisCacheFactory.cs` |
+| `ISemdisCacheProvider` (`SemdisCacheProvider`) | singleton | `TryAdd` | `DependencyInjection/SemdisCacheProvider.cs` |
+| unkeyed `ISemdisCache` | singleton | `TryAdd`, via `ISemdisCacheFactory.ResolveUnkeyed` | `SemdisServiceCollectionExtensions.cs` |
+
+Why `TryAdd`? It keeps the **first** registration. So if you register your own implementation before calling `AddSemdis`, yours wins. That is the whole replacement mechanism (see [Replaceable services](#replaceable-services)).
+
+## Builders
+
+Two builder interfaces, both in `src/Semdis/Interfaces/`, with public non-sealed default implementations in `src/Semdis/DependencyInjection/`.
+
+### ISemdisBuilder (`SemdisBuilder`)
+
+| Member | What it does |
+|---|---|
+| `Services` | The `IServiceCollection`. |
+| `ConfigureDefaults(Action<SemdisCacheOptions>)` | Adds an action applied to **every** cache's options, whether called before or after `AddCache`. |
+| `AddCache(string name, Action<ISemdisCacheBuilder>? configure = null)` | Registers a named cache. A null or empty name throws `ArgumentException`. A duplicate name throws `InvalidOperationException`. |
+
+For each `AddCache` the builder also registers `AddOptions<SemdisCacheOptions>(name)` with `ValidateDataAnnotations()` and `ValidateOnStart()`, and a **keyed singleton** `ISemdisCache` under the cache name.
+
+### ISemdisCacheBuilder (`SemdisCacheBuilder`)
+
+This is what you receive inside `AddCache("name", c => ...)`.
+
+| Member | What it does |
+|---|---|
+| `Name`, `Services` | The cache name and the service collection. |
+| `Configure(Action<SemdisCacheOptions>)` | Options code for this cache only. |
+| `UseEmbeddingGenerator(instance)` / `UseEmbeddingGenerator(factory)` | Use a specific `IEmbeddingGenerator<string, Embedding<float>>`. |
+| `UseEmbeddingGeneratorKey(object serviceKey)` | Look the generator up as a keyed DI service. |
+| `UseEmbedder(Func<ComponentContext, IEmbedder>)` | Replace the whole embedder (skips the generator logic). |
+| `UseNormalizer(...)` | `IQuestionNormalizer` for exact matching. |
+| `UseVectorIndex(...)` | `IVectorIndexFactory`. |
+| `UseEvictionPolicy(...)` | `IEvictionPolicy` (the sample uses `ClockEvictionPolicy`). |
+| `UseSizeEstimator(...)` | `ISizeEstimator`. |
+| `UseMatchGuard(...)` | `IMatchGuard`. |
+| `ConfigureComponent<TOptions>(string sectionName, Action<TOptions>? configure = null)` | Declares typed options for a custom component, bound from `Caches:{name}:Components:{sectionName}`. |
+
+Each `Use*` call stores a factory in the cache's `IComponentRegistry` (`src/Semdis/Interfaces/IComponentRegistry.cs`, default `Composition/ComponentRegistry.cs`). If you call the same `Use*` twice, the **last call wins**. A part you do not set is left unset. The normalizer then comes from `IQuestionNormalizerFactory.Create(ExactMatch)` (`src/Semdis/Composition/CacheComposer.cs`); the other four stay `null` and the in-memory engine uses its own default.
+
+> Semdis never disposes an embedding generator, whether you pass an instance or a factory result. Register the generator in DI (keyed if you like) and let the container own its lifetime.
+
+## Named caches and keyed services
+
+Every cache has a name. You get a cache in one of three ways:
+
+1. **Keyed service** (the main way): `sp.GetRequiredKeyedService<ISemdisCache>("faq")` or `[FromKeyedServices("faq")]` on a constructor parameter.
+2. **Provider**: inject `ISemdisCacheProvider` (defined in `Semdis.Abstractions`; default `SemdisCacheProvider`). It has `Names`, `GetCache(name)` (throws `KeyNotFoundException` listing the registered names) and `TryGetCache`.
+3. **Unkeyed** `ISemdisCache`: resolved by `SemdisCacheFactory.ResolveUnkeyed`. If exactly one cache is registered, you get it. Otherwise you get the cache named `default` if it exists. If neither is true it throws `InvalidOperationException` and tells you to use a keyed service or the provider.
+
+Caches are singletons. A cache is **composed once, the first time it is resolved** (or at startup validation, see below).
+
+A cache that exists only in `appsettings.json` is **not** created. Config only supplies values. Each cache must be declared in code with `AddCache`.
+
+## Options layering
+
+Options for one cache are built in four layers. Later layers win.
+
+![Four layers of options, applied in order: Defaults section, Caches section for the name, ConfigureDefaults code, then the cache's own Configure code](../../assets/images/components/hosting-options-layering.svg)
+
+1. `{section}:Defaults` from configuration.
+2. `{section}:Caches:{name}` from configuration.
+3. Every `ConfigureDefaults(...)` action, in call order.
+4. The cache's own `Configure(...)` actions, in call order.
+
+The code is `SemdisRegistrations.Configure(string? name, SemdisCacheOptions options)` in `src/Semdis/DependencyInjection/SemdisRegistrations.cs`. Points worth knowing:
+
+- Configuration is optional. Without it, layers 1 and 2 are skipped.
+- Layers 3 and 4 beat configuration. So a value set in code overrides `appsettings.json`.
+- Binding uses `IConfiguration.Bind`, which uses reflection. That is why the `Semdis` package is not marked AOT compatible (`IsAotCompatible=false` in `src/Semdis/Semdis.csproj`).
+- Component options (from `ConfigureComponent`) are bound separately from `Caches:{name}:Components:{sectionName}`. No shipped component uses this yet.
+- The chat middleware has its own options with the same layering idea. See [configuration](../configuration/README.md) and [chat-middleware](../chat-middleware/README.md).
+
+The full list of options and defaults is on the [configuration](../configuration/README.md) page.
+
+## Composition
+
+"Composition" means turning options plus chosen parts into a working `SemdisCache`. It happens in `CacheComposer.Compose` (`src/Semdis/Composition/CacheComposer.cs`).
+
+![Resolving a keyed ISemdisCache goes through SemdisCacheFactory to CacheComposer, which resolves the embedder, builds the in-memory store options and returns a SemdisCache](../../assets/images/components/hosting-composition.svg)
+
+1. Your code resolves the keyed `ISemdisCache`.
+2. `SemdisCacheFactory.Create` reads `IOptionsMonitor<SemdisCacheOptions>.Get(name)` and builds a `CacheBuildContext` (name, options, registry, services, `TimeProvider`).
+3. `CacheComposer.Compose(context)` runs.
+4. It asks `IEmbedderResolver` for the `IEmbedder`.
+5. It builds `InMemoryStoreOptions` from the cache options and a set of optional components (normalizer, vector index, eviction policy, size estimator, match guard). The normalizer defaults to `IQuestionNormalizerFactory.Create(options.ExactMatch)`, a registered and replaceable service, so the `ExactMatch` option decides which normalizer you get. The other four (vector index, eviction policy, size estimator, match guard) are passed as `null` and the engine picks its own default.
+6. It returns `new SemdisCache(name, new InMemoryStore(...), embedder)`.
+
+The two context records, both `sealed record`, are the parts you see in your factory lambdas:
+
+| Type | Members you use | Source |
+|---|---|---|
+| `CacheBuildContext` | `Name`, `Options`, `Registry`, `Services` (null outside DI), `TimeProvider` | `Composition/CacheBuildContext.cs` |
+| `ComponentContext` | `CacheName`, `Services`, `TimeProvider`, `Options`, `GetComponentOptions<TOptions>()` | `Composition/ComponentContext.cs` |
+
+`GetComponentOptions<TOptions>()` only works while the cache is being composed. Calling it later throws `InvalidOperationException`.
+
+> **Current limit:** composition is hard-wired to `InMemoryStore`. `ICacheComposer.Compose` returns the concrete `SemdisCache`, and `ISemdisCacheBuilder` has no `UseStore` method. `SemdisCache` itself does accept any `ISemdisStore` in its public constructor, but nothing in the builder lets you choose one.
+>
+> **PLANNED - not built yet:** selecting a storage provider per cache (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others). The expected shape is a builder method plus a composer that creates the right `ISemdisStore`. The design is not decided. See the [extending](../../extending/README.md) section.
+
+### Without dependency injection
+
+`SemdisCache.Create` (`src/Semdis/SemdisCache.Create.cs`) builds a cache with no container:
+
+- `SemdisCache.Create(IEmbeddingGenerator<string, Embedding<float>> generator, float threshold)` builds a cache named `default`.
+- `SemdisCache.Create(string name, Action<ISemdisCacheBuilder> configure)` gives you the builder.
+
+This path applies only the cache's own `Configure` actions. It reads **no** configuration file and ignores `ConfigureDefaults`. It validates with `SemdisCacheOptionsValidator` (not DataAnnotations) and throws `OptionsValidationException` on failure. A generator **factory** that needs an `IServiceProvider` throws here, because there is none.
+
+## Embedders
+
+An `IEmbedder` (`src/Semdis.Abstractions/Interfaces/IEmbedder.cs`) turns text into a vector and reports an `EmbedderIdentity` (model id and dimensions, `src/Semdis.Abstractions/Embeddings/EmbedderIdentity.cs`). The identity matters: it becomes part of every scope, so a different model or dimension count lands in a different, empty partition. You cannot accidentally mix vectors from two models.
+
+`MeaiEmbedder` (`src/Semdis/Embeddings/MeaiEmbedder.cs`) is the default adapter. It is the only `IEmbedder` adapter that calls an MEAI generator (other classes in the package, such as `EmbedderResolver` and the builder, also use `IEmbeddingGenerator` and `EmbeddingGeneratorMetadata`). It calls `generator.GenerateVectorAsync` and throws if the vector length differs from the configured dimensions.
+
+`EmbedderResolver.Resolve` picks the embedder. **First match wins:**
+
+1. `UseEmbedder(...)`. Used as is. Its identity is whatever it reports.
+2. A generator, found in this order:
+   - `UseEmbeddingGenerator(...)` (instance or factory).
+   - A keyed service, when a key is configured (`UseEmbeddingGeneratorKey` or else `Embedding.GeneratorKey`). **A configured key is exclusive:** if no service is registered with that key, it throws at once. It never falls back to the cache-name key or the unkeyed generator.
+   - Only when no key is set: a keyed service whose key equals the cache name, then the unkeyed `IEmbeddingGenerator<string, Embedding<float>>`.
+3. If none is found it throws, listing everything it tried.
+
+When a generator is used, the identity is computed like this:
+
+- Model id = `Embedding.ModelId` if set, otherwise the generator's metadata (`EmbeddingGeneratorMetadata.DefaultModelId`).
+- Dimensions = `Embedding.Dimensions` if set, otherwise the metadata's `DefaultModelDimensions`.
+- If config and metadata **disagree**, it throws `InvalidOperationException` (model id compared ordinally).
+- A blank model id throws. It is "never guessed", because the model id is part of the cache scope.
+- Dimensions that are missing or not above zero throw, telling you to set `Embedding:Dimensions`.
+
+To use a non-MEAI embedder (for example a local ONNX model), implement `IEmbedder` and register it with `UseEmbedder`. A different resolution rule altogether means replacing `IEmbedderResolver`.
+
+## Replaceable services
+
+Register your own implementation **before** `AddSemdis`. The default uses `TryAdd`, so yours stays.
+
+| Interface | Default | How to replace |
+|---|---|---|
+| `IQuestionNormalizerFactory` | `QuestionNormalizerFactory` | `services.AddSingleton<IQuestionNormalizerFactory, Mine>()` before `AddSemdis`. The interface is in `Semdis.InMemory.Interfaces` and is marked experimental. |
+| `IEmbedderResolver` | `EmbedderResolver` | `AddSingleton<IEmbedderResolver, Mine>()`, or subclass `EmbedderResolver` (its `Resolve` is virtual). |
+| `ICacheComposer` | `CacheComposer` | `AddSingleton<ICacheComposer, Mine>()`, or subclass `CacheComposer` and override `Compose`. |
+| `ISemdisCacheFactory` | `SemdisCacheFactory` | `AddSingleton<ISemdisCacheFactory, Mine>()`. `Create` and `ResolveUnkeyed` are virtual. |
+| `ISemdisCacheProvider` | `SemdisCacheProvider` | `AddSingleton<ISemdisCacheProvider, Mine>()`. |
+| unkeyed `ISemdisCache` | resolves via the factory | register your own `ISemdisCache` first. |
+| `ISemdisRegistrations` | `SemdisRegistrations` | register an **instance** before `AddSemdis`: `AddSemdis` records caches into it before any container exists, so a type registration throws `InvalidOperationException`. |
+| `IValidateOptions<SemdisCacheOptions>` | `SemdisCacheOptionsValidator` | add more validators; they run alongside the default. |
+| `TimeProvider` | not registered by Semdis | register one for deterministic time (tests). If none is registered, `TimeProvider.System` is used. |
+
+Not replaceable through `TryAdd` (they use plain `Add`): `IConfigureOptions<SemdisCacheOptions>` and `IValidateOptions<SemdisStartupCheck>`.
+
+The default implementation classes (`SemdisBuilder`, `SemdisCacheBuilder`, `SemdisCacheFactory`, `SemdisCacheProvider`, `SemdisRegistrations`, `SemdisStartupValidator`, `CacheComposer`, `ComponentRegistry`, `EmbedderResolver`, `MeaiEmbedder`) are public and not sealed, and their key methods are virtual, so subclassing is an option. `SemdisCacheOptionsValidator.Validate` is not virtual.
+
+Per-cache swaps (embedder, normalizer, vector index, eviction policy, size estimator, match guard) need no DI replacement. Use the builder's `Use*` methods.
+
+## Startup validation
+
+Mistakes should surface when the app starts, not on the first user request. Three checks cooperate:
+
+1. **DataAnnotations.** `SemdisCacheOptions.SimilarityThreshold` has a `[Range]` attribute. Each cache is registered with `ValidateDataAnnotations().ValidateOnStart()`.
+2. **`SemdisCacheOptionsValidator`** (`src/Semdis/SemdisCacheOptionsValidator.cs`). It collects **all** failures, each naming the cache. It checks: threshold required, above 0 and at most 1; `ExactMatch` is a defined value; `TimeToLive` positive or infinite; limits positive when set; `MaxEntryBytes` not above `MaxBytes`.
+3. **`SemdisStartupValidator`** (`src/Semdis/DependencyInjection/SemdisStartupValidator.cs`), triggered through the marker type `SemdisStartupCheck`. For each registered cache it calls `ISemdisCacheProvider.GetCache(name)`, which forces composition: embedder resolution, component factories. A failure becomes "Semdis cache 'x' failed to start: ...". Option-value failures are skipped here because check 2 already reports them with the cache name.
+
+> `ValidateOnStart` runs only in a host that runs the startup validators, which the .NET Generic Host does. With a bare `ServiceCollection.BuildServiceProvider()` (as the sample does) nothing runs at startup, and the same errors appear on the **first resolve** of the cache instead.
+
+## Where things live
+
+| Folder in `src/Semdis/` | Namespace | Holds |
+|---|---|---|
+| `DependencyInjection/` | `Semdis.DependencyInjection` | builders, registrations, factory, provider, startup validator |
+| `Composition/` | `Semdis.Composition` | `CacheComposer`, `ComponentRegistry`, the two context records |
+| `Embeddings/` | `Semdis.Embeddings` | `EmbedderResolver`, `MeaiEmbedder` |
+| `Interfaces/` | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ICacheComposer`, `IComponentRegistry`, `IEmbedderResolver`, `ISemdisCacheFactory`, `ISemdisRegistrations`, `IRegisteredCacheBuilder` |
+| `Constants/` | `Semdis.Constants` | `SemdisConstants` (the one constants file) |
+| root | `Semdis` | `SemdisCache`, `SemdisScopedCache`, the options classes, `SemdisCacheOptionsValidator` |
+
+## Related
+
+- [Components index](../README.md)
+- [Configuration reference](../configuration/README.md): every option and default
+- [Abstractions](../abstractions/README.md): the interfaces named on this page
+- [Cache engine](../cache-engine/README.md): the `InMemoryStore` that the composer builds
+- [Chat middleware](../chat-middleware/README.md): `AddSemdisChat` and `UseSemdis`
+- [Code flow](../../code-flow/README.md): the runtime path of a lookup
+- [Extending Semdis](../../extending/README.md): adding embedders, stores and other parts
+- [Engineering rules](../../engineering/README.md): why interfaces, constants and namespaces are laid out this way

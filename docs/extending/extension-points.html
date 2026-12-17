@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Extension points map - Semdis docs</title>
+  <meta name="description" content="A visual map of every place Semdis can be extended, by package, with the planned additions marked.">
+  <link rel="stylesheet" href="../assets/css/docs.css">
+</head>
+<body>
+  <nav class="site-nav" aria-label="Documentation sections">
+    <div class="inner">
+      <a class="brand" href="../index.html">Sem<span>dis</span> docs</a>
+      <a href="../index.html">Home</a>
+      <a href="../overview/README.md">Overview</a>
+      <a href="../code-flow/index.html">Code flow</a>
+      <a href="../components/README.md">Components</a>
+      <a href="README.md" aria-current="page">Extending</a>
+      <a href="../engineering/README.md">Engineering</a>
+      <a href="../decisions/README.md">Decisions</a>
+    </div>
+  </nav>
+
+  <main class="page">
+    <header class="page-header">
+      <p class="eyebrow">Extending</p>
+      <h1>Extension points map</h1>
+      <p class="lead">One picture of every seam in Semdis, grouped by the package that owns it, with the planned database, algorithm and server work shown in dashed coral. Read it to find the right place to plug in before you open the detailed guides.</p>
+    </header>
+
+    <div class="content wide">
+      <h2>The map</h2>
+      <figure class="diagram">
+        <img src="../assets/images/extending/extension-points-map.svg" alt="Four package groups stacked by dependency: Extensions.AI with nine chat seams, Semdis with four composition seams, Abstractions with twelve contract boxes and InMemory with three engine seams. A bottom row of dashed boxes shows planned storage providers, index algorithms, server and client, and serve mode.">
+        <figcaption><strong>Figure 1.</strong> Every seam by package. White boxes are stable, teal boxes are experimental (<code>SEMDIS001</code>), dashed coral boxes are planned and do not exist yet.</figcaption>
+      </figure>
+
+      <h2>How to read it</h2>
+      <ul>
+        <li><strong>Arrows between groups</strong> point from a package to the package it depends on. <code>Semdis.Extensions.AI</code> uses <code>Semdis</code>; <code>Semdis</code> uses <code>Semdis.Abstractions</code> and <code>Semdis.InMemory</code>. <code>Semdis.Abstractions</code> depends on nothing.</li>
+        <li><strong>Contracts live at the bottom.</strong> A new provider package only needs to reference <code>Semdis.Abstractions</code>.</li>
+        <li><strong>Teal means experimental.</strong> These contracts can change before 1.0, and you need <code>&lt;NoWarn&gt;SEMDIS001&lt;/NoWarn&gt;</code> to use them.</li>
+        <li><strong>Dashed coral means planned.</strong> The arrows from the planned row show which seam each future piece would plug into.</li>
+      </ul>
+
+      <h2>Seam count</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Package</th><th>Seams</th><th>Look at</th></tr></thead>
+          <tbody>
+            <tr><td><code>Semdis.Abstractions</code></td><td>Embedder, store, vector index, eviction, match guard, normalizer, size estimator, plus the cache API interfaces and two template bases</td><td><code>src/Semdis.Abstractions/Interfaces/</code></td></tr>
+            <tr><td><code>Semdis.InMemory</code></td><td>Similarity scorer, normalizer factory, store components</td><td><code>src/Semdis.InMemory/Interfaces/</code></td></tr>
+            <tr><td><code>Semdis</code></td><td>Builder methods, composer, embedder resolver, component registry</td><td><code>src/Semdis/Interfaces/</code></td></tr>
+            <tr><td><code>Semdis.Extensions.AI</code></td><td>Scope resolver, bypass rule, eligibility, provider adapter, fingerprinter and contributor, admission, observer, probe runner</td><td><code>src/Semdis.Extensions.AI/Interfaces/</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Where a database store plugs in (planned)</h2>
+      <div class="callout planned">
+        <span class="callout-title">Not built yet</span>
+        <p>No database store exists. The picture shows the intended place: it implements <code>ISemdisStore</code>, the same contract <code>InMemoryStore</code> implements. Today the builder has no <code>UseStore</code> method, so the wiring is manual.</p>
+      </div>
+      <figure class="diagram">
+        <img src="../assets/images/extending/storage-provider-seam.svg" alt="SemdisCache calls the ISemdisStore contract. InMemoryStore implements it today. A planned database provider would implement it too and talk to an external database.">
+        <figcaption><strong>Figure 2.</strong> A provider replaces the store, not the cache facade. See <a href="storage-providers.md">storage providers</a>.</figcaption>
+      </figure>
+
+      <h2>The planned server (planned)</h2>
+      <div class="callout planned">
+        <span class="callout-title">Not built yet</span>
+        <p>There is no server project, Dockerfile or client library. The picture is a design sketch.</p>
+      </div>
+      <figure class="diagram">
+        <img src="../assets/images/extending/server-architecture.svg" alt="A client library calls a server host, which authenticates and passes requests to an API layer. The API layer calls the existing SemdisCache, which uses an ISemdisStore and an embedder.">
+        <figcaption><strong>Figure 3.</strong> A remote cache is a new <code>ISemdisCache</code> implementation in front of the existing facade. See <a href="servers-and-hosting.md">servers and hosting</a>.</figcaption>
+      </figure>
+
+      <h2>Pick a guide</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>You want</th><th>Read</th></tr></thead>
+          <tbody>
+            <tr><td>The full seam table and a decision guide</td><td><a href="README.md">Extending Semdis</a></td></tr>
+            <tr><td>A database store</td><td><a href="storage-providers.md">Storage providers</a></td></tr>
+            <tr><td>A faster index, guard, normalizer or eviction policy</td><td><a href="indexes-and-algorithms.md">Indexes and algorithms</a></td></tr>
+            <tr><td>A different embedding source</td><td><a href="embedders.md">Embedders</a></td></tr>
+            <tr><td>Chat rules, scopes, admission and observers</td><td><a href="chat-policies.md">Chat policies</a></td></tr>
+            <tr><td>A network server and client</td><td><a href="servers-and-hosting.md">Servers and hosting</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <aside class="related" aria-labelledby="related-h">
+        <h2 id="related-h">Related</h2>
+        <ul>
+          <li><a href="README.md">Extending Semdis (seam table)</a></li>
+          <li><a href="../components/abstractions/README.md">Components: abstractions</a></li>
+          <li><a href="../components/chat-middleware/README.md">Components: chat middleware</a></li>
+          <li><a href="../code-flow/index.html">Code flow</a></li>
+          <li><a href="../engineering/README.md">Engineering rules</a></li>
+        </ul>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="inner">
+      <p>Semdis, the SEMantic DIctionary Server. MIT licensed. Written by Saurav Lall.
+         Docs live in <code>docs/</code>; see <a href="../CONTRIBUTING.md">how to contribute to the docs</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

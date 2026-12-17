@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 972" role="img" aria-labelledby="t d">
+  <title id="t">Chat middleware: one Observe-mode request, non-streaming</title>
+  <desc id="d">A sequence diagram with four actors: the caller, ObserveChatHandler, the cache side (probe, store and embedder) and the provider IChatClient. The handler prepares the request, starts a probe that runs at the same time as the provider call, waits briefly for the probe, admits a would-miss answer, emits one outcome and returns the provider's own response.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .title { font-size: 18px; font-weight: 700; }
+    .sub { font-size: 14px; }
+    .lane { font-size: 14px; font-weight: 700; }
+    .num { font-size: 16px; font-weight: 700; }
+    .light { fill: #FFFFFF; }
+    .halo { stroke: #F7F8F3; stroke-width: 5; paint-order: stroke; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .support { fill: #78BCC4; stroke: #002C3E; stroke-width: 2; }
+    .group { fill: #FFFFFF; stroke: #E4E7E0; stroke-width: 2; }
+    .band { fill: #F7F8F3; stroke: #E4E7E0; stroke-width: 2; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .darrow { stroke: #002C3E; stroke-width: 2.5; fill: none; stroke-dasharray: 7 5; marker-end: url(#arrow); }
+    .life { stroke: #E4E7E0; stroke-width: 2; stroke-dasharray: 4 5; }
+  </style>
+  <rect x="0" y="0" width="1000" height="972" fill="#F7F8F3"/>
+  <rect class="band" x="14" y="296" width="972" height="396" rx="10"/>
+  <path class="life" d="M125,78 L125,954"/>
+  <path class="life" d="M375,78 L375,954"/>
+  <path class="life" d="M625,78 L625,954"/>
+  <path class="life" d="M875,78 L875,954"/>
+  <rect class="box" x="15" y="20" width="220" height="58" rx="10"/>
+  <text class="sub" x="125" y="54" text-anchor="middle" font-weight="700">Caller</text>
+  <rect class="core" x="265" y="20" width="220" height="58" rx="10"/>
+  <text class="sub light" x="375" y="54" text-anchor="middle" font-weight="700">ObserveChatHandler</text>
+  <rect class="support" x="515" y="20" width="220" height="58" rx="10"/>
+  <text class="sub" x="625" y="46" text-anchor="middle" font-weight="700">Cache side:</text>
+  <text class="sub" x="625" y="64" text-anchor="middle" font-weight="700">probe, store, embedder</text>
+  <rect class="box" x="765" y="20" width="220" height="58" rx="10"/>
+  <text class="sub" x="875" y="46" text-anchor="middle" font-weight="700">Provider</text>
+  <text class="sub" x="875" y="64" text-anchor="middle" font-weight="700">(inner IChatClient)</text>
+  <path class="arrow" d="M129,138 L369,138"/>
+  <circle cx="151" cy="138" r="14" fill="#F7444E"/><text class="num" x="151" y="144" text-anchor="middle">1</text>
+  <text class="sub halo" x="263" y="128" text-anchor="middle">GetResponseAsync(...)</text>
+  <rect class="box" x="185" y="162" width="380" height="66" rx="10"/>
+  <circle cx="207" cy="184" r="14" fill="#F7444E"/><text class="num" x="207" y="190" text-anchor="middle">2</text>
+  <text class="sub" x="393" y="188" text-anchor="middle">Prepare: view, eligibility, provider</text>
+  <text class="sub" x="393" y="208" text-anchor="middle">identity, fingerprint (no I/O)</text>
+  <path class="arrow" d="M379,278 L619,278"/>
+  <circle cx="401" cy="278" r="14" fill="#F7444E"/><text class="num" x="401" y="284" text-anchor="middle">3</text>
+  <text class="sub halo" x="513" y="268" text-anchor="middle">StartProbe</text>
+  <path class="arrow" d="M379,354 L869,354"/>
+  <circle cx="401" cy="354" r="14" fill="#F7444E"/><text class="num" x="401" y="360" text-anchor="middle">4</text>
+  <text class="sub halo" x="638" y="344" text-anchor="middle">GetResponseAsync (caller's own data)</text>
+  <rect class="support" x="465" y="378" width="320" height="66" rx="10"/>
+  <circle cx="487" cy="400" r="14" fill="#F7444E"/><text class="num" x="487" y="406" text-anchor="middle">5</text>
+  <text class="sub" x="643" y="404" text-anchor="middle">Resolve scope (50 ms), bind</text>
+  <text class="sub" x="643" y="424" text-anchor="middle">CacheScope, read scope version</text>
+  <rect class="support" x="465" y="466" width="320" height="66" rx="10"/>
+  <circle cx="487" cy="488" r="14" fill="#F7444E"/><text class="num" x="487" y="494" text-anchor="middle">6</text>
+  <text class="sub" x="643" y="492" text-anchor="middle">FindExact (25 ms); only on a</text>
+  <text class="sub" x="643" y="512" text-anchor="middle">miss: EmbedAsync (300 ms)</text>
+  <rect class="support" x="465" y="554" width="320" height="66" rx="10"/>
+  <circle cx="487" cy="576" r="14" fill="#F7444E"/><text class="num" x="487" y="582" text-anchor="middle">7</text>
+  <text class="sub" x="643" y="580" text-anchor="middle">FindSimilar (50 ms): the result</text>
+  <text class="sub" x="643" y="600" text-anchor="middle">is would-hit or would-miss</text>
+  <path class="darrow" d="M871,670 L381,670"/>
+  <circle cx="849" cy="670" r="14" fill="#F7444E"/><text class="num" x="849" y="676" text-anchor="middle">8</text>
+  <text class="sub halo" x="612" y="660" text-anchor="middle">ChatResponse</text>
+  <text class="lane" x="26" y="314" text-anchor="start">At the same time: the provider call and the probe</text>
+  <path class="darrow" d="M379,736 L619,736"/>
+  <circle cx="401" cy="736" r="14" fill="#F7444E"/><text class="num" x="401" y="742" text-anchor="middle">9</text>
+  <text class="sub halo" x="513" y="726" text-anchor="middle">await probe (max 100 ms)</text>
+  <path class="arrow" d="M379,788 L619,788"/>
+  <circle cx="401" cy="788" r="14" fill="#F7444E"/><text class="num" x="401" y="794" text-anchor="middle">10</text>
+  <text class="sub halo" x="513" y="778" text-anchor="middle">admit: TryStore (100 ms)</text>
+  <rect class="box" x="185" y="812" width="380" height="66" rx="10"/>
+  <circle cx="207" cy="834" r="14" fill="#F7444E"/><text class="num" x="207" y="840" text-anchor="middle">11</text>
+  <text class="sub" x="393" y="838" text-anchor="middle">Emit one outcome: metrics, activity,</text>
+  <text class="sub" x="393" y="858" text-anchor="middle">log, then observers (inline)</text>
+  <path class="darrow" d="M371,928 L131,928"/>
+  <circle cx="349" cy="928" r="14" fill="#F7444E"/><text class="num" x="349" y="934" text-anchor="middle">12</text>
+  <text class="sub halo" x="237" y="918" text-anchor="middle">same ChatResponse</text>
+</svg>

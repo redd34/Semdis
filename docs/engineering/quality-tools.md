@@ -1,0 +1,166 @@
+# Quality tools
+
+**What this is:** a list of every analyzer and tool that checks the Semdis code, what each one looks for, where it runs, how its rules are configured and why some rules are switched off. Read it when a build fails with an unfamiliar rule id, when you want to turn a rule off (you must say why), or when you want to run the full local gate. The tooling was added in commit `d4202c7` (pull request #4).
+
+The principle, from that commit: **every finding is fixed, or its rule is configured off with a reason.** No warning is left to "fix later".
+
+![The eight steps of eng/lint.sh in order](../assets/images/engineering/quality-gate.svg)
+
+*Figure 1. The local gate. Steps 1 to 6 always run; the teal boxes are opt-in.*
+
+## What runs where
+
+| Tool | What it checks | In every build | `eng/lint.sh` | CI (`ci.yml`) | Weekly deep run |
+|---|---|---|---|---|---|
+| .NET analyzers (`AnalysisMode` Recommended) | Correctness, performance, API design (`CA*`) | yes | yes | yes | yes |
+| Code style (`IDE*`, `EnforceCodeStyleInBuild`) | Namespaces, usings, braces, naming, formatting | yes | yes | yes | yes |
+| Meziantou.Analyzer | Extra correctness and API-design rules (`MA*`) | yes | yes | yes | yes |
+| Roslynator.Analyzers and Roslynator.Formatting.Analyzers | Code simplification and formatting (`RCS*`) | yes | yes | yes | yes |
+| SonarAnalyzer.CSharp | Bugs, smells, security hotspots (`S*`) | yes | yes | yes | yes |
+| Microsoft.VisualStudio.Threading.Analyzers | Async hygiene (`VSTHRD*`) | yes | yes | yes | yes |
+| Microsoft.CodeAnalysis.BannedApiAnalyzers | Forbidden APIs from `BannedSymbols*.txt` (`RS0030`) | yes | yes | yes | yes |
+| Microsoft.CodeAnalysis.PublicApiAnalyzers | Public API file stays in sync (`RS00xx`) | yes | yes | yes | yes |
+| `dotnet format --verify-no-changes` | Whitespace and style are already applied | no | yes | yes | yes |
+| Roslynator CLI (`dotnet roslynator analyze`) | The Roslynator rule set as a separate run | no | yes | Linux job only | yes |
+| Code coverage + ReportGenerator | Which lines and branches tests reach | no | yes | yes, summary on Linux | yes |
+| JetBrains InspectCode (`dotnet jb inspectcode`) | ReSharper inspections, a second opinion | no | only with `--deep` | no | yes |
+| Stryker.NET | Mutation testing: do the tests notice changed code? | no | only with `--mutation` | no | yes |
+| CodeQL | Security queries on the C# code | no | no | separate `codeql.yml` workflow | its own weekly run |
+
+The analyzers marked "in every build" are package references: `Roslynator.*`, `SonarAnalyzer.CSharp`, `Microsoft.VisualStudio.Threading.Analyzers`, `Meziantou.Analyzer` and `BannedApiAnalyzers` are `GlobalPackageReference` items in `Directory.Packages.props`, so they apply to **every** project, tests and sample included. `PublicApiAnalyzers` is added only to the `src/` projects by `src/Directory.Build.props`. Because warnings are errors, a violation fails the build.
+
+## The local gate
+
+`eng/lint.sh` (macOS, Linux) and `eng/lint.ps1` (Windows PowerShell) run the same steps in the same order. They stop at the first failure.
+
+```sh
+eng/lint.sh                 # steps 1 to 6
+eng/lint.sh --deep          # adds ReSharper InspectCode
+eng/lint.sh --mutation      # adds Stryker mutation testing
+eng/lint.sh --deep --mutation
+```
+
+```powershell
+eng/lint.ps1 -Deep -Mutation
+```
+
+| Step | Command (from `eng/lint.sh`) | Notes |
+|---|---|---|
+| 1. Restore | `dotnet tool restore`, `dotnet restore Semdis.slnx` | Tools come from `.config/dotnet-tools.json`. |
+| 2. Format | `dotnet format Semdis.slnx --verify-no-changes --no-restore` | Verify only. It reports, it does not rewrite. Run `dotnet format Semdis.slnx` yourself to fix. |
+| 3. Build | `dotnet build Semdis.slnx -c Release --no-restore` | All in-build analyzers run here; warnings are errors. |
+| 4. Test | `dotnet test --solution Semdis.slnx -c Release --no-build --coverage --coverage-output-format cobertura` | Results go to `artifacts/test-results`. |
+| 5. Coverage report | `dotnet reportgenerator ...` | Filters to `+Semdis*;-*.Tests`; prints `artifacts/coverage/Summary.txt`. |
+| 6. Roslynator | `dotnet roslynator analyze Semdis.slnx --severity-level warning --ignore-compiler-diagnostics --ignored-diagnostics RS0025` | `RS0025` is excluded because the CLI loads the PublicAPI files twice and calls every symbol a duplicate. The real build does not. |
+| 7. InspectCode (`--deep`) | `dotnet jb inspectcode ... --severity=WARNING` | The tool exits 0 even with findings, so the script greps the SARIF file for `"ruleId"` and fails if any are present. |
+| 8. Stryker (`--mutation`) | `dotnet dotnet-stryker --config-file stryker-config.json --output artifacts/stryker` | Uses the Microsoft Testing Platform runner. |
+
+The `artifacts/` folder is git-ignored. Open `artifacts/coverage/index.html` for the coverage report.
+
+### Pinned tools
+
+| Tool | Version | Command |
+|---|---|---|
+| `roslynator.dotnet.cli` | 1.0.2 | `dotnet roslynator` |
+| `dotnet-stryker` | 5.2.0 | `dotnet dotnet-stryker` |
+| `jetbrains.resharper.globaltools` | 2026.3.1 | `dotnet jb` |
+| `dotnet-reportgenerator-globaltool` | 5.6.3 | `dotnet reportgenerator` |
+
+Source: `.config/dotnet-tools.json`. All have `rollForward: false`, so a new version is an explicit change.
+
+## CI workflows
+
+| Workflow | Triggers | What it does | Source |
+|---|---|---|---|
+| `ci` | push to `main`, every pull request | On Ubuntu, Windows and macOS: restore tools, restore, format check, Release build, test with coverage. On Ubuntu only: coverage summary in the job summary and Roslynator. Uploads test results. 30 minute limit. | `.github/workflows/ci.yml` |
+| `codeql` | push to `main`, pull requests, weekly (Monday 03:17 UTC) | Manual build with `TreatWarningsAsErrors=false` (CodeQL only needs the compiled output), then CodeQL analysis for C#. | `.github/workflows/codeql.yml` |
+| `deep-quality` | manual (`workflow_dispatch`), weekly (Sunday 04:43 UTC) | Runs `eng/lint.sh --deep --mutation` on Ubuntu and uploads `artifacts/`. 120 minute limit. | `.github/workflows/deep-quality.yml` |
+
+Mutation testing and InspectCode are slow, so they are not part of the pull request gate. Run them locally or wait for the weekly run.
+
+## How rules are configured
+
+Two files hold the policy.
+
+- **`.editorconfig`** holds style preferences, naming rules (`s_camelCase` for private static fields, `_camelCase` for private fields, PascalCase for private constants), and the **path-scoped** overrides (a section such as `[src/Semdis.InMemory/InMemoryStore.cs]`).
+- **`.globalconfig`** holds repo-wide severities, for example `dotnet_diagnostic.IDE0130.severity = error`.
+
+Rules of the house:
+
+1. **Severity changes need a comment** saying why. Most entries in the files already have one.
+2. **Prefer a scoped override** (one file) over a repo-wide one.
+3. **Avoid inline suppressions.** Today there are three `#pragma warning disable IDE0130` lines (the `AddSemdis` / `AddSemdisChat` / `UseSemdis` namespaces), a few attributes for trimming and AOT warnings on reflection-based option binding, one `CA1001` suppression on `Partition`, and a handful in tests. Each has a justification or a comment next to it.
+
+### Rules that are errors
+
+| Rule | Meaning |
+|---|---|
+| `IDE0130` | Namespace must match the folder. See [ADR 0001](../decisions/0001-namespaces-follow-folders.md). |
+| `CA1852` | A non-public type that nothing derives from must be sealed (this is why the internal engine types `Partition` and `ExpiryTracker` are sealed). It does not apply to public classes, so the "sealed only on value and result types" rule does not conflict with it. |
+| `RS0016`, `RS0017`, `RS0041` | Public API files out of sync: a public symbol is missing from the file (`RS0016`), the file lists a symbol that no longer exists (`RS0017`), or a public signature uses an oblivious (non-annotated) nullable type (`RS0041`). |
+
+`csharp_style_namespace_declarations = file_scoped:error` (file-scoped namespaces) is also an error.
+
+### Rules that are switched off, and why
+
+These are summarised from the comments in `.globalconfig` and `.editorconfig`.
+
+| Rule | Where | Reason |
+|---|---|---|
+| `CA1062`, `MA0004`, `MA0001`, `MA0016`, `CA1303`, `CA1716` | repo-wide, off | The config files give no reason for these six. In order: `CA1062` validate arguments of public methods; `MA0004` use `ConfigureAwait` on awaited tasks; `MA0001` pass a `StringComparison`; `MA0016` prefer collection abstractions over concrete types in signatures; `CA1303` do not pass literals as localized parameters; `CA1716` identifiers should not match reserved keywords. (`MA0004` is the Meziantou rule; the `ConfigureAwait(false)` requirement is enforced by `CA2007`, which stays on.) Unknown: the owner's exact reasons. Add a comment in `.globalconfig` when you next touch them. |
+| `VSTHRD001`, `002`, `004`, `010`, `011`, `012`, `109` | repo-wide, off | They guard `JoinableTaskFactory` and Visual Studio main-thread deadlocks. Semdis uses neither. The generic async rules (`VSTHRD100` to `108`, `110`, `200`) stay on. |
+| `VSTHRD003` | repo-wide, off | Awaiting a `Task` handed in as a parameter or field is normal without `JoinableTaskFactory`; the rule only guards deadlocks of that kind. |
+| `VSTHRD111` | repo-wide, off | It demands `ConfigureAwait(true)`, which contradicts `CA2007` (`ConfigureAwait(false)`) that the repo enforces. |
+| `CA1873` | suggestion | Log arguments are enum-to-string lookups and the guard analyzer cannot see through the source-generated log methods. |
+| `MA0015`, `CA2208`, `S3236` | `InMemoryStoreOptions.cs`, `CacheScope.cs` | Init accessors report the property name as `ParamName` on purpose; tests pin that behaviour. |
+| `S2328` and a ReSharper twin | `CacheScope.cs` | `GetHashCode` only reads a lazily computed cache of immutable state. |
+| `S3267` | `Sha256ChatRequestFingerprinter.cs`, `BuiltInChatBypassRules.cs`, `InMemoryStore.cs` | Plain loops on purpose, to avoid closure and iterator allocations on the hot path. |
+| `S1121` and ReSharper inspections | `InMemoryStore.cs`, `QuestionKey.cs` | Core engine file: rewriting it would change engine logic, which is frozen ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)). |
+| `S2094` | the two `*StartupCheck.cs` files | Marker options types resolved by `ValidateOnStart`; intentionally empty. |
+| `VSTHRD200`, some ReSharper rules | `tests/**` | Test names follow `Method_Scenario_Expectation`, so the `Async` suffix does not apply. Concurrency tests capture disposables in tasks awaited before scope exit. |
+| `S1215` | `FailureIsolationTests.cs` | That test forces `GC.Collect` to prove unobserved-exception isolation. |
+| Several ReSharper rules | repo-wide | `inconsistent_naming` and `check_namespace` duplicate `IDE1006`/`IDE0130`, which stay the single source of truth. Unused public properties exist for consumers. Defensive null handling for callers without nullable annotations stays. |
+
+`Semdis.slnx.DotSettings` switches off a few Sonar and Threading rules **inside InspectCode only** (`S1121`, `S1215`, `S2094`, `S3236`, `S3267`, `VSTHRD200`). Reason, from the file: InspectCode re-reports Roslyn diagnostics but ignores their `.editorconfig` severities, including path-scoped sections, while the Release build already enforces them with the scoped policy.
+
+### Banned APIs
+
+`BannedSymbols.txt` applies to every packable project. It bans, with a message pointing to the replacement:
+
+- `DateTime.Now/UtcNow`, `DateTimeOffset.Now/UtcNow`, `Environment.TickCount` (use `TimeProvider`)
+- `Thread.Sleep`, `Task.Wait`, `Task.WaitAll`, `Task.WaitAny`, `Task<T>.Result` and `GetResult()` on awaiters (never block)
+- `GC.Collect`, `System.Console` (libraries should not do either)
+- `new Random()` (use `Random.Shared`)
+- `Environment.GetEnvironmentVariable` (settings come through Options)
+
+`BannedSymbols.Engine.txt` applies **only** to `Semdis.InMemory` and adds: no LINQ (`Enumerable`, `Queryable`) on the hot path, no `ReaderWriterLock` (use `ReaderWriterLockSlim`), and no `Task.Run` ("engine must not hop threads").
+
+## Coverage and mutation testing
+
+**Coverage** is collected with `Microsoft.Testing.Extensions.CodeCoverage` and summarised by ReportGenerator. There is **no enforced coverage threshold**. For orientation: the local run recorded when this page was written (`artifacts/coverage/Summary.txt`, 17 December 2026, four assemblies, 107 classes) showed **92.2% line coverage** and **88.3% branch coverage**. That is a snapshot, not a contract; run the gate to get today's numbers.
+
+**Mutation testing** (Stryker.NET 5.2.0) rewrites the code in small ways ("mutants", such as flipping `<` to `<=`) and checks that a test fails. A mutant that survives means a gap in the tests. Configuration is `stryker-config.json`:
+
+| Setting | Value | Meaning |
+|---|---|---|
+| `test-runner` | `mtp` | Microsoft Testing Platform. The commit message calls this runner preview. |
+| `mutate` | `!**/Constants/*.cs` | Constants files are skipped. Changing a value there is not interesting logic. |
+| thresholds | `high` 80, `low` 70, `break` 65 | Score 80 or more is green, below 70 is a warning, **below 65 fails the run**. |
+| reporters | html, progress, json | Reports land in `artifacts/stryker/reports/`. |
+
+> **Note:** no mutation-score baseline is recorded in the repository. The only local report on file covers a small partial run and is not a meaningful baseline. The first full `--mutation` run should be written down here once it exists.
+
+## Adding or changing a rule
+
+1. Reproduce the finding with `eng/lint.sh`.
+2. Fix the code if you can. Do not touch `src/Semdis.InMemory` logic to satisfy a style rule ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)); configure it off for that file with a reason instead, as the existing `InMemoryStore.cs` entries do.
+3. If the rule is wrong for this repo, edit `.globalconfig` (repo-wide) or a path-scoped section in `.editorconfig`, with a comment.
+4. If the rule only fires in InspectCode, use `Semdis.slnx.DotSettings` or a `resharper_*` key.
+5. Mention the change in the pull request. See [ADR 0010](../decisions/0010-lint-and-quality-tooling.md).
+
+## Related
+
+- [Engineering overview](README.md): the owner's rules and how they are enforced
+- [Testing](testing.md): how tests are organised and run
+- [ADR 0010: lint and quality tooling](../decisions/0010-lint-and-quality-tooling.md)
+- [Decisions](../decisions/README.md)

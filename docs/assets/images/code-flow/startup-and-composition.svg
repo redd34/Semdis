@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 380" role="img" aria-labelledby="t d">
+  <title id="t">Startup: registration, options layering, validation and first composition</title>
+  <desc id="d">Six numbered boxes in two rows. AddSemdis, AddCache and AddSemdisChat register services; options are layered; startup validation composes each cache; the first resolve builds a SemdisCache around an InMemoryStore.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .title { font-size: 18px; font-weight: 700; }
+    .sub { font-size: 14px; }
+    .lane { font-size: 14px; font-weight: 700; }
+    .num { font-size: 16px; font-weight: 700; }
+    .light { fill: #FFFFFF; }
+    .halo { stroke: #F7F8F3; stroke-width: 5; paint-order: stroke; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .support { fill: #78BCC4; stroke: #002C3E; stroke-width: 2; }
+    .group { fill: #FFFFFF; stroke: #E4E7E0; stroke-width: 2; }
+    .band { fill: #F7F8F3; stroke: #E4E7E0; stroke-width: 2; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .darrow { stroke: #002C3E; stroke-width: 2.5; fill: none; stroke-dasharray: 7 5; marker-end: url(#arrow); }
+    .life { stroke: #E4E7E0; stroke-width: 2; stroke-dasharray: 4 5; }
+  </style>
+  <rect x="0" y="0" width="1000" height="380" fill="#F7F8F3"/>
+  <rect class="box" x="40" y="30" width="270" height="120" rx="10"/>
+  <circle cx="64" cy="54" r="14" fill="#F7444E"/><text class="num" x="64" y="60" text-anchor="middle">1</text>
+  <text class="title" x="175" y="82" text-anchor="middle">AddSemdis()</text>
+  <text class="sub" x="175" y="108" text-anchor="middle">registers options, validators,</text>
+  <text class="sub" x="175" y="128" text-anchor="middle">factory and provider</text>
+  <rect class="box" x="365" y="30" width="270" height="120" rx="10"/>
+  <circle cx="389" cy="54" r="14" fill="#F7444E"/><text class="num" x="389" y="60" text-anchor="middle">2</text>
+  <text class="title" x="500" y="82" text-anchor="middle">AddCache(name)</text>
+  <text class="sub" x="500" y="108" text-anchor="middle">keyed ISemdisCache singleton,</text>
+  <text class="sub" x="500" y="128" text-anchor="middle">options + ValidateOnStart</text>
+  <rect class="support" x="690" y="30" width="270" height="120" rx="10"/>
+  <circle cx="714" cy="54" r="14" fill="#F7444E"/><text class="num" x="714" y="60" text-anchor="middle">3</text>
+  <text class="title" x="825" y="82" text-anchor="middle">AddSemdisChat</text>
+  <text class="sub" x="825" y="108" text-anchor="middle">optional, chat package:</text>
+  <text class="sub" x="825" y="128" text-anchor="middle">registration and options</text>
+  <rect class="box" x="40" y="230" width="270" height="120" rx="10"/>
+  <circle cx="64" cy="254" r="14" fill="#F7444E"/><text class="num" x="64" y="260" text-anchor="middle">4</text>
+  <text class="title" x="175" y="282" text-anchor="middle">Options layering</text>
+  <text class="sub" x="175" y="308" text-anchor="middle">config Defaults, config Caches,</text>
+  <text class="sub" x="175" y="328" text-anchor="middle">ConfigureDefaults, Configure</text>
+  <rect class="box" x="365" y="230" width="270" height="120" rx="10"/>
+  <circle cx="389" cy="254" r="14" fill="#F7444E"/><text class="num" x="389" y="260" text-anchor="middle">5</text>
+  <text class="title" x="500" y="282" text-anchor="middle">Startup validation</text>
+  <text class="sub" x="500" y="308" text-anchor="middle">host start: validators run,</text>
+  <text class="sub" x="500" y="328" text-anchor="middle">every cache is composed</text>
+  <rect class="core" x="690" y="230" width="270" height="120" rx="10"/>
+  <circle cx="714" cy="254" r="14" fill="#F7444E"/><text class="num" x="714" y="260" text-anchor="middle">6</text>
+  <text class="title light" x="825" y="282" text-anchor="middle">First resolve</text>
+  <text class="sub light" x="825" y="308" text-anchor="middle">factory &gt; CacheComposer &gt;</text>
+  <text class="sub light" x="825" y="328" text-anchor="middle">SemdisCache + InMemoryStore</text>
+  <path class="arrow" d="M312,90 L363,90"/>
+  <path class="arrow" d="M637,90 L688,90"/>
+  <path class="arrow" d="M825,150 L825,189 L175,189 L175,228"/>
+  <path class="arrow" d="M312,290 L363,290"/>
+  <path class="arrow" d="M637,290 L688,290"/>
+</svg>

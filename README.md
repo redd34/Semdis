@@ -7,6 +7,16 @@ inside an explicit scope (tenant, permissions, knowledge revision, request conte
 > **Status:** early development. Not yet published to NuGet. The in-memory store is complete and the
 > `IChatClient` middleware (passive Observe mode) is in `Semdis.Extensions.AI`; database providers are next.
 
+## Documentation
+
+Full documentation lives in [`docs/`](docs/README.md):
+
+- [Overview](docs/overview/README.md): what Semdis is, the packages, folder map and glossary.
+- [Code flow](docs/code-flow/index.html): step-by-step diagrams of every main path (a [Markdown version](docs/code-flow/README.md) renders on GitHub).
+- [Components](docs/components/README.md): engine, abstractions, hosting and DI, chat middleware, telemetry, configuration.
+- [Extending](docs/extending/README.md): storage providers, index algorithms, embedders, chat policies and the planned server.
+- [Engineering](docs/engineering/README.md) and [Decisions](docs/decisions/README.md): conventions, quality tools, and why things are the way they are.
+
 ## Packages
 
 | Package | What it contains | Depends on |

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cache engine internals - Semdis docs</title>
+  <meta name="description" content="Illustrated tour of the in-memory engine: partition anatomy, flat index layout and the lookup decision tree.">
+  <link rel="stylesheet" href="../../assets/css/docs.css">
+</head>
+<body>
+  <nav class="site-nav" aria-label="Documentation sections"><div class="inner">
+    <a class="brand" href="../../index.html">Sem<span>dis</span> docs</a>
+    <a href="../../index.html">Home</a><a href="../../overview/README.md">Overview</a><a href="../../code-flow/README.md">Code flow</a><a href="../../components/README.md" aria-current="page">Components</a><a href="../../extending/README.md">Extending</a><a href="../../engineering/README.md">Engineering</a><a href="../../decisions/README.md">Decisions</a>
+  </div></nav>
+
+  <main class="page">
+    <header class="page-header">
+      <p class="eyebrow">Components / Cache engine</p>
+      <h1>Cache engine internals</h1>
+      <p class="lead">Three pictures of how <code>Semdis.InMemory</code> works inside: what one partition holds, how the flat vector index is scanned, and how a lookup decides between a hit and a miss. Read it after the <a href="README.md">cache engine page</a> when you want to see the structures instead of reading about them.</p>
+    </header>
+
+    <div class="content wide">
+      <div class="callout note">
+        <span class="callout-title">Frozen</span>
+        <p>The engine logic described here is frozen pending the owner's redesign. These pages describe the code as it is today. Source: <code>src/Semdis.InMemory/</code>.</p>
+      </div>
+
+      <h2 id="partition">1. Partition anatomy</h2>
+      <p>The store keeps one <em>partition</em> per <code>CacheScope</code>. A partition joins four parallel structures by slot number: the key map (<code>IndexByKey</code>), the entry list, the vector index and the expiry times. It also has a <code>ReaderWriterLockSlim</code>, a version number and a dead flag. Source: <code>src/Semdis.InMemory/Partitioning/Partition.cs</code>.</p>
+      <figure class="diagram">
+        <img src="../../assets/images/components/engine-partition-anatomy.svg" alt="One partition showing the key map, entries, vector index and expiry times joined by slot, and the five steps of a swap-remove">
+        <figcaption><strong>Figure 1.</strong> The same slot number means the same entry in every column. Removing slot 0 moves the last entry into it, so the lists stay dense.</figcaption>
+      </figure>
+      <ul>
+        <li><strong>Why slots:</strong> the slot is the join key between the index, the entries and the expiry times. A scan returns a slot and the engine reads the entry at that slot.</li>
+        <li><strong>Why the index goes first:</strong> a plug-in index may throw. If it runs first, nothing else has changed yet.</li>
+        <li><strong>Why not <code>IDisposable</code>:</strong> a dropped partition may still be locked by a thread that fetched it earlier. That thread sees the dead flag and retries or misses.</li>
+      </ul>
+
+      <h2 id="index">2. Index layout and scan</h2>
+      <p>The default index, <code>FlatVectorIndex&lt;TScorer&gt;</code>, is a plain array of unit-length vectors. A lookup walks every slot. Source: <code>src/Semdis.InMemory/Indexing/FlatVectorIndex.cs</code> and <code>CosineUnitScorer.cs</code>.</p>
+      <figure class="diagram">
+        <img src="../../assets/images/components/engine-index-layout.svg" alt="The flat vector index with four slots, the query going in, a cosine scorer, and five numbered steps of the scan">
+        <figcaption><strong>Figure 2.</strong> One pass computes a raw dot product per slot. Only the winner is divided by the query norm.</figcaption>
+      </figure>
+      <ul>
+        <li><strong>Ranking by raw dot product</strong> works because stored vectors are unit length. The query is never copied or normalized.</li>
+        <li><strong>The snap:</strong> a result within 0.00001 of 1 is reported as exactly 1, so a threshold of 1.0 still matches the same direction.</li>
+        <li><strong>Struct scorer:</strong> <code>TScorer</code> is a struct with static abstract members, so the JIT inlines it and the loop has no interface calls.</li>
+      </ul>
+      <div class="callout planned">
+        <span class="callout-title">Not built yet</span>
+        <p>Other index algorithms (HNSW, IVF, quantization) would replace the flat scan behind <code>IVectorIndexFactory</code>. Today only the flat index exists.</p>
+      </div>
+
+      <h2 id="lookup">3. Lookup decision tree</h2>
+      <p>Callers try the exact path first because it needs no embedding. Each check either continues or ends in a miss. Source: <code>FindExact</code> and <code>FindSimilarCore</code> in <code>src/Semdis.InMemory/InMemoryStore.cs</code>.</p>
+      <figure class="diagram">
+        <img src="../../assets/images/components/engine-lookup-decision.svg" alt="Decision tree for the exact path and the semantic path, with each check leading on or to a miss, ending in an exact hit or a semantic hit">
+        <figcaption><strong>Figure 3.</strong> Left: exact path. Right: semantic path. Bad embeddings throw instead of missing.</figcaption>
+      </figure>
+      <ul>
+        <li><strong>Expired entries never win:</strong> the exact path checks the expiry time, the scan skips expired slots, and a final check repeats it.</li>
+        <li><strong>The plug-in is not trusted:</strong> the engine rechecks the slot range, the score and the expiry that the index returned.</li>
+        <li><strong>Only the top candidate counts.</strong> If the match guard refuses it, the result is a miss.</li>
+      </ul>
+
+      <aside class="related" aria-labelledby="related-h">
+        <h2 id="related-h">Related</h2>
+        <ul>
+          <li><a href="README.md">Cache engine deep dive (Markdown)</a></li>
+          <li><a href="../abstractions/README.md">Abstractions: the contracts</a></li>
+          <li><a href="../../code-flow/index.html">Illustrated code flow</a></li>
+          <li><a href="../../extending/README.md">Extending Semdis</a></li>
+        </ul>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="inner">
+      <p>Semdis, the SEMantic DIctionary Server. MIT licensed. Written by Saurav Lall.
+         Docs live in <code>docs/</code>; see <a href="../../CONTRIBUTING.md">how to contribute to the docs</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

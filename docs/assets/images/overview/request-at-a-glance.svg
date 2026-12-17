@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" role="img" aria-labelledby="t d">
+  <title id="t">A cache lookup at a glance</title>
+  <desc id="d">Steps of GetOrCreateAsync. 1: a question arrives inside a scope. 2: exact lookup by canonical question text. On a hit the stored answer is returned and no embedding is made. 3: on an exact miss the question is embedded once. 4: similar lookup compares the vector to entries in the same scope using cosine similarity and a threshold. On a hit the stored answer is returned. 5: on a miss the caller's factory produces the answer, which is stored with the same vector.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .label { font-size: 18px; font-weight: 700; }
+    .sub { font-size: 14px; }
+    .num { font-size: 16px; font-weight: 700; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .support { fill: #78BCC4; stroke: #002C3E; stroke-width: 2; }
+    .planned { fill: #FFFFFF; stroke: #F7444E; stroke-width: 3; stroke-dasharray: 8 6; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .light { fill: #FFFFFF; }
+  </style>
+  <rect x="0" y="0" width="1000" height="560" fill="#F7F8F3"/>
+
+  <rect class="box" x="30" y="60" width="200" height="110" rx="10"/>
+  <circle cx="54" cy="84" r="14" fill="#F7444E"/><text class="num" x="54" y="90" text-anchor="middle">1</text>
+  <text class="label" x="130" y="116" text-anchor="middle">Question</text>
+  <text class="sub" x="130" y="140" text-anchor="middle">inside a scope</text>
+
+  <rect class="core" x="300" y="60" width="200" height="110" rx="10"/>
+  <circle cx="324" cy="84" r="14" fill="#F7444E"/><text class="num" x="324" y="90" text-anchor="middle">2</text>
+  <text class="label light" x="400" y="116" text-anchor="middle">Exact lookup</text>
+  <text class="sub light" x="400" y="140" text-anchor="middle">same text, cleaned</text>
+
+  <rect class="core" x="570" y="60" width="200" height="110" rx="10"/>
+  <circle cx="594" cy="84" r="14" fill="#F7444E"/><text class="num" x="594" y="90" text-anchor="middle">3</text>
+  <text class="label light" x="670" y="116" text-anchor="middle">Embed</text>
+  <text class="sub light" x="670" y="140" text-anchor="middle">once, only on a miss</text>
+
+  <rect class="core" x="570" y="260" width="200" height="110" rx="10"/>
+  <circle cx="594" cy="284" r="14" fill="#F7444E"/><text class="num" x="594" y="290" text-anchor="middle">4</text>
+  <text class="label light" x="670" y="316" text-anchor="middle">Similar lookup</text>
+  <text class="sub light" x="670" y="340" text-anchor="middle">cosine score vs threshold</text>
+
+  <rect class="box" x="300" y="260" width="200" height="110" rx="10"/>
+  <circle cx="324" cy="284" r="14" fill="#F7444E"/><text class="num" x="324" y="290" text-anchor="middle">5</text>
+  <text class="label" x="400" y="316" text-anchor="middle">On a miss</text>
+  <text class="sub" x="400" y="340" text-anchor="middle">call the model, store</text>
+
+  <rect class="support" x="30" y="260" width="200" height="110" rx="10"/>
+  <text class="label" x="130" y="310" text-anchor="middle">Answer</text>
+  <text class="sub" x="130" y="334" text-anchor="middle">returned to the caller</text>
+
+  <rect class="support" x="810" y="60" width="160" height="110" rx="10"/>
+  <text class="label" x="890" y="108" text-anchor="middle">Embedder</text>
+  <text class="sub" x="890" y="132" text-anchor="middle">your embedding</text>
+  <text class="sub" x="890" y="150" text-anchor="middle">model</text>
+
+  <path class="arrow" d="M232,115 L296,115"/>
+  <path class="arrow" d="M502,115 L566,115"/>
+  <text class="sub" x="534" y="98" text-anchor="middle">miss</text>
+  <path class="arrow" d="M670,172 L670,256"/>
+  <text class="sub" x="684" y="220">vector</text>
+  <path class="arrow" d="M566,315 L502,315"/>
+  <text class="sub" x="534" y="298" text-anchor="middle">miss</text>
+  <path class="arrow" d="M298,315 L232,315"/>
+  <path class="arrow" d="M772,115 L806,115"/>
+
+  <!-- hit paths -->
+  <path class="arrow" d="M400,172 L400,200 L130,200 L130,256"/>
+  <text class="sub" x="270" y="192" text-anchor="middle">hit: stored answer</text>
+  <path class="arrow" d="M670,372 L670,430 L130,430 L130,374"/>
+  <text class="sub" x="400" y="422" text-anchor="middle">hit: stored answer</text>
+
+  <rect x="30" y="470" width="940" height="70" rx="10" fill="#FFFFFF" stroke="#E4E7E0" stroke-width="2"/>
+  <text class="sub" x="50" y="498">The scope (tenant, permissions, knowledge revision, request context, embedding model) limits every lookup.</text>
+  <text class="sub" x="50" y="522">An entry in another scope is never seen, even if the question is identical.</text>
+</svg>
