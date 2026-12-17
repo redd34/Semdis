@@ -1,16 +1,28 @@
+using System.Globalization;
 using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Stores;
+using Semdis.Constants;
 using Semdis.Embeddings;
-using Semdis.InMemory;
 using Semdis.InMemory.Interfaces;
 using Semdis.Interfaces;
+using Semdis.Stores;
 
 namespace Semdis.Composition;
 
 /// <summary>The single composition root: both the DI and the non-DI path end here.</summary>
-public class CacheComposer(IQuestionNormalizerFactory? normalizerFactory = null, IEmbedderResolver? embedderResolver = null) : ICacheComposer
+/// <param name="normalizerFactory">Builds the default question normalizer; used by the built-in in-memory store factory when none is injected.</param>
+/// <param name="embedderResolver">Resolves the embedder of a cache.</param>
+/// <param name="defaultStoreFactory">The store factory used when a cache does not choose one. <see langword="null"/> means the in-memory store.</param>
+/// <param name="capabilityValidator">Checks that the store supports the cache settings. <see langword="null"/> means <see cref="StoreCapabilityValidator"/>.</param>
+public class CacheComposer(
+    IQuestionNormalizerFactory? normalizerFactory = null,
+    IEmbedderResolver? embedderResolver = null,
+    ISemdisStoreFactory? defaultStoreFactory = null,
+    IStoreCapabilityValidator? capabilityValidator = null) : ICacheComposer
 {
-    private readonly IQuestionNormalizerFactory? _normalizerFactory = normalizerFactory;
     private readonly IEmbedderResolver _embedderResolver = embedderResolver ?? new EmbedderResolver();
+    private readonly ISemdisStoreFactory _defaultStoreFactory = defaultStoreFactory ?? new InMemoryStoreFactory(normalizerFactory);
+    private readonly IStoreCapabilityValidator _capabilityValidator = capabilityValidator ?? new StoreCapabilityValidator();
 
     /// <inheritdoc/>
     public virtual SemdisCache Compose(CacheBuildContext context)
@@ -22,26 +34,18 @@ public class CacheComposer(IQuestionNormalizerFactory? normalizerFactory = null,
 
         IEmbedder embedder = _embedderResolver.Resolve(context, component);
 
-        var storeOptions = new InMemoryStoreOptions
-        {
-            SimilarityThreshold = options.SimilarityThreshold ?? throw new InvalidOperationException($"Cache '{context.Name}': SimilarityThreshold is required."),
-            ExactMatch = options.ExactMatch,
-            TimeToLive = options.TimeToLive,
-            MaxEntries = options.Limits.MaxEntries,
-            MaxBytes = options.Limits.MaxBytes,
-            MaxEntryBytes = options.Limits.MaxEntryBytes,
-            TimeProvider = context.TimeProvider,
-        };
+        var settings = new StoreSettings(
+            options.SimilarityThreshold ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.SimilarityThresholdRequired, context.Name)),
+            options.ExactMatch,
+            options.TimeToLive,
+            options.Limits.MaxEntries,
+            options.Limits.MaxBytes,
+            options.Limits.MaxEntryBytes);
 
-        var components = new InMemoryStoreComponents
-        {
-            Normalizer = registry.Normalizer?.Invoke(component) ?? _normalizerFactory?.Create(options.ExactMatch),
-            VectorIndexFactory = registry.VectorIndex?.Invoke(component),
-            EvictionPolicy = registry.EvictionPolicy?.Invoke(component),
-            SizeEstimator = registry.SizeEstimator?.Invoke(component),
-            MatchGuard = registry.MatchGuard?.Invoke(component),
-        };
+        ISemdisStoreFactory storeFactory = registry.StoreFactory?.Invoke(component) ?? _defaultStoreFactory;
+        _capabilityValidator.Validate(context.Name, options, registry, storeFactory);
 
-        return new SemdisCache(context.Name, new InMemoryStore(storeOptions, components), embedder);
+        ISemdisStore store = storeFactory.Create(new ComposedStoreCreationContext(context.Name, settings, embedder.Identity, context.Services, context.TimeProvider, component));
+        return new SemdisCache(context.Name, store, embedder);
     }
 }

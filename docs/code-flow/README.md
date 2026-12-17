@@ -4,18 +4,18 @@
 
 Paths below are relative to the repository root. The engine in `src/Semdis.InMemory` is frozen while the owner plans a redesign, so flows 2 to 7 describe it as it is today. Anything that does not exist yet is marked PLANNED.
 
-> **PLANNED - not built yet:** other storage providers (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others), more vector index algorithms (HNSW, IVF, quantization), a hybrid lexical guard, a standalone dockerized server, and a Serve mode with streaming replay in the chat middleware. The flows below only describe what exists today.
+> **PLANNED - not built yet:** database store providers (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others; the plug-in seam for them exists), more vector index algorithms (HNSW, IVF, quantization), a hybrid lexical guard, a standalone dockerized server, and a Serve mode with streaming replay in the chat middleware. The flows below only describe what exists today.
 
 ## The big picture
 
-You get an `ISemdisCache` from DI and call `ForScope(...)` to get an `ISemdisScopedCache`. The scoped cache (`src/Semdis/SemdisScopedCache.cs`) uses an `IEmbedder` to turn text into a vector and an `ISemdisStore` (today only `InMemoryStore`) to keep and find entries. The chat middleware (`src/Semdis.Extensions.AI`) sits in an `IChatClient` pipeline and uses the cache without changing the caller's request or response.
+You get an `ISemdisCache` from DI and call `ForScope(...)` to get an `ISemdisScopedCache`. The scoped cache (`src/Semdis/SemdisScopedCache.cs`) uses an `IEmbedder` to turn text into a vector and an `ISemdisStore` (`InMemoryStore` unless the cache chose another store with `UseStore`) to keep and find entries. The chat middleware (`src/Semdis.Extensions.AI`) sits in an `IChatClient` pipeline and uses the cache without changing the caller's request or response.
 
 ## 1. Startup and composition
 
-![Six numbered boxes: AddSemdis, AddCache, optional AddSemdisChat, options layering, startup validation, and first resolve, which builds a SemdisCache around an InMemoryStore.](../assets/images/code-flow/startup-and-composition.svg)
+![Six numbered boxes: AddSemdis, AddCache, optional AddSemdisChat, options layering, startup validation, and first resolve, which picks a store factory, checks its capabilities and builds a SemdisCache around the store (an InMemoryStore by default).](../assets/images/code-flow/startup-and-composition.svg)
 
-`AddSemdis` and `AddCache` register services and named options. Options are layered (config `Defaults`, config `Caches:{name}`, `ConfigureDefaults`, the cache's own `Configure`; later wins). Validators run at host start and force each cache to be composed. The first resolve builds a `SemdisCache` around an `InMemoryStore`. Store choice per cache is PLANNED: `CacheComposer` creates `InMemoryStore` directly today.
-Source: `src/Semdis/DependencyInjection/`, `src/Semdis/Composition/CacheComposer.cs`.
+`AddSemdis` and `AddCache` register services and named options. Options are layered (config `Defaults`, config `Caches:{name}`, `ConfigureDefaults`, the cache's own `Configure`; later wins). Validators run at host start and force each cache to be composed. Composing a cache picks its store factory (the one from `UseStore`/`UseInMemory`, else the container's default, which is `InMemoryStoreFactory`), checks that the store supports what the cache settings need (for example `TimeToLive`), and only then asks the factory to create the store. A missing capability stops the host with a plain message naming the cache, the setting and the capability. The first resolve builds a `SemdisCache` around the store (an `InMemoryStore` by default).
+Source: `src/Semdis/DependencyInjection/`, `src/Semdis/Composition/CacheComposer.cs`, `src/Semdis/Stores/`.
 
 ## 2. Write path (`SetAsync`)
 

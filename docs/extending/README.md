@@ -22,7 +22,7 @@
 
 | Seam | Package | What it is for | Default | Plug in | Exp. |
 |---|---|---|---|---|---|
-| `ISemdisStore` | Abstractions | Where entries live and how lookups run: exact, semantic, TTL, tags, scope versions | `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`) | `new SemdisCache(name, store, embedder)` by hand. There is **no** `UseStore` on the builder yet. A replacement `ICacheComposer` also works. See [storage providers](storage-providers.md) | no |
+| `ISemdisStore` | Abstractions | Where entries live and how lookups run: exact, semantic, TTL, tags, scope versions | `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`) | `new SemdisCache(name, store, embedder)` by hand. `UseStore(factory)` on the builder (wrap your store in an `ISemdisStoreFactory`). See [storage providers](storage-providers.md) | no |
 | `IVectorIndexFactory` / `IVectorIndex` | Abstractions | How the best semantic neighbour is found inside one scope | `FlatVectorIndexFactory` (exhaustive scan) | `UseVectorIndex(ctx => factory)` | yes |
 | `ISimilarityScorer` | InMemory (`Semdis.InMemory.Interfaces`) | The math inside `FlatVectorIndex<TScorer>` (a `struct` with static members) | `CosineUnitScorer` | Only by returning `new FlatVectorIndex<MyScorer>(dims)` from your own index factory | no |
 | `IMatchGuard` | Abstractions | A last yes/no check on the winning semantic candidate | none (accept everything) | `UseMatchGuard(ctx => guard)` | yes |
@@ -101,7 +101,6 @@ These come from the project's engineering rules and are checked by `tests/Semdis
 
 Stated plainly so you do not go looking:
 
-- No `UseStore` on `ISemdisCacheBuilder`, and `CacheComposer` always creates `InMemoryStore` (`src/Semdis/Composition/CacheComposer.cs`).
 - `StoreResult` has an `internal` constructor, so a provider assembly outside Semdis cannot build one (`src/Semdis.Abstractions/Results/StoreResult.cs`).
 - No async store contract; `ISemdisStore` is synchronous and takes no `CancellationToken`.
 - No sparse or lexical retrieval seam; `IMatchGuard` does not see the query text.

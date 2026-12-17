@@ -1,3 +1,4 @@
+using System.Text;
 using Semdis.Abstractions.Matching;
 
 namespace Semdis.Constants;
@@ -47,6 +48,37 @@ internal static class SemdisConstants
         internal const string ComponentsSection = "Components";
     }
 
+    /// <summary>Names of the settings the capability check reports.</summary>
+    internal static class Settings
+    {
+        /// <summary>The default time to live.</summary>
+        internal const string TimeToLive = "TimeToLive";
+
+        /// <summary>The entry-count limit.</summary>
+        internal const string MaxEntries = "Limits.MaxEntries";
+
+        /// <summary>The total-bytes limit.</summary>
+        internal const string MaxBytes = "Limits.MaxBytes";
+
+        /// <summary>The single-entry bytes limit.</summary>
+        internal const string MaxEntryBytes = "Limits.MaxEntryBytes";
+
+        /// <summary>The question normalizer override.</summary>
+        internal const string UseNormalizer = "UseNormalizer";
+
+        /// <summary>The vector index override.</summary>
+        internal const string UseVectorIndex = "UseVectorIndex";
+
+        /// <summary>The eviction policy override.</summary>
+        internal const string UseEvictionPolicy = "UseEvictionPolicy";
+
+        /// <summary>The size estimator override.</summary>
+        internal const string UseSizeEstimator = "UseSizeEstimator";
+
+        /// <summary>The match guard override.</summary>
+        internal const string UseMatchGuard = "UseMatchGuard";
+    }
+
     /// <summary>Fixed message texts.</summary>
     internal static class Messages
     {
@@ -55,6 +87,24 @@ internal static class SemdisConstants
 
         /// <summary>Thrown when two AddSemdis calls bind different configuration sections.</summary>
         internal const string ConfigurationConflict = "AddSemdis was called more than once with different configuration sections. Pass the configuration to one call only.";
+
+        /// <summary>Composite format for the missing-threshold message: cache name.</summary>
+        internal static readonly CompositeFormat SimilarityThresholdRequired = CompositeFormat.Parse("Cache '{0}': SimilarityThreshold is required.");
+
+        /// <summary>Composite format for a store that lacks the baseline: cache name, store name, missing capabilities.</summary>
+        internal static readonly CompositeFormat MissingBaseline = CompositeFormat.Parse("Cache '{0}': store '{1}' does not support StoreCapabilities.{2}, which every store must support. A store must report StoreCapabilities.Baseline (SemanticSearch, ExactMatch and ScopeVersions).");
+
+        /// <summary>Composite format for a setting the store cannot honour: cache name, setting, how it is set, store name, missing capability.</summary>
+        internal static readonly CompositeFormat SettingNeedsCapability = CompositeFormat.Parse("Cache '{0}': {1} {2} but store '{3}' does not support StoreCapabilities.{4}. Remove the setting or use a store that supports it.");
+
+        /// <summary>Composite format for a value setting: the value.</summary>
+        internal static readonly CompositeFormat IsSetTo = CompositeFormat.Parse("is set to {0}");
+
+        /// <summary>Text for an override that was registered.</summary>
+        internal const string IsConfigured = "is configured";
+
+        /// <summary>Composite format for a store type that cannot be created: cache name, factory type name.</summary>
+        internal static readonly CompositeFormat StoreFactoryNotCreatable = CompositeFormat.Parse("Cache '{0}': store factory '{1}' is not registered in the container and has no public parameterless constructor. Register it with AddSingleton, or give it a parameterless constructor.");
 
         /// <summary>Reported when the startup check cannot find the cache provider.</summary>
         internal const string ProviderNotRegistered = "ISemdisCacheProvider is not registered.";

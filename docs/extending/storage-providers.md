@@ -2,11 +2,11 @@
 
 **What this is:** the guide to building a database-backed store for Semdis, for example on PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis or Qdrant. It explains the contract a store must honour, how each database could map to it, and what in the repo gets in the way today. Read it before you design or start a provider package.
 
-> **PLANNED - not built yet:** there is no database store in the repo. The only store is `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`). Everything below about databases is a design guide. Database capabilities are summarised from general knowledge of each product and were **not** checked against vendor documentation while writing this page. Verify them before you build.
+> **Status:** the plug-in seam is built. A provider implements `ISemdisStore`, wraps it in an `ISemdisStoreFactory`, and registers it with `UseStore(...)`. There is still **no database store in the repo**: the only store is `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`). Everything below about specific databases is a design guide. Database capabilities are summarised from general knowledge of each product and were **not** checked against vendor documentation while writing this page. Verify them before you build.
 
 ![Where a database storage provider plugs in](../assets/images/extending/storage-provider-seam.svg)
 
-*Figure 1. `SemdisCache` talks only to `ISemdisStore`. A provider implements that contract and may ignore the in-memory components.*
+*Figure 1. `SemdisCache` talks only to `ISemdisStore`. A provider implements that contract and may ignore the in-memory components. (The picture shows the store; the factory that creates it is described below.)*
 
 ## Why a provider is a store, not a cache
 
@@ -27,12 +27,12 @@
 | **Tags** | Up to 16 tags, each up to 128 characters (`AbstractionsConstants.Limits`). `RemoveByTag(scope, tag)` deletes by exact tag and always bumps the scope version, even when nothing matched. | Index tags (join table, array column, set, or payload filter). Keep the "bump even if nothing matched" rule: a late write may still carry that tag. |
 | **Scope version** | `GetScopeVersion` returns a number that rises on `RemoveScope`, `RemoveByTag` and a successful `Remove`. `TryStore` with `CacheEntryOptions.ExpectedScopeVersion` returns `RejectedStaleScope` if the number moved. | Keep a **durable, monotonic** counter per scope and do the compare-and-store atomically. See "Version tokens" below. |
 | **Ids** | The store assigns a v7 `Guid` per entry. `Remove(Guid)` is not scope-checked. | Generate `Guid.CreateVersion7()`. Consider scope-checking removal in your own provider. |
-| **Size limits** | `ISizeEstimator`, `MaxEntryBytes`, `MaxBytes`, `MaxEntries`, eviction. Too-large entries give `RejectedTooLarge` (`Store()` throws `CacheEntryTooLargeException`). | Optional. Map to a database quota or ignore, and say so in your provider's docs. |
+| **Size limits** | `ISizeEstimator`, `MaxEntryBytes`, `MaxBytes`, `MaxEntries`, eviction. Too-large entries give `RejectedTooLarge` (`Store()` throws `CacheEntryTooLargeException`). | Optional (`StoreCapabilities.SizeLimits`). If you do not report it, a startup check refuses a cache that sets a limit. |
 | **Results** | `Store` returns a `CacheEntry`. `TryStore` returns a `StoreResult` with a `StoreStatus`. Lookups return `CacheLookupResult.ExactHit`, `SemanticHit` or `Miss`. | Same. See the gaps section for the `StoreResult` problem. |
 | **Counters** | `Count` includes expired-but-not-removed entries. `EstimatedBytes` is the tracked total. | Approximate values are acceptable for a remote store. Document the cost. |
 | **Concurrency** | Per-partition reader-writer locks. Lookups allocate nothing. | Your store is called by many threads. Do not hold a lock across a network call that could stall readers. |
 
-## Mapping to databases (PLANNED, to be verified)
+## Mapping to databases (design guide, to be verified)
 
 The table lists, for each database, which feature could serve each need. It is a starting point for a design, not a promise.
 
@@ -53,67 +53,122 @@ Notes that apply to all of them:
 - **One embedding model per scope.** Model id and dimensions are part of the scope, so one table or collection can hold several models if every query filters by scope. Index dimensions may be fixed per column or collection. Plan for one table per dimension, or a dimension column with a partial index.
 - **Approximate search can miss.** HNSW and IVF are approximate. A semantic cache that misses sometimes is acceptable; one that returns the wrong answer is not. Always re-check the threshold on the score you read back.
 
-## Package naming and layout (suggested, PLANNED)
+## Package naming and layout (suggested)
 
 - One package per database: `Semdis.Storage.PostgreSql`, `Semdis.Storage.CosmosDb`, `Semdis.Storage.MongoDb`, `Semdis.Storage.Redis`, `Semdis.Storage.Qdrant`. The pattern is `Semdis.Storage.<Db>`.
 - Each package references `Semdis.Abstractions` only. It must not reference `Semdis.InMemory` or `Semdis`, so users do not pull in engines they do not use.
 - Follow the repo rules: namespace equals folder, one `Constants/<Db>Constants.cs`, public types behind interfaces in an `Interfaces/` folder, an abstract `<Concept>Base` for any extension point you add, `sealed` only for value or result types.
-- A shared `Semdis.Storage.Testing` package with a conformance suite (see the test checklist) would keep every provider honest. It is also PLANNED.
+- A shared conformance suite (the `Semdis.Testing` package) is coming in a follow-up; until then each provider needs its own contract tests.
 
-## A minimal sketch
+## The three parts of a provider
 
-This compiles against the current interfaces (it was built against the repo) but every method is a stub. It shows the shape: take what you need in the constructor, implement the members, hand the store to `SemdisCache`.
+A provider is three small things.
+
+| Part | Contract | Where |
+|---|---|---|
+| The store | `ISemdisStore`: the lookups, writes and invalidation described above | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
+| The factory | `ISemdisStoreFactory`: builds one store per named cache and reports what the store can do | `src/Semdis.Abstractions/Interfaces/ISemdisStoreFactory.cs` |
+| Its capabilities | `StoreCapabilities`: a flags value reported by the factory | `src/Semdis.Abstractions/Stores/StoreCapabilities.cs` |
+
+Why a factory and not just a store? To build a store you need the cache name, the cache settings, the embedding model id and size (to size a vector column), the container and the clock. The factory receives them in one `StoreCreationContext`:
+
+| Member | What it is for |
+|---|---|
+| `CacheName` | Name the table, collection or key prefix. |
+| `Settings` | A `StoreSettings` record: `SimilarityThreshold`, `ExactMatch`, `TimeToLive`, `MaxEntries`, `MaxBytes`, `MaxEntryBytes`. It lives in `Semdis.Abstractions`, so your package needs no other Semdis package. |
+| `Embedder` | `EmbedderIdentity`: the model id and the vector length. |
+| `Services` | The container, or `null` when the cache is built without dependency injection. Read connection strings and clients from it. |
+| `TimeProvider` | The clock. Use it for expiry so tests can move time. |
+
+Derive from `SemdisStoreFactoryBase` instead of implementing the interface directly. It checks the context and gives a plain error that names the cache if your `CreateStore` returns `null`.
 
 ```csharp
-using Semdis;
-using Semdis.Abstractions.Caching;
 using Semdis.Abstractions.Interfaces;
-using Semdis.Abstractions.Results;
-using Semdis.Abstractions.Scoping;
+using Semdis.Abstractions.Stores;
 
-public class PgVectorStore(float similarityThreshold) : ISemdisStore
+public class PgVectorStoreFactory : SemdisStoreFactoryBase
 {
-    public float SimilarityThreshold { get; } = similarityThreshold;
-    public int Count => throw new NotSupportedException("Remote stores may return an approximate count.");
-    public long EstimatedBytes => 0;
+    // Say honestly what the store can do. Baseline is required.
+    public override StoreCapabilities Capabilities =>
+        StoreCapabilities.Baseline | StoreCapabilities.Tags | StoreCapabilities.TimeToLive;
 
-    public CacheEntry Store(CacheScope scope, string question, CachedResponse response,
-        ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
-        => throw new NotImplementedException();
-
-    public StoreResult TryStore(CacheScope scope, string question, CachedResponse response,
-        ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
-        => throw new NotImplementedException("StoreResult has an internal constructor today.");
-
-    public CacheLookupResult FindExact(CacheScope scope, string question) => CacheLookupResult.Miss;
-    public CacheLookupResult FindSimilar(CacheScope scope, ReadOnlySpan<float> embedding)
-        => FindSimilar(scope, embedding, SimilarityThreshold);
-    public CacheLookupResult FindSimilar(CacheScope scope, ReadOnlySpan<float> embedding, float threshold)
-        => CacheLookupResult.Miss;
-    public long GetScopeVersion(CacheScope scope) => 0;
-    public bool Remove(Guid entryId) => false;
-    public int RemoveScope(CacheScope scope) => 0;
-    public int RemoveByTag(CacheScope scope, string tag) => 0;
-    public int Compact() => 0;
+    protected override ISemdisStore CreateStore(StoreCreationContext context)
+        => new PgVectorStore(
+            connectionString: "Host=localhost;Database=cache",   // read it from context.Services in real code
+            table: context.CacheName,
+            dimensions: context.Embedder.Dimensions,
+            settings: context.Settings,
+            time: context.TimeProvider);
 }
-
-// Wiring by hand (there is no UseStore on the builder yet):
-ISemdisCache cache = new SemdisCache("faq", new PgVectorStore(0.9f), embedder);
 ```
 
-`SemdisCache` has a public constructor `SemdisCache(string name, ISemdisStore store, IEmbedder embedder)` for exactly this (`src/Semdis/SemdisCache.cs`). The wiring path through DI is described next.
+`PgVectorStore` is your `ISemdisStore`. (This sketch is not compiled; it shows the shape.)
 
-## How to wire it in today
+## Capabilities
 
-| Route | Works for | Catch |
+| Flag | Meaning | Needed when |
 |---|---|---|
-| `new SemdisCache(name, store, embedder)` | Plain apps, tests, benchmarks | You build the embedder yourself and skip the builder, options validation and named-cache registry |
-| Replacement `ICacheComposer` registered before `AddSemdis` | DI apps | Re-implement `CacheComposer`. It must return a concrete `SemdisCache` (`src/Semdis/Composition/CacheComposer.cs`) |
-| Non-DI `SemdisCache.Create(...)` | Not usable | It always runs `new CacheComposer()`, so it always builds the in-memory store |
+| `SemanticSearch` | Finds entries by embedding similarity | Always (part of `Baseline`) |
+| `ExactMatch` | Finds entries by question text | Always (part of `Baseline`) |
+| `ScopeVersions` | Keeps version tokens and rejects late writes | Always (part of `Baseline`) |
+| `Tags` | Per-entry tags and `RemoveByTag` | An entry is stored with tags |
+| `TimeToLive` | Expiry after a time to live | The cache sets `TimeToLive`, or an entry sets its own |
+| `SizeLimits` | Enforces `MaxEntries`, `MaxBytes`, `MaxEntryBytes` | The cache sets one of the limits |
+| `ComponentOverrides` | Accepts `UseNormalizer`, `UseVectorIndex`, `UseEvictionPolicy`, `UseSizeEstimator`, `UseMatchGuard` | Any of those is configured |
 
-> **PLANNED - not built yet:** a first-class `UseStore(Func<ComponentContext, ISemdisStore>)` on `ISemdisCacheBuilder`, a store slot in `IComponentRegistry`, and a composer that skips `InMemoryStore` when a store is supplied. The exact shape is **not decided**. The owner will decide it together with the engine redesign.
+`Baseline` is `SemanticSearch | ExactMatch | ScopeVersions`. It is mandatory because the cache facade always does an exact lookup, then a semantic lookup, and always passes a scope version token when it stores an answer. A store that cannot do these cannot work, so it fails at startup.
 
-Provider settings (connection string, table name) can be read today through `ConfigureComponent<TOptions>(sectionName)`, which binds `Semdis:Caches:{name}:Components:{section}` and is read inside a factory with `ComponentContext.GetComponentOptions<T>()` (`src/Semdis/Interfaces/ISemdisCacheBuilder.cs`). That is the closest existing seam for provider options.
+### What is checked at startup, and what is not
+
+At startup (`StoreCapabilityValidator`, called by `CacheComposer`), if a cache's settings need a capability its store lacks, the app fails to start with a plain message that names the cache, the setting and the missing capability:
+
+```text
+Cache 'orders': TimeToLive is set to 00:05:00 but store 'PgVectorStoreFactory' does not support StoreCapabilities.TimeToLive. Remove the setting or use a store that supports it.
+```
+
+All problems of one cache are reported together. The check covers the baseline, the default `TimeToLive` (not `Infinite`), the three limits and the five component overrides.
+
+Two things cannot be known at startup, because the caller supplies them with each call: **per-entry tags** and **per-entry time to live**. The contract for those is a runtime one. A store that does not report `Tags` must throw `NotSupportedException` from `Store`/`TryStore` when an entry has tags, and from `RemoveByTag`. A store that does not report `TimeToLive` must throw `NotSupportedException` when an entry sets a time to live. It must never silently ignore them.
+
+The chat middleware (`Semdis.Extensions.AI`) in Observe mode writes every entry with the tag `observe` and with `SemdisChatOptions.EntryTimeToLive` when you set it. With a store that lacks `Tags`, that write throws `NotSupportedException`. The middleware catches it as an admission failure: the caller still gets the model answer, the outcome records `Failed`, and nothing is cached. So a store without `Tags` is safe but caches nothing through the middleware; use a store that reports `Tags` (and `TimeToLive` if you set `EntryTimeToLive`).
+
+## How a provider plugs in
+
+| Route | What it does |
+|---|---|
+| `UseStore(factory)` | Use this factory instance for one cache. |
+| `UseStore(ctx => factory)` | Create the factory while the cache is built; `ctx` is the `ComponentContext`. |
+| `UseStore<TFactory>()` | Register `TFactory` as a singleton (unless it is already registered) and resolve it from the container. Without dependency injection the type needs a public parameterless constructor. The factory is **one singleton shared by every cache that selects it** (the container disposes it at host shutdown), so it must be thread-safe and must key any state by `StoreCreationContext.CacheName`. |
+| `UseInMemory()` | Force the in-memory store for this cache. |
+| Register `ISemdisStoreFactory` before `AddSemdis` | Change the **default** store for every cache that does not choose one. |
+
+```csharp
+services.AddSemdis()
+    .ConfigureDefaults(o => o.SimilarityThreshold = 0.9f)
+    .AddCache("orders", c => c.UseStore<PgVectorStoreFactory>())   // database
+    .AddCache("faq");                                              // in-memory, the default
+
+// or, for every cache:
+services.AddSingleton<ISemdisStoreFactory, PgVectorStoreFactory>();  // before AddSemdis
+services.AddSemdis();
+```
+
+Because the choice is stored per cache, two named caches can use different stores. Without dependency injection it works the same way:
+
+```csharp
+ISemdisCache cache = SemdisCache.Create("orders", b => b
+    .Configure(o => o.SimilarityThreshold = 0.9f)
+    .UseEmbeddingGenerator(generator)
+    .UseStore(new PgVectorStoreFactory()));
+```
+
+The in-memory factory (`InMemoryStoreFactory`, `src/Semdis/Stores/InMemoryStoreFactory.cs`) is the default and reports every capability. The component overrides (`UseNormalizer` and the other four) reach only the in-memory factory, through a `ComposedStoreCreationContext` that the composer passes. A provider ignores them, and the startup check stops a user from setting them by mistake.
+
+Provider settings (connection string, table name) can be read through `ConfigureComponent<TOptions>(sectionName)` and `ComponentContext.GetComponentOptions<T>()` inside `UseStore(ctx => ...)`, or from the container through `context.Services`.
+
+## Shared test kit
+
+A shared store test kit (`Semdis.Testing`) is coming in a follow-up.
 
 ## Version tokens (the hard part)
 
@@ -131,13 +186,12 @@ In `InMemoryStore` the version is a per-process counter with a "floor" so that a
 Be honest about these before you promise a provider. They are facts about the current code.
 
 1. **The store contract is synchronous.** No async methods, no cancellation. The chat middleware calls the store through a `Sync(...)` helper that only measures elapsed time after the call, and runs `TryStore` on `Task.Run` (`src/Semdis.Extensions.AI/Runtime/ChatProbeRunner.cs`, `ObserveSession.cs`). A network store would block threads and could overrun its deadline. A real provider probably needs an async store contract. None exists and none is designed.
-2. **No builder or composer hook.** See the wiring table above. `Semdis` also references `Semdis.InMemory` directly (`src/Semdis/Semdis.csproj`), so every app pulls the in-memory engine.
-3. **`StoreResult` cannot be constructed outside Abstractions.** Its constructor is `internal`. `Semdis.Abstractions` exposes internals only to `Semdis.InMemory` and `Semdis.InMemory.Tests` (`src/Semdis.Abstractions/Semdis.Abstractions.csproj`). `CacheEntryTooLargeException(long, long)` has the same problem. A public factory method or a different result contract is needed.
-4. **`CacheEntry` carries in-memory fields.** Its public constructor requires a monotonic expiry timestamp, a canonical key and a normalized `float[]`. A provider can fabricate them, but they are noise for a database.
-5. **Shared helpers are missing.** Embedding validation lives in `Semdis.InMemory`. Unit normalization is an in-memory convention. Each provider would copy them.
-6. **Scope versions are per process.** See the section above.
-7. **No conformance tests.** The store behaviours are asserted in `tests/Semdis.InMemory.Tests` against `InMemoryStore` directly (for example scope isolation, TTL, removal and late-response tests). Nothing runs the same checks against any `ISemdisStore`.
-8. **Limits options are in-memory ideas.** `MaxEntries`, `MaxBytes` and `MaxEntryBytes` (`SemdisLimitsOptions`) are an in-memory budget presented as general options. A provider may ignore them; say so.
+2. **`StoreResult` cannot be constructed outside Abstractions.** Its constructor is `internal`. `Semdis.Abstractions` exposes internals only to `Semdis.InMemory` and `Semdis.InMemory.Tests` (`src/Semdis.Abstractions/Semdis.Abstractions.csproj`). `CacheEntryTooLargeException(long, long)` has the same problem. A public factory method or a different result contract is needed before a provider can implement `TryStore`.
+3. **`CacheEntry` carries in-memory fields.** Its public constructor requires a monotonic expiry timestamp, a canonical key and a normalized `float[]`. A provider can fabricate them, but they are noise for a database.
+4. **Shared helpers are missing.** Embedding validation lives in `Semdis.InMemory`. Unit normalization is an in-memory convention. Each provider would copy them.
+5. **Scope versions are per process.** See the section above.
+6. **Limits options are in-memory ideas.** `MaxEntries`, `MaxBytes` and `MaxEntryBytes` (`SemdisLimitsOptions`) are an in-memory budget presented as general options. A provider that does not report `SizeLimits` makes a cache that sets them fail at startup.
+7. **`Semdis` still references `Semdis.InMemory`**, so every app pulls the in-memory engine even when it uses another store (`src/Semdis/Semdis.csproj`).
 
 ## What is in-memory-specific today
 
@@ -146,26 +200,17 @@ Be honest about these before you promise a provider. They are facts about the cu
 | `IVectorIndex`, `IVectorIndexFactory` | `InMemoryStore` only (through `InMemoryStoreComponents`) | Does not use them. Its own index is the database index |
 | `IEvictionPolicy`, `ISizeEstimator` | `InMemoryStore` only | Does not use them. Uses database TTL and quotas |
 | `IMatchGuard`, `IQuestionNormalizer` | `InMemoryStore` only | May reuse them. The normalizer must be applied for exact keys. The guard needs the candidate entry |
-| `InMemoryStoreOptions` | `CacheComposer` maps `SemdisCacheOptions` into it | There is no provider-neutral store options type |
+| `InMemoryStoreOptions` | `InMemoryStoreFactory` maps `StoreSettings` into it | Reads the provider-neutral `StoreSettings` from the context instead |
 
 ## Test checklist for a provider
 
-No shared suite exists yet. Until it does, copy the in-memory behaviours into your provider's tests. Each line is a test you should have.
+Write contract tests for the store first (a shared kit is coming in a follow-up). Then add tests for the parts specific to your database.
 
-- [ ] Two scopes never see each other's entries (tenant, authorization scope, knowledge revision, request context, model, dimensions).
-- [ ] Exact hit returns similarity 1 and `CacheMatchKind.Exact`; the same canonical key replaces the old entry.
-- [ ] Case, whitespace and Unicode form behave as the chosen `ExactMatchMode` says.
-- [ ] Semantic hit returns the best entry at or above the threshold; one below it is a miss; the boundary is inclusive.
-- [ ] A bad threshold (0, negative, above 1) throws `ArgumentOutOfRangeException`.
-- [ ] Wrong-length, NaN, infinite and zero vectors are rejected with `ArgumentException`.
-- [ ] An expired entry is never returned, by exact or semantic lookup.
-- [ ] `RemoveByTag` removes only that tag in that scope and always bumps the version.
-- [ ] `RemoveScope` bumps the version even for an empty or unknown scope.
-- [ ] `TryStore` with a stale `ExpectedScopeVersion` returns `RejectedStaleScope` and stores nothing.
+- [ ] The contract tests pass for every capability you report.
 - [ ] Concurrent store and invalidate never lets a stale write win.
-- [ ] `Remove(Guid)` returns false for an unknown id.
-- [ ] `Compact()` returns the number of expired entries removed.
 - [ ] A restart keeps entries (if the provider is durable) and the version never goes backwards.
+- [ ] A lost connection fails with a clear exception, not a wrong answer.
+- [ ] Two caches with different names do not share a table or key space.
 
 ## Related
 
@@ -174,5 +219,7 @@ No shared suite exists yet. Until it does, copy the in-memory behaviours into yo
 - [Servers and hosting](servers-and-hosting.md), which needs a shared store to scale out
 - [Components: cache engine](../components/cache-engine/README.md)
 - [Components: abstractions](../components/abstractions/README.md)
+- [Components: hosting and DI](../components/hosting-and-di/README.md)
+- [ADR 0011: store factory and capabilities](../decisions/0011-store-factory-and-capabilities.md)
 - [Code flow](../code-flow/README.md)
 - [Decisions](../decisions/README.md)

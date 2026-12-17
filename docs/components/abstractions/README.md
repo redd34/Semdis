@@ -1,6 +1,6 @@
 # Components: Abstractions
 
-**What this is:** a tour of `Semdis.Abstractions`, the package that holds every contract in Semdis: the interfaces, the result types, the scope type and two base classes. It has no dependencies (see `src/Semdis.Abstractions/Semdis.Abstractions.csproj`). Read it when you want to know what a store, index, embedder or eviction policy must do, or before you write a new provider. The engine that implements most of these contracts is described in [the cache engine page](../cache-engine/README.md).
+**What this is:** a tour of `Semdis.Abstractions`, the package that holds every contract in Semdis: the interfaces, the result types, the scope type, the store factory types and three base classes. It has no dependencies (see `src/Semdis.Abstractions/Semdis.Abstractions.csproj`). Read it when you want to know what a store, index, embedder or eviction policy must do, or before you write a new provider. The engine that implements most of these contracts is described in [the cache engine page](../cache-engine/README.md).
 
 ## Why a contracts package
 
@@ -10,11 +10,11 @@ Everything else depends on this package, and this package depends on nothing. Th
 - The DI package, the chat middleware and the engine talk through the same interfaces, so each can be replaced alone.
 - Tests can fake any part.
 
-> **PLANNED - not built yet:** storage providers for other databases (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others) would implement `ISemdisStore`. Today the only implementation in this repo is `InMemoryStore`. See [the extending section](../../extending/README.md).
+> **Status:** the seam for storage providers is built: a provider implements `ISemdisStore`, wraps it in an `ISemdisStoreFactory` and registers it with `UseStore`. No database provider exists in the repo yet; the only store is `InMemoryStore`. See [storage providers](../../extending/storage-providers.md).
 
 ![Map of the contracts in Semdis.Abstractions: app-facing cache, engine parts and experimental plug-ins](../../assets/images/components/abstractions-contracts-map.svg)
 
-*Figure 1. The three groups of contracts. `InMemoryStore` implements `ISemdisStore`; other providers are planned (dashed).*
+*Figure 1. The three groups of contracts. `InMemoryStore` implements `ISemdisStore`; other providers are planned (dashed). The factory contracts (`ISemdisStoreFactory` and friends, in the Stores group below) are not in the picture.*
 
 ## Folder layout and namespaces
 
@@ -22,7 +22,7 @@ Each namespace follows its folder. Public types sit behind interfaces, and all i
 
 | Folder (under `src/Semdis.Abstractions/`) | Namespace | Holds |
 |---|---|---|
-| `Interfaces/` | `Semdis.Abstractions.Interfaces` | All 12 interfaces |
+| `Interfaces/` | `Semdis.Abstractions.Interfaces` | All 13 interfaces |
 | `Caching/` | `Semdis.Abstractions.Caching` | `CacheEntryOptions`, `SemdisScopedCacheExtensions` |
 | `Embeddings/` | `Semdis.Abstractions.Embeddings` | `EmbedderIdentity` |
 | `Eviction/` | `Semdis.Abstractions.Eviction` | `EvictionPolicyBase` |
@@ -30,6 +30,7 @@ Each namespace follows its folder. Public types sit behind interfaces, and all i
 | `Matching/` | `Semdis.Abstractions.Matching` | `ExactMatchMode`, `MatchCandidate`, `QuestionNormalizerBase` |
 | `Results/` | `Semdis.Abstractions.Results` | `CacheEntry`, `CachedResponse`, `CacheLookupResult`, `CacheMatchKind`, `StoreResult`, `StoreStatus`, `CacheEntryTooLargeException` |
 | `Scoping/` | `Semdis.Abstractions.Scoping` | `CacheScope`, `SemdisScope` |
+| `Stores/` | `Semdis.Abstractions.Stores` | `StoreCapabilities`, `StoreSettings`, `StoreCreationContext`, `SemdisStoreFactoryBase` |
 | `Constants/` | `Semdis.Abstractions.Constants` | `AbstractionsConstants` (internal) |
 
 All constants for this package are in one file, `src/Semdis.Abstractions/Constants/AbstractionsConstants.cs`. It is `internal static` and has groups for limits, fingerprint, messages, buffers, defaults and diagnostics. It is internal on purpose, so only code that has been granted access can read it. The csproj grants `Semdis.InMemory` and `Semdis.InMemory.Tests` that access with `InternalsVisibleTo`.
@@ -47,7 +48,7 @@ The interfaces fall into three groups: what the app calls, the engine parts (the
 | Group | Interfaces | Used by |
 |---|---|---|
 | App-facing cache | `ISemdisCacheProvider`, `ISemdisCache`, `ISemdisScopedCache` | Application code and the chat middleware |
-| Engine parts | `ISemdisCacheEngine`, `ISemdisStore`, `IEmbedder` | The hosting package that wires a named cache together |
+| Engine parts | `ISemdisCacheEngine`, `ISemdisStore`, `ISemdisStoreFactory`, `IEmbedder` | The hosting package that wires a named cache together |
 | Store plug-ins (experimental) | `IVectorIndexFactory`, `IVectorIndex`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer` | The in-memory engine |
 
 ### App-facing cache
@@ -67,6 +68,7 @@ The interfaces fall into three groups: what the app calls, the engine parts (the
 | `ISemdisCacheEngine` | `Name`, `Store` (`ISemdisStore`), `Embedder` (`IEmbedder`) | One named cache's pair of store and embedder. The class `SemdisCache` in `src/Semdis/SemdisCache.cs` implements both this and `ISemdisCache`. |
 | `IEmbedder` | `Identity` (`EmbedderIdentity`), `EmbedAsync(text, ct)` returning `ValueTask<ReadOnlyMemory<float>>` | Turns text into a vector. Implementations live outside this package. |
 | `ISemdisStore` | See below | The seam a storage provider implements. |
+| `ISemdisStoreFactory` | `Capabilities` (`StoreCapabilities`), `Create(StoreCreationContext)` | Builds the store of one named cache and says what that store supports. Experimental. See below. |
 
 `ISemdisStore` members, all taking a `CacheScope`:
 
@@ -76,6 +78,18 @@ The interfaces fall into three groups: what the app calls, the engine parts (the
 - Invalidate: `GetScopeVersion`, `Remove(entryId)`, `RemoveScope`, `RemoveByTag`, `Compact`.
 
 Embeddings pass in as `ReadOnlySpan<float>`, so the caller does not need to allocate an array.
+
+### Store factory types (`Stores/`)
+
+| Type | What it is |
+|---|---|
+| `ISemdisStoreFactory` | `Capabilities` and `Create(StoreCreationContext)`. One factory can build the store of many caches. |
+| `StoreCapabilities` | A `[Flags]` enum: `SemanticSearch`, `ExactMatch`, `Tags`, `TimeToLive`, `ScopeVersions`, `SizeLimits`, `ComponentOverrides`, and `Baseline` (`SemanticSearch`, `ExactMatch` and `ScopeVersions` together, which every store must report). |
+| `StoreSettings` | A sealed record with the cache settings a store needs: `SimilarityThreshold`, `ExactMatch`, `TimeToLive`, `MaxEntries`, `MaxBytes`, `MaxEntryBytes`. It exists so a provider needs only this package, not `Semdis`. |
+| `StoreCreationContext` | A record: `CacheName`, `Settings`, `Embedder` (model id and vector length), `Services` (null without DI) and `TimeProvider`. It is not sealed: the `Semdis` package derives `ComposedStoreCreationContext` from it to pass in-memory component overrides. |
+| `SemdisStoreFactoryBase` | The template class (see below). |
+
+All of these are `[Experimental("SEMDIS001")]`.
 
 ### Store plug-ins (experimental)
 
@@ -96,11 +110,12 @@ The engine does not trust plug-in answers. It re-checks the slot range, the scor
 
 ## Base classes (template pattern)
 
-For the two extension points that have shared behaviour, the package ships an abstract base class named `<Concept>Base`. The base class holds the boring part so a new implementation only writes the interesting part.
+For the three extension points that have shared behaviour, the package ships an abstract base class named `<Concept>Base`. The base class holds the boring part so a new implementation only writes the interesting part.
 
 | Base class | File | What it gives you |
 |---|---|---|
 | `QuestionNormalizerBase` | `Matching/QuestionNormalizerBase.cs` | Implement `KeyComparer`, `IsCanonical` and `CanonicalizeInto`. The virtual `Canonicalize(string)` returns the same string when it is already canonical. Otherwise it allocates a buffer of at least 16 chars, calls `CanonicalizeInto`, and doubles the buffer when `CanonicalizeInto` returns a negative number. It gives up with `InvalidOperationException` after 8 growth retries. |
+| `SemdisStoreFactoryBase` | `Stores/SemdisStoreFactoryBase.cs` | Implement `Capabilities` and `CreateStore(context)`. The public `Create` checks that the context is not null and throws a plain `InvalidOperationException` that names the factory and the cache when `CreateStore` returns `null`. |
 | `EvictionPolicyBase` | `Eviction/EvictionPolicyBase.cs` | `ObservesAccess` is `false` by default and `OnAccessed` is a no-op. You implement `Length`, `OnAdded`, `TryTakeVictim` and `Compact`. |
 
 Both are `[Experimental("SEMDIS001")]`. The shipped subclasses are `OrdinalQuestionNormalizer`, `UnicodeQuestionNormalizer` and `ClockEvictionPolicy`, all in `Semdis.InMemory`. To add your own, see [the extending section](../../extending/README.md).
@@ -186,7 +201,7 @@ Why it matters: object ids and version tokens only mean something inside one pro
 
 ## Experimental SEMDIS001
 
-Eight types are marked `[Experimental("SEMDIS001")]`: `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `QuestionNormalizerBase` and `EvictionPolicyBase`. In `Semdis.InMemory`, `IQuestionNormalizerFactory` is marked too. The id string lives in `AbstractionsConstants.Diagnostics.ExperimentalId`.
+Thirteen types are marked `[Experimental("SEMDIS001")]`: `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `QuestionNormalizerBase`, `EvictionPolicyBase`, `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreSettings` and `StoreCreationContext`. In `Semdis.InMemory`, `IQuestionNormalizerFactory` is marked too. The id string lives in `AbstractionsConstants.Diagnostics.ExperimentalId`.
 
 What it means for you:
 

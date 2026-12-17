@@ -18,6 +18,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 | [0008](0008-durable-agents-semdis-in-the-agent-chat-client.md) | Durable agents: Semdis lives in the agent's `IChatClient`, no durable-entity store | Accepted as guidance |
 | [0009](0009-unset-temperature-defaults-to-bypass.md) | A request with no temperature bypasses by default | **Proposed / open** |
 | [0010](0010-lint-and-quality-tooling.md) | Lint and quality tooling | Accepted |
+| [0011](0011-store-factory-and-capabilities.md) | Store factory and capability flags | Accepted |
 
 ## Statuses
 
@@ -29,7 +30,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 
 ## How to add a record
 
-1. Copy the shape of an existing record. The next number is 0011.
+1. Copy the shape of an existing record. The next number is 0012.
 2. Name the file `NNNN-kebab-title.md`. Numbers are never reused.
 3. Use these sections: **Status**, **Context**, **Decision**, **Consequences**, then **Related**.
 4. Keep it to one decision, one to two pages. Ground it in code: cite repo-relative paths and, where it helps, the commit hash.
@@ -43,7 +44,7 @@ Dates in these records come from `git log` (the project history so far runs from
 
 - Structure rules: [0001](0001-namespaces-follow-folders.md), [0002](0002-constants-in-one-file-per-package.md), [0003](0003-public-types-behind-interfaces-with-base-classes.md). Enforced by tests; see [engineering](../engineering/README.md).
 - Behaviour promises: [0004](0004-observe-mode-default-calls-provider-once.md), [0005](0005-cache-scope-partitions-and-sha256-fingerprint.md), [0006](0006-normalized-exact-matching-no-added-latency.md).
-- Boundaries and direction: [0007](0007-core-engine-frozen-until-redesign.md), [0008](0008-durable-agents-semdis-in-the-agent-chat-client.md).
+- Boundaries and direction: [0007](0007-core-engine-frozen-until-redesign.md), [0008](0008-durable-agents-semdis-in-the-agent-chat-client.md), [0011](0011-store-factory-and-capabilities.md).
 - Open question: [0009](0009-unset-temperature-defaults-to-bypass.md).
 - Process: [0010](0010-lint-and-quality-tooling.md).
 
