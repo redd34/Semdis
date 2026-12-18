@@ -1,0 +1,201 @@
+using Semdis.Abstractions.Matching;
+
+namespace Semdis.Testing.Constants;
+
+/// <summary>Every constant of the Semdis.Testing package: thresholds, scope values, test vectors, limits and messages.</summary>
+internal static class SemdisTestingConstants
+{
+    /// <summary>The cache that the kit creates.</summary>
+    internal static class Cache
+    {
+        /// <summary>The cache name given to the factory.</summary>
+        internal const string Name = "conformance";
+
+        /// <summary>The embedding model id given to the factory.</summary>
+        internal const string Model = "kit-embedding-8d";
+
+        /// <summary>The length of every test vector.</summary>
+        internal const int Dimensions = 8;
+
+        /// <summary>The default similarity threshold of the store under test.</summary>
+        internal const float Threshold = 0.9f;
+
+        /// <summary>How exact lookups compare text in the store under test.</summary>
+        internal const ExactMatchMode ExactMatch = ExactMatchMode.Normalized;
+    }
+
+    /// <summary>The values that build a cache scope.</summary>
+    internal static class Scopes
+    {
+        /// <summary>The first tenant.</summary>
+        internal const string TenantA = "contoso";
+
+        /// <summary>A tenant that never stored anything.</summary>
+        internal const string UnknownTenant = "nobody";
+
+        /// <summary>The second tenant.</summary>
+        internal const string TenantB = "fabrikam";
+
+        /// <summary>The authorization scope.</summary>
+        internal const string Authorization = "role:customer";
+
+        /// <summary>The other authorization scope.</summary>
+        internal const string OtherAuthorization = "role:admin";
+
+        /// <summary>The knowledge revision.</summary>
+        internal const string Revision = "kb-1";
+
+        /// <summary>The other knowledge revision.</summary>
+        internal const string OtherRevision = "kb-2";
+
+        /// <summary>The request context.</summary>
+        internal const string Context = "kit:v1";
+
+        /// <summary>The other request context.</summary>
+        internal const string OtherContext = "kit:v2";
+
+        /// <summary>The other embedding model id.</summary>
+        internal const string OtherModel = "kit-embedding-other";
+    }
+
+    /// <summary>Questions, answers and tags.</summary>
+    internal static class Texts
+    {
+        /// <summary>The first question.</summary>
+        internal const string Question = "How do I return an item?";
+
+        /// <summary>The first question with extra white space, which normalized matching treats as the same.</summary>
+        internal const string QuestionPadded = "  How do   I return an item?  ";
+
+        /// <summary>A question that was never stored.</summary>
+        internal const string UnknownQuestion = "What time does the store open?";
+
+        /// <summary>The second question.</summary>
+        internal const string SecondQuestion = "Where is my order?";
+
+        /// <summary>The third question.</summary>
+        internal const string ThirdQuestion = "Can I change my address?";
+
+        /// <summary>The first answer.</summary>
+        internal const string Answer = "Start a return from the Orders page.";
+
+        /// <summary>The second answer.</summary>
+        internal const string SecondAnswer = "Open the Orders page and select Track.";
+
+        /// <summary>A tag.</summary>
+        internal const string TagRefunds = "refunds";
+
+        /// <summary>A second tag.</summary>
+        internal const string TagShipping = "shipping";
+
+        /// <summary>The first tag with different letter case.</summary>
+        internal const string TagRefundsUpper = "Refunds";
+
+        /// <summary>A tag that no entry has.</summary>
+        internal const string TagUnknown = "unknown";
+
+        /// <summary>A tag with leading white space, which is invalid.</summary>
+        internal const string TagWithSpace = " bad";
+    }
+
+    /// <summary>Cosine similarities against the axis vector.</summary>
+    internal static class Cosines
+    {
+        /// <summary>Above the default threshold.</summary>
+        internal const float Close = 0.95f;
+
+        /// <summary>The closest of the candidates.</summary>
+        internal const float Closest = 0.98f;
+
+        /// <summary>The exact threshold boundary.</summary>
+        internal const float Boundary = 0.9f;
+
+        /// <summary>Below the default threshold.</summary>
+        internal const float Far = 0.85f;
+
+        /// <summary>The lowered per-call threshold.</summary>
+        internal const float LoweredThreshold = 0.8f;
+
+        /// <summary>A threshold that the search must reject.</summary>
+        internal const float InvalidLow = 0f;
+
+        /// <summary>A threshold above 1, which the search must reject.</summary>
+        internal const float InvalidHigh = 1.5f;
+
+        /// <summary>The scores the boundary test measures with.</summary>
+        internal const float MeasureThreshold = 0.5f;
+    }
+
+    /// <summary>Time and size limits.</summary>
+    internal static class Limits
+    {
+        /// <summary>The default time to live used in expiry tests.</summary>
+        internal static readonly TimeSpan TimeToLive = TimeSpan.FromMinutes(5);
+
+        /// <summary>A longer per-entry time to live.</summary>
+        internal static readonly TimeSpan LongTimeToLive = TimeSpan.FromHours(1);
+
+        /// <summary>A zero time to live, which is invalid.</summary>
+        internal static readonly TimeSpan NoTime = TimeSpan.Zero;
+
+        /// <summary>The smallest clock step.</summary>
+        internal static readonly TimeSpan OneTick = TimeSpan.FromTicks(1);
+
+        /// <summary>A very long time that moves past every time to live.</summary>
+        internal static readonly TimeSpan Forever = TimeSpan.FromDays(3650);
+
+        /// <summary>The entry-count limit of the eviction test.</summary>
+        internal const int MaxEntries = 2;
+
+        /// <summary>The number of entries the eviction test stores.</summary>
+        internal const int EntriesToStore = 5;
+
+        /// <summary>A per-entry byte limit that no entry fits.</summary>
+        internal const long MaxEntryBytes = 1;
+
+        /// <summary>More tags than one entry may have.</summary>
+        internal const int TooManyTags = 17;
+
+        /// <summary>A tag longer than allowed.</summary>
+        internal const int TooLongTag = 129;
+    }
+
+    /// <summary>The vector axes the tests use.</summary>
+    internal static class Vectors
+    {
+        /// <summary>A vector with no direction.</summary>
+        internal static readonly float[] Zero = new float[Cache.Dimensions];
+
+        /// <summary>A vector with a NaN component.</summary>
+        internal static readonly float[] NotANumber = [float.NaN, 0f, 0f, 0f, 0f, 0f, 0f, 0f];
+
+        /// <summary>A vector of the wrong length.</summary>
+        internal static readonly float[] WrongLength = [1f, 0f, 0f];
+    }
+
+    /// <summary>Skip reasons.</summary>
+    internal static class Skips
+    {
+        /// <summary>The store does not report tags.</summary>
+        internal const string NoTags = "The store does not report StoreCapabilities.Tags.";
+
+        /// <summary>The store does not report time to live.</summary>
+        internal const string NoTimeToLive = "The store does not report StoreCapabilities.TimeToLive.";
+
+        /// <summary>The store does not report size limits.</summary>
+        internal const string NoSizeLimits = "The store does not report StoreCapabilities.SizeLimits.";
+
+        /// <summary>The store reports tags, so the refusal test does not apply.</summary>
+        internal const string HasTags = "The store reports StoreCapabilities.Tags, so it need not refuse tags.";
+
+        /// <summary>The store reports time to live, so the refusal test does not apply.</summary>
+        internal const string HasTimeToLive = "The store reports StoreCapabilities.TimeToLive, so it need not refuse a time to live.";
+    }
+
+    /// <summary>Assertion messages.</summary>
+    internal static class Messages
+    {
+        /// <summary>The store omitted the baseline.</summary>
+        internal const string BaselineMissing = "A store factory must report StoreCapabilities.Baseline (exact lookup, semantic lookup and scope versions).";
+    }
+}

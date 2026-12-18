@@ -2,7 +2,7 @@
 
 **What this is:** the guide to building a database-backed store for Semdis, for example on PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis or Qdrant. It explains the contract a store must honour, how each database could map to it, and what in the repo gets in the way today. Read it before you design or start a provider package.
 
-> **Status:** the plug-in seam is built. A provider implements `ISemdisStore`, wraps it in an `ISemdisStoreFactory`, and registers it with `UseStore(...)`. There is still **no database store in the repo**: the only store is `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`). Everything below about specific databases is a design guide. Database capabilities are summarised from general knowledge of each product and were **not** checked against vendor documentation while writing this page. Verify them before you build.
+> **Status:** the plug-in seam is built. A provider implements `ISemdisStore`, wraps it in an `ISemdisStoreFactory`, and registers it with `UseStore(...)`. A shared test kit (`Semdis.Testing`) checks the provider against the store contract. There is still **no database store in the repo**: the only store is `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`). Everything below about specific databases is a design guide. Database capabilities are summarised from general knowledge of each product and were **not** checked against vendor documentation while writing this page. Verify them before you build.
 
 ![Where a database storage provider plugs in](../assets/images/extending/storage-provider-seam.svg)
 
@@ -58,7 +58,7 @@ Notes that apply to all of them:
 - One package per database: `Semdis.Storage.PostgreSql`, `Semdis.Storage.CosmosDb`, `Semdis.Storage.MongoDb`, `Semdis.Storage.Redis`, `Semdis.Storage.Qdrant`. The pattern is `Semdis.Storage.<Db>`.
 - Each package references `Semdis.Abstractions` only. It must not reference `Semdis.InMemory` or `Semdis`, so users do not pull in engines they do not use.
 - Follow the repo rules: namespace equals folder, one `Constants/<Db>Constants.cs`, public types behind interfaces in an `Interfaces/` folder, an abstract `<Concept>Base` for any extension point you add, `sealed` only for value or result types.
-- A shared conformance suite (the `Semdis.Testing` package) is coming in a follow-up; until then each provider needs its own contract tests.
+- The shared conformance suite already exists: the `Semdis.Testing` package. See [Run the conformance kit](#run-the-conformance-kit).
 
 ## The three parts of a provider
 
@@ -128,7 +128,7 @@ Cache 'orders': TimeToLive is set to 00:05:00 but store 'PgVectorStoreFactory' d
 
 All problems of one cache are reported together. The check covers the baseline, the default `TimeToLive` (not `Infinite`), the three limits and the five component overrides.
 
-Two things cannot be known at startup, because the caller supplies them with each call: **per-entry tags** and **per-entry time to live**. The contract for those is a runtime one. A store that does not report `Tags` must throw `NotSupportedException` from `Store`/`TryStore` when an entry has tags, and from `RemoveByTag`. A store that does not report `TimeToLive` must throw `NotSupportedException` when an entry sets a time to live. It must never silently ignore them.
+Two things cannot be known at startup, because the caller supplies them with each call: **per-entry tags** and **per-entry time to live**. The contract for those is a runtime one. A store that does not report `Tags` must throw `NotSupportedException` from `Store`/`TryStore` when an entry has tags, and from `RemoveByTag`. A store that does not report `TimeToLive` must throw `NotSupportedException` when an entry sets a time to live. It must never silently ignore them. The conformance kit checks this.
 
 The chat middleware (`Semdis.Extensions.AI`) in Observe mode writes every entry with the tag `observe` and with `SemdisChatOptions.EntryTimeToLive` when you set it. With a store that lacks `Tags`, that write throws `NotSupportedException`. The middleware catches it as an admission failure: the caller still gets the model answer, the outcome records `Failed`, and nothing is cached. So a store without `Tags` is safe but caches nothing through the middleware; use a store that reports `Tags` (and `TimeToLive` if you set `EntryTimeToLive`).
 
@@ -166,9 +166,25 @@ The in-memory factory (`InMemoryStoreFactory`, `src/Semdis/Stores/InMemoryStoreF
 
 Provider settings (connection string, table name) can be read through `ConfigureComponent<TOptions>(sectionName)` and `ComponentContext.GetComponentOptions<T>()` inside `UseStore(ctx => ...)`, or from the container through `context.Services`.
 
-## Shared test kit
+## Run the conformance kit
 
-A shared store test kit (`Semdis.Testing`) is coming in a follow-up.
+`Semdis.Testing` (`src/Semdis.Testing`) is a shippable package with one abstract xUnit class, `SemdisStoreConformanceTests`. It is built on xUnit v3 (it depends on `xunit.v3.assert` and `xunit.v3.extensibility.core`), so your test project must use xUnit v3: the kit cannot be used from xUnit v2, MSTest or NUnit projects. Derive from it, return your factory and run:
+
+```csharp
+using Semdis.Abstractions.Interfaces;
+using Semdis.Testing.Conformance;
+
+public sealed class PgVectorConformanceTests : SemdisStoreConformanceTests
+{
+    public override ISemdisStoreFactory CreateFactory() => new PgVectorStoreFactory();
+}
+```
+
+`CreateFactory` is called once per test, so each test gets a fresh store. If your tests need a database, create an empty schema or a unique table name inside `CreateFactory`. The kit gives the store a fake clock (`FakeTimeProvider`) through `StoreCreationContext.TimeProvider`, so your store must take its time from there.
+
+What the kit checks (45 tests): exact and semantic hits, normalized exact matching, threshold inclusiveness, a per-call threshold, the best of several candidates, entry validation (empty question, wrong or invalid vectors, null arguments, bad tags), scope isolation for every scope field, `RemoveScope`, version tokens and late-write rejection, time to live with a fake clock (live one tick before the deadline, gone at it), per-entry time to live, `Compact`, entry-count and per-entry byte limits, tags and `RemoveByTag`, `Remove(entryId)`, and the `NotSupportedException` rule for missing capabilities.
+
+Tests for an optional capability are **skipped** when your factory does not report it. The baseline tests are never skipped. The kit is itself tested: `tests/Semdis.Testing.Tests` runs it against the real in-memory store (all pass) and against deliberately broken stores that ignore scopes, expiry, tags or version tokens, or that accept tags they cannot keep (each must fail the kit tests that cover its bug).
 
 ## Version tokens (the hard part)
 
@@ -186,7 +202,7 @@ In `InMemoryStore` the version is a per-process counter with a "floor" so that a
 Be honest about these before you promise a provider. They are facts about the current code.
 
 1. **The store contract is synchronous.** No async methods, no cancellation. The chat middleware calls the store through a `Sync(...)` helper that only measures elapsed time after the call, and runs `TryStore` on `Task.Run` (`src/Semdis.Extensions.AI/Runtime/ChatProbeRunner.cs`, `ObserveSession.cs`). A network store would block threads and could overrun its deadline. A real provider probably needs an async store contract. None exists and none is designed.
-2. **`StoreResult` cannot be constructed outside Abstractions.** Its constructor is `internal`. `Semdis.Abstractions` exposes internals only to `Semdis.InMemory` and `Semdis.InMemory.Tests` (`src/Semdis.Abstractions/Semdis.Abstractions.csproj`). `CacheEntryTooLargeException(long, long)` has the same problem. A public factory method or a different result contract is needed before a provider can implement `TryStore`.
+2. **`StoreResult` cannot be constructed outside Abstractions.** Its constructor is `internal`. `Semdis.Abstractions` exposes internals only to `Semdis.InMemory` and `Semdis.InMemory.Tests` (`src/Semdis.Abstractions/Semdis.Abstractions.csproj`). `CacheEntryTooLargeException(long, long)` has the same problem. A public factory method or a different result contract is needed before a provider can implement `TryStore`. The conformance kit can only be run against a provider that has solved this.
 3. **`CacheEntry` carries in-memory fields.** Its public constructor requires a monotonic expiry timestamp, a canonical key and a normalized `float[]`. A provider can fabricate them, but they are noise for a database.
 4. **Shared helpers are missing.** Embedding validation lives in `Semdis.InMemory`. Unit normalization is an in-memory convention. Each provider would copy them.
 5. **Scope versions are per process.** See the section above.
@@ -204,9 +220,9 @@ Be honest about these before you promise a provider. They are facts about the cu
 
 ## Test checklist for a provider
 
-Write contract tests for the store first (a shared kit is coming in a follow-up). Then add tests for the parts specific to your database.
+Run the [conformance kit](#run-the-conformance-kit) first: it covers the contract. Then add your own tests for the parts the kit cannot see.
 
-- [ ] The contract tests pass for every capability you report.
+- [ ] The kit passes (no failures; skips only for capabilities you honestly do not report).
 - [ ] Concurrent store and invalidate never lets a stale write win.
 - [ ] A restart keeps entries (if the provider is durable) and the version never goes backwards.
 - [ ] A lost connection fails with a clear exception, not a wrong answer.

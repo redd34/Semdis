@@ -22,15 +22,15 @@ Sources: `.editorconfig`, `.globalconfig`, `tests/Semdis.Architecture.Tests/Stru
 
 ### How the structure tests work
 
-`StructureRulesTests` loads the four shipped assemblies by reflection and checks every top-level type. Each rule has a short **allowlist** written in the test file, and every allowlist entry carries a comment saying why. Several more tests (names ending `_Has_No_Redundant_Entries`, `_Has_No_Stale_Entries` or `_Is_Not_Stale`) fail when an allowlist entry is no longer needed, so the lists cannot silently grow stale.
+`StructureRulesTests` loads the five shipped assemblies by reflection and checks every top-level type. Each rule has a short **allowlist** written in the test file, and every allowlist entry carries a comment saying why. Several more tests (names ending `_Has_No_Redundant_Entries`, `_Has_No_Stale_Entries` or `_Is_Not_Stale`) fail when an allowlist entry is no longer needed, so the lists cannot silently grow stale.
 
 | Allowlist in the test | What it holds today |
 |---|---|
 | Public classes without an interface or base class | Data types: `CacheEntry`, `CachedResponse`, `CacheScope`, the options classes, `ChatRequestView`, `ChatProbe`, `ChatRuntimeSettings`, `PreparedChatRequest`, `SemdisChatDependencies`, and the two startup-check marker types. |
 | Sealed classes | `CacheEntry`, `CachedResponse`, `CacheScope`, and the internal engine types `Partition` and `ExpiryTracker`. Exceptions and records are exempt by rule. |
-| Non-public top-level types | `QuestionKey`, `EmbeddingValidator`, `Partition`, `ExpiryTracker`, the four `*Constants` classes and `SemdisChatLog`. |
+| Non-public top-level types | `QuestionKey`, `EmbeddingValidator`, `Partition`, `ExpiryTracker`, the five `*Constants` classes and `SemdisChatLog`. |
 | Namespaces outside the assembly name | The three discoverability extensions (`AddSemdis`, `AddSemdisChat`, `UseSemdis`). |
-| Template base classes | `QuestionNormalizerBase`, `EvictionPolicyBase`, `ChatAdmissionPolicyBase`, `ChatEligibilityPolicyBase`, `ChatRequestFingerprinterBase`, `SemdisChatObserverBase`. |
+| Template base classes | `QuestionNormalizerBase`, `EvictionPolicyBase`, `SemdisStoreFactoryBase`, `ChatAdmissionPolicyBase`, `ChatEligibilityPolicyBase`, `ChatRequestFingerprinterBase`, `SemdisChatObserverBase`. |
 
 One more check: a public static class may only hold extension methods, constants, properties and fields. Real work belongs in an injectable service. The single exception is the telemetry tag holder `ChatTags`.
 
@@ -38,7 +38,7 @@ One more check: a public static class may only hold extension methods, constants
 
 ### Constants: what the rule means exactly
 
-Each package has one `internal static class` in `Constants/`: `AbstractionsConstants`, `InMemoryConstants`, `SemdisConstants`, `ChatConstants`. Inside, nested classes group the values (for example `Limits`, `Defaults`, `Messages`). Option default values live there too, so the default for a setting is never typed in two places.
+Each package has one `internal static class` in `Constants/`: `AbstractionsConstants`, `InMemoryConstants`, `SemdisConstants`, `ChatConstants`, `SemdisTestingConstants`. Inside, nested classes group the values (for example `Limits`, `Defaults`, `Messages`). Option default values live there too, so the default for a setting is never typed in two places.
 
 Two details that surprise people:
 
@@ -47,11 +47,11 @@ Two details that surprise people:
 
 ## Package layers
 
-![Four packages stacked, each depending only on those below](../assets/images/engineering/package-layers.svg)
+![Four runtime packages stacked, each depending only on those below](../assets/images/engineering/package-layers.svg)
 
-*Figure 1. Dependencies point down. Planned store providers would reference only `Semdis.Abstractions`.*
+*Figure 1. Dependencies point down. The picture shows four packages. A fifth, `Semdis.Testing` (the store conformance kit), references only `Semdis.Abstractions`; no other package references it. Store providers would reference only `Semdis.Abstractions` too.*
 
-The layering is checked in two ways: the project references in each `.csproj`, and three ArchUnitNET rules (`Abstractions_Depends_On_No_Other_Semdis_Assembly`, `InMemory_Depends_Only_On_Abstractions`, `Semdis_Does_Not_Depend_On_Extensions_AI`). Note that `Semdis` references both `Semdis.Abstractions` and `Semdis.InMemory`.
+The layering is checked in two ways: the project references in each `.csproj`, and five ArchUnitNET rules (`Abstractions_Depends_On_No_Other_Semdis_Assembly`, `InMemory_Depends_Only_On_Abstractions`, `Semdis_Does_Not_Depend_On_Extensions_AI`, `Semdis_Does_Not_Depend_On_Testing`, `Testing_Depends_Only_On_Abstractions`). Note that `Semdis` references both `Semdis.Abstractions` and `Semdis.InMemory`.
 
 ## Public API tracking
 
@@ -79,7 +79,7 @@ All of these come from `Directory.Build.props` unless noted.
 
 ## Versioning and packages
 
-The version is set in `src/Directory.Build.props`: `VersionPrefix` 0.1.0 and `VersionSuffix` `preview.1`, so every package is `0.1.0-preview.1`. The comment there says: bump `VersionSuffix` for each preview, remove it for a stable release. The four packages share one version. The repository README says the packages are not yet published to NuGet.
+The version is set in `src/Directory.Build.props`: `VersionPrefix` 0.1.0 and `VersionSuffix` `preview.1`, so every package is `0.1.0-preview.1`. The comment there says: bump `VersionSuffix` for each preview, remove it for a stable release. The five packages share one version. The repository README says the packages are not yet published to NuGet.
 
 Licence: MIT. Package authorship metadata names Saurav Lall.
 

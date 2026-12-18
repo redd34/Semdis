@@ -2,7 +2,7 @@
 
 **What this is:** an index of the parts of Semdis. Each part has its own folder with a page that says what it is, why it exists, how it works and where the code lives. Read this page first to find the right folder, then follow the link.
 
-Semdis ships as four runtime NuGet packages. Each package maps to one or more of the components below. The dependency direction is one way, as set by the project references: `Semdis.InMemory` depends on `Semdis.Abstractions`; `Semdis` depends on `Semdis.Abstractions` and `Semdis.InMemory`; `Semdis.Extensions.AI` depends on `Semdis`. Nothing depends on `Semdis.Extensions.AI` except your application.
+Semdis ships as four runtime NuGet packages, plus `Semdis.Testing`, a test kit for store providers (see [the store conformance kit](../engineering/testing.md#the-store-conformance-kit)). Each package maps to one or more of the components below. The dependency direction is one way, as set by the project references: `Semdis.InMemory` depends on `Semdis.Abstractions`; `Semdis` depends on `Semdis.Abstractions` and `Semdis.InMemory`; `Semdis.Extensions.AI` depends on `Semdis`. Nothing depends on `Semdis.Extensions.AI` except your application.
 
 | Package | Folder | Component page |
 |---|---|---|

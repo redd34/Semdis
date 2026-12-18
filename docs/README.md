@@ -8,7 +8,7 @@
 
 | Folder | What you find |
 |---|---|
-| [`overview/`](overview/README.md) | What Semdis is, vocabulary, the four packages, getting started |
+| [`overview/`](overview/README.md) | What Semdis is, vocabulary, the four packages and the `Semdis.Testing` kit, getting started |
 | [`code-flow/`](code-flow/README.md) | How a request moves through the code, with diagrams |
 | [`components/`](components/README.md) | One subfolder per part of the product (see below) |
 | [`extending/`](extending/README.md) | How to add database providers, index algorithms, servers (mostly PLANNED) |
@@ -63,7 +63,7 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 | [README.md](README.md) | This page: start here |
 | [index.html](index.html) | Visual landing page with reading paths as cards |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to write and maintain these docs |
-| [overview/README.md](overview/README.md) | What Semdis is, semantic caching in plain words, the four packages, repo map, engineering rules, entry-point snippets |
+| [overview/README.md](overview/README.md) | What Semdis is, semantic caching in plain words, the four packages and the `Semdis.Testing` kit, repo map, engineering rules, entry-point snippets |
 | [overview/glossary.md](overview/glossary.md) | Plain-language definitions of the terms used in the docs |
 | [overview/codebase.html](overview/codebase.html) | Picture-first tour of the packages and folders |
 | [code-flow/README.md](code-flow/README.md) | Ten request flows in Markdown, with diagrams |
