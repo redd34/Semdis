@@ -19,7 +19,7 @@ The in-memory store, the cache facade, dependency injection and the `IChatClient
 
 | Track | What it adds | Status |
 |---|---|---|
-| Pluggable storage | The cache works through the store contract, so another database can replace the in-memory store. | IN PROGRESS |
+| Pluggable storage | The cache works through the store contract, so another database can replace the in-memory store. See [ADR 0011](decisions/0011-store-factory-and-capabilities.md). | DONE |
 | Chat Serve mode | The chat middleware can return a cached answer (including replay for streaming), not only measure. Observe stays the default. See [ADR 0012](decisions/0012-serve-mode.md). | DONE |
 | Release readiness | Versions from tags, a release workflow with NuGet trusted publishing, SourceLink checks, project files (contributing, security, stability, changelog), an offline quickstart, a privacy guide, benchmarks and this roadmap. | IN PROGRESS |
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 540" role="img" aria-labelledby="pl-t pl-d">
   <title id="pl-t">Package layers and the rules that guard them</title>
-  <desc id="pl-d">Four packages stack from Semdis.Extensions.AI at the top down to Semdis.Abstractions at the bottom. Each package depends only on packages below it. Planned store providers would depend on Abstractions only.</desc>
+  <desc id="pl-d">Four runtime packages stack from Semdis.Extensions.AI at the top down to Semdis.Abstractions at the bottom. Each package depends only on packages below it. Planned store providers would depend on Abstractions only.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#002C3E"/></marker>
     <marker id="arrowc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#F7444E"/></marker>

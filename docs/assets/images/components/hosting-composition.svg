@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" role="img" aria-labelledby="t d">
   <title id="t">How a cache is composed on first use</title>
-  <desc id="d">Resolving a keyed ISemdisCache calls SemdisCacheFactory, which reads the options and calls CacheComposer. The composer asks EmbedderResolver for an embedder, builds InMemoryStoreOptions and components, and returns a SemdisCache wrapping an InMemoryStore. A dashed box shows that other store providers are planned.</desc>
+  <desc id="d">Resolving a keyed ISemdisCache calls SemdisCacheFactory, which reads the options and calls CacheComposer. The composer asks EmbedderResolver for an embedder, picks a store factory (the in-memory one by default, or the one chosen with UseStore), checks its capabilities against the settings, calls factory.Create, and returns a SemdisCache wrapping the store it made. A teal box shows that other store providers plug in at this step.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
@@ -48,21 +48,21 @@
 
   <rect class="box" x="700" y="218" width="260" height="100" rx="10"/>
   <circle cx="724" cy="242" r="14" fill="#F7444E"/><text class="num" x="724" y="248" text-anchor="middle">5</text>
-  <text class="label" x="830" y="270" text-anchor="middle">InMemoryStoreOptions</text>
-  <text class="sub" x="830" y="294" text-anchor="middle">+ optional components</text>
+  <text class="label" x="830" y="270" text-anchor="middle">ISemdisStoreFactory</text>
+  <text class="sub" x="830" y="294" text-anchor="middle">UseStore, or in-memory by default</text>
 
   <path class="arrow" d="M500,322 L500,372 L556,372"/>
 
   <rect class="core" x="560" y="340" width="400" height="86" rx="10"/>
   <circle cx="584" cy="364" r="14" fill="#F7444E"/><text class="num" x="584" y="370" text-anchor="middle">6</text>
   <text class="label light" x="772" y="382" text-anchor="middle">SemdisCache(name, store, embedder)</text>
-  <text class="sub light" x="772" y="406" text-anchor="middle">store = new InMemoryStore(...)</text>
+  <text class="sub light" x="772" y="406" text-anchor="middle">store = factory.Create(...)</text>
 
   <path class="arrow" d="M830,322 L830,336"/>
 
   <rect class="planned" x="40" y="340" width="360" height="86" rx="10"/>
-  <text class="label" x="220" y="374" text-anchor="middle">Planned: other store providers</text>
-  <text class="sub" x="220" y="398" text-anchor="middle">not wired into the composer yet</text>
+  <text class="label" x="220" y="374" text-anchor="middle">Capability check, then Create</text>
+  <text class="sub" x="220" y="398" text-anchor="middle">StoreCapabilityValidator runs first</text>
 
   <text class="label" x="40" y="468">Embedder choice, first match wins</text>
   <text class="sub" x="40" y="494">a) UseEmbedder   b) UseEmbeddingGenerator   c) UseEmbeddingGeneratorKey or Embedding:GeneratorKey</text>

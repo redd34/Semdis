@@ -1,0 +1,54 @@
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Stores;
+using Semdis.InMemory;
+using Semdis.InMemory.Interfaces;
+
+namespace Semdis.Stores;
+
+/// <summary>
+/// Builds the <see cref="InMemoryStore"/> of a cache. This is the default store. When the context comes from the composer
+/// (<see cref="ComposedStoreCreationContext"/>) the in-memory component overrides (<c>UseNormalizer</c>, <c>UseVectorIndex</c> and so on) apply;
+/// for any other context the engine defaults are used.
+/// </summary>
+/// <param name="normalizerFactory">Builds the default question normalizer for the exact-match mode, or <see langword="null"/> for the engine default.</param>
+public class InMemoryStoreFactory(IQuestionNormalizerFactory? normalizerFactory = null) : SemdisStoreFactoryBase
+{
+    /// <inheritdoc/>
+    public override StoreCapabilities Capabilities => StoreCapabilities.Baseline
+        | StoreCapabilities.Tags
+        | StoreCapabilities.TimeToLive
+        | StoreCapabilities.SizeLimits
+        | StoreCapabilities.ComponentOverrides;
+
+    /// <inheritdoc/>
+    protected override ISemdisStore CreateStore(StoreCreationContext context)
+    {
+        StoreSettings settings = context.Settings;
+        var storeOptions = new InMemoryStoreOptions
+        {
+            SimilarityThreshold = settings.SimilarityThreshold,
+            ExactMatch = settings.ExactMatch,
+            TimeToLive = settings.TimeToLive,
+            MaxEntries = settings.MaxEntries,
+            MaxBytes = settings.MaxBytes,
+            MaxEntryBytes = settings.MaxEntryBytes,
+            TimeProvider = context.TimeProvider,
+        };
+
+        if (context is not ComposedStoreCreationContext { Component: { Registry: { } registry } component })
+        {
+            return new InMemoryStore(storeOptions, new InMemoryStoreComponents { Normalizer = normalizerFactory?.Create(settings.ExactMatch) });
+        }
+
+        var components = new InMemoryStoreComponents
+        {
+            Normalizer = registry.Normalizer?.Invoke(component) ?? normalizerFactory?.Create(settings.ExactMatch),
+            VectorIndexFactory = registry.VectorIndex?.Invoke(component),
+            EvictionPolicy = registry.EvictionPolicy?.Invoke(component),
+            SizeEstimator = registry.SizeEstimator?.Invoke(component),
+            MatchGuard = registry.MatchGuard?.Invoke(component),
+        };
+
+        return new InMemoryStore(storeOptions, components);
+    }
+}

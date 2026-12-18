@@ -21,6 +21,8 @@ First preview. Nothing is guaranteed to stay the same; see [STABILITY.md](STABIL
 - Hit verifier (`IChatHitVerifier`, `ChatHitVerifierBase`, `UseHitVerifier`, `Timeouts.Verifier`): a last check on every hit before it is served. Reject, exception and timeout all fail closed to a provider call.
 - Served responses are built by `IChatReplayFactory` (default `ChatReplayFactory`) and marked with `semdis.served` in `AdditionalProperties`; streaming replays a cached answer in chunks of `ReplayChunkChars`.
 - New outcome kinds `ServedExact`, `ServedSemantic` and `HitRejected` (with `ChatCacheOutcome.RejectionCode`), and `OnServed` / `OnHitRejected` on `SemdisChatObserverBase`.
+- Store factory (`ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `UseStore` on the cache builder) and `StoreCapabilities`: each cache picks its store through a factory, and a store that lacks a capability the cache's settings need fails at startup. Marked `[Experimental("SEMDIS001")]`. The in-memory store stays the default.
+- `Semdis.Testing`: a store conformance kit (`SemdisStoreConformanceTests`), an abstract xUnit v3 test class a store provider derives from to check its store against the `ISemdisStore` contract.
 - Telemetry: a `Semdis` meter and activity source, and structured logs with no question text by default.
 - Component interfaces for extending the engine (vector index, question normalizer, eviction policy, size estimator, match guard), marked `[Experimental("SEMDIS001")]`.
 - Quality gate: analyzers as errors, public API tracking, tests with coverage, architecture tests, CodeQL, and a local `eng/lint.sh`.

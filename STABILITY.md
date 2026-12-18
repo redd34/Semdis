@@ -6,7 +6,7 @@ Semdis is at version `0.1.0-preview.1`. This page says what you can rely on and 
 
 - **Any public API may change in a minor version** (0.1 to 0.2). We keep changes small and try to avoid churn, but we do not promise source or binary compatibility yet.
 - Preview versions (`-preview.N`) can change from one preview to the next.
-- Package versions move together: every Semdis package (today `Semdis.Abstractions`, `Semdis.InMemory`, `Semdis` and `Semdis.Extensions.AI`) shares one version. Use the same version for all of them.
+- Package versions move together: every Semdis package (today `Semdis.Abstractions`, `Semdis.InMemory`, `Semdis`, `Semdis.Extensions.AI` and `Semdis.Testing`) shares one version. Use the same version for all of them.
 
 ## What we keep unless we say otherwise
 
@@ -19,7 +19,7 @@ These are the promises the design is built on. If one must change, it is announc
 
 ## Experimental APIs
 
-Some types are marked `[Experimental("SEMDIS001")]`. They are the extension points for the engine: `IVectorIndex`, `IVectorIndexFactory`, `IQuestionNormalizer` (and `QuestionNormalizerBase`), `IQuestionNormalizerFactory` (in `Semdis.InMemory`), `IEvictionPolicy` (and `EvictionPolicyBase`), `ISizeEstimator` and `IMatchGuard`.
+Some types are marked `[Experimental("SEMDIS001")]`. They are the extension points for the engine: `IVectorIndex`, `IVectorIndexFactory`, `IQuestionNormalizer` (and `QuestionNormalizerBase`), `IQuestionNormalizerFactory` (in `Semdis.InMemory`), `IEvictionPolicy` (and `EvictionPolicyBase`), `ISizeEstimator` and `IMatchGuard`, and the store plug-in seam: `ISemdisStoreFactory` (and `SemdisStoreFactoryBase`), `StoreCapabilities`, `StoreCreationContext` and `StoreSettings`.
 
 - They may **change or be removed in any release**, including a preview or patch.
 - Using the built-in components needs nothing. Implementing your own interface reports warning `SEMDIS001`. To opt in, add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to your project.

@@ -4,11 +4,12 @@ using Semdis.Abstractions.Interfaces;
 using Semdis.Extensions.AI;
 using Semdis.Extensions.AI.Interfaces;
 using Semdis.InMemory;
+using Semdis.Testing.Interfaces;
 
 namespace Semdis.Architecture.Tests;
 
 /// <summary>
-/// Reflection checks that keep the four shipped assemblies on the agreed structure: interfaces in Interfaces namespaces,
+/// Reflection checks that keep the five shipped assemblies on the agreed structure: interfaces in Interfaces namespaces,
 /// public classes behind interfaces or base classes, sealing only where justified, internals only where justified,
 /// namespaces that start with the assembly name, and the template base classes.
 /// </summary>
@@ -22,6 +23,7 @@ public sealed class StructureRulesTests
         typeof(InMemoryStore).Assembly,  // Semdis.InMemory
         typeof(SemdisCache).Assembly,    // Semdis
         typeof(SemdisChatClient).Assembly, // Semdis.Extensions.AI
+        typeof(IStoreConformanceSuite).Assembly, // Semdis.Testing
     ];
 
     // (b) Public concrete classes that are intentionally not behind an interface or a Base class.
@@ -84,6 +86,7 @@ public sealed class StructureRulesTests
         "Semdis.InMemory.Constants.InMemoryConstants",
         "Semdis.Constants.SemdisConstants",
         "Semdis.Extensions.AI.Constants.ChatConstants",
+        "Semdis.Testing.Constants.SemdisTestingConstants",
         // Source-generated [LoggerMessage] holders.
         "Semdis.Extensions.AI.Telemetry.SemdisChatLog",
     };
@@ -101,6 +104,7 @@ public sealed class StructureRulesTests
     [
         ("Semdis.Abstractions.Matching.QuestionNormalizerBase", typeof(IQuestionNormalizer)),
         ("Semdis.Abstractions.Eviction.EvictionPolicyBase", typeof(IEvictionPolicy)),
+        ("Semdis.Abstractions.Stores.SemdisStoreFactoryBase", typeof(ISemdisStoreFactory)),
         ("Semdis.Extensions.AI.Admission.ChatAdmissionPolicyBase", typeof(IChatAdmissionPolicy)),
         ("Semdis.Extensions.AI.Eligibility.ChatEligibilityPolicyBase", typeof(IChatEligibilityPolicy)),
         ("Semdis.Extensions.AI.Fingerprinting.ChatRequestFingerprinterBase", typeof(IChatRequestFingerprinter)),

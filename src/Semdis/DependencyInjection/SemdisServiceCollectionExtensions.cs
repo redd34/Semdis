@@ -9,6 +9,7 @@ using Semdis.Embeddings;
 using Semdis.InMemory.Interfaces;
 using Semdis.InMemory.Matching;
 using Semdis.Interfaces;
+using Semdis.Stores;
 
 #pragma warning disable IDE0130 // Namespace does not match folder structure: standard .NET discoverability convention for AddX/UseX extensions
 namespace Microsoft.Extensions.DependencyInjection;
@@ -58,6 +59,8 @@ public static class SemdisServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<SemdisCacheOptions>, SemdisCacheOptionsValidator>());
         services.TryAddSingleton<IQuestionNormalizerFactory, QuestionNormalizerFactory>();
         services.TryAddSingleton<IEmbedderResolver, EmbedderResolver>();
+        services.TryAddSingleton<ISemdisStoreFactory, InMemoryStoreFactory>();
+        services.TryAddSingleton<IStoreCapabilityValidator, StoreCapabilityValidator>();
         services.TryAddSingleton<ICacheComposer, CacheComposer>();
         services.TryAddSingleton<ISemdisCacheFactory, SemdisCacheFactory>();
         services.TryAddSingleton<ISemdisCacheProvider, SemdisCacheProvider>();

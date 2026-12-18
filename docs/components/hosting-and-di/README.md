@@ -2,7 +2,7 @@
 
 **What this is:** how the `Semdis` package plugs into a .NET application: `AddSemdis`, named caches, the two builders, how options are layered, how a cache is composed from its parts, how the embedder is chosen, which services you can replace, and what is checked at startup. Read it when you wire Semdis into `Program.cs`, when you want to swap a part (embedder, eviction policy, and so on), or before you add a new storage provider.
 
-All code is in `src/Semdis/`. The folders follow the namespaces: `DependencyInjection/`, `Composition/`, `Embeddings/`, `Interfaces/` and `Constants/`. The one exception is `src/Semdis/DependencyInjection/SemdisServiceCollectionExtensions.cs`, which uses the namespace `Microsoft.Extensions.DependencyInjection` so that `AddSemdis` shows up in IntelliSense next to every other `AddX` method (a documented, suppressed IDE0130 warning).
+All code is in `src/Semdis/`. The folders follow the namespaces: `DependencyInjection/`, `Composition/`, `Embeddings/`, `Interfaces/` and `Constants/`. (The separate `Semdis.Testing` kit has its own namespaces `Semdis.Testing.Conformance`, `Semdis.Testing.Constants` and `Semdis.Testing.Interfaces`.) The one exception is `src/Semdis/DependencyInjection/SemdisServiceCollectionExtensions.cs`, which uses the namespace `Microsoft.Extensions.DependencyInjection` so that `AddSemdis` shows up in IntelliSense next to every other `AddX` method (a documented, suppressed IDE0130 warning).
 
 ## Quick start
 
@@ -40,6 +40,8 @@ It returns an `ISemdisBuilder`. It is safe to call more than once: later calls r
 | `IValidateOptions<SemdisStartupCheck>` (`SemdisStartupValidator`) plus `ValidateOnStart` | singleton | `Add` (not replaceable) | `DependencyInjection/SemdisStartupValidator.cs` |
 | `IQuestionNormalizerFactory` (`QuestionNormalizerFactory`) | singleton | `TryAdd` | `src/Semdis.InMemory/Matching/QuestionNormalizerFactory.cs` |
 | `IEmbedderResolver` (`EmbedderResolver`) | singleton | `TryAdd` | `Embeddings/EmbedderResolver.cs` |
+| `ISemdisStoreFactory` (`InMemoryStoreFactory`) | singleton | `TryAdd`: the default store of every cache that does not choose one | `Stores/InMemoryStoreFactory.cs` |
+| `IStoreCapabilityValidator` (`StoreCapabilityValidator`) | singleton | `TryAdd` | `Stores/StoreCapabilityValidator.cs` |
 | `ICacheComposer` (`CacheComposer`) | singleton | `TryAdd` | `Composition/CacheComposer.cs` |
 | `ISemdisCacheFactory` (`SemdisCacheFactory`) | singleton | `TryAdd` | `DependencyInjection/SemdisCacheFactory.cs` |
 | `ISemdisCacheProvider` (`SemdisCacheProvider`) | singleton | `TryAdd` | `DependencyInjection/SemdisCacheProvider.cs` |
@@ -77,9 +79,12 @@ This is what you receive inside `AddCache("name", c => ...)`.
 | `UseEvictionPolicy(...)` | `IEvictionPolicy` (the sample uses `ClockEvictionPolicy`). |
 | `UseSizeEstimator(...)` | `ISizeEstimator`. |
 | `UseMatchGuard(...)` | `IMatchGuard`. |
+| `UseStore(ISemdisStoreFactory)` / `UseStore(Func<ComponentContext, ISemdisStoreFactory>)` | Use a specific store factory for this cache. |
+| `UseStore<TFactory>()` | Register `TFactory` as a singleton (`TryAdd`) and resolve it from the container. Without DI it needs a public parameterless constructor, otherwise a plain `InvalidOperationException` names the cache and the type. |
+| `UseInMemory()` | Use the in-memory store for this cache, even if the container's default store factory was replaced. |
 | `ConfigureComponent<TOptions>(string sectionName, Action<TOptions>? configure = null)` | Declares typed options for a custom component, bound from `Caches:{name}:Components:{sectionName}`. |
 
-Each `Use*` call stores a factory in the cache's `IComponentRegistry` (`src/Semdis/Interfaces/IComponentRegistry.cs`, default `Composition/ComponentRegistry.cs`). If you call the same `Use*` twice, the **last call wins**. A part you do not set is left unset. The normalizer then comes from `IQuestionNormalizerFactory.Create(ExactMatch)` (`src/Semdis/Composition/CacheComposer.cs`); the other four stay `null` and the in-memory engine uses its own default.
+Each `Use*` call stores a factory in the cache's `IComponentRegistry` (`src/Semdis/Interfaces/IComponentRegistry.cs`, default `Composition/ComponentRegistry.cs`). If you call the same `Use*` twice, the **last call wins**. A part you do not set is left unset. The normalizer then comes from `IQuestionNormalizerFactory.Create(ExactMatch)` (`src/Semdis/Stores/InMemoryStoreFactory.cs`); the other four stay `null` and the in-memory engine uses its own default. `UseStore` works the same way, through `IComponentRegistry.StoreFactory`, so each named cache can use a different store (see [storage providers](../../extending/storage-providers.md)).
 
 > Semdis never disposes an embedding generator, whether you pass an instance or a factory result. Register the generator in DI (keyed if you like) and let the container own its lifetime.
 
@@ -120,14 +125,17 @@ The full list of options and defaults is on the [configuration](../configuration
 
 "Composition" means turning options plus chosen parts into a working `SemdisCache`. It happens in `CacheComposer.Compose` (`src/Semdis/Composition/CacheComposer.cs`).
 
-![Resolving a keyed ISemdisCache goes through SemdisCacheFactory to CacheComposer, which resolves the embedder, builds the in-memory store options and returns a SemdisCache](../../assets/images/components/hosting-composition.svg)
+![Resolving a keyed ISemdisCache goes through SemdisCacheFactory to CacheComposer, which resolves the embedder and returns a SemdisCache](../../assets/images/components/hosting-composition.svg)
 
 1. Your code resolves the keyed `ISemdisCache`.
 2. `SemdisCacheFactory.Create` reads `IOptionsMonitor<SemdisCacheOptions>.Get(name)` and builds a `CacheBuildContext` (name, options, registry, services, `TimeProvider`).
 3. `CacheComposer.Compose(context)` runs.
 4. It asks `IEmbedderResolver` for the `IEmbedder`.
-5. It builds `InMemoryStoreOptions` from the cache options and a set of optional components (normalizer, vector index, eviction policy, size estimator, match guard). The normalizer defaults to `IQuestionNormalizerFactory.Create(options.ExactMatch)`, a registered and replaceable service, so the `ExactMatch` option decides which normalizer you get. The other four (vector index, eviction policy, size estimator, match guard) are passed as `null` and the engine picks its own default.
-6. It returns `new SemdisCache(name, new InMemoryStore(...), embedder)`.
+5. It requires `SimilarityThreshold` and builds a `StoreSettings` record (threshold, exact-match mode, time to live and the three limits).
+6. **Store choice.** It uses the factory from `UseStore`/`UseInMemory` (`IComponentRegistry.StoreFactory`) or, if the cache did not choose one, the container's default `ISemdisStoreFactory`. That default is `InMemoryStoreFactory` unless you replaced it.
+7. **Capability check.** `IStoreCapabilityValidator` compares what the cache settings need with `ISemdisStoreFactory.Capabilities` and throws one plain `InvalidOperationException` that names the cache, each setting and each missing capability. Startup validation (below) reports it as "Semdis cache 'x' failed to start: ...".
+8. **Create the store.** `factory.Create(new ComposedStoreCreationContext(...))` builds the store. For `InMemoryStoreFactory` this is the same code that used to live in the composer: it builds `InMemoryStoreOptions` from the settings and the optional components (normalizer, vector index, eviction policy, size estimator, match guard). The normalizer defaults to `IQuestionNormalizerFactory.Create(options.ExactMatch)`, a registered and replaceable service, so the `ExactMatch` option decides which normalizer you get. The other four are passed as `null` and the engine picks its own default.
+9. It returns `new SemdisCache(name, store, embedder)`.
 
 The two context records, both `sealed record`, are the parts you see in your factory lambdas:
 
@@ -138,9 +146,9 @@ The two context records, both `sealed record`, are the parts you see in your fac
 
 `GetComponentOptions<TOptions>()` only works while the cache is being composed. Calling it later throws `InvalidOperationException`.
 
-> **Current limit:** composition is hard-wired to `InMemoryStore`. `ICacheComposer.Compose` returns the concrete `SemdisCache`, and `ISemdisCacheBuilder` has no `UseStore` method. `SemdisCache` itself does accept any `ISemdisStore` in its public constructor, but nothing in the builder lets you choose one.
->
-> **PLANNED - not built yet:** selecting a storage provider per cache (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others). The expected shape is a builder method plus a composer that creates the right `ISemdisStore`. The design is not decided. See the [extending](../../extending/README.md) section.
+`CacheComposer`'s constructor takes four optional parameters (normalizer factory, embedder resolver, default store factory, capability validator). With none given it builds the in-memory store, so the non-DI path behaves as before. `ICacheComposer.Compose` still returns the concrete `SemdisCache`.
+
+> **Not built yet (PLANNED):** a real database provider, and choosing the store from `appsettings.json`. Only code registration (`UseStore`) exists, because a store type cannot safely be named from configuration yet. See the [storage providers guide](../../extending/storage-providers.md).
 
 ### Without dependency injection
 
@@ -182,6 +190,8 @@ Register your own implementation **before** `AddSemdis`. The default uses `TryAd
 
 | Interface | Default | How to replace |
 |---|---|---|
+| `ISemdisStoreFactory` | `InMemoryStoreFactory` | `AddSingleton<ISemdisStoreFactory, Mine>()` before `AddSemdis`. It becomes the default store of every cache that does not call `UseStore` or `UseInMemory`. |
+| `IStoreCapabilityValidator` | `StoreCapabilityValidator` | `AddSingleton<IStoreCapabilityValidator, Mine>()`. |
 | `IQuestionNormalizerFactory` | `QuestionNormalizerFactory` | `services.AddSingleton<IQuestionNormalizerFactory, Mine>()` before `AddSemdis`. The interface is in `Semdis.InMemory.Interfaces` and is marked experimental. |
 | `IEmbedderResolver` | `EmbedderResolver` | `AddSingleton<IEmbedderResolver, Mine>()`, or subclass `EmbedderResolver` (its `Resolve` is virtual). |
 | `ICacheComposer` | `CacheComposer` | `AddSingleton<ICacheComposer, Mine>()`, or subclass `CacheComposer` and override `Compose`. |
@@ -194,9 +204,9 @@ Register your own implementation **before** `AddSemdis`. The default uses `TryAd
 
 Not replaceable through `TryAdd` (they use plain `Add`): `IConfigureOptions<SemdisCacheOptions>` and `IValidateOptions<SemdisStartupCheck>`.
 
-The default implementation classes (`SemdisBuilder`, `SemdisCacheBuilder`, `SemdisCacheFactory`, `SemdisCacheProvider`, `SemdisRegistrations`, `SemdisStartupValidator`, `CacheComposer`, `ComponentRegistry`, `EmbedderResolver`, `MeaiEmbedder`) are public and not sealed, and their key methods are virtual, so subclassing is an option. `SemdisCacheOptionsValidator.Validate` is not virtual.
+The default implementation classes (`SemdisBuilder`, `SemdisCacheBuilder`, `SemdisCacheFactory`, `SemdisCacheProvider`, `SemdisRegistrations`, `SemdisStartupValidator`, `CacheComposer`, `ComponentRegistry`, `EmbedderResolver`, `MeaiEmbedder`, `InMemoryStoreFactory`, `StoreCapabilityValidator`) are public and not sealed, and their key methods are virtual, so subclassing is an option. `SemdisCacheOptionsValidator.Validate` is not virtual.
 
-Per-cache swaps (embedder, normalizer, vector index, eviction policy, size estimator, match guard) need no DI replacement. Use the builder's `Use*` methods.
+Per-cache swaps (embedder, store, normalizer, vector index, eviction policy, size estimator, match guard) need no DI replacement. Use the builder's `Use*` methods.
 
 ## Startup validation
 
@@ -204,7 +214,7 @@ Mistakes should surface when the app starts, not on the first user request. Thre
 
 1. **DataAnnotations.** `SemdisCacheOptions.SimilarityThreshold` has a `[Range]` attribute. Each cache is registered with `ValidateDataAnnotations().ValidateOnStart()`.
 2. **`SemdisCacheOptionsValidator`** (`src/Semdis/SemdisCacheOptionsValidator.cs`). It collects **all** failures, each naming the cache. It checks: threshold required, above 0 and at most 1; `ExactMatch` is a defined value; `TimeToLive` positive or infinite; limits positive when set; `MaxEntryBytes` not above `MaxBytes`.
-3. **`SemdisStartupValidator`** (`src/Semdis/DependencyInjection/SemdisStartupValidator.cs`), triggered through the marker type `SemdisStartupCheck`. For each registered cache it calls `ISemdisCacheProvider.GetCache(name)`, which forces composition: embedder resolution, component factories. A failure becomes "Semdis cache 'x' failed to start: ...". Option-value failures are skipped here because check 2 already reports them with the cache name.
+3. **`SemdisStartupValidator`** (`src/Semdis/DependencyInjection/SemdisStartupValidator.cs`), triggered through the marker type `SemdisStartupCheck`. For each registered cache it calls `ISemdisCacheProvider.GetCache(name)`, which forces composition: embedder resolution, component factories, the store capability check and store creation. A failure becomes "Semdis cache 'x' failed to start: ...". Option-value failures are skipped here because check 2 already reports them with the cache name.
 
 > `ValidateOnStart` runs only in a host that runs the startup validators, which the .NET Generic Host does. With a bare `ServiceCollection.BuildServiceProvider()` (as the sample does) nothing runs at startup, and the same errors appear on the **first resolve** of the cache instead.
 
@@ -214,8 +224,9 @@ Mistakes should surface when the app starts, not on the first user request. Thre
 |---|---|---|
 | `DependencyInjection/` | `Semdis.DependencyInjection` | builders, registrations, factory, provider, startup validator |
 | `Composition/` | `Semdis.Composition` | `CacheComposer`, `ComponentRegistry`, the two context records |
+| `Stores/` | `Semdis.Stores` | `InMemoryStoreFactory`, `ComposedStoreCreationContext`, `StoreCapabilityValidator` |
 | `Embeddings/` | `Semdis.Embeddings` | `EmbedderResolver`, `MeaiEmbedder` |
-| `Interfaces/` | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ICacheComposer`, `IComponentRegistry`, `IEmbedderResolver`, `ISemdisCacheFactory`, `ISemdisRegistrations`, `IRegisteredCacheBuilder` |
+| `Interfaces/` | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ICacheComposer`, `IComponentRegistry`, `IStoreCapabilityValidator`, `IEmbedderResolver`, `ISemdisCacheFactory`, `ISemdisRegistrations`, `IRegisteredCacheBuilder` |
 | `Constants/` | `Semdis.Constants` | `SemdisConstants` (the one constants file) |
 | root | `Semdis` | `SemdisCache`, `SemdisScopedCache`, the options classes, `SemdisCacheOptionsValidator` |
 

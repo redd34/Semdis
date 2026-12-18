@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- The kit is built on xunit, which uses reflection, so it is not trim/AOT clean. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <Description>Semdis store conformance kit: an abstract xunit test class that checks any ISemdisStoreFactory against the Semdis store contract. Derive from SemdisStoreConformanceTests and return your factory from CreateFactory.</Description>
+    <PackageTags>$(PackageTags);testing;conformance;xunit</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.assert" />
+    <PackageReference Include="xunit.v3.extensibility.core" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <ProjectReference Include="..\Semdis.Abstractions\Semdis.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>
