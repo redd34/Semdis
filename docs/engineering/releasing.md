@@ -16,7 +16,7 @@ The version is **not typed in any file**. It comes from git tags, using [MinVer]
 
 > **Note:** an untagged build is only for local use and CI. It is never published. The tag prefix is `v`, the minimum version is `0.1`, and the default pre-release phase is `preview`. Run `dotnet build` and read the package file names in `artifacts/packages` to see what you get.
 
-All four packages always get the same version. Because MinVer reads git history, a **shallow clone makes it warn**, and warnings are errors, so CI checks out with `fetch-depth: 0`.
+Every package gets the same version. Because MinVer reads git history, a **shallow clone makes it warn**, and warnings are errors, so CI checks out with `fetch-depth: 0`.
 
 ## Make a release
 
@@ -42,7 +42,7 @@ If the gate fails, nothing is published. Fix it on `main`, delete the tag (`git 
 
 ## What the package check looks at
 
-`eng/verify-packages.sh` runs in `eng/lint.sh`, in CI and in the release. For each of the four packages it checks that there is one `.nupkg` and one `.snupkg`, that the nuspec has the version, MIT license, README, repository URL and commit, that the package contains the library, its XML docs and the README, that the symbol package has the `.pdb`, and that all four versions are equal. SourceLink, deterministic builds, embedded untracked sources and `.snupkg` symbols are already switched on in `src/Directory.Build.props`; the .NET SDK includes the GitHub SourceLink support, so no extra package is needed.
+`eng/verify-packages.sh` runs in `eng/lint.sh`, in CI and in the release. It checks every `.nupkg` in the folder, so a newly packable project is checked without changing the script. For each package it checks that there is a matching `.snupkg`, that the nuspec has the version, MIT license, README, repository URL and commit, that the package contains the library, its XML docs and the README, that the symbol package has the `.pdb`, and that all package versions are equal. It fails if the folder has no packages. SourceLink, deterministic builds, embedded untracked sources and `.snupkg` symbols are already switched on in `src/Directory.Build.props`; the .NET SDK includes the GitHub SourceLink support, so no extra package is needed.
 
 > **Note:** package validation (`EnablePackageValidation`) has no earlier version to compare against yet, so it only checks the package structure. Baseline checks can start after `0.1.0-preview.1` is published.
 

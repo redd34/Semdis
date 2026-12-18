@@ -4,13 +4,6 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
-### Added
-
-- Versions now come from git tags (MinVer). See [releasing](docs/engineering/releasing.md).
-- Release workflow that publishes to NuGet with trusted publishing, and a package check (`eng/verify-packages.sh`).
-- `CONTRIBUTING.md`, `SECURITY.md`, `STABILITY.md`, issue forms and a pull request template.
-- Offline quickstart sample, a privacy and data isolation guide, a roadmap and a benchmark project.
-
 ## [0.1.0-preview.1]
 
 First preview. Nothing is guaranteed to stay the same; see [STABILITY.md](STABILITY.md).
@@ -24,10 +17,18 @@ First preview. Nothing is guaranteed to stay the same; see [STABILITY.md](STABIL
 - Dependency injection (`AddSemdis`): named caches, settings layered from configuration and code, startup validation.
 - Embedding support through `Microsoft.Extensions.AI` generators, including keyed generators and custom embedders.
 - `IChatClient` middleware (`UseSemdis`, `AddSemdisChat`) in Observe mode: measures would-be hits without changing any answer; bypass rules, request fingerprinting, scope resolvers, per-stage timeouts and streaming support.
+- Opt-in Serve mode for the chat middleware (`SemdisChatMode.Serve`): a hit returns the cached answer without calling the provider; a miss, timeout, ineligible request or cache failure calls the provider exactly once and stores the answer like Observe. Observe stays the default. The probe and an optional hit verifier share one `TotalPreProviderBudget`.
+- Hit verifier (`IChatHitVerifier`, `ChatHitVerifierBase`, `UseHitVerifier`, `Timeouts.Verifier`): a last check on every hit before it is served. Reject, exception and timeout all fail closed to a provider call.
+- Served responses are built by `IChatReplayFactory` (default `ChatReplayFactory`) and marked with `semdis.served` in `AdditionalProperties`; streaming replays a cached answer in chunks of `ReplayChunkChars`.
+- New outcome kinds `ServedExact`, `ServedSemantic` and `HitRejected` (with `ChatCacheOutcome.RejectionCode`), and `OnServed` / `OnHitRejected` on `SemdisChatObserverBase`.
 - Telemetry: a `Semdis` meter and activity source, and structured logs with no question text by default.
 - Component interfaces for extending the engine (vector index, question normalizer, eviction policy, size estimator, match guard), marked `[Experimental("SEMDIS001")]`.
 - Quality gate: analyzers as errors, public API tracking, tests with coverage, architecture tests, CodeQL, and a local `eng/lint.sh`.
 - Project documentation in `docs/`.
+- Versions come from git tags (MinVer). See [releasing](docs/engineering/releasing.md).
+- Release workflow that publishes to NuGet with trusted publishing, and a package check (`eng/verify-packages.sh`).
+- `CONTRIBUTING.md`, `SECURITY.md`, `STABILITY.md`, issue forms and a pull request template.
+- Offline quickstart sample, a privacy and data isolation guide, a roadmap and a benchmark project.
 
 [Unreleased]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.1...HEAD
 [0.1.0-preview.1]: https://github.com/redd34/Semdis/releases/tag/v0.1.0-preview.1

@@ -6,8 +6,8 @@ inside an explicit scope (tenant, permissions, knowledge revision, request conte
 
 > **Status:** preview. The first preview (`0.1.0-preview.1`) is about to be published and is not on nuget.org yet; the install lines below work once it is.
 >
-> What exists today: the in-memory store is complete and the `IChatClient` middleware
-> (passive Observe mode) is in `Semdis.Extensions.AI`; database providers and Serve mode are planned (see the
+> What exists today: the in-memory store is complete and the `IChatClient` middleware is in
+> `Semdis.Extensions.AI`, with passive Observe mode (the default) and opt-in Serve mode; database providers are planned (see the
 > [roadmap](https://github.com/redd34/Semdis/blob/main/docs/roadmap.md)). Any public API may change before 1.0: read [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md).
 
 ```sh
@@ -70,7 +70,7 @@ The numbers depend on your embedding model, so measure with your own traffic:
 - **No circuit breaker.** A failing embedder is retried on every request (each call is bounded by a timeout).
 - **Scope hashes are not keyed.** The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed. See the [privacy guide](https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md).
 - **Entries stay after a model change.** They are in a separate partition and never match, but they still use memory until evicted or removed.
-- **Serve mode and stores are being worked on.** The chat middleware only observes today.
+- **Served answers are text only.** A served answer has no token usage, model id or response id, and there is no staleness policy or token-savings metric for served hits yet (use `EntryTimeToLive` or a hit verifier).
 
 ## Packages
 
@@ -79,7 +79,7 @@ The numbers depend on your embedding model, so measure with your own traffic:
 | `Semdis.Abstractions` | Interfaces and contracts: `ISemdisCache`, `ISemdisStore`, scopes, entries, results, and the component interfaces for extending the engine | nothing |
 | `Semdis.InMemory` | The in-memory store (`InMemoryStore`) and its default components | Abstractions, System.Numerics.Tensors |
 | `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings and embedding support | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
-| `Semdis.Extensions.AI` | The `IChatClient` middleware (`UseSemdis`): passive Observe mode, scope resolution, request fingerprint, bypass rules, telemetry | Semdis, Microsoft.Extensions.AI |
+| `Semdis.Extensions.AI` | The `IChatClient` middleware (`UseSemdis`): passive Observe mode, opt-in Serve mode, scope resolution, request fingerprint, bypass rules, telemetry | Semdis, Microsoft.Extensions.AI |
 
 Most apps reference `Semdis`. Store providers (pgvector, Cosmos DB, MongoDB) will reference only
 `Semdis.Abstractions`.
@@ -173,9 +173,10 @@ Other namespaces you may need, by package:
 | `Semdis` | `Semdis` | `SemdisCache`, `SemdisCacheOptions` |
 | | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ISemdisRegistrations` (replaceable: register an instance before `AddSemdis`) |
 | `Semdis.Extensions.AI` | `Semdis.Extensions.AI` | `SemdisChatClient`, `SemdisChatBuilder`, `SemdisChatDependencies` |
-| | `Semdis.Extensions.AI.Interfaces` | `ISemdisChatBuilder`, `ISemdisChatScopeResolver`, `IChatBypassRule`, `ISemdisChatObserver`, `ISemdisChatRegistry`, `IChatProbeRunner` |
+| | `Semdis.Extensions.AI.Interfaces` | `ISemdisChatBuilder`, `ISemdisChatScopeResolver`, `IChatBypassRule`, `ISemdisChatObserver`, `ISemdisChatRegistry`, `IChatProbeRunner`, `IChatHitVerifier`, `IChatReplayFactory` |
 | | `Semdis.Extensions.AI.Options` / `.Observation` | `SemdisChatOptions`, `SemdisChatMode` / `ChatCacheOutcome`, `ChatOutcomeKind` |
 | | `Semdis.Extensions.AI.Eligibility` / `.Scoping` | `ChatRequestView` / `ChatScopeResolution`, `SingleTenantScopeResolver` |
+| | `Semdis.Extensions.AI.Verification` | `ChatHitVerifierBase`, `ChatHitCandidate`, `ChatHitVerdict` |
 
 Every interface lives in the `Interfaces` folder and namespace of its package. Chat callbacks such as
 `AddSemdisChat(..., chat => ...)` and `UseSemdis("faq", chat => ...)` receive an `ISemdisChatBuilder`.
@@ -211,11 +212,12 @@ Each named cache reads `Semdis:Defaults`, then `Semdis:Caches:{name}`, then code
 - **Startup checks.** Invalid settings and caches that cannot be built (for example a missing
   embedding generator) fail when the host starts, with the cache name in the message.
 
-## Chat middleware (Observe mode)
+## Chat middleware (Observe and Serve modes)
 
-`Semdis.Extensions.AI` adds a `DelegatingChatClient` that measures what a semantic cache **would** do for your live chat traffic, without ever
-changing an answer. In `Observe` mode (the default) the provider is called **exactly once per request**, its response is returned as the same
-instance, its exceptions propagate unchanged, and nothing from the cache is ever substituted. `Serve` and cached-hit replay come in a later phase.
+`Semdis.Extensions.AI` adds a `DelegatingChatClient` that first measures what a semantic cache **would** do for your live chat traffic, without ever
+changing an answer, and, once you opt in, answers repeated questions from the cache. In `Observe` mode (the default) the provider is called **exactly once per request**, its response is returned as the same
+instance, its exceptions propagate unchanged, and nothing from the cache is ever substituted. When the Observe numbers convince you, switch a cache to
+`Serve` (see *Serve mode* below).
 
 > **Unset temperature bypasses by default.** A request whose `ChatOptions.Temperature` is null is **bypassed** (no cache work), so a pipeline that never sets a
 > temperature shows 100% bypass. Set one (for example `.ConfigureOptions(o => o.Temperature ??= 0.0f)`) or opt in with `UnsetTemperature = Allow`. Watch the
@@ -272,7 +274,7 @@ The provider is never retried; caller cancellation reaches it unchanged.
               "Timeouts": { "Embedding": "00:00:00.300" }, "Bypass": { "Tools": true } } } } } }
 ```
 
-`Mode` (`Observe` or `Bypass`) switches live when the configuration reloads; a reload that fails validation keeps the last good options. Structural parts (resolver,
+`Mode` (`Observe`, `Serve` or `Bypass`) switches live when the configuration reloads; a reload that fails validation keeps the last good options. Structural parts (resolver,
 fingerprinter, rules, observers) are read once, so changing them needs a restart.
 
 **Telemetry and privacy.** Meter and `ActivitySource` named `Semdis` (`AddMeter("Semdis")`, `AddSource("Semdis")`), `Semdis.Chat` log category (event ids 2001-2099).
@@ -283,6 +285,23 @@ No question text, vectors, credentials, tenant ids or fingerprint values appear 
 **Pipeline order.** `UseOpenTelemetry`, then `UseSemdis`, then logging, then the provider. Put it after middleware that changes messages or options and before function
 invocation (tool calls bypass). Do not stack it with `UseDistributedCache`. In durable or agent frameworks, keep it inside an activity or LLM-call step, never in
 replayed orchestrator code; agent threads carry a conversation id or history today, so they bypass. Observe writes real entries, tagged `semdis:observe`; consider a dedicated cache name.
+
+### Serve mode
+
+Set `Mode = Serve` on one cache (opt in; Observe stays the default) to return the cached answer on a hit **without calling the provider**. A miss, an
+ineligible request, a timeout or any cache failure calls the provider exactly once and admits the answer like Observe (tag `semdis:serve`). Entries written
+in Observe are served after you switch.
+
+- **One budget.** The probe runs before the provider (`ConcurrentProbe` is ignored) and is awaited for at most `TotalPreProviderBudget` (400 ms), so that is
+  the worst-case delay a cache problem can add.
+- **Optional hit verifier.** `UseHitVerifier(...)` registers an `IChatHitVerifier` (or derive from `ChatHitVerifierBase`) that checks every hit before it
+  is served, within `Timeouts.Verifier` (100 ms) and the same budget. Reject, exception and timeout all fail closed: the provider is called and the outcome
+  is `HitRejected`.
+- **What is served.** One assistant message with the cached text and finish reason `Stop`, marked in `AdditionalProperties` with `semdis.served = true` and
+  `semdis.served.match` (`exact` or `semantic`). It has no token usage, model id or response id. Streaming replays the text in chunks of
+  `ReplayChunkChars` (32 by default). `IChatReplayFactory` builds served responses and can be replaced.
+- **Outcomes.** `ServedExact`, `ServedSemantic` and `HitRejected` (metric tag `semdis.outcome=served` or `hit_rejected`, and `semdis.mode=serve`).
+  `SemdisChatObserverBase` routes them to `OnServed` and `OnHitRejected`.
 
 ## Extending the engine
 
@@ -393,7 +412,7 @@ Semdis.slnx
 src/Semdis.Abstractions/       contracts and component interfaces
 src/Semdis.InMemory/           in-memory store and default components
 src/Semdis/                    cache facade, dependency injection, settings, embeddings
-src/Semdis.Extensions.AI/      IChatClient middleware (UseSemdis), Observe mode, telemetry
+src/Semdis.Extensions.AI/      IChatClient middleware (UseSemdis), Observe and Serve modes, telemetry
 tests/Semdis.InMemory.Tests/   store tests
 tests/Semdis.Tests/            facade, DI and settings tests
 tests/Semdis.Extensions.AI.Tests/  middleware tests (fakes only, no network)

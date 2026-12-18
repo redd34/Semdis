@@ -62,7 +62,7 @@ Logs, metrics and traces do not include question text, vectors, credentials, ten
 3. **Do not cache answers that contain personal data** unless the scope is per user. Use the chat bypass rules or a separate cache name for such traffic.
 4. **Always set `KnowledgeRevision`.** Change it when your data changes, or remove entries with `RemoveByTagAsync` or `InvalidateScopeAsync`.
 5. **Keep `CaptureText` off.**
-6. **Use a dedicated cache name for Observe mode.** Observe writes real entries, tagged `semdis:observe`, and a separate cache keeps them away from future Serve traffic.
+6. **Use a dedicated cache name for Observe mode.** Observe writes real entries, tagged `semdis:observe`. If you later switch a cache to Serve, the entries it already holds are served to users, so keep Observe traffic you do not want served in a separate cache.
 7. **Do not share one process cache across trust boundaries.** A process owns its cache, and a bug anywhere in the process can read it.
 8. **Tell us about problems.** See [SECURITY.md](https://github.com/redd34/Semdis/blob/main/SECURITY.md) for private reporting.
 

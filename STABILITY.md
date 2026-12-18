@@ -6,7 +6,7 @@ Semdis is at version `0.1.0-preview.1`. This page says what you can rely on and 
 
 - **Any public API may change in a minor version** (0.1 to 0.2). We keep changes small and try to avoid churn, but we do not promise source or binary compatibility yet.
 - Preview versions (`-preview.N`) can change from one preview to the next.
-- Package versions move together: the four packages (`Semdis.Abstractions`, `Semdis.InMemory`, `Semdis`, `Semdis.Extensions.AI`) always share one version. Use the same version for all of them.
+- Package versions move together: every Semdis package (today `Semdis.Abstractions`, `Semdis.InMemory`, `Semdis` and `Semdis.Extensions.AI`) shares one version. Use the same version for all of them.
 
 ## What we keep unless we say otherwise
 
@@ -14,12 +14,12 @@ These are the promises the design is built on. If one must change, it is announc
 
 - **The scope model.** Entries are partitioned by tenant, authorization scope, knowledge revision, request context and embedding model. A lookup never crosses scopes.
 - **The lookup guarantees.** Exact match first, then semantic match above the threshold; expired entries are never returned.
-- **Observe is the default chat mode.** The provider is called exactly once, and its answer is never replaced.
+- **Observe is the default chat mode.** In Observe the provider is called exactly once, and its answer is never replaced. Serving cached answers happens only when you switch a cache to Serve mode, and whenever Serve calls the provider, it calls it exactly once.
 - **The cache never makes a request fail** in the chat middleware.
 
 ## Experimental APIs
 
-Some types are marked `[Experimental("SEMDIS001")]`. They are the extension points for the engine: `IVectorIndex`, `IVectorIndexFactory`, `IQuestionNormalizer` (and `QuestionNormalizerBase`), `IEvictionPolicy` (and `EvictionPolicyBase`), `ISizeEstimator` and `IMatchGuard`.
+Some types are marked `[Experimental("SEMDIS001")]`. They are the extension points for the engine: `IVectorIndex`, `IVectorIndexFactory`, `IQuestionNormalizer` (and `QuestionNormalizerBase`), `IQuestionNormalizerFactory` (in `Semdis.InMemory`), `IEvictionPolicy` (and `EvictionPolicyBase`), `ISizeEstimator` and `IMatchGuard`.
 
 - They may **change or be removed in any release**, including a preview or patch.
 - Using the built-in components needs nothing. Implementing your own interface reports warning `SEMDIS001`. To opt in, add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to your project.
@@ -29,7 +29,7 @@ Some types are marked `[Experimental("SEMDIS001")]`. They are the extension poin
 
 - In [CHANGELOG.md](CHANGELOG.md) under a **Changed** or **Removed** heading.
 - In the GitHub release notes.
-- In the diff of the `PublicAPI.Shipped.txt` files, which list every public member.
+- In the public API files. Before 1.0 the `PublicAPI.Shipped.txt` files stay empty and every public member is listed in `PublicAPI.Unshipped.txt`, so a breaking change shows up in the diff of the `PublicAPI.Unshipped.txt` files. From 1.0 on, the entries move to `PublicAPI.Shipped.txt` and changes to shipped members show up there.
 
 ## Deprecation
 

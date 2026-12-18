@@ -13,14 +13,14 @@ Status markers:
 
 ## Where we are
 
-The in-memory store, the cache facade, dependency injection and the `IChatClient` middleware in Observe mode are **DONE**. See the [overview](overview/README.md) and the [changelog](../CHANGELOG.md).
+The in-memory store, the cache facade, dependency injection and the `IChatClient` middleware in Observe mode and opt-in Serve mode are **DONE**. See the [overview](overview/README.md) and the [changelog](../CHANGELOG.md).
 
 ## This checkpoint: three tracks
 
 | Track | What it adds | Status |
 |---|---|---|
 | Pluggable storage | The cache works through the store contract, so another database can replace the in-memory store. | IN PROGRESS |
-| Chat Serve mode | The chat middleware can return a cached answer (including replay for streaming), not only measure. Observe stays the default. | IN PROGRESS |
+| Chat Serve mode | The chat middleware can return a cached answer (including replay for streaming), not only measure. Observe stays the default. See [ADR 0012](decisions/0012-serve-mode.md). | DONE |
 | Release readiness | Versions from tags, a release workflow with NuGet trusted publishing, SourceLink checks, project files (contributing, security, stability, changelog), an offline quickstart, a privacy guide, benchmarks and this roadmap. | IN PROGRESS |
 
 ## Next: database stores
@@ -49,6 +49,7 @@ pgvector, Cosmos DB and MongoDB come before Redis, Qdrant, SQL Server and SQLite
 | Durable agents guide and sample | How to use Semdis inside agent frameworks ([ADR 0008](decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md)). | PLANNED |
 | Background sweeper | Remove expired entries on a timer. Today they are cleaned up by later writes and `Compact()`. | PLANNED |
 | Circuit breaker | Stop calling a failing embedder for a while. | PLANNED |
+| Serve mode follow-ups | A staleness policy for served hits and token-savings metrics for served chat hits ([ADR 0012](decisions/0012-serve-mode.md)). | PLANNED |
 
 ## Open decisions
 

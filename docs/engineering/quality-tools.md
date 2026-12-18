@@ -55,7 +55,7 @@ eng/lint.ps1 -Deep -Mutation
 | 4. Test | `dotnet test --solution Semdis.slnx -c Release --no-build --coverage --coverage-output-format cobertura` | Results go to `artifacts/test-results`. |
 | 5. Coverage report | `dotnet reportgenerator ...` | Filters to `+Semdis*;-*.Tests`; prints `artifacts/coverage/Summary.txt`. |
 | 6. Roslynator | `dotnet roslynator analyze Semdis.slnx --severity-level warning --ignore-compiler-diagnostics --ignored-diagnostics RS0025` | `RS0025` is excluded because the CLI loads the PublicAPI files twice and calls every symbol a duplicate. The real build does not. |
-| 7. Pack and verify | `dotnet pack Semdis.slnx -c Release --no-build --output artifacts/packages`, then `bash eng/verify-packages.sh` | Packs the four packages and checks them offline: version, license, README, repository commit, XML docs, symbols. See [releasing](releasing.md). |
+| 7. Pack and verify | `dotnet pack Semdis.slnx -c Release --no-build --output artifacts/packages`, then `bash eng/verify-packages.sh` | Packs every packable project and checks each package offline: version, license, README, repository commit, XML docs, symbols. See [releasing](releasing.md). |
 | 8. InspectCode (`--deep`) | `dotnet jb inspectcode ... --severity=WARNING` | The tool exits 0 even with findings, so the script greps the SARIF file for `"ruleId"` and fails if any are present. |
 | 9. Stryker (`--mutation`) | `dotnet dotnet-stryker --config-file stryker-config.json --output artifacts/stryker` | Uses the Microsoft Testing Platform runner. |
 

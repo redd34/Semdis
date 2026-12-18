@@ -79,7 +79,7 @@ All of these come from `Directory.Build.props` unless noted.
 
 ## Versioning and packages
 
-The version comes from git tags (MinVer, configured in `src/Directory.Build.props`). Tag `v0.1.0-preview.1` makes every package `0.1.0-preview.1`; an untagged build is `0.1.0-preview.0.<N>`. The four packages share one version. See [releasing](releasing.md) for the release steps and the one-time NuGet setup, [benchmarks](benchmarks.md) for speed numbers, and [STABILITY.md](../../STABILITY.md) for what may change before 1.0.
+The version comes from git tags (MinVer, configured in `src/Directory.Build.props`). Tag `v0.1.0-preview.1` makes every package `0.1.0-preview.1`; an untagged build is `0.1.0-preview.0.<N>`. All packages share one version. See [releasing](releasing.md) for the release steps and the one-time NuGet setup, [benchmarks](benchmarks.md) for speed numbers, and [STABILITY.md](../../STABILITY.md) for what may change before 1.0.
 
 Licence: MIT. Package authorship metadata names Saurav Lall.
 

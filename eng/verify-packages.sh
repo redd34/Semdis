@@ -19,21 +19,24 @@ done
 command -v unzip >/dev/null 2>&1 || { echo 'unzip is required but was not found on PATH' >&2; exit 2; }
 
 cd "$(dirname "$0")/.."
-packages=(Semdis.Abstractions Semdis.InMemory Semdis Semdis.Extensions.AI)
+shopt -s nullglob
+nupkgs=("$dir"/*.nupkg)
+shopt -u nullglob
+if [ "${#nupkgs[@]}" -eq 0 ]; then echo "FAIL: no .nupkg files in $dir" >&2; exit 1; fi
 fail=0
 versions=()
 
 err() { echo "FAIL: $*" >&2; fail=1; }
 
-for id in "${packages[@]}"; do
-  nupkgs=("$dir/$id".[0-9]*.nupkg)
-  snupkgs=("$dir/$id".[0-9]*.snupkg)
-  if [ ! -f "${nupkgs[0]}" ] || [ "${#nupkgs[@]}" -ne 1 ]; then err "$id: expected exactly one .nupkg in $dir"; continue; fi
-  if [ ! -f "${snupkgs[0]}" ] || [ "${#snupkgs[@]}" -ne 1 ]; then err "$id: expected exactly one .snupkg in $dir"; continue; fi
-  nupkg="${nupkgs[0]}"
-  snupkg="${snupkgs[0]}"
-
+# Every package in the folder is checked, so a new packable project is covered without editing this list.
+for nupkg in "${nupkgs[@]}"; do
+  snupkg="${nupkg%.nupkg}.snupkg"
   listing="$(unzip -Z1 "$nupkg")"
+  nuspecs="$(printf '%s\n' "$listing" | grep -E '^[^/]+\.nuspec$' || true)"
+  if [ -z "$nuspecs" ] || [ "$(printf '%s\n' "$nuspecs" | wc -l | tr -d ' ')" -ne 1 ]; then err "$nupkg: expected exactly one .nuspec"; continue; fi
+  id="${nuspecs%.nuspec}"
+  if [ ! -f "$snupkg" ]; then err "$id: symbol package $snupkg missing"; continue; fi
+
   nuspec="$(unzip -p "$nupkg" "$id.nuspec")"
   symbols="$(unzip -Z1 "$snupkg")"
 
@@ -52,6 +55,12 @@ for id in "${packages[@]}"; do
   printf '%s\n' "$symbols" | grep -qx "lib/net10.0/$id.pdb" || err "$id: pdb missing in symbol package"
   echo "ok  $id $version"
 done
+
+shopt -s nullglob
+for snupkg in "$dir"/*.snupkg; do
+  [ -f "${snupkg%.snupkg}.nupkg" ] || err "$snupkg: no matching .nupkg"
+done
+shopt -u nullglob
 
 if [ "${#versions[@]}" -gt 0 ] && [ "$(printf '%s\n' "${versions[@]}" | sort -u | wc -l | tr -d ' ')" -ne 1 ]; then
   err "package versions differ: ${versions[*]}"
