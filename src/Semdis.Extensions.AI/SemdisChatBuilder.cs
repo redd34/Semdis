@@ -26,6 +26,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     private IChatEligibilityPolicy? _eligibility;
     private IChatRequestFingerprinter? _fingerprinter;
     private IChatAdmissionPolicy? _admission;
+    private Func<IServiceProvider, IChatHitVerifier>? _verifier;
     private TimeProvider? _timeProvider;
 
     /// <summary>Initializes a new instance of the <see cref="SemdisChatBuilder"/> class.</summary>
@@ -144,6 +145,22 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     }
 
     /// <inheritdoc/>
+    public ISemdisChatBuilder UseHitVerifier(IChatHitVerifier verifier)
+    {
+        ArgumentNullException.ThrowIfNull(verifier);
+        _verifier = _ => verifier;
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public ISemdisChatBuilder UseHitVerifier<T>()
+        where T : class, IChatHitVerifier
+    {
+        _verifier = sp => ActivatorUtilities.GetServiceOrCreateInstance<T>(sp);
+        return this;
+    }
+
+    /// <inheritdoc/>
     public ISemdisChatBuilder AddObserver(ISemdisChatObserver observer)
     {
         ArgumentNullException.ThrowIfNull(observer);
@@ -186,6 +203,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
         merged._eligibility = other._eligibility ?? _eligibility;
         merged._fingerprinter = other._fingerprinter ?? _fingerprinter;
         merged._admission = other._admission ?? _admission;
+        merged._verifier = other._verifier ?? _verifier;
         merged._timeProvider = other._timeProvider ?? _timeProvider;
         return merged;
     }
@@ -218,6 +236,10 @@ public class SemdisChatBuilder : ISemdisChatBuilder
             LoggerFactory = services?.GetService<Microsoft.Extensions.Logging.ILoggerFactory>(),
             TimeProvider = _timeProvider ?? services?.GetService<TimeProvider>() ?? TimeProvider.System,
             ProbeRunner = services?.GetService<IChatProbeRunner>() ?? ChatProbeRunner.Default,
+            Verifier = _verifier?.Invoke(services ?? EmptyServices.Instance)
+                ?? (services as IKeyedServiceProvider)?.GetKeyedService<IChatHitVerifier>(CacheName)
+                ?? services?.GetService<IChatHitVerifier>(),
+            Replay = services?.GetService<IChatReplayFactory>() ?? ChatReplayFactory.Instance,
         };
     }
 

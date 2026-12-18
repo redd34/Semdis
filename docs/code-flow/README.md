@@ -1,10 +1,10 @@
 # Code flow
 
-**What this is:** the ten main paths a request takes through Semdis, each with a diagram and a short summary. Read this page for a quick tour. For the full version, with a step table (type, method and file for every step) and "why it works this way" notes, open the illustrated page: [`index.html`](index.html). Locally, open that file in a browser; on GitHub, view it from a clone or a docs site, because GitHub shows HTML as source.
+**What this is:** the eleven main paths a request takes through Semdis, each with a diagram and a short summary. Read this page for a quick tour. For the full version, with a step table (type, method and file for every step) and "why it works this way" notes, open the illustrated page: [`index.html`](index.html). Locally, open that file in a browser; on GitHub, view it from a clone or a docs site, because GitHub shows HTML as source.
 
 Paths below are relative to the repository root. The engine in `src/Semdis.InMemory` is frozen while the owner plans a redesign, so flows 2 to 7 describe it as it is today. Anything that does not exist yet is marked PLANNED.
 
-> **PLANNED - not built yet:** database store providers (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others; the plug-in seam for them exists), more vector index algorithms (HNSW, IVF, quantization), a hybrid lexical guard, a standalone dockerized server, and a Serve mode with streaming replay in the chat middleware. The flows below only describe what exists today.
+> **PLANNED - not built yet:** database store providers (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others; the plug-in seam for them exists), more vector index algorithms (HNSW, IVF, quantization), a hybrid lexical guard, a standalone dockerized server, and richer serving policies for the chat middleware (a staleness policy and token-savings metrics). The flows below only describe what exists today.
 
 ## The big picture
 
@@ -12,7 +12,7 @@ You get an `ISemdisCache` from DI and call `ForScope(...)` to get an `ISemdisSco
 
 ## 1. Startup and composition
 
-![Six numbered boxes: AddSemdis, AddCache, optional AddSemdisChat, options layering, startup validation, and first resolve, which picks a store factory, checks its capabilities and builds a SemdisCache around the store (an InMemoryStore by default).](../assets/images/code-flow/startup-and-composition.svg)
+![Six numbered boxes: AddSemdis, AddCache, optional AddSemdisChat, options layering, startup validation, and first resolve, which goes from the factory through CacheComposer to a SemdisCache around an InMemoryStore.](../assets/images/code-flow/startup-and-composition.svg)
 
 `AddSemdis` and `AddCache` register services and named options. Options are layered (config `Defaults`, config `Caches:{name}`, `ConfigureDefaults`, the cache's own `Configure`; later wins). Validators run at host start and force each cache to be composed. Composing a cache picks its store factory (the one from `UseStore`/`UseInMemory`, else the container's default, which is `InMemoryStoreFactory`), checks that the store supports what the cache settings need (for example `TimeToLive`), and only then asks the factory to create the store. A missing capability stops the host with a plain message naming the cache, the setting and the capability. The first resolve builds a `SemdisCache` around the store (an `InMemoryStore` by default).
 Source: `src/Semdis/DependencyInjection/`, `src/Semdis/Composition/CacheComposer.cs`, `src/Semdis/Stores/`.
@@ -65,14 +65,14 @@ Source: `src/Semdis.InMemory/Expiry/ExpiryTracker.cs`, `src/Semdis.InMemory/Evic
 
 ![Sequence diagram: caller, ObserveChatHandler, cache side and provider. Prepare, then a probe and the provider call run at the same time; the handler waits briefly for the probe, admits a would-miss answer, emits one outcome and returns the provider's own response.](../assets/images/code-flow/chat-observe-request.svg)
 
-The provider is called exactly once with the caller's own data and its response is returned as the same object. Beside it, a probe resolves the scope, checks exact then semantic matches (embedding only after an exact miss) and reports "would hit" or "would miss". A would-miss answer is stored with the expected scope version. Every cache stage has a deadline; a failure falls back to the provider alone. Serve mode (answering from the cache) is PLANNED.
+The provider is called exactly once with the caller's own data and its response is returned as the same object. Beside it, a probe resolves the scope, checks exact then semantic matches (embedding only after an exact miss) and reports "would hit" or "would miss". A would-miss answer is stored with the expected scope version. Every cache stage has a deadline; a failure falls back to the provider alone. Observe never answers from the cache; the opt-in Serve mode is flow 11.
 Source: `src/Semdis.Extensions.AI/Runtime/ObserveChatHandler.cs`, `ObserveSession.cs`, `ChatProbeRunner.cs`.
 
 ## 9. Chat middleware: streaming
 
 ![Sequence diagram: the iterator starts on the first MoveNextAsync, each update is accumulated and yielded unchanged; only a clean end leads to admission.](../assets/images/code-flow/chat-streaming.svg)
 
-Updates reach the caller unchanged and immediately. A copy goes into a capped accumulator. Only a clean end can lead to admission; an early stop, error or cancellation emits an outcome with `ProviderResult = Abandoned` and stores nothing. The outcome kind still comes from the probe (or is `CacheUnavailable` if the probe did not finish); `Abandoned` is a provider result, not an outcome kind. Replaying a cached answer as a stream is PLANNED.
+Updates reach the caller unchanged and immediately. A copy goes into a capped accumulator. Only a clean end can lead to admission; an early stop, error or cancellation emits an outcome with `ProviderResult = Abandoned` and stores nothing. The outcome kind still comes from the probe (or is `CacheUnavailable` if the probe did not finish); `Abandoned` is a provider result, not an outcome kind. In Serve mode a cached answer is replayed as a stream (flow 11).
 Source: `src/Semdis.Extensions.AI/Runtime/ObserveChatHandler.cs`, `StreamAccumulator.cs`.
 
 ## 10. Chat middleware: Bypass mode and bypass rules
@@ -81,6 +81,23 @@ Source: `src/Semdis.Extensions.AI/Runtime/ObserveChatHandler.cs`, `StreamAccumul
 
 Mode `Bypass` turns the middleware into a pass-through that counts one metric. In Observe mode, fifteen built-in rules (streaming, tools, conversation id, multi-turn, non-text content, temperature, and more) run in a fixed order, then custom rules; the first match skips the cache for that request only. See the full rule table in [`index.html`](index.html#chat-bypass).
 Source: `src/Semdis.Extensions.AI/Runtime/BypassChatHandler.cs`, `src/Semdis.Extensions.AI/Eligibility/Rules/BuiltInChatBypassRules.cs`.
+
+## 11. Chat middleware: Serve mode
+
+![Flow diagram: prepare and start the probe, wait for it within the budget, check for a hit. A hit goes to the optional verifier and is served from the cache without calling the provider. Anything else calls the provider once and admits the answer. One outcome is emitted and the response is returned.](../assets/images/code-flow/chat-serve-request.svg)
+
+Serve mode is Observe plus one step, and you opt in with `Mode = Serve`. The numbers match the diagram.
+
+1. **Prepare and start the probe**, as in flow 8. In Serve the probe starts at once (no `Task.Yield()`), because the answer is needed first. Source: `ObserveChatHandler.cs`, `ObserveSession.StartProbe`.
+2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms). A timeout or fault falls through to step 6. Source: `ServeChatHandler.TryServeAsync`, `ObserveSession.AwaitProbeAsync`.
+3. **Hit check.** The probe must report an exact or semantic hit and carry the matched entry (`ChatProbe.Entry`). A miss, an ineligible request or a failed probe goes to step 6.
+4. **Verify (optional).** A registered `IChatHitVerifier` runs under the smaller of `Timeouts.Verifier` (100 ms) and the budget that is left. Reject, exception or timeout means not served: outcome `HitRejected`, then step 6.
+5. **Serve.** `IChatReplayFactory` rebuilds the response (one assistant message with the cached text, finish reason Stop, `semdis.served` markers) or, for a stream, the chunked updates. The provider is not called. Outcome `ServedExact` or `ServedSemantic`.
+6. **Call the provider once**, with the caller's own data and token (the unchanged Observe path).
+7. **Admit the answer** with the tag `semdis:serve`, after a clean end for streams. A rejected hit is not re-admitted.
+8. **Emit one outcome**, then 9. **return** the response.
+
+Why: Serve inherits the provider call, admission and failure handling from Observe, so the "exactly once" tests guard both. The probe wait and the verifier share one budget, so the worst extra delay is that budget. Source: `src/Semdis.Extensions.AI/Runtime/ServeChatHandler.cs`, `ChatReplayFactory.cs`, `ObserveSession.cs`. Details: [chat middleware](../components/chat-middleware/README.md#serve-mode) and [ADR 0012](../decisions/0012-serve-mode.md).
 
 ## Related
 

@@ -27,6 +27,7 @@ internal static class ChatConstants
             internal const int MaxStreamBufferChars = 16_384;
             internal const bool RequireFinishReasonStop = true;
             internal const int MaxCapturedChars = 256;
+            internal const int ReplayChunkChars = 32;
             internal static readonly TimeSpan LogThrottle = TimeSpan.FromSeconds(30);
         }
 
@@ -40,6 +41,7 @@ internal static class ChatConstants
             internal static readonly TimeSpan Admission = TimeSpan.FromMilliseconds(100);
             internal static readonly TimeSpan MaxPostProviderWait = TimeSpan.FromMilliseconds(100);
             internal static readonly TimeSpan TotalPreProviderBudget = TimeSpan.FromMilliseconds(400);
+            internal static readonly TimeSpan Verifier = TimeSpan.FromMilliseconds(100);
         }
 
         /// <summary>Defaults of <see cref="SemdisChatBypassToggles"/>: every built-in rule is active.</summary>
@@ -63,6 +65,9 @@ internal static class ChatConstants
         internal const float MaxTemperature = 2f;
         internal const int MinCapturedChars = 1;
         internal const int MaxCapturedChars = 4096;
+        internal const int MinReplayChunkChars = 1;
+        internal const int MaxReplayChunkChars = 4096;
+        internal const int MaxRejectionCodeChars = 64;
         internal static readonly TimeSpan MaxTimeout = TimeSpan.FromSeconds(30);
     }
 
@@ -120,6 +125,22 @@ internal static class ChatConstants
             internal const string Rejected = "rejected";
             internal const string ProbeIncomplete = "probe_incomplete";
         }
+
+        /// <summary>Codes of the serve mode: why a hit was not served.</summary>
+        internal static class Serve
+        {
+            internal const string VerifierRejected = "verifier_rejected";
+            internal const string VerifierTimeout = "verifier_timeout";
+            internal const string VerifierError = "verifier_error";
+            internal const string BudgetExhausted = "budget_exhausted";
+        }
+    }
+
+    /// <summary>The additional properties that mark a served response.</summary>
+    internal static class ServedMarker
+    {
+        internal const string ServedProperty = "semdis.served";
+        internal const string MatchProperty = "semdis.served.match";
     }
 
     /// <summary>Admitted entries.</summary>
@@ -127,6 +148,9 @@ internal static class ChatConstants
     {
         /// <summary>The tag stored on every entry the observe mode admits.</summary>
         internal const string ObserveTag = "semdis:observe";
+
+        /// <summary>The tag stored on every entry the serve mode admits.</summary>
+        internal const string ServeTag = "semdis:serve";
     }
 
     /// <summary>Names of the cache-side stages.</summary>
@@ -137,6 +161,7 @@ internal static class ChatConstants
         internal const string Embedding = "embedding";
         internal const string Semantic = "semantic";
         internal const string Probe = "probe";
+        internal const string Verifier = "verifier";
         internal const string Admission = "admission";
         internal const string Eligibility = "eligibility";
         internal const string RequestFingerprint = "fingerprint";
@@ -228,11 +253,14 @@ internal static class ChatConstants
             internal const string OutcomeWouldHit = "would_hit";
             internal const string OutcomeWouldMiss = "would_miss";
             internal const string OutcomeCacheUnavailable = "cache_unavailable";
+            internal const string OutcomeServed = "served";
+            internal const string OutcomeHitRejected = "hit_rejected";
             internal const string MatchExact = "exact";
             internal const string MatchSemantic = "semantic";
             internal const string MatchNone = "none";
             internal const string ModeBypass = "bypass";
             internal const string ModeObserve = "observe";
+            internal const string ModeServe = "serve";
             internal const string AdmissionNotApplicable = "not_applicable";
             internal const string AdmissionStored = "stored";
             internal const string AdmissionReplaced = "replaced";
@@ -301,7 +329,7 @@ internal static class ChatConstants
             internal const string ProviderErrors = "Provider exceptions (propagated unchanged).";
             internal const string ObserverErrors = "Outcome observers that threw.";
             internal const string ReloadFailures = "Rejected options reloads; the last good options stay in force.";
-            internal const string Mode = "Current mode per cache: 0 bypass, 1 observe.";
+            internal const string Mode = "Current mode per cache: 0 bypass, 1 observe, 2 serve.";
         }
 
         /// <summary>Histogram bucket boundaries.</summary>

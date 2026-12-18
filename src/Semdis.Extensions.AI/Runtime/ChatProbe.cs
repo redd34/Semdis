@@ -30,6 +30,9 @@ public class ChatProbe
     /// <summary>Gets or sets the id of the entry a would-hit matched.</summary>
     public Guid? EntryId { get; set; }
 
+    /// <summary>Gets or sets the entry a hit matched. Serve mode reads the cached answer from it.</summary>
+    public CacheEntry? Entry { get; set; }
+
     /// <summary>Gets or sets the bound cache scope.</summary>
     public CacheScope? CacheScope { get; set; }
 

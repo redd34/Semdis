@@ -109,6 +109,7 @@ public sealed class StructureRulesTests
         ("Semdis.Extensions.AI.Eligibility.ChatEligibilityPolicyBase", typeof(IChatEligibilityPolicy)),
         ("Semdis.Extensions.AI.Fingerprinting.ChatRequestFingerprinterBase", typeof(IChatRequestFingerprinter)),
         ("Semdis.Extensions.AI.Observation.SemdisChatObserverBase", typeof(ISemdisChatObserver)),
+        ("Semdis.Extensions.AI.Verification.ChatHitVerifierBase", typeof(IChatHitVerifier)),
     ];
 
     private static IEnumerable<Type> TopLevelTypes() =>

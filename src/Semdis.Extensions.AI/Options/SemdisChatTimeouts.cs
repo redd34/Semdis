@@ -29,4 +29,9 @@ public class SemdisChatTimeouts
 
     /// <summary>Gets or sets the total time a sequential probe may take before the provider call. Used only when <see cref="SemdisChatOptions.ConcurrentProbe"/> is off.</summary>
     public TimeSpan TotalPreProviderBudget { get; set; } = ChatConstants.Defaults.Timeouts.TotalPreProviderBudget;
+
+    /// <summary>
+    /// Gets or sets the deadline for the hit verifier in <see cref="SemdisChatMode.Serve"/>. It runs inside <see cref="TotalPreProviderBudget"/>, so the verifier gets the smaller of this value and the time still left in that budget.
+    /// </summary>
+    public TimeSpan Verifier { get; set; } = ChatConstants.Defaults.Timeouts.Verifier;
 }

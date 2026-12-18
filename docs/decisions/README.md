@@ -19,6 +19,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 | [0009](0009-unset-temperature-defaults-to-bypass.md) | A request with no temperature bypasses by default | **Proposed / open** |
 | [0010](0010-lint-and-quality-tooling.md) | Lint and quality tooling | Accepted |
 | [0011](0011-store-factory-and-capabilities.md) | Store factory and capability flags | Accepted |
+| [0012](0012-serve-mode.md) | Serve mode: the chat middleware answers from the cache when you opt in | Accepted |
 
 ## Statuses
 
@@ -30,7 +31,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 
 ## How to add a record
 
-1. Copy the shape of an existing record. The next number is 0012.
+1. Copy the shape of an existing record. The next number is 0014.
 2. Name the file `NNNN-kebab-title.md`. Numbers are never reused.
 3. Use these sections: **Status**, **Context**, **Decision**, **Consequences**, then **Related**.
 4. Keep it to one decision, one to two pages. Ground it in code: cite repo-relative paths and, where it helps, the commit hash.

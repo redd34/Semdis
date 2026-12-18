@@ -10,6 +10,7 @@ namespace Semdis.Extensions.AI;
 /// <summary>
 /// An <see cref="IChatClient"/> decorator that measures a semantic cache against live chat traffic. In <see cref="SemdisChatMode.Observe"/> (the default) it never changes what the caller gets:
 /// the inner client is called exactly once per request, its response is returned as the same instance and its exceptions propagate unchanged.
+/// In <see cref="SemdisChatMode.Serve"/>, which the owner of the application opts in to, a cache hit is returned instead of calling the inner client; every other path still calls it exactly once.
 /// </summary>
 /// <remarks>
 /// <para>Place it after any middleware that changes messages or options (for example one that sets the temperature) and before function invocation, because tool calls bypass the cache:
@@ -22,6 +23,7 @@ public class SemdisChatClient : DelegatingChatClient
     private readonly ChatRuntime _runtime;
     private readonly IChatModeHandler _bypass;
     private readonly IChatModeHandler _observe;
+    private readonly IChatModeHandler _serve;
 
     /// <summary>Initializes a new instance of the <see cref="SemdisChatClient"/> class.</summary>
     /// <param name="innerClient">The client to wrap. It is disposed with this client.</param>
@@ -36,6 +38,7 @@ public class SemdisChatClient : DelegatingChatClient
         _runtime = new ChatRuntime(innerClient, cache, dependencies);
         _bypass = new BypassChatHandler(_runtime);
         _observe = new ObserveChatHandler(_runtime);
+        _serve = new ServeChatHandler(_runtime);
         SemdisChatTelemetry.Register(this);
     }
 
@@ -63,5 +66,10 @@ public class SemdisChatClient : DelegatingChatClient
         base.Dispose(disposing);
     }
 
-    private IChatModeHandler Handler() => _runtime.Settings.Mode == SemdisChatMode.Observe ? _observe : _bypass;
+    private IChatModeHandler Handler() => _runtime.Settings.Mode switch
+    {
+        SemdisChatMode.Observe => _observe,
+        SemdisChatMode.Serve => _serve,
+        _ => _bypass,
+    };
 }

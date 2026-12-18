@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 840" role="img" aria-labelledby="t d">
+  <title id="t">Chat middleware: one Serve-mode request</title>
+  <desc id="d">A flow diagram in nine numbered steps. The handler prepares the request and starts the probe, waits for it within the pre-provider budget and checks for a hit. A hit goes to the optional verifier and, if accepted, is replayed from the cache without calling the provider. A miss, timeout, error, ineligible request or rejected hit calls the provider exactly once and admits the answer. One outcome is emitted and the response is returned.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #002C3E; }
+    .sub { font-size: 14px; }
+    .lane { font-size: 14px; font-weight: 700; }
+    .num { font-size: 16px; font-weight: 700; }
+    .light { fill: #FFFFFF; }
+    .halo { stroke: #F7F8F3; stroke-width: 5; paint-order: stroke; }
+    .box { fill: #FFFFFF; stroke: #002C3E; stroke-width: 2; }
+    .core { fill: #002C3E; stroke: #002C3E; stroke-width: 2; }
+    .support { fill: #78BCC4; stroke: #002C3E; stroke-width: 2; }
+    .group { fill: #FFFFFF; stroke: #E4E7E0; stroke-width: 2; }
+    .arrow { stroke: #002C3E; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+  </style>
+  <rect x="0" y="0" width="1000" height="840" fill="#F7F8F3"/>
+  <rect class="group" x="14" y="334" width="972" height="266" rx="10"/>
+  <text class="lane" x="26" y="592" text-anchor="start">Cache answer path</text>
+  <text class="lane" x="974" y="592" text-anchor="end">Provider path</text>
+  <rect class="box" x="320" y="20" width="360" height="72" rx="10"/>
+  <circle cx="342" cy="42" r="14" fill="#F7444E"/><text class="num" x="342" y="48" text-anchor="middle">1</text>
+  <text class="sub" x="514.0" y="53.0" text-anchor="middle" font-weight="700">Prepare and start the probe</text>
+  <text class="sub" x="514.0" y="75.0" text-anchor="middle">scope, exact, embedding, semantic</text>
+  <rect class="support" x="320" y="128" width="360" height="72" rx="10"/>
+  <circle cx="342" cy="150" r="14" fill="#F7444E"/><text class="num" x="342" y="156" text-anchor="middle">2</text>
+  <text class="sub" x="514.0" y="161.0" text-anchor="middle" font-weight="700">Wait for the probe</text>
+  <text class="sub" x="514.0" y="183.0" text-anchor="middle">at most 400 ms (the budget)</text>
+  <rect class="box" x="320" y="236" width="360" height="72" rx="10"/>
+  <circle cx="342" cy="258" r="14" fill="#F7444E"/><text class="num" x="342" y="264" text-anchor="middle">3</text>
+  <text class="sub" x="514.0" y="269.0" text-anchor="middle" font-weight="700">Hit check</text>
+  <text class="sub" x="514.0" y="291.0" text-anchor="middle">exact or semantic hit with an entry?</text>
+  <rect class="support" x="30" y="352" width="370" height="76" rx="10"/>
+  <circle cx="52" cy="374" r="14" fill="#F7444E"/><text class="num" x="52" y="380" text-anchor="middle">4</text>
+  <text class="sub" x="229.0" y="387.0" text-anchor="middle" font-weight="700">Verifier (optional)</text>
+  <text class="sub" x="229.0" y="409.0" text-anchor="middle">none by default; 100 ms inside the budget</text>
+  <rect class="support" x="600" y="352" width="370" height="76" rx="10"/>
+  <circle cx="622" cy="374" r="14" fill="#F7444E"/><text class="num" x="622" y="380" text-anchor="middle">6</text>
+  <text class="sub" x="799.0" y="387.0" text-anchor="middle" font-weight="700">Call the provider once</text>
+  <text class="sub" x="799.0" y="409.0" text-anchor="middle">caller's own data and token</text>
+  <rect class="core" x="30" y="500" width="370" height="76" rx="10"/>
+  <circle cx="52" cy="522" r="14" fill="#F7444E"/><text class="num" x="52" y="528" text-anchor="middle">5</text>
+  <text class="sub light" x="229.0" y="535.0" text-anchor="middle" font-weight="700">Serve from the cache</text>
+  <text class="sub light" x="229.0" y="557.0" text-anchor="middle">rebuild response, mark it served</text>
+  <rect class="box" x="600" y="500" width="370" height="76" rx="10"/>
+  <circle cx="622" cy="522" r="14" fill="#F7444E"/><text class="num" x="622" y="528" text-anchor="middle">7</text>
+  <text class="sub" x="799.0" y="535.0" text-anchor="middle" font-weight="700">Admit the answer</text>
+  <text class="sub" x="799.0" y="557.0" text-anchor="middle">clean end only, tag semdis:serve</text>
+  <rect class="box" x="250" y="632" width="500" height="76" rx="10"/>
+  <circle cx="272" cy="654" r="14" fill="#F7444E"/><text class="num" x="272" y="660" text-anchor="middle">8</text>
+  <text class="sub" x="514.0" y="667.0" text-anchor="middle" font-weight="700">Emit one outcome</text>
+  <text class="sub" x="514.0" y="689.0" text-anchor="middle">served, hit rejected, would miss, bypassed ...</text>
+  <rect class="box" x="250" y="744" width="500" height="72" rx="10"/>
+  <circle cx="272" cy="766" r="14" fill="#F7444E"/><text class="num" x="272" y="772" text-anchor="middle">9</text>
+  <text class="sub" x="514.0" y="777.0" text-anchor="middle" font-weight="700">Return to the caller</text>
+  <text class="sub" x="514.0" y="799.0" text-anchor="middle">cached text (marked) or the provider response</text>
+  <path class="arrow" d="M500,92 L500,126"/>
+  <path class="arrow" d="M500,200 L500,234"/>
+  <path class="arrow" d="M320,272 L215,272 L215,350"/>
+  <text class="sub halo" x="225" y="334" text-anchor="start">hit</text>
+  <path class="arrow" d="M680,272 L785,272 L785,350"/>
+  <text class="sub halo" x="795" y="296" text-anchor="start">miss, timeout, error</text>
+  <text class="sub halo" x="795" y="314" text-anchor="start">or ineligible</text>
+  <path class="arrow" d="M400,412 L598,412"/>
+  <text class="sub halo" x="499" y="378" text-anchor="middle">reject, error</text>
+  <text class="sub halo" x="499" y="394" text-anchor="middle">or timeout</text>
+  <path class="arrow" d="M215,428 L215,498"/>
+  <text class="sub halo" x="225" y="468" text-anchor="start">accept</text>
+  <path class="arrow" d="M785,428 L785,498"/>
+  <path class="arrow" d="M215,576 L215,604 L350,604 L350,630"/>
+  <path class="arrow" d="M785,576 L785,604 L650,604 L650,630"/>
+  <path class="arrow" d="M500,708 L500,742"/>
+</svg>

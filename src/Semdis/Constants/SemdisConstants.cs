@@ -106,6 +106,9 @@ internal static class SemdisConstants
         /// <summary>Composite format for a store type that cannot be created: cache name, factory type name.</summary>
         internal static readonly CompositeFormat StoreFactoryNotCreatable = CompositeFormat.Parse("Cache '{0}': store factory '{1}' is not registered in the container and has no public parameterless constructor. Register it with AddSingleton, or give it a parameterless constructor.");
 
+        /// <summary>Composite format for a UseStore selector that returned no store factory: cache name.</summary>
+        internal static readonly CompositeFormat StoreFactorySelectorReturnedNull = CompositeFormat.Parse("Cache '{0}': the UseStore selector returned null. Return a store factory, or remove the UseStore call to use the default store.");
+
         /// <summary>Reported when the startup check cannot find the cache provider.</summary>
         internal const string ProviderNotRegistered = "ISemdisCacheProvider is not registered.";
     }

@@ -41,6 +41,11 @@ public class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
             failures.Add($"{prefix}: MaxCapturedChars must be in [{ChatConstants.Limits.MinCapturedChars}, {ChatConstants.Limits.MaxCapturedChars}].");
         }
 
+        if (options.ReplayChunkChars is < ChatConstants.Limits.MinReplayChunkChars or > ChatConstants.Limits.MaxReplayChunkChars)
+        {
+            failures.Add($"{prefix}: ReplayChunkChars must be in [{ChatConstants.Limits.MinReplayChunkChars}, {ChatConstants.Limits.MaxReplayChunkChars}].");
+        }
+
         if (options.LogThrottle < TimeSpan.Zero)
         {
             failures.Add($"{prefix}: LogThrottle cannot be negative.");
@@ -58,6 +63,8 @@ public class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
         CheckTimeout(failures, prefix, nameof(t.SemanticLookup), t.SemanticLookup, t.TotalPreProviderBudget);
         CheckTimeout(failures, prefix, nameof(t.Admission), t.Admission, ChatConstants.Limits.MaxTimeout);
         CheckTimeout(failures, prefix, nameof(t.MaxPostProviderWait), t.MaxPostProviderWait, ChatConstants.Limits.MaxTimeout);
+        // The verifier runs inside the pre-provider budget, but a budget below the verifier default stays valid: at run time the verifier gets the smaller of the two.
+        CheckTimeout(failures, prefix, nameof(t.Verifier), t.Verifier, ChatConstants.Limits.MaxTimeout);
         CheckTimeout(failures, prefix, nameof(t.TotalPreProviderBudget), t.TotalPreProviderBudget, ChatConstants.Limits.MaxTimeout);
 
         if (options.TrustedAdditionalProperties.Any(string.IsNullOrWhiteSpace))

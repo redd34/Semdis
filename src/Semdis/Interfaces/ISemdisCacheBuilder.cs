@@ -73,7 +73,7 @@ public interface ISemdisCacheBuilder
     ISemdisCacheBuilder UseStore(ISemdisStoreFactory factory);
 
     /// <summary>Uses a store factory created while the cache is built.</summary>
-    /// <param name="factory">The factory of the store factory.</param>
+    /// <param name="factory">The factory of the store factory. It must not return <see langword="null"/>; composing the cache throws if it does.</param>
     /// <returns>This builder.</returns>
     ISemdisCacheBuilder UseStore(Func<ComponentContext, ISemdisStoreFactory> factory);
 
