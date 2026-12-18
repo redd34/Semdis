@@ -34,7 +34,7 @@ public interface IComponentRegistry
     /// <summary>Gets or sets the factory of the match guard.</summary>
     Func<ComponentContext, IMatchGuard>? MatchGuard { get; set; }
 
-    /// <summary>Gets or sets the factory of the store factory. <see langword="null"/> means the default store of the container, which is the in-memory store.</summary>
+    /// <summary>Gets or sets the factory of the store factory. <see langword="null"/> means the default store of the container, which is the in-memory store. A set factory must not return <see langword="null"/>.</summary>
     Func<ComponentContext, ISemdisStoreFactory>? StoreFactory { get; set; }
 
     /// <summary>Adds code configuration for a component's options.</summary>

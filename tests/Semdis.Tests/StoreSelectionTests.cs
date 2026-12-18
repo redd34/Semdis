@@ -68,6 +68,15 @@ public sealed class StoreSelectionTests
     }
 
     [Fact]
+    public void UseStore_Func_Returning_Null_Throws_Instead_Of_Falling_Back()
+    {
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => CreateWithoutDi(b => b.UseStore(_ => null!)));
+
+        Assert.Contains("plain", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("UseStore", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void UseStore_Generic_Resolves_The_Factory_From_The_Container()
     {
         using ServiceProvider sp = Build(s => s.AddSemdis().ConfigureDefaults(o => o.SimilarityThreshold = 0.9f).AddCache("default", c => c.UseStore<RecordingStoreFactory>()));

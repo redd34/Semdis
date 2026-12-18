@@ -42,7 +42,9 @@ public class CacheComposer(
             options.Limits.MaxBytes,
             options.Limits.MaxEntryBytes);
 
-        ISemdisStoreFactory storeFactory = registry.StoreFactory?.Invoke(component) ?? _defaultStoreFactory;
+        ISemdisStoreFactory storeFactory = registry.StoreFactory is { } selectStoreFactory
+            ? selectStoreFactory(component) ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.StoreFactorySelectorReturnedNull, context.Name))
+            : _defaultStoreFactory;
         _capabilityValidator.Validate(context.Name, options, registry, storeFactory);
 
         ISemdisStore store = storeFactory.Create(new ComposedStoreCreationContext(context.Name, settings, embedder.Identity, context.Services, context.TimeProvider, component));
