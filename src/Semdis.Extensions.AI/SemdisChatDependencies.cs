@@ -36,6 +36,12 @@ public class SemdisChatDependencies
     /// <summary>Gets the probe runner.</summary>
     public IChatProbeRunner ProbeRunner { get; init; } = ChatProbeRunner.Default;
 
+    /// <summary>Gets the hit verifier of <see cref="SemdisChatMode.Serve"/>, or <see langword="null"/> to serve every hit without a second check.</summary>
+    public IChatHitVerifier? Verifier { get; init; }
+
+    /// <summary>Gets the factory that rebuilds a response from a cached answer in <see cref="SemdisChatMode.Serve"/>.</summary>
+    public IChatReplayFactory Replay { get; init; } = ChatReplayFactory.Instance;
+
     /// <summary>Gets the logger factory, or <see langword="null"/> for no logging.</summary>
     public ILoggerFactory? LoggerFactory { get; init; }
 

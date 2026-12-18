@@ -71,6 +71,19 @@ internal sealed class Rig : IDisposable
         return new SemdisScope { TenantId = tenant, AuthorizationScope = authorization, KnowledgeRevision = revision, RequestContext = fingerprint.Value }.Bind(Embedder.Identity);
     }
 
+    /// <summary>Creates a rig in serve mode. Extra option changes are applied after the mode is set.</summary>
+    public static Rig Serve(Action<SemdisChatOptions>? options = null, Action<Rig>? beforeBuild = null, Action<SemdisChatBuilder>? builder = null, Action<SemdisChatDependenciesBuilder>? deps = null) =>
+        Create(
+            o =>
+            {
+                o.Mode = SemdisChatMode.Serve;
+                options?.Invoke(o);
+            },
+            beforeBuild,
+            opaque: false,
+            builder,
+            deps);
+
     public static IList<ChatMessage> Ask(string question) => [new ChatMessage(ChatRole.User, question)];
 
     public static ChatOptions Opts(float? temperature = 0f, string? model = null) => new() { Temperature = temperature, ModelId = model };
@@ -109,6 +122,10 @@ internal sealed class SemdisChatDependenciesBuilder(Rig rig)
 
     public IChatRequestFingerprinter? Fingerprinter { get; set; }
 
+    public IChatHitVerifier? Verifier { get; set; }
+
+    public IChatReplayFactory? Replay { get; set; }
+
     public List<ISemdisChatObserver> Observers { get; } = [rig.Observer];
 
     public SemdisChatDependencies Create()
@@ -126,6 +143,8 @@ internal sealed class SemdisChatDependenciesBuilder(Rig rig)
             Observers = [.. Observers, .. built.Observers],
             LoggerFactory = new FakeLoggerFactory(rig.Logs),
             TimeProvider = rig.Time,
+            Verifier = Verifier ?? built.Verifier,
+            Replay = Replay ?? built.Replay,
         };
     }
 }

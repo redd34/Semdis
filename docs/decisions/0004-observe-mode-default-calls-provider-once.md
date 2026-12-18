@@ -10,7 +10,7 @@ A semantic cache that returns a stored answer can return a wrong answer. Teams a
 
 ## Decision
 
-- `SemdisChatMode` has two values today: `Bypass` (transparent pass-through, no cache, embedding or resolver work) and `Observe`. The default is `Observe` (`ChatConstants.Defaults.Options.Mode`). Source: `src/Semdis.Extensions.AI/Options/SemdisChatMode.cs`.
+- `SemdisChatMode` has three values: `Bypass` (transparent pass-through, no cache, embedding or resolver work), `Observe` and, since [ADR 0012](0012-serve-mode.md), `Serve`. The default is `Observe` (`ChatConstants.Defaults.Options.Mode`). Source: `src/Semdis.Extensions.AI/Options/SemdisChatMode.cs`.
 - In Observe mode, `ObserveChatHandler` calls the inner `IChatClient` **exactly once on every path**, with the caller's own cancellation token. The response is returned as the same instance (non-streaming), streaming updates are passed through untouched, and provider exceptions propagate unchanged. No cached answer is ever returned.
 - The cache probe (scope resolution, exact lookup, embedding after an exact miss, semantic lookup) runs **concurrently** with the provider call. `ChatProbeRunner` starts with `await Task.Yield()` so the provider call begins before any synchronous resolver, store or embedder work. The option is `ConcurrentProbe`, default `true`.
 - The cache is never the reason a request fails. Every stage has a deadline; failures and timeouts fall through to the provider and are counted (`semdis.chat.fallbacks`). The provider is never retried.
@@ -18,14 +18,14 @@ A semantic cache that returns a stored answer can return a wrong answer. Teams a
 - Mode is read on each call, so a configuration reload switches it live. A reload that fails validation keeps the last good options.
 - Tests pin the promise: for example `rig.Inner.Calls` is asserted to be 1 in `ObserveP1Tests`, cancellation and failure-isolation tests cover the other paths, and `BypassZeroWorkTests` proves Bypass does no cache work.
 
-> **PLANNED - not built yet:** a `Serve` mode that returns cached answers, including streaming replay. The enum comment says "Serve arrives in a later phase as an additive value". Nothing in the code serves a cached answer today.
+> **Serve mode now exists** (opt in), described in [ADR 0012](0012-serve-mode.md). It is an additive value with its own handler that extends `ObserveChatHandler` through one pre-provider hook. **Observe is unchanged**: with the hook returning nothing it follows exactly the path described here, and it is still the default.
 
 ## Consequences
 
 - Adoption is safe: turn it on, read the `WouldHit*` outcomes and the `semdis.chat.tokens{semdis.outcome=would_hit}` metric, then decide.
 - Observe still writes real entries to the cache, so the README advises a dedicated cache name.
 - Observe adds close to zero latency because of the concurrent probe, but it does cost memory and embedding calls. Bypass is the off switch.
-- A future `Serve` mode has to be a new, opt-in value. It must not change what Observe does, so the existing tests keep holding.
+- `Serve` is a separate, opt-in value. It must not change what Observe does, so the existing tests keep holding. They did not change when Serve was added, except two configuration tests that used `Serve` as their example of an invalid mode value and now use another one.
 - Any new code path in Observe must keep the "exactly once" property. That includes error paths, cancellation and timeouts.
 
 ## Related

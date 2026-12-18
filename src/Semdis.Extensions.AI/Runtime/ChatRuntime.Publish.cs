@@ -80,7 +80,7 @@ public partial class ChatRuntime
             SemdisChatTelemetry.ProviderDuration.Record(o.ProviderDuration.TotalSeconds, CacheTag, new KeyValuePair<string, object?>(ChatTags.Outcome, outcome), new KeyValuePair<string, object?>(ChatTags.Streaming, streaming));
         }
 
-        if (o.Kind == ChatOutcomeKind.WouldHitSemantic && o.Similarity is { } similarity)
+        if (o.Kind is ChatOutcomeKind.WouldHitSemantic or ChatOutcomeKind.ServedSemantic && o.Similarity is { } similarity)
         {
             SemdisChatTelemetry.Similarity.Record(similarity, CacheTag);
         }

@@ -6,7 +6,7 @@ Package: `src/Semdis.Extensions.AI/` (depends on `Semdis`, `Microsoft.Extensions
 
 ## What it does today
 
-`SemdisChatClient` is a `DelegatingChatClient`. In **Observe** mode (the default) it measures what a semantic cache **would** do for your live traffic, without ever changing an answer.
+`SemdisChatClient` is a `DelegatingChatClient` with three modes: **Bypass**, **Observe** (the default) and **Serve** (you opt in). In **Observe** mode it measures what a semantic cache **would** do for your live traffic, without ever changing an answer.
 
 - The provider is called **exactly once** per request, with your own messages, options and cancellation token.
 - The provider's response is returned as the **same instance**. Streaming updates are yielded untouched. Provider exceptions propagate unchanged and are never retried.
@@ -14,21 +14,22 @@ Package: `src/Semdis.Extensions.AI/` (depends on `Semdis`, `Microsoft.Extensions
 - For each request it publishes one *outcome*: would it have been an exact hit, a semantic hit, a miss, or was it bypassed. You read these as metrics, trace activities, logs, or in your own observer.
 - After a successful provider call on a would-miss, it can store the fresh answer (see [Admission](#admission)). This is the only write it does, and it is why Observe warms the cache.
 
-Why start with Observe: you can find out how much a semantic cache would save, on real traffic, before you trust it with a single answer.
+Why start with Observe: you can find out how much a semantic cache would save, on real traffic, before you trust it with a single answer. When the numbers convince you, switch a cache to [Serve mode](#serve-mode).
 
 ## What it does not do (yet)
 
-- It does not serve cached answers. `SemdisChatMode` has only `Bypass = 0` and `Observe = 1` (`src/Semdis.Extensions.AI/Options/SemdisChatMode.cs`).
-- It does not replay cached answers as a stream.
+- In Observe and Bypass it never serves a cached answer. Only `Serve` does, and only when you set it (`src/Semdis.Extensions.AI/Options/SemdisChatMode.cs`).
 - It does not retry, rewrite or reorder your messages or options.
+- It does not rebuild token usage, model id or reasoning for a served answer. A served answer is text only (see [what is rebuilt](#what-a-served-response-contains)).
 
-> **PLANNED - not built yet:** **Serve mode** and **streaming replay**. The enum doc says Serve arrives later as an additive value, and `IChatModeHandler` (`src/Semdis.Extensions.AI/Interfaces/IChatModeHandler.cs`) is the seam where a serving handler would consume the same prepared request and probe result. Outcome kinds are an "open set" so served kinds can be added without breaking observers. Nothing here exists in code today.
+> **PLANNED - not built yet:** a per-hit staleness policy (for example "never serve an entry older than N minutes"; today use `EntryTimeToLive` or a hit verifier), token-savings metrics for served hits, re-admitting a fresh answer after a verifier rejects a hit, and serving non-text or multi-message answers.
 
-## Modes: Observe vs Bypass
+## Modes: Bypass, Observe and Serve
 
 | Mode | What happens | Cost |
 |---|---|---|
 | `Observe` (default) | Full pipeline: eligibility, fingerprint, probe, provider call, admission, outcome. | Near-zero added latency in the default concurrent mode (see [probe](#the-probe-and-deadlines)). |
+| `Serve` (opt in) | Observe's pipeline plus a cache answer: a hit is returned and the provider is **not** called. Everything else calls the provider exactly once, like Observe. See [Serve mode](#serve-mode). | Up to `TotalPreProviderBudget` (400 ms) before the provider, because the probe runs first. |
 | `Bypass` | Transparent pass-through. One counter increment on `semdis.chat.requests` with reason `mode_bypass`. No cache, no embedder, no resolver, no activity, no log. | One counter tick. |
 
 The mode is read per request, so changing `Mode` in configuration applies to the next request without a restart (`src/Semdis.Extensions.AI/SemdisChatClient.cs`, `src/Semdis.Extensions.AI/Runtime/BypassChatHandler.cs`, `src/Semdis.Extensions.AI/Runtime/ObserveChatHandler.cs`). Bypass is the "kill switch": use it when you want the middleware installed but silent.
@@ -177,26 +178,87 @@ A cache that does not implement the engine interface (`ISemdisCacheEngine`) runs
 *Admission* decides whether the fresh provider answer is stored. It happens only for an eligible would-miss whose probe finished.
 
 - A would-hit is never overwritten by the fresh response (`skipped_would_hit`).
-- An incomplete probe, a probe fault, or a mode that changed to Bypass mid-request skips admission.
+- An incomplete probe, a probe fault, or a mode that changed to Bypass mid-request skips admission. A hit that the [hit verifier](#the-hit-verifier) rejected is also not re-admitted (see [ADR 0012](../../decisions/0012-serve-mode.md)).
 - `IChatAdmissionPolicy` then looks at facts about the response, never its text (`ChatAdmissionCandidate`: finish reason, non-text content, continuation token, background, text length, truncated, single assistant message). `DefaultChatAdmissionPolicy` rejects with a code: `finish_reason`, `finish_reason_missing` (when `RequireFinishReasonStop`, default true), `no_single_assistant_message`, `non_text`, `continuation_token`, `background`, `too_large` (over `MaxAdmitChars`, 16384, or truncated), `empty`.
-- Stored entries carry `ExpectedScopeVersion`, an optional `EntryTimeToLive`, and the tag `semdis:observe`. Consider a dedicated cache name for Observe traffic, since it writes real entries.
+- Stored entries carry `ExpectedScopeVersion`, an optional `EntryTimeToLive`, and the tag `semdis:observe` (or `semdis:serve` when the entry was written in Serve mode). Consider a dedicated cache name for Observe traffic, since it writes real entries.
 - The base class is `ChatAdmissionPolicyBase` (fixed check order, each check overridable).
 
 The result is an open-set enum, `ChatAdmissionResult`: `NotApplicable`, `Stored`, `Replaced`, `RejectedByPolicy`, `RejectedStaleScope`, `RejectedTooLarge`, `SkippedWouldHit`, `SkippedIncomplete`, `SkippedModeChanged`, `Failed`, `TimedOut`.
 
 ## Streaming
 
-If a streaming request is ineligible, the middleware returns the inner stream itself, with no wrapper and no buffering. If it is eligible, a small iterator yields each update unchanged while a `StreamAccumulator` collects the text (capped by `MaxStreamBufferChars`, 16384). Admission runs only if the stream **ends cleanly**. If the consumer stops early, cancels or errors, the stream is abandoned and nothing is stored. The outcome is still emitted, with `ProviderResult = Abandoned`; its kind (one of `Bypassed`, `WouldHitExact`, `WouldHitSemantic`, `WouldMiss`, `CacheUnavailable`) comes from the probe, or is `CacheUnavailable` if the probe did not finish. There is no `Abandoned` outcome kind. Set `ObserveStreaming = false` to bypass all streaming.
+If a streaming request is ineligible, the middleware returns the inner stream itself, with no wrapper and no buffering. If it is eligible, a small iterator yields each update unchanged while a `StreamAccumulator` collects the text (capped by `MaxStreamBufferChars`, 16384). Admission runs only if the stream **ends cleanly**. If the consumer stops early, cancels or errors, the stream is abandoned and nothing is stored. The outcome is still emitted, with `ProviderResult = Abandoned`; its kind (one of `Bypassed`, `WouldHitExact`, `WouldHitSemantic`, `WouldMiss`, `CacheUnavailable`) comes from the probe, or is `CacheUnavailable` if the probe did not finish. There is no `Abandoned` outcome kind. Set `ObserveStreaming = false` to bypass all streaming. In Serve mode a cached answer is replayed as a stream instead, and a miss is streamed from the provider and admitted only after a clean end (see [streaming in Serve mode](#streaming-in-serve-mode)).
+
+## Serve mode
+
+Serve mode is the step after Observe. **Opt in per cache** (`Mode = Serve`) only after you have read the Observe numbers and are happy with the hit rate and the match quality. A cached answer is now something your users read, so a wrong or stale entry is visible.
+
+![The Serve request path: probe, hit check, optional verifier, replay or provider](../../assets/images/code-flow/chat-serve-request.svg)
+
+*Figure 3. The Serve path. The full numbered trace is in [code flow](../../code-flow/README.md#11-chat-middleware-serve-mode).*
+
+What happens for one request (`src/Semdis.Extensions.AI/Runtime/ServeChatHandler.cs`):
+
+1. **Prepare and probe**, exactly as in Observe. The probe always runs *before* the provider in Serve (the setting `ConcurrentProbe` is ignored), because the answer is needed first.
+2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms default). If it times out, fails or the request is ineligible, go to step 6.
+3. **Hit check.** If the probe found an exact or semantic hit, take the cached answer from the matched entry. A miss goes to step 6.
+4. **Verify (optional).** If you registered a [hit verifier](#the-hit-verifier), it decides. Accept goes on. Reject, an exception or a timeout all mean "not served", go to step 6.
+5. **Serve.** Build a response from the cached text and return it. The provider is not called. Outcome: `ServedExact` or `ServedSemantic`.
+6. **Fall through to Observe.** Call the provider exactly once with your data and token, return its response unchanged, and admit the answer like Observe does (tag `semdis:serve`). Outcome: `WouldMiss` (a real miss; the `semdis.mode=serve` tag tells it apart from Observe's hypothetical one), `CacheUnavailable`, `Bypassed` or `HitRejected`.
+
+`ServeChatHandler` derives from `ObserveChatHandler` and only adds step 2 to 5. The provider call, admission, stream capture and failure handling are inherited, so the tests that guard "the provider is called exactly once" in Observe guard Serve too.
+
+**Failure isolation.** The wait for the probe and the verifier share one budget, `TotalPreProviderBudget`. A cache problem therefore never delays the caller by more than that budget, and never fails the call. Only your own cancellation token still cancels the request, as in Observe.
+
+### What a served response contains
+
+Observe stores only the answer text (`CachedResponse.Text`), and only from a single assistant message with finish reason `Stop`, no tool calls, no continuation token. That is enough to rebuild a faithful answer, so the cache entry format did not change. A served `ChatResponse` has:
+
+- one assistant `ChatMessage` with the cached text, and finish reason `Stop`;
+- **no** usage, model id, response id or timestamp. They were not stored, and inventing them would mislead observability middleware above Semdis (it will report zero tokens for served calls);
+- two markers in `ChatResponse.AdditionalProperties`: `semdis.served = true` and `semdis.served.match = "exact"` or `"semantic"`. The similarity is not exposed to the caller; observers get it.
+
+Not kept by design: reasoning content, per-message author names and the raw provider representation. A custom admission policy that admits other shapes still serves text only, so keep the default admission policy when you serve.
+
+`IChatReplayFactory` builds the response and the stream updates. Its default is `ChatReplayFactory`; register your own in dependency injection to change the shape (for example to add your own marker).
+
+### The hit verifier
+
+`IChatHitVerifier` (`src/Semdis.Extensions.AI/Interfaces/IChatHitVerifier.cs`) is an optional last check on a hit. It receives a `ChatHitCandidate` (the request, the cached question, the cached answer, the match kind and the similarity) and returns a `ChatHitVerdict` (accept, or reject with a short code). Derive from `ChatHitVerifierBase` and write `VerifyCoreAsync`. Register with `UseHitVerifier(...)` on the chat builder, or as a service (`IChatHitVerifier`, keyed by cache name or unkeyed). There is **no verifier by default**.
+
+It fails closed:
+
+| What the verifier does | Result | Outcome and code |
+|---|---|---|
+| Accepts | Hit is served | `ServedExact` or `ServedSemantic` |
+| Rejects | Provider called | `HitRejected`, code from the verdict (default `verifier_rejected`, cut to 64 characters) |
+| Throws | Provider called | `HitRejected`, `verifier_error`, fallback stage `verifier` |
+| Is slower than its deadline | Provider called | `HitRejected`, `verifier_timeout`, fallback stage `verifier` |
+| No budget is left when it would start | Verifier not called | `HitRejected`, `budget_exhausted` |
+
+The verifier's deadline is the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. The call is raced against the clock, so a verifier that ignores its cancellation token still cannot hold the caller up. A rejected hit is **not** replaced by the fresh answer, so an entry that is always rejected costs one verifier call per request until it expires or the scope is invalidated. Rejection codes can be unbounded, so they appear in `ChatCacheOutcome.RejectionCode` and logs, never as a metric tag.
+
+### Streaming in Serve mode
+
+- **Hit:** the cached text is replayed as a sequence of `ChatResponseUpdate`, `ReplayChunkChars` characters each (32 default, never splitting a surrogate pair). The first update has the assistant role and the markers, the last one has finish reason `Stop`. The chunks are sent back to back, with no typing delay. `ToChatResponseAsync` rebuilds the cached answer from them. The outcome is published before the first update, so its overhead is the time to the first token.
+- **Miss:** the provider's stream is passed through untouched. Admission runs only after a clean end. A stream that failed, was cancelled, was abandoned by the consumer, ended without finish reason `Stop`, or went over `MaxStreamBufferChars` is never stored.
+- `ObserveStreaming = false` still makes every streaming request bypass, in Serve mode too. (The name is kept so existing configuration keeps working.)
+
+### Before you turn Serve on
+
+- Entries admitted earlier in Observe are served after you switch (a warm start). Entries are matched by scope, request fingerprint and embedder identity, exactly as before.
+- Semantic hits depend on the embedder and `SimilarityThreshold`. If you changed either since you measured, measure again.
+- `UnsetTemperature` is still `Bypass`, so a pipeline that never sets a temperature is never served (see the open decision below).
 
 ## Observers and outcomes
 
-Every request, including bypasses, failures and cancellations, produces one `ChatCacheOutcome` (`src/Semdis.Extensions.AI/Observation/ChatCacheOutcome.cs`). Its kind is one of `Bypassed`, `WouldHitExact`, `WouldHitSemantic`, `WouldMiss`, `CacheUnavailable` (an open set). It carries cache name, mode, bypass reason, match kind, similarity, matched entry id, admission result and code, provider result, fallback stage and reason, token counts, and three durations: overhead, probe and provider.
+Every request, including bypasses, failures and cancellations, produces one `ChatCacheOutcome` (`src/Semdis.Extensions.AI/Observation/ChatCacheOutcome.cs`). Its kind is one of `Bypassed`, `WouldHitExact`, `WouldHitSemantic`, `WouldMiss`, `CacheUnavailable`, `ServedExact`, `ServedSemantic`, `HitRejected` (an open set). It carries cache name, mode, bypass reason, rejection code (only for `HitRejected`), match kind, similarity, matched entry id, admission result and code, provider result, fallback stage and reason, token counts, and three durations: overhead, probe and provider.
 
-To receive outcomes, implement `ISemdisChatObserver.OnOutcome(in ChatCacheOutcome)` or derive from `SemdisChatObserverBase`, which routes by kind (`OnBypassed`, `OnWouldHit`, `OnWouldMiss`, `OnCacheUnavailable`, `OnOther`). Register with `AddSemdisOutcomeObserver<T>()` or `AddObserver` on the builder. Observers are called inline, so keep them fast.
+To receive outcomes, implement `ISemdisChatObserver.OnOutcome(in ChatCacheOutcome)` or derive from `SemdisChatObserverBase`, which routes by kind (`OnBypassed`, `OnWouldHit`, `OnWouldMiss`, `OnCacheUnavailable`, `OnServed`, `OnHitRejected`, `OnOther`). Register with `AddSemdisOutcomeObserver<T>()` or `AddObserver` on the builder. Observers are called inline, so keep them fast.
 
 The outcome intentionally has **no** tenant, scope, fingerprint or vector fields. The question is included only when `CaptureText` is on (see [telemetry](../telemetry/README.md)).
 
-To estimate savings: count the `WouldHit*` outcomes and read `semdis.chat.tokens` with `semdis.outcome=would_hit`.
+To estimate savings before you serve: count the `WouldHit*` outcomes and read `semdis.chat.tokens` with `semdis.outcome=would_hit`. Once you serve, count the `Served*` outcomes (`semdis.outcome=served`); a served request carries no token counts, so the saving is an estimate from your Observe data.
 
 ## Failure isolation
 
@@ -208,6 +270,8 @@ The rule is simple: **the cache is never the reason a request fails.**
 | Scope, lookup, embedding or admission is slow or throws | Stage is abandoned, counted in `semdis.chat.fallbacks`, provider still gets your data |
 | Probe is unfinished when the provider returns | Outcome is `CacheUnavailable`; nothing admitted |
 | Store call blocks | Raced against the admission deadline; the response is not held up |
+| (Serve) The probe or the hit check is slow or fails | The provider is called once with your data. The wait is capped by `TotalPreProviderBudget` |
+| (Serve) The hit verifier rejects, throws or times out | The hit is not served; the provider is called once; outcome `HitRejected` |
 | Provider throws | Exception propagates unchanged; counted in `semdis.chat.provider.errors` |
 | Caller cancels | Cancellation reaches the provider unchanged; nothing is admitted |
 | An observer throws | Caught, counted in `semdis.chat.observer.errors`, warning 2011 (throttled), never reaches the caller |
@@ -220,7 +284,8 @@ The rule is simple: **the cache is never the reason a request fails.**
 
 - Keep `UseSemdis` **inside** an activity or LLM-call step, never in replayed orchestrator code. Replay would re-run the cache side effects.
 - Agent threads carry a conversation id or message history, so today they **bypass** (`conversation_id`, `multi_turn`, `tools`). Expect low hit rates for agent traffic until that changes.
-- Observe writes real entries tagged `semdis:observe`, so use a dedicated cache name for experiments.
+- Observe writes real entries tagged `semdis:observe` (Serve writes `semdis:serve`), so use a dedicated cache name for experiments.
+- A retried step that sends the same prompt again is an exact hit in Serve mode, so a retry costs one provider call in total. This is covered by a test (`ServeRetryTests`).
 
 ## Open decision: unset temperature
 
@@ -233,13 +298,14 @@ Today you can: set a temperature in the pipeline (for example `ConfigureOptions(
 | Area | Types | Source |
 |---|---|---|
 | Client | `SemdisChatClient`, `SemdisChatBuilder`, `SemdisChatDependencies` | `src/Semdis.Extensions.AI/` |
-| Runtime | `ChatRuntime`, `ObserveChatHandler`, `ObserveSession`, `ChatProbeRunner`, `Deadline` | `src/Semdis.Extensions.AI/Runtime/` |
+| Runtime | `ChatRuntime`, `ObserveChatHandler`, `ServeChatHandler`, `ObserveSession`, `ChatProbeRunner`, `ChatReplayFactory`, `Deadline` | `src/Semdis.Extensions.AI/Runtime/` |
 | Eligibility | `DefaultChatEligibilityPolicy`, `BuiltInChatBypassRules`, `ChatRequestView` | `src/Semdis.Extensions.AI/Eligibility/` |
 | Fingerprint | `Sha256ChatRequestFingerprinter`, `CanonicalWriter` | `src/Semdis.Extensions.AI/Fingerprinting/` |
 | Scope | `ChatScopeResolution`, `SingleTenantScopeResolver` | `src/Semdis.Extensions.AI/Scoping/` |
 | Admission | `DefaultChatAdmissionPolicy`, `ChatAdmissionCandidate` | `src/Semdis.Extensions.AI/Admission/` |
 | Observation | `ChatCacheOutcome`, `ChatOutcomeKind`, `SemdisChatObserverBase` | `src/Semdis.Extensions.AI/Observation/` |
-| Contracts | 21 interfaces | `src/Semdis.Extensions.AI/Interfaces/` |
+| Verification | `IChatHitVerifier` (in `Interfaces/`), `ChatHitVerifierBase`, `ChatHitCandidate`, `ChatHitVerdict` | `src/Semdis.Extensions.AI/Verification/` |
+| Contracts | 23 interfaces | `src/Semdis.Extensions.AI/Interfaces/` |
 | Constants | `ChatConstants` (all defaults and names) | `src/Semdis.Extensions.AI/Constants/ChatConstants.cs` |
 
 ## Related

@@ -38,7 +38,7 @@ Seven of the instruments below are counters, five are histograms and one is an o
 | `semdis.chat.provider.errors` | Counter | `{error}` | Provider exceptions (propagated unchanged) |
 | `semdis.chat.observer.errors` | Counter | `{error}` | Observers that threw |
 | `semdis.chat.config.reload.failures` | Counter | `{event}` | Rejected options reloads (last good options stay) |
-| `semdis.chat.mode` | ObservableGauge | `{mode}` | Current mode per cache: 0 bypass, 1 observe |
+| `semdis.chat.mode` | ObservableGauge | `{mode}` | Current mode per cache: 0 bypass, 1 observe, 2 serve |
 
 Source: `src/Semdis.Extensions.AI/Telemetry/SemdisChatTelemetry.cs`, publishing in `src/Semdis.Extensions.AI/Runtime/ChatRuntime.Publish.cs`.
 
@@ -65,12 +65,12 @@ Requests counted in Bypass mode (`mode_bypass`) carry only the cache name, mode,
 
 | Tag | Values |
 |---|---|
-| `semdis.mode` | `bypass`, `observe`, `other` |
-| `semdis.outcome` | `bypassed`, `would_hit`, `would_miss`, `cache_unavailable`, `other` |
+| `semdis.mode` | `bypass`, `observe`, `serve`, `other` |
+| `semdis.outcome` | `bypassed`, `would_hit`, `would_miss`, `cache_unavailable`, `served`, `hit_rejected`, `other` |
 | `semdis.match` | `exact`, `semantic`, `none` |
 | `semdis.status` | `ok`, `timeout`, `error` |
 | `semdis.reason` | `timeout`, `error`, `abandoned` |
-| `semdis.stage` | `scope`, `exact`, `embedding`, `semantic`, `probe`, `admission`, `eligibility`, `fingerprint` |
+| `semdis.stage` | `scope`, `exact`, `embedding`, `semantic`, `probe`, `admission`, `eligibility`, `fingerprint`, `verifier` |
 | `semdis.bypass.reason` | the codes in the [chat middleware page](../chat-middleware/README.md#eligibility-which-requests-are-looked-at) |
 | `semdis.admission.result` | `not_applicable`, `stored`, `replaced`, `rejected_by_policy`, `rejected_stale_scope`, `rejected_too_large`, `skipped_would_hit`, `skipped_incomplete`, `skipped_mode_changed`, `failed`, `timed_out`, `other` |
 
@@ -81,6 +81,10 @@ The histograms use bucket boundaries chosen for each metric (for example, overhe
 - **What share of traffic is eligible?** `requests` grouped by `semdis.outcome`.
 - **Why is it bypassed?** `requests` where the outcome is `bypassed`, grouped by `semdis.bypass.reason`. If `temperature_unset` dominates, see the [open decision](../chat-middleware/README.md#open-decision-unset-temperature).
 - **How much would a cache save?** Count `would_hit`, and sum `tokens` where `semdis.outcome=would_hit`.
+- **How much does Serve mode actually serve?** Count `requests` where `semdis.outcome=served` and `semdis.mode=serve`, split by `semdis.match`. A served request has no provider duration and no token counts, so the token saving is an estimate from your Observe data.
+- **Are hits being rejected?** Count `semdis.outcome=hit_rejected`. The reason (the verifier's own code) is deliberately not a metric tag, because verifier codes are unbounded: read it from `ChatCacheOutcome.RejectionCode` in an observer. Verifier timeouts and errors also appear in `fallbacks` with `semdis.stage=verifier`.
+
+In Serve mode a real miss keeps the outcome `would_miss` (there is no `miss` value); the `semdis.mode=serve` tag tells it apart from Observe's hypothetical miss. A served request is counted once in `requests` and does not feed `provider.duration` or `tokens`; semantic serves feed the `similarity` histogram.
 - **Is the middleware slow?** Look at `overhead.duration` percentiles. The probe runs beside the provider call, so this should stay small.
 - **Is the cache side healthy?** `fallbacks` by `semdis.stage` and `semdis.reason`, plus `observer.errors`.
 
@@ -107,7 +111,7 @@ Category `Semdis.Chat`. Event ids 2001 to 2099 are reserved for the chat middlew
 | 2001 | `ChatBypassed` | Debug | A request bypassed, with the reason |
 | 2002 | `ModeChanged` | Information | Mode changed on reload |
 | 2003 | `BypassToggleDisabled` | Warning | A safety toggle was turned off |
-| 2004 | `ChatObserved` | Debug | A request was observed |
+| 2004 | `ChatObserved` | Debug | A request was observed (also logs the new outcomes `served` and `hit_rejected`) |
 | 2005 | `ScopeResolverFailed` | Warning | The scope resolver threw |
 | 2006 | `CacheStageTimedOut` | Warning | A cache stage passed its deadline |
 | 2007 | `CacheStageFailed` | Warning | A cache stage threw |
@@ -156,7 +160,7 @@ Metric tags must stay low-cardinality. `semdis.question` is never a metric tag. 
 - Update this page if you add a public name.
 - A new tag must not carry user data.
 
-> **PLANNED - not built yet:** telemetry for a standalone Semdis server, and for storage providers other than the in-memory engine. When serve mode exists, new outcome and admission values will be added (both are open sets), so build dashboards to tolerate `other`.
+> **PLANNED - not built yet:** telemetry for a standalone Semdis server, and for storage providers other than the in-memory engine. Outcome and admission values are open sets (Serve mode already added `served` and `hit_rejected`), so build dashboards to tolerate `other`. Per-hit staleness and token-savings metrics for served hits are also planned.
 
 ## Related
 
