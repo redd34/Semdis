@@ -1,9 +1,14 @@
+using System.Globalization;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Composition;
+using Semdis.Constants;
+using Semdis.InMemory.Interfaces;
 using Semdis.Interfaces;
+using Semdis.Stores;
 
 namespace Semdis.DependencyInjection;
 
@@ -97,6 +102,37 @@ public class SemdisCacheBuilder(string name, IServiceCollection services, ISemdi
     }
 
     /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseStore(ISemdisStoreFactory factory)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        Registry.StoreFactory = _ => factory;
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseStore(Func<ComponentContext, ISemdisStoreFactory> factory)
+    {
+        Registry.StoreFactory = factory ?? throw new ArgumentNullException(nameof(factory));
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseStore<TFactory>()
+        where TFactory : class, ISemdisStoreFactory
+    {
+        Services.TryAddSingleton<TFactory>();
+        Registry.StoreFactory = context => context.Services?.GetService<TFactory>() ?? CreateWithoutContainer<TFactory>(context.CacheName);
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseInMemory()
+    {
+        Registry.StoreFactory = context => new InMemoryStoreFactory(context.Services?.GetService<IQuestionNormalizerFactory>());
+        return this;
+    }
+
+    /// <inheritdoc/>
     public virtual ISemdisCacheBuilder ConfigureComponent<TOptions>(string sectionName, Action<TOptions>? configure = null)
         where TOptions : class, new()
     {
@@ -118,5 +154,18 @@ public class SemdisCacheBuilder(string name, IServiceCollection services, ISemdi
         }
 
         return this;
+    }
+
+    private static TFactory CreateWithoutContainer<TFactory>(string cacheName)
+        where TFactory : class, ISemdisStoreFactory
+    {
+        try
+        {
+            return Activator.CreateInstance<TFactory>();
+        }
+        catch (MissingMethodException ex)
+        {
+            throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.StoreFactoryNotCreatable, cacheName, typeof(TFactory).Name), ex);
+        }
     }
 }

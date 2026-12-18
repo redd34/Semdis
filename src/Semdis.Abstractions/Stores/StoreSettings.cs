@@ -1,0 +1,21 @@
+using System.Diagnostics.CodeAnalysis;
+using Semdis.Abstractions.Constants;
+using Semdis.Abstractions.Matching;
+
+namespace Semdis.Abstractions.Stores;
+
+/// <summary>The settings of one cache that a store needs. It lives in Abstractions so a database provider references no other Semdis package.</summary>
+/// <param name="SimilarityThreshold">The default minimum cosine similarity, above 0 and at most 1.</param>
+/// <param name="ExactMatch">How exact lookups compare question text.</param>
+/// <param name="TimeToLive">The default time to live of new entries, or <see langword="null"/> for no expiry.</param>
+/// <param name="MaxEntries">The most entries held, or <see langword="null"/> for no limit.</param>
+/// <param name="MaxBytes">The most estimated bytes held, or <see langword="null"/> for no limit.</param>
+/// <param name="MaxEntryBytes">The largest single entry, or <see langword="null"/> for no limit.</param>
+[Experimental(AbstractionsConstants.Diagnostics.ExperimentalId)]
+public sealed record StoreSettings(
+    float SimilarityThreshold,
+    ExactMatchMode ExactMatch,
+    TimeSpan? TimeToLive,
+    int? MaxEntries,
+    long? MaxBytes,
+    long? MaxEntryBytes);

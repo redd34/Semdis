@@ -211,3 +211,66 @@ static Semdis.Abstractions.Scoping.SemdisScope.operator ==(Semdis.Abstractions.S
 ~override Semdis.Abstractions.Embeddings.EmbedderIdentity.ToString() -> string
 ~override Semdis.Abstractions.Indexing.VectorMatch.Equals(object obj) -> bool
 ~override Semdis.Abstractions.Indexing.VectorMatch.ToString() -> string
+[SEMDIS001]Semdis.Abstractions.Interfaces.ISemdisStoreFactory
+[SEMDIS001]Semdis.Abstractions.Interfaces.ISemdisStoreFactory.Capabilities.get -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]Semdis.Abstractions.Interfaces.ISemdisStoreFactory.Create(Semdis.Abstractions.Stores.StoreCreationContext! context) -> Semdis.Abstractions.Interfaces.ISemdisStore!
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreFactoryBase
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreFactoryBase.SemdisStoreFactoryBase() -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.Baseline = Semdis.Abstractions.Stores.StoreCapabilities.SemanticSearch | Semdis.Abstractions.Stores.StoreCapabilities.ExactMatch | Semdis.Abstractions.Stores.StoreCapabilities.ScopeVersions -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.ComponentOverrides = 64 -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.ExactMatch = 2 -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.None = 0 -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.ScopeVersions = 16 -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.SemanticSearch = 1 -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.SizeLimits = 32 -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.Tags = 4 -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.TimeToLive = 8 -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext.CacheName.get -> string!
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext.CacheName.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext.Deconstruct(out string! CacheName, out Semdis.Abstractions.Stores.StoreSettings! Settings, out Semdis.Abstractions.Embeddings.EmbedderIdentity Embedder, out System.IServiceProvider? Services, out System.TimeProvider! TimeProvider) -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext.Embedder.get -> Semdis.Abstractions.Embeddings.EmbedderIdentity
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext.Embedder.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext.Services.get -> System.IServiceProvider?
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext.Services.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext.Settings.get -> Semdis.Abstractions.Stores.StoreSettings!
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext.Settings.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext.StoreCreationContext(Semdis.Abstractions.Stores.StoreCreationContext! original) -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext.StoreCreationContext(string! CacheName, Semdis.Abstractions.Stores.StoreSettings! Settings, Semdis.Abstractions.Embeddings.EmbedderIdentity Embedder, System.IServiceProvider? Services, System.TimeProvider! TimeProvider) -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext.TimeProvider.get -> System.TimeProvider!
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext.TimeProvider.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.<Clone>$() -> Semdis.Abstractions.Stores.StoreSettings!
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.Deconstruct(out float SimilarityThreshold, out Semdis.Abstractions.Matching.ExactMatchMode ExactMatch, out System.TimeSpan? TimeToLive, out int? MaxEntries, out long? MaxBytes, out long? MaxEntryBytes) -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.Equals(Semdis.Abstractions.Stores.StoreSettings? other) -> bool
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.ExactMatch.get -> Semdis.Abstractions.Matching.ExactMatchMode
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.ExactMatch.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxBytes.get -> long?
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxBytes.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxEntries.get -> int?
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxEntries.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxEntryBytes.get -> long?
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxEntryBytes.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.SimilarityThreshold.get -> float
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.SimilarityThreshold.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.StoreSettings(float SimilarityThreshold, Semdis.Abstractions.Matching.ExactMatchMode ExactMatch, System.TimeSpan? TimeToLive, int? MaxEntries, long? MaxBytes, long? MaxEntryBytes) -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.TimeToLive.get -> System.TimeSpan?
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.TimeToLive.init -> void
+[SEMDIS001]abstract Semdis.Abstractions.Stores.SemdisStoreFactoryBase.Capabilities.get -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]abstract Semdis.Abstractions.Stores.SemdisStoreFactoryBase.CreateStore(Semdis.Abstractions.Stores.StoreCreationContext! context) -> Semdis.Abstractions.Interfaces.ISemdisStore!
+[SEMDIS001]override Semdis.Abstractions.Stores.StoreCreationContext.Equals(object? obj) -> bool
+[SEMDIS001]override Semdis.Abstractions.Stores.StoreCreationContext.GetHashCode() -> int
+[SEMDIS001]override Semdis.Abstractions.Stores.StoreCreationContext.ToString() -> string!
+[SEMDIS001]override Semdis.Abstractions.Stores.StoreSettings.Equals(object? obj) -> bool
+[SEMDIS001]override Semdis.Abstractions.Stores.StoreSettings.GetHashCode() -> int
+[SEMDIS001]override Semdis.Abstractions.Stores.StoreSettings.ToString() -> string!
+[SEMDIS001]static Semdis.Abstractions.Stores.StoreCreationContext.operator !=(Semdis.Abstractions.Stores.StoreCreationContext? left, Semdis.Abstractions.Stores.StoreCreationContext? right) -> bool
+[SEMDIS001]static Semdis.Abstractions.Stores.StoreCreationContext.operator ==(Semdis.Abstractions.Stores.StoreCreationContext? left, Semdis.Abstractions.Stores.StoreCreationContext? right) -> bool
+[SEMDIS001]static Semdis.Abstractions.Stores.StoreSettings.operator !=(Semdis.Abstractions.Stores.StoreSettings? left, Semdis.Abstractions.Stores.StoreSettings? right) -> bool
+[SEMDIS001]static Semdis.Abstractions.Stores.StoreSettings.operator ==(Semdis.Abstractions.Stores.StoreSettings? left, Semdis.Abstractions.Stores.StoreSettings? right) -> bool
+[SEMDIS001]virtual Semdis.Abstractions.Stores.SemdisStoreFactoryBase.Create(Semdis.Abstractions.Stores.StoreCreationContext! context) -> Semdis.Abstractions.Interfaces.ISemdisStore!
+[SEMDIS001]virtual Semdis.Abstractions.Stores.StoreCreationContext.<Clone>$() -> Semdis.Abstractions.Stores.StoreCreationContext!
+[SEMDIS001]virtual Semdis.Abstractions.Stores.StoreCreationContext.EqualityContract.get -> System.Type!
+[SEMDIS001]virtual Semdis.Abstractions.Stores.StoreCreationContext.Equals(Semdis.Abstractions.Stores.StoreCreationContext? other) -> bool
+[SEMDIS001]virtual Semdis.Abstractions.Stores.StoreCreationContext.PrintMembers(System.Text.StringBuilder! builder) -> bool

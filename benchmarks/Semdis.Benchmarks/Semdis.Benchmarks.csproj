@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Semdis.Benchmarks</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Semdis.Abstractions\Semdis.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\Semdis.InMemory\Semdis.InMemory.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -22,7 +22,7 @@
 
 | Seam | Package | What it is for | Default | Plug in | Exp. |
 |---|---|---|---|---|---|
-| `ISemdisStore` | Abstractions | Where entries live and how lookups run: exact, semantic, TTL, tags, scope versions | `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`) | `new SemdisCache(name, store, embedder)` by hand. There is **no** `UseStore` on the builder yet. A replacement `ICacheComposer` also works. See [storage providers](storage-providers.md) | no |
+| `ISemdisStore` | Abstractions | Where entries live and how lookups run: exact, semantic, TTL, tags, scope versions | `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`) | `new SemdisCache(name, store, embedder)` by hand. `UseStore(factory)` on the builder (wrap your store in an `ISemdisStoreFactory`). See [storage providers](storage-providers.md) | no |
 | `IVectorIndexFactory` / `IVectorIndex` | Abstractions | How the best semantic neighbour is found inside one scope | `FlatVectorIndexFactory` (exhaustive scan) | `UseVectorIndex(ctx => factory)` | yes |
 | `ISimilarityScorer` | InMemory (`Semdis.InMemory.Interfaces`) | The math inside `FlatVectorIndex<TScorer>` (a `struct` with static members) | `CosineUnitScorer` | Only by returning `new FlatVectorIndex<MyScorer>(dims)` from your own index factory | no |
 | `IMatchGuard` | Abstractions | A last yes/no check on the winning semantic candidate | none (accept everything) | `UseMatchGuard(ctx => guard)` | yes |
@@ -45,7 +45,7 @@
 | `ISemdisCache` / `ISemdisScopedCache` | Abstractions | The public, async cache API your application calls | `SemdisCache` / `SemdisScopedCache` | Implement them to build a remote client. See [servers and hosting](servers-and-hosting.md) | no |
 | `ISemdisCacheEngine` | Abstractions | Exposes `Store` and `Embedder` so the chat middleware can time each stage | `SemdisCache` | Implement it next to `ISemdisCache` | no |
 | `ISemdisCacheProvider` | Abstractions | Looks up named caches | `SemdisCacheProvider` | Register your own in DI | no |
-| `ICacheComposer` | Semdis | Builds the `SemdisCache` from options and components. Hard-codes `new InMemoryStore(...)` today | `CacheComposer` | Register your own in DI before `AddSemdis` (DI path only) | no |
+| `ICacheComposer` | Semdis | Builds the `SemdisCache` from options and components. Gets the store from the cache's store factory (`UseStore`, else `InMemoryStoreFactory`) | `CacheComposer` | Register your own in DI before `AddSemdis` (DI path only) | no |
 | `IComponentRegistry`, `ISemdisCacheBuilder`, `ISemdisBuilder`, `ISemdisRegistrations`, `ISemdisCacheFactory` | Semdis | Build-time wiring. Replace only for deep changes | `ComponentRegistry`, `SemdisCacheBuilder`, `SemdisBuilder`, `SemdisRegistrations`, `SemdisCacheFactory` | Register an instance (registrations) or service before `AddSemdis` | no |
 
 ### Chat middleware seams (`Semdis.Extensions.AI`)
@@ -101,7 +101,6 @@ These come from the project's engineering rules and are checked by `tests/Semdis
 
 Stated plainly so you do not go looking:
 
-- No `UseStore` on `ISemdisCacheBuilder`, and `CacheComposer` always creates `InMemoryStore` (`src/Semdis/Composition/CacheComposer.cs`).
 - `StoreResult` has an `internal` constructor, so a provider assembly outside Semdis cannot build one (`src/Semdis.Abstractions/Results/StoreResult.cs`).
 - No async store contract; `ISemdisStore` is synchronous and takes no `CancellationToken`.
 - No sparse or lexical retrieval seam; `IMatchGuard` does not see the query text.

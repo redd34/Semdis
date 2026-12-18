@@ -42,6 +42,12 @@ internal static class AbstractionsConstants
 
         /// <summary>The parsed form of <see cref="EntryTooLargeFormat"/>, cached for repeated use.</summary>
         internal static readonly CompositeFormat EntryTooLarge = CompositeFormat.Parse(EntryTooLargeFormat);
+
+        /// <summary>Composite format for the message of a store factory that returned no store: factory type name, then cache name.</summary>
+        internal const string StoreFactoryReturnedNullFormat = "Store factory '{0}' returned no store for cache '{1}'.";
+
+        /// <summary>The parsed form of <see cref="StoreFactoryReturnedNullFormat"/>, cached for repeated use.</summary>
+        internal static readonly CompositeFormat StoreFactoryReturnedNull = CompositeFormat.Parse(StoreFactoryReturnedNullFormat);
     }
 
     /// <summary>Limits for the default canonicalization buffer growth.</summary>

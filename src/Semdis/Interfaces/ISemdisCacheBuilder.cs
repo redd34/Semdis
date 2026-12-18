@@ -67,6 +67,30 @@ public interface ISemdisCacheBuilder
     /// <returns>This builder.</returns>
     ISemdisCacheBuilder UseMatchGuard(Func<ComponentContext, IMatchGuard> factory);
 
+    /// <summary>Uses a specific store factory for this cache. Different caches can use different factories.</summary>
+    /// <param name="factory">The store factory.</param>
+    /// <returns>This builder.</returns>
+    ISemdisCacheBuilder UseStore(ISemdisStoreFactory factory);
+
+    /// <summary>Uses a store factory created while the cache is built.</summary>
+    /// <param name="factory">The factory of the store factory. It must not return <see langword="null"/>; composing the cache throws if it does.</param>
+    /// <returns>This builder.</returns>
+    ISemdisCacheBuilder UseStore(Func<ComponentContext, ISemdisStoreFactory> factory);
+
+    /// <summary>
+    /// Uses the store factory <typeparamref name="TFactory"/>. With dependency injection it is registered as a singleton (unless already registered) and resolved from the container;
+    /// without it, the type needs a public parameterless constructor.
+    /// The factory is one shared instance for every cache that selects it, so it must be thread-safe and key any state by <c>StoreCreationContext.CacheName</c>.
+    /// </summary>
+    /// <typeparam name="TFactory">The store factory type.</typeparam>
+    /// <returns>This builder.</returns>
+    ISemdisCacheBuilder UseStore<TFactory>()
+        where TFactory : class, ISemdisStoreFactory;
+
+    /// <summary>Uses the in-memory store for this cache, even when the container's default store was replaced.</summary>
+    /// <returns>This builder.</returns>
+    ISemdisCacheBuilder UseInMemory();
+
     /// <summary>Adds settings for a component without changing core options.</summary>
     /// <typeparam name="TOptions">The component's options type.</typeparam>
     /// <param name="sectionName">The section under <c>Semdis:Caches:{name}:Components</c>.</param>

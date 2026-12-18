@@ -1,0 +1,76 @@
+# Privacy and data isolation
+
+**What this is:** how Semdis keeps one user's cached answers away from another user, what it stores and in what form, and what you must do as the caller. Read it before you put Semdis in front of real users. The short version: Semdis enforces the boundary you give it, but you choose the boundary.
+
+## What a scope is
+
+A scope is the partition an entry belongs to. Every read and every write names one. Two scopes are the same only if **every field is exactly equal**. A lookup never compares text or vectors across scopes, so the same question in another scope is always a miss.
+
+You build a `SemdisScope` with four fields. Semdis adds two more (the embedding model and its dimensions) to make a `CacheScope`.
+
+| Field | Who sets it | What it means | Example |
+|---|---|---|---|
+| `TenantId` | You | The customer or organisation that owns the data. | `contoso` |
+| `AuthorizationScope` | You | The permission boundary the answer was produced under: a role, a group or a permission-set fingerprint. | `role:support-agent` |
+| `KnowledgeRevision` | You | The version of the facts behind the answer. Change it when the source data changes, and old answers stop matching. | `kb-2026-12-01` |
+| `RequestContext` | You | Anything else that changes the answer: prompt version, feature, language. | `faq-assistant:v3` |
+| `EmbeddingModel` | Semdis | The model that made the vectors. Vectors from different models are never compared. | `text-embedding-3-small` |
+| `EmbeddingDimensions` | Semdis | The vector size. | `1536` |
+
+In the chat middleware a request-context fingerprint (provider, model, instructions, sampling options and more) is added to `RequestContext` for you. Types: `src/Semdis.Abstractions/Scoping/SemdisScope.cs` and `CacheScope.cs`. Background: [ADR 0005](../decisions/0005-cache-scope-partitions-and-sha256-fingerprint.md).
+
+## A wrong use that leaks answers
+
+The most common mistake is a scope that is too wide, so two users who should not see each other's answers land in the same partition.
+
+```csharp
+// WRONG: the same scope for everybody.
+var scope = new SemdisScope
+{
+    TenantId = "contoso",
+    AuthorizationScope = "public",     // but the question below includes account data
+    KnowledgeRevision = "kb-1",
+    RequestContext = "assistant:v1",
+};
+```
+
+Alice asks "What is my current balance?" and the answer "Your balance is 4,200 USD" is cached. Bob asks "what's my current balance". It is the same meaning, in the same scope, so Bob is served **Alice's balance**. Semdis did exactly what you told it to.
+
+The same thing happens if `AuthorizationScope` comes from something the caller controls, such as a request header. A user can then claim a role they do not have and read answers cached for that role.
+
+Fix it by deriving the scope from the authenticated identity, and by not caching personal answers at all (see below).
+
+## What is stored, and how
+
+Everything is held in memory in your process. Nothing is encrypted at rest, and nothing is written to disk or sent over a network by Semdis.
+
+| What | Stored as | Notes |
+|---|---|---|
+| The question text | Plain text | Needed for exact matching. |
+| The cached answer text | Plain text | Returned on a hit. |
+| Tags | Plain text | Used to remove groups of entries. |
+| The vector | Floats | An embedding can leak some meaning of the text. Treat it like the text. |
+| The scope | Plain strings on the entry | Four strings plus the model and dimensions. |
+| Scope fingerprint | SHA-256 hash | An **unkeyed** hash: anyone who can read it can try guesses. A low-entropy value such as a tenant id `1` or `acme` can be recovered by guessing. Do not treat the fingerprint as secret. |
+
+Logs, metrics and traces do not include question text, vectors, credentials, tenant ids or fingerprint values by default. If you set `CaptureText = true` in the chat options, a truncated question is added to the outcome, one activity tag and a debug log. Leave it off in production. Details: [telemetry](../components/telemetry/README.md) and [chat middleware](../components/chat-middleware/README.md).
+
+## Recommendations
+
+1. **Derive the scope from the authenticated identity on the server.** Never take `TenantId` or `AuthorizationScope` from the request body or a header the user controls.
+2. **Make `AuthorizationScope` as narrow as the answer needs.** If the answer depends on who is asking, put that in the scope. If it can differ per person, use a per-user value.
+3. **Do not cache answers that contain personal data** unless the scope is per user. Use the chat bypass rules or a separate cache name for such traffic.
+4. **Always set `KnowledgeRevision`.** Change it when your data changes, or remove entries with `RemoveByTagAsync` or `InvalidateScopeAsync`.
+5. **Keep `CaptureText` off.**
+6. **Use a dedicated cache name for Observe mode.** Observe writes real entries, tagged `semdis:observe`. If you later switch a cache to Serve, the entries it already holds are served to users, so keep Observe traffic you do not want served in a separate cache.
+7. **Do not share one process cache across trust boundaries.** A process owns its cache, and a bug anywhere in the process can read it.
+8. **Tell us about problems.** See [SECURITY.md](https://github.com/redd34/Semdis/blob/main/SECURITY.md) for private reporting.
+
+> **Note:** keyed (HMAC) scope hashing, so that the fingerprint cannot be guessed, is an open decision on the [roadmap](../roadmap.md).
+
+## Related
+
+- [Overview](../overview/README.md)
+- [Abstractions: scoping types](../components/abstractions/README.md)
+- [Chat middleware](../components/chat-middleware/README.md)
+- [Guides index](README.md)

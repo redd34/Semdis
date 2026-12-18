@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\src\Semdis.InMemory\Semdis.InMemory.csproj" />
     <ProjectReference Include="..\..\src\Semdis\Semdis.csproj" />
     <ProjectReference Include="..\..\src\Semdis.Extensions.AI\Semdis.Extensions.AI.csproj" />
+    <ProjectReference Include="..\..\src\Semdis.Testing\Semdis.Testing.csproj" />
   </ItemGroup>
 
 </Project>

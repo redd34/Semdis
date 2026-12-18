@@ -40,6 +40,9 @@ public class ComponentRegistry : IComponentRegistry
     public Func<ComponentContext, IMatchGuard>? MatchGuard { get; set; }
 
     /// <inheritdoc/>
+    public Func<ComponentContext, ISemdisStoreFactory>? StoreFactory { get; set; }
+
+    /// <inheritdoc/>
     public void AddComponentOptions<TOptions>(Action<TOptions> configure)
         where TOptions : class, new()
     {

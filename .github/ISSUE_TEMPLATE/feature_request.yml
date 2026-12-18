@@ -1,0 +1,34 @@
+name: Feature request
+description: Suggest an idea or a new integration
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Please look at the [roadmap](https://github.com/redd34/Semdis/blob/main/docs/roadmap.md) first. Your idea may already be planned.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The change you propose
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Store (in-memory engine)
+        - Chat middleware
+        - New database store
+        - New algorithm (index, guard)
+        - Server
+        - Documentation
+        - Other
+    validations:
+      required: true
