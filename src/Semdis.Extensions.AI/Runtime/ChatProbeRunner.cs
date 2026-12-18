@@ -211,6 +211,7 @@ public class ChatProbeRunner : IChatProbeRunner
         probe.MatchKind = result.MatchKind;
         probe.Similarity = result.Similarity;
         probe.EntryId = result.Entry?.Id;
+        probe.Entry = result.Entry;
     }
 
     private static async ValueTask<(StageStatus Status, T Value, Exception? Error)> StageAsync<T>(

@@ -23,6 +23,52 @@ public sealed class OptionsValidationTests
         Assert.Equal(UnsetTemperaturePolicy.Bypass, options.UnsetTemperature);
     }
 
+    [Fact]
+    public void Serve_defaults_are_valid()
+    {
+        var options = new SemdisChatOptions { Mode = SemdisChatMode.Serve };
+
+        Assert.True(new SemdisChatOptionsValidator().Validate("c", options).Succeeded);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), options.Timeouts.Verifier);
+        Assert.Equal(32, options.ReplayChunkChars);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4097)]
+    [InlineData(-5)]
+    public void Replay_chunk_size_outside_one_to_4096_is_rejected(int chars)
+    {
+        ValidateOptionsResult result = new SemdisChatOptionsValidator().Validate("c", new SemdisChatOptions { ReplayChunkChars = chars });
+
+        Assert.True(result.Failed);
+        Assert.Contains("ReplayChunkChars", result.FailureMessage, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(31_000)]
+    public void Verifier_timeout_must_be_positive_and_within_the_global_cap(int milliseconds)
+    {
+        var options = new SemdisChatOptions();
+        options.Timeouts.Verifier = TimeSpan.FromMilliseconds(milliseconds);
+
+        ValidateOptionsResult result = new SemdisChatOptionsValidator().Validate("c", options);
+
+        Assert.True(result.Failed);
+        Assert.Contains("Verifier", result.FailureMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_small_total_budget_stays_valid_because_the_verifier_deadline_is_clamped_at_run_time()
+    {
+        var options = new SemdisChatOptions();
+        options.Timeouts.TotalPreProviderBudget = TimeSpan.FromMilliseconds(60);
+        options.Timeouts.Embedding = TimeSpan.FromMilliseconds(50);
+
+        Assert.True(new SemdisChatOptionsValidator().Validate("c", options).Succeeded);
+    }
+
     [Theory]
     [MemberData(nameof(BadValues))]
     public void Bad_values_are_rejected_naming_the_cache(string row)

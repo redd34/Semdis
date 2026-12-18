@@ -24,6 +24,13 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
         try
         {
             session.StartProbe();
+            if (await TryServeAsync(session, prepared, cancellationToken).ConfigureAwait(false) is { } served)
+            {
+                ChatResponse replayed = rt.Dependencies.Replay.CreateResponse(served);
+                session.Emit();
+                return replayed;
+            }
+
             await session.BeforeProviderAsync().ConfigureAwait(false);
             ChatResponse response;
             session.ProviderStarting();
@@ -76,6 +83,16 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
         return StreamAsync(list, options, prepared, cancellationToken);
     }
 
+    /// <summary>
+    /// A hook that runs right after the probe started and before the provider is called. Return an answer to serve it without calling the provider, or <see langword="null"/> to go on and call the provider exactly once.
+    /// Observe mode never serves, so this returns <see langword="null"/>; the serve handler overrides it.
+    /// </summary>
+    /// <param name="session">The session of the request.</param>
+    /// <param name="prepared">The prepared request.</param>
+    /// <param name="cancellationToken">The caller's token.</param>
+    /// <returns>The answer to serve, or <see langword="null"/>.</returns>
+    protected virtual ValueTask<ChatServedAnswer?> TryServeAsync(IObserveSession session, PreparedChatRequest prepared, CancellationToken cancellationToken) => ValueTask.FromResult<ChatServedAnswer?>(null);
+
     private static IReadOnlyList<ChatMessage> Materialize(IEnumerable<ChatMessage> messages) => messages as IReadOnlyList<ChatMessage> ?? [.. messages];
 
     private static ChatAdmissionCandidate CandidateOf(ChatResponse response, ChatOptions? options)
@@ -108,6 +125,18 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
         try
         {
             session.StartProbe();
+            if (await TryServeAsync(session, prepared, cancellationToken).ConfigureAwait(false) is { } served)
+            {
+                // The outcome is published before the first update, so the overhead it reports is the time to the first token.
+                session.Emit();
+                foreach (ChatResponseUpdate replayed in rt.Dependencies.Replay.CreateUpdates(served, prepared.Settings.Options.ReplayChunkChars))
+                {
+                    yield return replayed;
+                }
+
+                yield break;
+            }
+
             await session.BeforeProviderAsync().ConfigureAwait(false);
             session.ProviderStarting();
             try

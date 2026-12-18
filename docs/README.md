@@ -54,7 +54,7 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 3. [Cache engine](components/cache-engine/README.md): see how the in-memory implementation does it today.
 4. [Decisions](decisions/README.md): check why things are shaped this way before changing them.
 
-> **PLANNED - not built yet:** storage providers for other databases (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others) through `ISemdisStore`; more vector index algorithms (HNSW, IVF, quantization); hybrid lexical and sparse matching; a standalone dockerized Semdis server; serve mode with streaming replay in the chat middleware. Today only the in-memory store exists, and the facade wires it in directly (`src/Semdis/Composition/CacheComposer.cs`).
+> **PLANNED - not built yet:** storage providers for other databases (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others) through `ISemdisStore`; more vector index algorithms (HNSW, IVF, quantization); hybrid lexical and sparse matching; a standalone dockerized Semdis server; a staleness policy and token-savings metrics for served chat hits. Today only the in-memory store exists, and the facade wires it in directly (`src/Semdis/Composition/CacheComposer.cs`).
 
 ## All pages
 
@@ -91,6 +91,7 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 | [decisions/0002-constants-in-one-file-per-package.md](decisions/0002-constants-in-one-file-per-package.md) | ADR 0002: constants in one file per package |
 | [decisions/0003-public-types-behind-interfaces-with-base-classes.md](decisions/0003-public-types-behind-interfaces-with-base-classes.md) | ADR 0003: public types behind interfaces, with base classes |
 | [decisions/0004-observe-mode-default-calls-provider-once.md](decisions/0004-observe-mode-default-calls-provider-once.md) | ADR 0004: Observe mode calls the provider exactly once |
+| [decisions/0012-serve-mode.md](decisions/0012-serve-mode.md) | ADR 0012: Serve mode answers from the cache when you opt in |
 | [decisions/0005-cache-scope-partitions-and-sha256-fingerprint.md](decisions/0005-cache-scope-partitions-and-sha256-fingerprint.md) | ADR 0005: scope partitions and the SHA-256 fingerprint |
 | [decisions/0006-normalized-exact-matching-no-added-latency.md](decisions/0006-normalized-exact-matching-no-added-latency.md) | ADR 0006: normalized exact matching adds no latency |
 | [decisions/0007-core-engine-frozen-until-redesign.md](decisions/0007-core-engine-frozen-until-redesign.md) | ADR 0007: the core engine is frozen until a redesign |

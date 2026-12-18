@@ -30,6 +30,9 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
     private string? _admissionCode;
     private string? _admissionFallback;
     private bool _emitted;
+    private bool _served;
+    private string? _rejectionCode;
+    private string? _rejectionFallback;
 
     /// <inheritdoc/>
     public ChatProviderResult ProviderResult { get; private set; }
@@ -50,6 +53,9 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
     public bool Eligible => prepared.Bypass is null;
 
     /// <inheritdoc/>
+    public ChatProbe? Probe => _probe;
+
+    /// <inheritdoc/>
     public void StartProbe()
     {
         if (!Eligible)
@@ -58,7 +64,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
         }
 
         _probeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _probeTask = rt.Dependencies.ProbeRunner.RunAsync(rt, prepared, _probeCts.Token, cancellationToken, yieldFirst: prepared.Settings.Options.ConcurrentProbe);
+        _probeTask = rt.Dependencies.ProbeRunner.RunAsync(rt, prepared, _probeCts.Token, cancellationToken, yieldFirst: prepared.Settings.Options.ConcurrentProbe && prepared.Settings.Mode != SemdisChatMode.Serve);
         _ = DisposeWhenDoneAsync(_probeTask, _probeCts);
     }
 
@@ -78,7 +84,8 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
     /// <inheritdoc/>
     public async ValueTask BeforeProviderAsync()
     {
-        if (_probeTask is null || prepared.Settings.Options.ConcurrentProbe)
+        // A finished or timed-out probe (serve mode already waited for it) is never waited for twice, so the budget is paid once.
+        if (_probeTask is null || prepared.Settings.Options.ConcurrentProbe || _probe is not null || _probeTimedOut)
         {
             return;
         }
@@ -87,6 +94,41 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
 
         // A caller that cancelled while the probe ran never reaches the provider.
         cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask<ChatProbe?> AwaitProbeAsync()
+    {
+        if (_probeTask is null)
+        {
+            return null;
+        }
+
+        if (_probe is null && !_probeTimedOut)
+        {
+            await WaitForProbeAsync(prepared.Settings.Options.Timeouts.TotalPreProviderBudget).ConfigureAwait(false);
+        }
+
+        // A caller that cancelled while the probe ran never reaches the cache answer or the provider.
+        cancellationToken.ThrowIfCancellationRequested();
+        return _probe;
+    }
+
+    /// <inheritdoc/>
+    public TimeSpan RemainingPreProviderBudget()
+    {
+        TimeSpan left = prepared.Settings.Options.Timeouts.TotalPreProviderBudget - rt.TimeProvider.GetElapsedTime(_start);
+        return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+    }
+
+    /// <inheritdoc/>
+    public void MarkServed() => _served = true;
+
+    /// <inheritdoc/>
+    public void MarkHitRejected(string code, string? fallbackReason)
+    {
+        _rejectionCode = code;
+        _rejectionFallback = fallbackReason;
     }
 
     /// <inheritdoc/>
@@ -170,7 +212,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             return;
         }
 
-        if (rt.Settings.Mode != SemdisChatMode.Observe)
+        if (rt.Settings.Mode == SemdisChatMode.Bypass)
         {
             _admission = ChatAdmissionResult.SkippedModeChanged;
             return;
@@ -288,7 +330,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
     {
         TimeSpan deadline = options.Timeouts.Admission;
         using Activity? activity = rt.StartChild(prepared, ChatConstants.Telemetry.Activities.CacheAdmit);
-        var entryOptions = new CacheEntryOptions { ExpectedScopeVersion = probe.Version, TimeToLive = options.EntryTimeToLive, Tags = [ChatConstants.Cache.ObserveTag] };
+        var entryOptions = new CacheEntryOptions { ExpectedScopeVersion = probe.Version, TimeToLive = options.EntryTimeToLive, Tags = [prepared.Settings.Mode == SemdisChatMode.Serve ? ChatConstants.Cache.ServeTag : ChatConstants.Cache.ObserveTag] };
         long start = rt.TimeProvider.GetTimestamp();
         try
         {
@@ -412,6 +454,20 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             reason = _probeTimedOut ? ChatConstants.Reasons.Timeout : ChatConstants.Reasons.Abandoned;
         }
 
+        if (_served)
+        {
+            kind = kind == ChatOutcomeKind.WouldHitExact ? ChatOutcomeKind.ServedExact : ChatOutcomeKind.ServedSemantic;
+        }
+        else if (_rejectionCode is not null)
+        {
+            kind = ChatOutcomeKind.HitRejected;
+            if (_rejectionFallback is not null && stage is null)
+            {
+                stage = ChatConstants.Stages.Verifier;
+                reason = _rejectionFallback;
+            }
+        }
+
         if (_admissionFallback is not null && stage is null)
         {
             stage = ChatConstants.Stages.Admission;
@@ -438,6 +494,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             MatchedEntryId = entryId,
             Admission = _admission,
             AdmissionCode = _admissionCode,
+            RejectionCode = _rejectionCode,
             ProviderResult = ProviderResult,
             FallbackStage = stage,
             FallbackReason = reason,

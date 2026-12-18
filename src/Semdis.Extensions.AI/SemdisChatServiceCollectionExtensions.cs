@@ -33,6 +33,7 @@ public static class SemdisChatServiceCollectionExtensions
         services.TryAddSingleton<IChatOptionsPropertyCatalog, ChatOptionsProperties>();
         services.TryAddSingleton<IBuiltInChatBypassRules, BuiltInChatBypassRules>();
         services.TryAddSingleton<IChatProbeRunner, ChatProbeRunner>();
+        services.TryAddSingleton<IChatReplayFactory, ChatReplayFactory>();
 
         // Adopts a registration the caller registered before this call (as an instance), else creates and registers one.
         ISemdisChatRegistration? registration = services

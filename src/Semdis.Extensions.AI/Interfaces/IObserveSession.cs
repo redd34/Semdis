@@ -1,5 +1,6 @@
 using Semdis.Extensions.AI.Admission;
 using Semdis.Extensions.AI.Observation;
+using Semdis.Extensions.AI.Runtime;
 
 namespace Semdis.Extensions.AI.Interfaces;
 
@@ -27,12 +28,31 @@ public interface IObserveSession
     /// <summary>Gets a value indicating whether the outcome was already emitted.</summary>
     bool Emitted { get; }
 
+    /// <summary>Gets the finished probe, or <see langword="null"/> while it runs, after it timed out, or when the request is not eligible.</summary>
+    ChatProbe? Probe { get; }
+
     /// <summary>Starts the probe, when the request is eligible.</summary>
     void StartProbe();
 
     /// <summary>Sequential mode: waits for the probe, under the total budget, before the provider is called.</summary>
     /// <returns>A task that completes when the probe finished or the budget ran out.</returns>
     ValueTask BeforeProviderAsync();
+
+    /// <summary>Serve mode: waits for the probe, under the total pre-provider budget, and returns it. Waits at most once per request.</summary>
+    /// <returns>The probe, or <see langword="null"/> when the request is not eligible, the probe timed out or it failed to finish.</returns>
+    ValueTask<ChatProbe?> AwaitProbeAsync();
+
+    /// <summary>Gets how much of the pre-provider budget is left, never below zero.</summary>
+    /// <returns>The remaining budget.</returns>
+    TimeSpan RemainingPreProviderBudget();
+
+    /// <summary>Records that the cached answer was served, so the outcome is a served kind.</summary>
+    void MarkServed();
+
+    /// <summary>Records that the hit verifier rejected the hit, so the outcome is <c>HitRejected</c> and the provider is called.</summary>
+    /// <param name="code">The rejection code, cut to the allowed length.</param>
+    /// <param name="fallbackReason">The fallback reason (timeout or error) when the verifier could not decide, otherwise <see langword="null"/>.</param>
+    void MarkHitRejected(string code, string? fallbackReason);
 
     /// <summary>Records that the provider call is starting.</summary>
     void ProviderStarting();

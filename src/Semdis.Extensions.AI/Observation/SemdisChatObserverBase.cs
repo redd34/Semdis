@@ -26,6 +26,13 @@ public abstract class SemdisChatObserverBase : ISemdisChatObserver
             case ChatOutcomeKind.CacheUnavailable:
                 OnCacheUnavailable(in outcome);
                 break;
+            case ChatOutcomeKind.ServedExact:
+            case ChatOutcomeKind.ServedSemantic:
+                OnServed(in outcome);
+                break;
+            case ChatOutcomeKind.HitRejected:
+                OnHitRejected(in outcome);
+                break;
             default:
                 OnOther(in outcome);
                 break;
@@ -53,6 +60,18 @@ public abstract class SemdisChatObserverBase : ISemdisChatObserver
     /// <summary>Called when a cache stage failed or timed out and the request proceeded without cache work.</summary>
     /// <param name="outcome">The outcome.</param>
     protected virtual void OnCacheUnavailable(in ChatCacheOutcome outcome)
+    {
+    }
+
+    /// <summary>Called when a cached answer was served and the provider was not called.</summary>
+    /// <param name="outcome">The outcome.</param>
+    protected virtual void OnServed(in ChatCacheOutcome outcome)
+    {
+    }
+
+    /// <summary>Called when a hit was rejected by the hit verifier and the provider was called instead.</summary>
+    /// <param name="outcome">The outcome.</param>
+    protected virtual void OnHitRejected(in ChatCacheOutcome outcome)
     {
     }
 
