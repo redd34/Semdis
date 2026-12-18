@@ -45,7 +45,7 @@
 | `ISemdisCache` / `ISemdisScopedCache` | Abstractions | The public, async cache API your application calls | `SemdisCache` / `SemdisScopedCache` | Implement them to build a remote client. See [servers and hosting](servers-and-hosting.md) | no |
 | `ISemdisCacheEngine` | Abstractions | Exposes `Store` and `Embedder` so the chat middleware can time each stage | `SemdisCache` | Implement it next to `ISemdisCache` | no |
 | `ISemdisCacheProvider` | Abstractions | Looks up named caches | `SemdisCacheProvider` | Register your own in DI | no |
-| `ICacheComposer` | Semdis | Builds the `SemdisCache` from options and components. Hard-codes `new InMemoryStore(...)` today | `CacheComposer` | Register your own in DI before `AddSemdis` (DI path only) | no |
+| `ICacheComposer` | Semdis | Builds the `SemdisCache` from options and components. Gets the store from the cache's store factory (`UseStore`, else `InMemoryStoreFactory`) | `CacheComposer` | Register your own in DI before `AddSemdis` (DI path only) | no |
 | `IComponentRegistry`, `ISemdisCacheBuilder`, `ISemdisBuilder`, `ISemdisRegistrations`, `ISemdisCacheFactory` | Semdis | Build-time wiring. Replace only for deep changes | `ComponentRegistry`, `SemdisCacheBuilder`, `SemdisBuilder`, `SemdisRegistrations`, `SemdisCacheFactory` | Register an instance (registrations) or service before `AddSemdis` | no |
 
 ### Chat middleware seams (`Semdis.Extensions.AI`)

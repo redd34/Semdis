@@ -12,7 +12,7 @@ You get an `ISemdisCache` from DI and call `ForScope(...)` to get an `ISemdisSco
 
 ## 1. Startup and composition
 
-![Six numbered boxes: AddSemdis, AddCache, optional AddSemdisChat, options layering, startup validation, and first resolve, which picks a store factory, checks its capabilities and builds a SemdisCache around the store (an InMemoryStore by default).](../assets/images/code-flow/startup-and-composition.svg)
+![Six numbered boxes: AddSemdis, AddCache, optional AddSemdisChat, options layering, startup validation, and first resolve, which goes from the factory through CacheComposer to a SemdisCache around an InMemoryStore.](../assets/images/code-flow/startup-and-composition.svg)
 
 `AddSemdis` and `AddCache` register services and named options. Options are layered (config `Defaults`, config `Caches:{name}`, `ConfigureDefaults`, the cache's own `Configure`; later wins). Validators run at host start and force each cache to be composed. Composing a cache picks its store factory (the one from `UseStore`/`UseInMemory`, else the container's default, which is `InMemoryStoreFactory`), checks that the store supports what the cache settings need (for example `TimeToLive`), and only then asks the factory to create the store. A missing capability stops the host with a plain message naming the cache, the setting and the capability. The first resolve builds a `SemdisCache` around the store (an `InMemoryStore` by default).
 Source: `src/Semdis/DependencyInjection/`, `src/Semdis/Composition/CacheComposer.cs`, `src/Semdis/Stores/`.

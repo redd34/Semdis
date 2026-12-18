@@ -63,7 +63,7 @@
       <p>This flow runs once, when the app builds its service container and starts. It decides which caches exist, which options each one gets, and builds the cache object the first time someone asks for it. Nothing in it touches a question or a vector.</p>
 
       <figure class="diagram">
-        <img src="../assets/images/code-flow/startup-and-composition.svg" alt="Six numbered boxes: AddSemdis, AddCache, optional AddSemdisChat, options layering, startup validation, and first resolve which builds a SemdisCache around an InMemoryStore.">
+        <img src="../assets/images/code-flow/startup-and-composition.svg" alt="Six numbered boxes: AddSemdis, AddCache, optional AddSemdisChat, options layering, startup validation, and first resolve, which goes from the factory through CacheComposer to a SemdisCache around an InMemoryStore.">
         <figcaption><strong>Figure 1.</strong> Registration first, then options and validation, then composition on first resolve.</figcaption>
       </figure>
 
@@ -76,7 +76,7 @@
             <tr><td>3</td><td>Optional. Records chat options and a registration for the same cache name, and adds a startup check that the cache exists. See Flows 8 to 10.</td><td><code>AddSemdisChat(cacheName, ...)</code></td><td><code>src/Semdis.Extensions.AI/SemdisChatServiceCollectionExtensions.cs</code></td></tr>
             <tr><td>4</td><td>When options for a cache are first read, four layers apply and later layers win: config <code>Defaults</code>, config <code>Caches:{name}</code>, every <code>ConfigureDefaults</code> action, then the cache's own <code>Configure</code> actions.</td><td><code>SemdisRegistrations.Configure(name, options)</code></td><td><code>src/Semdis/DependencyInjection/SemdisRegistrations.cs</code></td></tr>
             <tr><td>5</td><td>At host start, validators check each cache's options (threshold required, limits positive, and so on) and a startup check resolves every registered cache so composition errors show up at start, not on the first request. This only runs in hosts that run startup validation, such as the Generic Host.</td><td><code>SemdisCacheOptionsValidator</code>, <code>SemdisStartupValidator</code></td><td><code>src/Semdis/SemdisCacheOptionsValidator.cs</code>, <code>src/Semdis/DependencyInjection/SemdisStartupValidator.cs</code></td></tr>
-            <tr><td>6</td><td>The first resolve builds the cache once: the embedder is resolved (custom embedder, or an <code>IEmbeddingGenerator</code> wrapped by <code>MeaiEmbedder</code>), the store options and optional components are filled in, and <code>new SemdisCache(name, new InMemoryStore(...), embedder)</code> is returned. The singleton is reused afterwards.</td><td><code>SemdisCacheFactory.Create</code>, <code>CacheComposer.Compose</code>, <code>EmbedderResolver.Resolve</code></td><td><code>src/Semdis/DependencyInjection/SemdisCacheFactory.cs</code>, <code>src/Semdis/Composition/CacheComposer.cs</code>, <code>src/Semdis/Embeddings/EmbedderResolver.cs</code></td></tr>
+            <tr><td>6</td><td>The first resolve builds the cache once: the embedder is resolved (custom embedder, or an <code>IEmbeddingGenerator</code> wrapped by <code>MeaiEmbedder</code>), the store factory is picked (the one from <code>UseStore</code>/<code>UseInMemory</code>, else the container's default, <code>InMemoryStoreFactory</code>), the store's capabilities are checked against the cache settings (a missing one stops the host with a message naming the cache, the setting and the capability), the factory creates the store, and <code>new SemdisCache(name, store, embedder)</code> is returned. The singleton is reused afterwards.</td><td><code>SemdisCacheFactory.Create</code>, <code>CacheComposer.Compose</code>, <code>EmbedderResolver.Resolve</code></td><td><code>src/Semdis/DependencyInjection/SemdisCacheFactory.cs</code>, <code>src/Semdis/Composition/CacheComposer.cs</code>, <code>src/Semdis/Embeddings/EmbedderResolver.cs</code>, <code>src/Semdis/Stores/</code></td></tr>
           </tbody>
         </table>
       </div>
@@ -91,8 +91,8 @@
       </ul>
 
       <div class="callout planned">
-        <span class="callout-title">Store selection is not built yet</span>
-        <p><code>CacheComposer</code> creates an <code>InMemoryStore</code> directly; the builder has no way to choose another <code>ISemdisStore</code>. <code>SemdisCache</code> itself accepts any <code>ISemdisStore</code> in its constructor, so a provider API on the builder is the missing piece for PostgreSQL (pgvector), Azure Cosmos DB, MongoDB, Redis, Qdrant and others.</p>
+        <span class="callout-title">Database store providers are not built yet</span>
+        <p>Each cache can choose its store with <code>UseStore</code> (an <code>ISemdisStoreFactory</code> instance, a selector, or a factory type), and <code>CacheComposer</code> checks the factory's <code>StoreCapabilities</code> before creating the store. Only the in-memory store ships today; providers for PostgreSQL (pgvector), Azure Cosmos DB, MongoDB, Redis, Qdrant and others would plug in through this seam.</p>
       </div>
 
       <!-- ============================================================ 2 -->

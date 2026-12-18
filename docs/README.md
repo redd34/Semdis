@@ -54,7 +54,7 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 3. [Cache engine](components/cache-engine/README.md): see how the in-memory implementation does it today.
 4. [Decisions](decisions/README.md): check why things are shaped this way before changing them.
 
-> **PLANNED - not built yet:** storage providers for other databases (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others) through `ISemdisStore`; more vector index algorithms (HNSW, IVF, quantization); hybrid lexical and sparse matching; a standalone dockerized Semdis server; a staleness policy and token-savings metrics for served chat hits. Today only the in-memory store exists, and the facade wires it in directly (`src/Semdis/Composition/CacheComposer.cs`).
+> **PLANNED - not built yet:** storage providers for other databases (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others) through `ISemdisStore`; more vector index algorithms (HNSW, IVF, quantization); hybrid lexical and sparse matching; a standalone dockerized Semdis server; a staleness policy and token-savings metrics for served chat hits. Today only the in-memory store exists; the facade picks each cache's store through an `ISemdisStoreFactory` (`UseStore` on the builder, `src/Semdis/Composition/CacheComposer.cs`), which is the seam those providers plug into.
 
 ## All pages
 
