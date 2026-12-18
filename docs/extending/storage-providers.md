@@ -168,7 +168,7 @@ Provider settings (connection string, table name) can be read through `Configure
 
 ## Run the conformance kit
 
-`Semdis.Testing` (`src/Semdis.Testing`) is a shippable package with one abstract xUnit class, `SemdisStoreConformanceTests`. Derive from it, return your factory and run:
+`Semdis.Testing` (`src/Semdis.Testing`) is a shippable package with one abstract xUnit class, `SemdisStoreConformanceTests`. It is built on xUnit v3 (it depends on `xunit.v3.assert` and `xunit.v3.extensibility.core`), so your test project must use xUnit v3: the kit cannot be used from xUnit v2, MSTest or NUnit projects. Derive from it, return your factory and run:
 
 ```csharp
 using Semdis.Abstractions.Interfaces;
@@ -182,7 +182,7 @@ public sealed class PgVectorConformanceTests : SemdisStoreConformanceTests
 
 `CreateFactory` is called once per test, so each test gets a fresh store. If your tests need a database, create an empty schema or a unique table name inside `CreateFactory`. The kit gives the store a fake clock (`FakeTimeProvider`) through `StoreCreationContext.TimeProvider`, so your store must take its time from there.
 
-What the kit checks (43 tests): exact and semantic hits, normalized exact matching, threshold inclusiveness, a per-call threshold, the best of several candidates, entry validation (empty question, wrong or invalid vectors, null arguments, bad tags), scope isolation for every scope field, `RemoveScope`, version tokens and late-write rejection, time to live with a fake clock (live one tick before the deadline, gone at it), per-entry time to live, `Compact`, entry-count and per-entry byte limits, tags and `RemoveByTag`, `Remove(entryId)`, and the `NotSupportedException` rule for missing capabilities.
+What the kit checks (45 tests): exact and semantic hits, normalized exact matching, threshold inclusiveness, a per-call threshold, the best of several candidates, entry validation (empty question, wrong or invalid vectors, null arguments, bad tags), scope isolation for every scope field, `RemoveScope`, version tokens and late-write rejection, time to live with a fake clock (live one tick before the deadline, gone at it), per-entry time to live, `Compact`, entry-count and per-entry byte limits, tags and `RemoveByTag`, `Remove(entryId)`, and the `NotSupportedException` rule for missing capabilities.
 
 Tests for an optional capability are **skipped** when your factory does not report it. The baseline tests are never skipped. The kit is itself tested: `tests/Semdis.Testing.Tests` runs it against the real in-memory store (all pass) and against deliberately broken stores that ignore scopes, expiry, tags or version tokens, or that accept tags they cannot keep (each must fail the kit tests that cover its bug).
 

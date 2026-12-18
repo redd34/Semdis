@@ -8,15 +8,20 @@ namespace Semdis.Testing.Tests;
 /// <summary>Deliberately broken: puts every scope into one shared partition, so entries leak between tenants.</summary>
 public class ScopeIgnoringStore(ISemdisStore inner) : DelegatingStore(inner)
 {
-    private static CacheScope Shared(CacheScope scope) => new()
+    // A null scope still throws ArgumentNullException, so this store breaks only scope isolation and not the null checks.
+    private static CacheScope Shared(CacheScope scope)
     {
-        TenantId = "shared",
-        AuthorizationScope = "shared",
-        KnowledgeRevision = "shared",
-        RequestContext = "shared",
-        EmbeddingModel = "shared",
-        EmbeddingDimensions = scope.EmbeddingDimensions,
-    };
+        ArgumentNullException.ThrowIfNull(scope);
+        return new()
+        {
+            TenantId = "shared",
+            AuthorizationScope = "shared",
+            KnowledgeRevision = "shared",
+            RequestContext = "shared",
+            EmbeddingModel = "shared",
+            EmbeddingDimensions = scope.EmbeddingDimensions,
+        };
+    }
 
     public override CacheEntry Store(CacheScope scope, string question, CachedResponse response, ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
         => base.Store(Shared(scope), question, response, embedding, options);

@@ -5,7 +5,7 @@ using Semdis.Testing.Conformance;
 
 namespace Semdis.Testing.Tests;
 
-/// <summary>Proves the kit has teeth: each deliberately broken store must fail the kit tests that cover its bug, and only the kit tests that cover it.</summary>
+/// <summary>Proves the kit has teeth: each deliberately broken store must fail exactly the kit tests that cover its bug. The expected lists are sorted ordinally.</summary>
 public sealed class BrokenStoreDetectionTests
 {
     private const string Unrelated = nameof(SemdisStoreConformanceTests.ExactLookupFindsStoredEntry);
@@ -18,11 +18,15 @@ public sealed class BrokenStoreDetectionTests
     {
         IReadOnlyList<string> failed = ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new ScopeIgnoringStore(inner)));
 
-        Assert.Contains(nameof(SemdisStoreConformanceTests.ExactLookupNeverCrossesScopes), failed);
-        Assert.Contains(nameof(SemdisStoreConformanceTests.SemanticLookupNeverCrossesScopes), failed);
-        Assert.Contains(nameof(SemdisStoreConformanceTests.EveryScopeFieldIsolatesEntries), failed);
-        Assert.Contains(nameof(SemdisStoreConformanceTests.RemoveScopeOnlyAffectsThatScope), failed);
-        Assert.DoesNotContain(Unrelated, failed);
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.EveryScopeFieldIsolatesEntries),
+                nameof(SemdisStoreConformanceTests.ExactLookupNeverCrossesScopes),
+                nameof(SemdisStoreConformanceTests.RemoveByTagIsScopedToOneScope),
+                nameof(SemdisStoreConformanceTests.RemoveScopeOnlyAffectsThatScope),
+                nameof(SemdisStoreConformanceTests.SemanticLookupNeverCrossesScopes),
+            ],
+            failed.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -30,10 +34,13 @@ public sealed class BrokenStoreDetectionTests
     {
         IReadOnlyList<string> failed = ConformanceRunner.FailedTests(BrokenStoreFactory.IgnoringTheClock);
 
-        Assert.Contains(nameof(SemdisStoreConformanceTests.EntryExpiresAtItsDeadline), failed);
-        Assert.Contains(nameof(SemdisStoreConformanceTests.CompactRemovesExpiredEntries), failed);
-        Assert.Contains(nameof(SemdisStoreConformanceTests.PerEntryTimeToLiveReplacesDefault), failed);
-        Assert.DoesNotContain(Unrelated, failed);
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.CompactRemovesExpiredEntries),
+                nameof(SemdisStoreConformanceTests.EntryExpiresAtItsDeadline),
+                nameof(SemdisStoreConformanceTests.PerEntryTimeToLiveReplacesDefault),
+            ],
+            failed.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -41,9 +48,16 @@ public sealed class BrokenStoreDetectionTests
     {
         IReadOnlyList<string> failed = ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new TagIgnoringStore(inner)));
 
-        Assert.Contains(nameof(SemdisStoreConformanceTests.RemoveByTagRemovesTaggedEntries), failed);
-        Assert.Contains(nameof(SemdisStoreConformanceTests.RemoveByTagIsScopedToOneScope), failed);
-        Assert.DoesNotContain(Unrelated, failed);
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.DuplicateTagsAreCollapsed),
+                nameof(SemdisStoreConformanceTests.InvalidTagsAreRejected),
+                nameof(SemdisStoreConformanceTests.RemoveByTagIsScopedToOneScope),
+                nameof(SemdisStoreConformanceTests.RemoveByTagRejectsLateWrites),
+                nameof(SemdisStoreConformanceTests.RemoveByTagRemovesTaggedEntries),
+                nameof(SemdisStoreConformanceTests.RemoveByUnknownTagRemovesNothing),
+            ],
+            failed.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -51,10 +65,16 @@ public sealed class BrokenStoreDetectionTests
     {
         IReadOnlyList<string> failed = ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new VersionIgnoringStore(inner)));
 
-        Assert.Contains(nameof(SemdisStoreConformanceTests.LateWriteIsRejectedAfterInvalidation), failed);
-        Assert.Contains(nameof(SemdisStoreConformanceTests.RemoveScopeChangesScopeVersion), failed);
-        Assert.Contains(nameof(SemdisStoreConformanceTests.RemoveEntryChangesScopeVersion), failed);
-        Assert.DoesNotContain(Unrelated, failed);
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.LateWriteIsRejectedAfterInvalidation),
+                nameof(SemdisStoreConformanceTests.RemoveByTagRejectsLateWrites),
+                nameof(SemdisStoreConformanceTests.RemoveByUnknownTagRemovesNothing),
+                nameof(SemdisStoreConformanceTests.RemoveEntryChangesScopeVersion),
+                nameof(SemdisStoreConformanceTests.RemoveScopeChangesScopeVersion),
+                nameof(SemdisStoreConformanceTests.StoreRefusesVersionToken),
+            ],
+            failed.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -79,8 +99,11 @@ public sealed class BrokenStoreDetectionTests
     {
         IReadOnlyList<string> failed = ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => inner, StoreCapabilities.Baseline));
 
-        Assert.Contains(nameof(SemdisStoreConformanceTests.StoreWithoutTagsRefusesTags), failed);
-        Assert.Contains(nameof(SemdisStoreConformanceTests.StoreWithoutTimeToLiveRefusesTimeToLive), failed);
-        Assert.DoesNotContain(Unrelated, failed);
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.StoreWithoutTagsRefusesTags),
+                nameof(SemdisStoreConformanceTests.StoreWithoutTimeToLiveRefusesTimeToLive),
+            ],
+            failed.Order(StringComparer.Ordinal));
     }
 }

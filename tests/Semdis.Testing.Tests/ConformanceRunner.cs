@@ -23,6 +23,12 @@ internal static class ConformanceRunner
 
         foreach (MethodInfo fact in facts)
         {
+            // The runner cannot await: an async kit test would return a Task here and count as passed before it ran.
+            if (fact.ReturnType != typeof(void))
+            {
+                throw new NotSupportedException($"Kit test {fact.Name} returns {fact.ReturnType.Name}; ConformanceRunner only runs void tests.");
+            }
+
             var suite = new DelegateConformanceSuite(factory);
             try
             {
