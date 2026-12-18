@@ -78,6 +78,8 @@ public static class ChatTags
         ChatOutcomeKind.WouldHitExact or ChatOutcomeKind.WouldHitSemantic => ChatConstants.Telemetry.Values.OutcomeWouldHit,
         ChatOutcomeKind.WouldMiss => ChatConstants.Telemetry.Values.OutcomeWouldMiss,
         ChatOutcomeKind.CacheUnavailable => ChatConstants.Telemetry.Values.OutcomeCacheUnavailable,
+        ChatOutcomeKind.ServedExact or ChatOutcomeKind.ServedSemantic => ChatConstants.Telemetry.Values.OutcomeServed,
+        ChatOutcomeKind.HitRejected => ChatConstants.Telemetry.Values.OutcomeHitRejected,
         _ => ChatConstants.Telemetry.Values.Other,
     };
 
@@ -86,8 +88,8 @@ public static class ChatTags
     /// <returns>The tag value.</returns>
     public static string MatchName(ChatOutcomeKind kind) => kind switch
     {
-        ChatOutcomeKind.WouldHitExact => ChatConstants.Telemetry.Values.MatchExact,
-        ChatOutcomeKind.WouldHitSemantic => ChatConstants.Telemetry.Values.MatchSemantic,
+        ChatOutcomeKind.WouldHitExact or ChatOutcomeKind.ServedExact => ChatConstants.Telemetry.Values.MatchExact,
+        ChatOutcomeKind.WouldHitSemantic or ChatOutcomeKind.ServedSemantic => ChatConstants.Telemetry.Values.MatchSemantic,
         _ => ChatConstants.Telemetry.Values.MatchNone,
     };
 
@@ -98,6 +100,7 @@ public static class ChatTags
     {
         SemdisChatMode.Bypass => ChatConstants.Telemetry.Values.ModeBypass,
         SemdisChatMode.Observe => ChatConstants.Telemetry.Values.ModeObserve,
+        SemdisChatMode.Serve => ChatConstants.Telemetry.Values.ModeServe,
         _ => ChatConstants.Telemetry.Values.Other,
     };
 

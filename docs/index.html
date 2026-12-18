@@ -90,7 +90,7 @@
           <tr><td><a href="components/abstractions/README.md">Abstractions</a></td><td><code>Semdis.Abstractions</code></td><td>Contracts and result types. No dependencies.</td></tr>
           <tr><td><a href="components/cache-engine/README.md">Cache engine</a></td><td><code>Semdis.InMemory</code></td><td>The in-memory store, vector index, eviction and expiry.</td></tr>
           <tr><td><a href="components/hosting-and-di/README.md">Hosting and DI</a></td><td><code>Semdis</code></td><td><code>AddSemdis</code>, builders and composition.</td></tr>
-          <tr><td><a href="components/chat-middleware/README.md">Chat middleware</a></td><td><code>Semdis.Extensions.AI</code></td><td><code>IChatClient</code> middleware (Observe mode).</td></tr>
+          <tr><td><a href="components/chat-middleware/README.md">Chat middleware</a></td><td><code>Semdis.Extensions.AI</code></td><td><code>IChatClient</code> middleware (Observe by default, opt-in Serve mode).</td></tr>
           <tr><td><a href="components/telemetry/README.md">Telemetry</a></td><td>cross-cutting</td><td>Traces, metrics and logs.</td></tr>
           <tr><td><a href="components/configuration/README.md">Configuration</a></td><td>cross-cutting</td><td>Options and layering.</td></tr>
         </tbody>
@@ -108,7 +108,7 @@
 
     <div class="callout planned">
       <span class="callout-title">Where Semdis is going</span>
-      <p>The docs prepare for storage providers for many databases (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others), more vector index algorithms (HNSW, IVF, quantization), hybrid lexical matching, a standalone dockerized Semdis server, and serve mode in the chat middleware. None of this exists yet. Today there is one in-memory store. See <a href="extending/README.md">Extending</a>.</p>
+      <p>The docs prepare for storage providers for many databases (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others), more vector index algorithms (HNSW, IVF, quantization), hybrid lexical matching, a standalone dockerized Semdis server, and richer serving policies for the chat middleware (staleness and token-savings metrics). None of this exists yet. Today there is one in-memory store. See <a href="extending/README.md">Extending</a>.</p>
     </div>
 
     <h2>Writing the docs</h2>

@@ -717,3 +717,107 @@ virtual Semdis.Extensions.AI.Runtime.ChatRuntime.Dispose(bool disposing) -> void
 ~override Semdis.Extensions.AI.Observation.ChatCacheOutcome.ToString() -> string
 ~override Semdis.Extensions.AI.Scoping.ChatScopeResolution.Equals(object obj) -> bool
 ~override Semdis.Extensions.AI.Scoping.ChatScopeResolution.ToString() -> string
+~override Semdis.Extensions.AI.Runtime.ChatServedAnswer.Equals(object obj) -> bool
+~override Semdis.Extensions.AI.Runtime.ChatServedAnswer.ToString() -> string
+~override Semdis.Extensions.AI.Verification.ChatHitCandidate.Equals(object obj) -> bool
+~override Semdis.Extensions.AI.Verification.ChatHitCandidate.ToString() -> string
+~override Semdis.Extensions.AI.Verification.ChatHitVerdict.Equals(object obj) -> bool
+~override Semdis.Extensions.AI.Verification.ChatHitVerdict.ToString() -> string
+abstract Semdis.Extensions.AI.Verification.ChatHitVerifierBase.VerifyCoreAsync(Semdis.Extensions.AI.Verification.ChatHitCandidate candidate, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Verification.ChatHitVerdict>
+override Semdis.Extensions.AI.Runtime.ChatServedAnswer.GetHashCode() -> int
+override Semdis.Extensions.AI.Runtime.ServeChatHandler.TryServeAsync(Semdis.Extensions.AI.Interfaces.IObserveSession! session, Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Runtime.ChatServedAnswer?>
+override Semdis.Extensions.AI.Verification.ChatHitCandidate.GetHashCode() -> int
+override Semdis.Extensions.AI.Verification.ChatHitVerdict.GetHashCode() -> int
+Semdis.Extensions.AI.Interfaces.IChatHitVerifier
+Semdis.Extensions.AI.Interfaces.IChatHitVerifier.VerifyAsync(Semdis.Extensions.AI.Verification.ChatHitCandidate candidate, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Verification.ChatHitVerdict>
+Semdis.Extensions.AI.Interfaces.IChatReplayFactory
+Semdis.Extensions.AI.Interfaces.IChatReplayFactory.CreateResponse(Semdis.Extensions.AI.Runtime.ChatServedAnswer answer) -> Microsoft.Extensions.AI.ChatResponse!
+Semdis.Extensions.AI.Interfaces.IChatReplayFactory.CreateUpdates(Semdis.Extensions.AI.Runtime.ChatServedAnswer answer, int chunkChars) -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatResponseUpdate!>!
+Semdis.Extensions.AI.Interfaces.IObserveSession.AwaitProbeAsync() -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Runtime.ChatProbe?>
+Semdis.Extensions.AI.Interfaces.IObserveSession.MarkHitRejected(string! code, string? fallbackReason) -> void
+Semdis.Extensions.AI.Interfaces.IObserveSession.MarkServed() -> void
+Semdis.Extensions.AI.Interfaces.IObserveSession.Probe.get -> Semdis.Extensions.AI.Runtime.ChatProbe?
+Semdis.Extensions.AI.Interfaces.IObserveSession.RemainingPreProviderBudget() -> System.TimeSpan
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.UseHitVerifier(Semdis.Extensions.AI.Interfaces.IChatHitVerifier! verifier) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.UseHitVerifier<T>() -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.RejectionCode.get -> string?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.RejectionCode.init -> void
+Semdis.Extensions.AI.Observation.ChatOutcomeKind.HitRejected = 7 -> Semdis.Extensions.AI.Observation.ChatOutcomeKind
+Semdis.Extensions.AI.Observation.ChatOutcomeKind.ServedExact = 5 -> Semdis.Extensions.AI.Observation.ChatOutcomeKind
+Semdis.Extensions.AI.Observation.ChatOutcomeKind.ServedSemantic = 6 -> Semdis.Extensions.AI.Observation.ChatOutcomeKind
+Semdis.Extensions.AI.Options.SemdisChatMode.Serve = 2 -> Semdis.Extensions.AI.Options.SemdisChatMode
+Semdis.Extensions.AI.Options.SemdisChatOptions.ReplayChunkChars.get -> int
+Semdis.Extensions.AI.Options.SemdisChatOptions.ReplayChunkChars.set -> void
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.Verifier.get -> System.TimeSpan
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.Verifier.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.Entry.get -> Semdis.Abstractions.Results.CacheEntry?
+Semdis.Extensions.AI.Runtime.ChatProbe.Entry.set -> void
+Semdis.Extensions.AI.Runtime.ChatReplayFactory
+Semdis.Extensions.AI.Runtime.ChatReplayFactory.ChatReplayFactory() -> void
+Semdis.Extensions.AI.Runtime.ChatReplayFactory.CreateResponse(Semdis.Extensions.AI.Runtime.ChatServedAnswer answer) -> Microsoft.Extensions.AI.ChatResponse!
+Semdis.Extensions.AI.Runtime.ChatReplayFactory.CreateUpdates(Semdis.Extensions.AI.Runtime.ChatServedAnswer answer, int chunkChars) -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatResponseUpdate!>!
+Semdis.Extensions.AI.Runtime.ChatServedAnswer
+Semdis.Extensions.AI.Runtime.ChatServedAnswer.ChatServedAnswer() -> void
+Semdis.Extensions.AI.Runtime.ChatServedAnswer.ChatServedAnswer(string! Text, Semdis.Abstractions.Results.CacheMatchKind MatchKind, float Similarity) -> void
+Semdis.Extensions.AI.Runtime.ChatServedAnswer.Deconstruct(out string! Text, out Semdis.Abstractions.Results.CacheMatchKind MatchKind, out float Similarity) -> void
+Semdis.Extensions.AI.Runtime.ChatServedAnswer.Equals(Semdis.Extensions.AI.Runtime.ChatServedAnswer other) -> bool
+Semdis.Extensions.AI.Runtime.ChatServedAnswer.MatchKind.get -> Semdis.Abstractions.Results.CacheMatchKind
+Semdis.Extensions.AI.Runtime.ChatServedAnswer.MatchKind.init -> void
+Semdis.Extensions.AI.Runtime.ChatServedAnswer.Similarity.get -> float
+Semdis.Extensions.AI.Runtime.ChatServedAnswer.Similarity.init -> void
+Semdis.Extensions.AI.Runtime.ChatServedAnswer.Text.get -> string!
+Semdis.Extensions.AI.Runtime.ChatServedAnswer.Text.init -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.AwaitProbeAsync() -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Runtime.ChatProbe?>
+Semdis.Extensions.AI.Runtime.ObserveSession.MarkHitRejected(string! code, string? fallbackReason) -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.MarkServed() -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.Probe.get -> Semdis.Extensions.AI.Runtime.ChatProbe?
+Semdis.Extensions.AI.Runtime.ObserveSession.RemainingPreProviderBudget() -> System.TimeSpan
+Semdis.Extensions.AI.Runtime.ServeChatHandler
+Semdis.Extensions.AI.Runtime.ServeChatHandler.ServeChatHandler(Semdis.Extensions.AI.Interfaces.IChatRuntime! rt) -> void
+Semdis.Extensions.AI.SemdisChatBuilder.UseHitVerifier(Semdis.Extensions.AI.Interfaces.IChatHitVerifier! verifier) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.UseHitVerifier<T>() -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatDependencies.Replay.get -> Semdis.Extensions.AI.Interfaces.IChatReplayFactory!
+Semdis.Extensions.AI.SemdisChatDependencies.Replay.init -> void
+Semdis.Extensions.AI.SemdisChatDependencies.Verifier.get -> Semdis.Extensions.AI.Interfaces.IChatHitVerifier?
+Semdis.Extensions.AI.SemdisChatDependencies.Verifier.init -> void
+Semdis.Extensions.AI.Verification.ChatHitCandidate
+Semdis.Extensions.AI.Verification.ChatHitCandidate.CachedAnswer.get -> string!
+Semdis.Extensions.AI.Verification.ChatHitCandidate.CachedAnswer.init -> void
+Semdis.Extensions.AI.Verification.ChatHitCandidate.CachedQuestion.get -> string!
+Semdis.Extensions.AI.Verification.ChatHitCandidate.CachedQuestion.init -> void
+Semdis.Extensions.AI.Verification.ChatHitCandidate.ChatHitCandidate() -> void
+Semdis.Extensions.AI.Verification.ChatHitCandidate.ChatHitCandidate(Semdis.Extensions.AI.Eligibility.ChatRequestView! Request, string! CachedQuestion, string! CachedAnswer, Semdis.Abstractions.Results.CacheMatchKind MatchKind, float Similarity) -> void
+Semdis.Extensions.AI.Verification.ChatHitCandidate.Deconstruct(out Semdis.Extensions.AI.Eligibility.ChatRequestView! Request, out string! CachedQuestion, out string! CachedAnswer, out Semdis.Abstractions.Results.CacheMatchKind MatchKind, out float Similarity) -> void
+Semdis.Extensions.AI.Verification.ChatHitCandidate.Equals(Semdis.Extensions.AI.Verification.ChatHitCandidate other) -> bool
+Semdis.Extensions.AI.Verification.ChatHitCandidate.MatchKind.get -> Semdis.Abstractions.Results.CacheMatchKind
+Semdis.Extensions.AI.Verification.ChatHitCandidate.MatchKind.init -> void
+Semdis.Extensions.AI.Verification.ChatHitCandidate.Request.get -> Semdis.Extensions.AI.Eligibility.ChatRequestView!
+Semdis.Extensions.AI.Verification.ChatHitCandidate.Request.init -> void
+Semdis.Extensions.AI.Verification.ChatHitCandidate.Similarity.get -> float
+Semdis.Extensions.AI.Verification.ChatHitCandidate.Similarity.init -> void
+Semdis.Extensions.AI.Verification.ChatHitVerdict
+Semdis.Extensions.AI.Verification.ChatHitVerdict.Accepted.get -> bool
+Semdis.Extensions.AI.Verification.ChatHitVerdict.Accepted.init -> void
+Semdis.Extensions.AI.Verification.ChatHitVerdict.ChatHitVerdict() -> void
+Semdis.Extensions.AI.Verification.ChatHitVerdict.ChatHitVerdict(bool Accepted, string? Code) -> void
+Semdis.Extensions.AI.Verification.ChatHitVerdict.Code.get -> string?
+Semdis.Extensions.AI.Verification.ChatHitVerdict.Code.init -> void
+Semdis.Extensions.AI.Verification.ChatHitVerdict.Deconstruct(out bool Accepted, out string? Code) -> void
+Semdis.Extensions.AI.Verification.ChatHitVerdict.Equals(Semdis.Extensions.AI.Verification.ChatHitVerdict other) -> bool
+Semdis.Extensions.AI.Verification.ChatHitVerifierBase
+Semdis.Extensions.AI.Verification.ChatHitVerifierBase.ChatHitVerifierBase() -> void
+Semdis.Extensions.AI.Verification.ChatHitVerifierBase.VerifyAsync(Semdis.Extensions.AI.Verification.ChatHitCandidate candidate, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Verification.ChatHitVerdict>
+static Semdis.Extensions.AI.Runtime.ChatReplayFactory.Instance.get -> Semdis.Extensions.AI.Runtime.ChatReplayFactory!
+static Semdis.Extensions.AI.Runtime.ChatServedAnswer.operator !=(Semdis.Extensions.AI.Runtime.ChatServedAnswer left, Semdis.Extensions.AI.Runtime.ChatServedAnswer right) -> bool
+static Semdis.Extensions.AI.Runtime.ChatServedAnswer.operator ==(Semdis.Extensions.AI.Runtime.ChatServedAnswer left, Semdis.Extensions.AI.Runtime.ChatServedAnswer right) -> bool
+static Semdis.Extensions.AI.Verification.ChatHitCandidate.operator !=(Semdis.Extensions.AI.Verification.ChatHitCandidate left, Semdis.Extensions.AI.Verification.ChatHitCandidate right) -> bool
+static Semdis.Extensions.AI.Verification.ChatHitCandidate.operator ==(Semdis.Extensions.AI.Verification.ChatHitCandidate left, Semdis.Extensions.AI.Verification.ChatHitCandidate right) -> bool
+static Semdis.Extensions.AI.Verification.ChatHitVerdict.Accept.get -> Semdis.Extensions.AI.Verification.ChatHitVerdict
+static Semdis.Extensions.AI.Verification.ChatHitVerdict.operator !=(Semdis.Extensions.AI.Verification.ChatHitVerdict left, Semdis.Extensions.AI.Verification.ChatHitVerdict right) -> bool
+static Semdis.Extensions.AI.Verification.ChatHitVerdict.operator ==(Semdis.Extensions.AI.Verification.ChatHitVerdict left, Semdis.Extensions.AI.Verification.ChatHitVerdict right) -> bool
+static Semdis.Extensions.AI.Verification.ChatHitVerdict.Reject(string? code = null) -> Semdis.Extensions.AI.Verification.ChatHitVerdict
+static Semdis.Extensions.AI.Verification.ChatHitVerifierBase.Accept() -> Semdis.Extensions.AI.Verification.ChatHitVerdict
+static Semdis.Extensions.AI.Verification.ChatHitVerifierBase.Reject(string? code = null) -> Semdis.Extensions.AI.Verification.ChatHitVerdict
+virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnHitRejected(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
+virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnServed(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
+virtual Semdis.Extensions.AI.Runtime.ObserveChatHandler.TryServeAsync(Semdis.Extensions.AI.Interfaces.IObserveSession! session, Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Runtime.ChatServedAnswer?>

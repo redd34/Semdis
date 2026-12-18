@@ -82,7 +82,7 @@ Details for each chat seam are in [chat policies](chat-policies.md).
 | Send hit-rate numbers to my metrics system | `SemdisChatObserverBase` | [chat policies](chat-policies.md) |
 | Make a provider's custom option part of the cache key | `IChatProviderAdapter` or `IFingerprintContributor` | [chat policies](chat-policies.md) |
 | Share one cache between many apps over the network | A Semdis server and an `ISemdisCache` client (**PLANNED**) | [servers and hosting](servers-and-hosting.md) |
-| Serve cached answers to the user in chat | Serve mode (**PLANNED**) | [chat policies](chat-policies.md) |
+| Serve cached answers to the user in chat | `Mode = Serve`, plus an optional `IChatHitVerifier` | [chat policies](chat-policies.md#hit-verifier-and-serve-mode) |
 
 ## Rules every extension follows
 
@@ -105,7 +105,7 @@ Stated plainly so you do not go looking:
 - `StoreResult` has an `internal` constructor, so a provider assembly outside Semdis cannot build one (`src/Semdis.Abstractions/Results/StoreResult.cs`).
 - No async store contract; `ISemdisStore` is synchronous and takes no `CancellationToken`.
 - No sparse or lexical retrieval seam; `IMatchGuard` does not see the query text.
-- No serving handler in the chat middleware; `SemdisChatMode` has only `Bypass` and `Observe`.
+- No staleness policy or built-in verifier for Serve mode; only the `IChatHitVerifier` hook exists.
 - No server project, Dockerfile or wire contract in the repo.
 
 ## Pages in this section

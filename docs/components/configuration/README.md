@@ -85,9 +85,10 @@ Config path: `Semdis:Defaults:Chat:<name>` (all caches) then `Semdis:Caches:{cac
 
 | Name | Type | Default | Meaning | Valid range |
 |---|---|---|---|---|
-| `Mode` | `SemdisChatMode` | `Observe` | `Bypass`: pure pass-through, no cache work. `Observe`: measure only; the provider is always called once and a cached answer is never returned. | `Bypass`, `Observe` |
+| `Mode` | `SemdisChatMode` | `Observe` | `Bypass`: pure pass-through, no cache work. `Observe`: measure only; the provider is always called once and a cached answer is never returned. `Serve`: opt in; a verified hit is returned and the provider is not called, everything else calls the provider once (see [Serve mode](../chat-middleware/README.md#serve-mode)). | `Bypass`, `Observe`, `Serve` |
 | `ConcurrentProbe` | `bool` | `true` | Run the cache probe at the same time as the provider call (adds about zero latency) instead of before it. | |
-| `ObserveStreaming` | `bool` | `true` | Observe streaming calls (pass through, then admit on clean completion). When false, streaming calls bypass. | |
+| `ObserveStreaming` | `bool` | `true` | Observe streaming calls (pass through, then admit on clean completion); in Serve mode it also governs serving: a hit is replayed as a stream. When false, streaming calls bypass in every mode. The name is kept so existing configuration keeps working. | |
+| `ReplayChunkChars` | `int` | `32` | In Serve mode, how many characters each update carries when a cached answer is replayed as a stream. | 1 to 4096 |
 | `MaxTemperature` | `float` | `0.2` | Highest request temperature that is still eligible. | 0 to 2 |
 | `UnsetTemperature` | `UnsetTemperaturePolicy` | `Bypass` | What to do with requests that set no temperature. `Allow` treats them as eligible (the fingerprint still separates "unset" from explicit values). | `Bypass`, `Allow` |
 | `MaxQuestionChars` | `int` | `4096` | Longest eligible question, in characters. | greater than 0 |
@@ -122,9 +123,10 @@ Config path: `Chat:Timeouts:<name>`. Values are `TimeSpan` strings such as `00:0
 | `SemanticLookup` | 50 ms | Semantic lookup. | detective |
 | `Admission` | 100 ms | Storing a response. | detective |
 | `MaxPostProviderWait` | 100 ms | How long to wait for a concurrent probe after the provider returned. Used only when `ConcurrentProbe` is on. | |
-| `TotalPreProviderBudget` | 400 ms | Total time a sequential probe may take before the provider call. Used only when `ConcurrentProbe` is off. | |
+| `TotalPreProviderBudget` | 400 ms | Total time a sequential probe may take before the provider call. Used when `ConcurrentProbe` is off, and always in Serve mode, where it also covers the verifier. | |
+| `Verifier` | 100 ms | Deadline of the hit verifier in Serve mode. It runs inside `TotalPreProviderBudget`, so it gets the smaller of this value and the time left in the budget. | |
 
-Valid range: every timeout must be greater than zero and at most 30 seconds (`ChatConstants.Limits.MaxTimeout`). In addition, `ScopeResolution`, `ExactLookup`, `Embedding` and `SemanticLookup` must each fit inside `TotalPreProviderBudget`. Validation messages state the enclosing budget.
+Valid range: every timeout must be greater than zero and at most 30 seconds (`ChatConstants.Limits.MaxTimeout`). In addition, `ScopeResolution`, `ExactLookup`, `Embedding` and `SemanticLookup` must each fit inside `TotalPreProviderBudget`. Validation messages state the enclosing budget. `Verifier` is only checked against the 30 second cap: a small budget is still valid, and at run time the verifier is given no more than what is left of it.
 
 ### Bypass toggles (`SemdisChatBypassToggles`)
 
@@ -141,7 +143,9 @@ Config path: `Chat:Bypass:<name>`. `true` means the rule is **active** (the requ
 | `UnknownAdditionalProperties` | it has additional properties that are not trusted |
 | `BackgroundResponses` | it uses background responses or continuation tokens |
 
-> **PLANNED - not built yet:** `SemdisChatMode.Serve`. The enum comment says it "arrives in a later phase as an additive value". Today only `Bypass` and `Observe` exist.
+Serve mode is configured with `Mode = Serve` (live reloadable), `Timeouts:Verifier` and `ReplayChunkChars`. The hit verifier itself is code, not configuration: register it with `UseHitVerifier` on the chat builder or as an `IChatHitVerifier` service. See the [chat middleware](../chat-middleware/README.md#serve-mode) page before you turn it on.
+
+> **PLANNED - not built yet:** a configurable staleness policy for served hits and built-in verifiers. Only the verifier hook exists.
 
 ## A full appsettings.json
 
@@ -175,11 +179,13 @@ Pass `builder.Configuration.GetSection("Semdis")` to `AddSemdis` (and to `AddSem
           "GeneratorKey": "openai-embeddings"
         },
         "Chat": {
-          "ConcurrentProbe": true,
+          "Mode": "Serve",
+          "ReplayChunkChars": 32,
           "FingerprintSalt": "faq-prompt-v3",
           "Timeouts": {
             "Embedding": "00:00:00.500",
-            "TotalPreProviderBudget": "00:00:00.800"
+            "TotalPreProviderBudget": "00:00:00.800",
+            "Verifier": "00:00:00.150"
           },
           "Bypass": { "MultiTurn": true }
         }
@@ -246,7 +252,7 @@ When the same value is set in several places, the later layer wins: config `Defa
 |---|---|---|
 | `SemdisCacheOptions` DataAnnotations | `SimilarityThreshold` outside 0 to 1 | `OptionsValidationException` at startup (or first resolve without a host) |
 | `SemdisCacheOptionsValidator` | missing threshold, undefined `ExactMatch`, bad TTL, non-positive limits, `MaxEntryBytes` above `MaxBytes` | all failures listed together, each naming the cache |
-| `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
+| `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, `ReplayChunkChars` outside 1 to 4096, negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
 | `InMemoryStoreOptions` setters and `InMemoryStore` constructor | a bad value, or `MaxEntryBytes` above `MaxBytes` | `ArgumentOutOfRangeException` / `ArgumentException` at construction |
 | Embedder resolution | blank model id, missing dimensions, config versus metadata conflict | `InvalidOperationException` when the cache is first composed |
 

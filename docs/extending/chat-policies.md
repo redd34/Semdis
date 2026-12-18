@@ -12,7 +12,7 @@ A chat answer depends on much more than the last user message: the system prompt
 - **Admission** decides if a provider answer may be saved.
 - **Observers** see the outcome of every request.
 
-Today the middleware runs in `Observe` mode by default: it measures what the cache *would* have done and never changes what the caller receives (`SemdisChatMode { Bypass = 0, Observe = 1 }`, `src/Semdis.Extensions.AI/Options/SemdisChatMode.cs`). Serving cached answers is PLANNED (see the end of this page).
+The middleware has three modes (`SemdisChatMode { Bypass = 0, Observe = 1, Serve = 2 }`, `src/Semdis.Extensions.AI/Options/SemdisChatMode.cs`). `Observe` is the default and never changes what the caller receives. `Serve` is opt in: on a verified hit the cached answer is returned and the provider is not called. See [ADR 0012](../decisions/0012-serve-mode.md).
 
 You configure all of it through `ISemdisChatBuilder` (`src/Semdis.Extensions.AI/Interfaces/ISemdisChatBuilder.cs`). Each part resolves as: **explicit builder call, then a service registered in DI, then the built-in default.** The scope resolver has no default.
 
@@ -193,7 +193,7 @@ Replace it (register `IChatProbeRunner` in DI) only for deep changes such as a d
 
 ## Internal pieces you do not extend
 
-`IChatRuntime`, `IObserveSession`, `IStreamAccumulator` and `ILogThrottle` are public interfaces but are internal wiring. Do not implement them. `IChatModeHandler` is not pluggable either: `SemdisChatClient` holds one `BypassChatHandler` and one `ObserveChatHandler` and picks by mode.
+`IChatRuntime`, `IObserveSession`, `IStreamAccumulator` and `ILogThrottle` are public interfaces but are internal wiring. Do not implement them. `IChatModeHandler` is not pluggable either: `SemdisChatClient` holds one `BypassChatHandler`, one `ObserveChatHandler` and one `ServeChatHandler` and picks by mode.
 
 ## Defaults worth knowing
 
@@ -207,20 +207,40 @@ From `src/Semdis.Extensions.AI/Constants/ChatConstants.cs`:
 | Question length limit | 4096 characters |
 | Admit length limit | 16384 characters |
 | Require finish reason `Stop` | true |
-| Timeouts | scope 50 ms, exact lookup 25 ms, embedding 300 ms, semantic lookup 50 ms, admission 100 ms |
+| Timeouts | scope 50 ms, exact lookup 25 ms, embedding 300 ms, semantic lookup 50 ms, admission 100 ms, verifier 100 ms |
 
-Observed admissions are stored with the tag `semdis:observe`, and in Observe mode the middleware never returns a cached answer.
+Observed admissions are stored with the tag `semdis:observe` (`semdis:serve` in Serve mode), and in Observe mode the middleware never returns a cached answer.
 
-## Serve mode and streaming replay (PLANNED)
+## Hit verifier and Serve mode
 
-> **PLANNED - not built yet:** returning cached answers to the caller. The XML docs say a serving handler "arrives in a later phase as an additive value" of `SemdisChatMode`. Today there is no `Serve` value and no serving handler.
+In `Mode = Serve` the middleware returns a cached answer instead of calling the provider. You can add a last check on every hit with `IChatHitVerifier` (`src/Semdis.Extensions.AI/Interfaces/IChatHitVerifier.cs`). It gets a `ChatHitCandidate` (the request, the cached question, the cached answer, the match kind and the similarity) and returns a `ChatHitVerdict`: `Accept` or `Reject(code)`.
 
-What exists to build on: `IChatModeHandler`, the shared `PreparedChatRequest` and the `ChatProbe` result that a serving handler would consume. What would have to change, none of it decided:
+Derive from `ChatHitVerifierBase` and write only `VerifyCoreAsync`. The base checks the arguments and gives you `Accept()` and `Reject(code)`:
 
-1. Add a mode value and a handler, and make `SemdisChatClient` choose handlers through a seam instead of two fixed fields.
-2. **Replay streaming**: turn stored text into a believable `ChatResponseUpdate` stream (chunking, finish reason, usage) for `GetStreamingResponseAsync`.
-3. Decide how to treat entries stored under `semdis:observe`, and whether serving needs a higher similarity threshold than observing.
-4. Keep every eligibility, scope and fingerprint rule: serving makes mistakes visible to users, so the safety model matters more, not less.
+```csharp
+using Semdis.Extensions.AI.Verification;
+
+public class NoMoneyAnswersVerifier : ChatHitVerifierBase
+{
+    protected override ValueTask<ChatHitVerdict> VerifyCoreAsync(ChatHitCandidate candidate, CancellationToken cancellationToken) =>
+        new(candidate.CachedAnswer.Contains('$', StringComparison.Ordinal) && candidate.MatchKind != CacheMatchKind.Exact
+            ? Reject("price_in_semantic_hit")
+            : Accept());
+}
+```
+
+Register it with `UseHitVerifier(new NoMoneyAnswersVerifier())` or `UseHitVerifier<NoMoneyAnswersVerifier>()` on the chat builder, or as an `IChatHitVerifier` service (keyed by cache name, or unkeyed). By default there is **no verifier**.
+
+Rules your verifier lives by:
+
+- It fails closed. A rejection, an exception or a timeout all mean "do not serve": the provider is called once and the outcome is `HitRejected`.
+- It has a deadline: the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. Honor the `CancellationToken`, but even a verifier that ignores it cannot hold the caller up.
+- Keep codes short and from a small fixed set. They go to observers and logs (cut to 64 characters), never to metric tags.
+- Do not keep the `ChatRequestView` after the call returns.
+
+You can also replace how a served answer is rebuilt: register your own `IChatReplayFactory` as a service. Read [Serve mode](../components/chat-middleware/README.md#serve-mode) first, including what a served response contains and does not contain.
+
+> **PLANNED - not built yet:** a per-hit staleness policy, built-in verifiers (for example an LLM check), and re-admitting a fresh answer after a rejection.
 
 ## Related
 

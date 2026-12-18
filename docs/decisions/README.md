@@ -18,6 +18,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 | [0008](0008-durable-agents-semdis-in-the-agent-chat-client.md) | Durable agents: Semdis lives in the agent's `IChatClient`, no durable-entity store | Accepted as guidance |
 | [0009](0009-unset-temperature-defaults-to-bypass.md) | A request with no temperature bypasses by default | **Proposed / open** |
 | [0010](0010-lint-and-quality-tooling.md) | Lint and quality tooling | Accepted |
+| [0012](0012-serve-mode.md) | Serve mode: the chat middleware answers from the cache when you opt in | Accepted |
 | [0013](0013-versioning-from-tags-and-trusted-publishing.md) | Versioning from git tags and trusted publishing | Accepted |
 
 ## Statuses

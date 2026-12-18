@@ -11,8 +11,14 @@ public class SemdisChatOptions
     /// <summary>Gets or sets a value indicating whether the probe runs concurrently with the provider call (adds about zero latency) instead of before it.</summary>
     public bool ConcurrentProbe { get; set; } = ChatConstants.Defaults.Options.ConcurrentProbe;
 
-    /// <summary>Gets or sets a value indicating whether streaming calls are observed (pass-through plus admission on clean completion). When <see langword="false"/> they bypass.</summary>
+    /// <summary>
+    /// Gets or sets a value indicating whether streaming calls are observed (pass-through plus admission on clean completion) or, in <see cref="SemdisChatMode.Serve"/>, served and replayed.
+    /// When <see langword="false"/> they bypass.
+    /// </summary>
     public bool ObserveStreaming { get; set; } = ChatConstants.Defaults.Options.ObserveStreaming;
+
+    /// <summary>Gets or sets how many characters each update carries when a cached answer is replayed as a stream in <see cref="SemdisChatMode.Serve"/>, in [1, 4096].</summary>
+    public int ReplayChunkChars { get; set; } = ChatConstants.Defaults.Options.ReplayChunkChars;
 
     /// <summary>Gets or sets the highest temperature that is still eligible, in [0, 2].</summary>
     public float MaxTemperature { get; set; } = ChatConstants.Defaults.Options.MaxTemperature;
@@ -78,6 +84,7 @@ public class SemdisChatOptions
             Mode = Mode,
             ConcurrentProbe = ConcurrentProbe,
             ObserveStreaming = ObserveStreaming,
+            ReplayChunkChars = ReplayChunkChars,
             MaxTemperature = MaxTemperature,
             UnsetTemperature = UnsetTemperature,
             MaxQuestionChars = MaxQuestionChars,
@@ -113,6 +120,7 @@ public class SemdisChatOptions
         to.Admission = from.Admission;
         to.MaxPostProviderWait = from.MaxPostProviderWait;
         to.TotalPreProviderBudget = from.TotalPreProviderBudget;
+        to.Verifier = from.Verifier;
     }
 
     private static void CopyInto(SemdisChatBypassToggles from, SemdisChatBypassToggles to)
