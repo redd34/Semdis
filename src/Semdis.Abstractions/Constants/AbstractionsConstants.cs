@@ -37,6 +37,9 @@ internal static class AbstractionsConstants
         /// <summary>Message for a canonical form that never fit the growing buffer.</summary>
         internal const string CanonicalFormTooLong = "The canonical form did not fit the buffer after repeated growth.";
 
+        /// <summary>Message for a normalizer whose comparer has no matching storage key.</summary>
+        internal const string StorageKeyNotSupported = "GetStorageKey only supports the Ordinal and OrdinalIgnoreCase comparers. Override it to supply a key that matches KeyComparer.";
+
         /// <summary>Composite format for the entry-too-large message: estimated bytes, then limit bytes.</summary>
         internal const string EntryTooLargeFormat = "The entry's estimated size of {0} bytes exceeds the cache's limit of {1} bytes.";
 
@@ -102,6 +105,9 @@ internal static class AbstractionsConstants
 
         /// <summary>The factor the default canonicalization buffer grows by on each attempt.</summary>
         internal const int GrowthFactor = 2;
+
+        /// <summary>The most UTF-16 code units one Unicode scalar value takes (a surrogate pair).</summary>
+        internal const int MaxUtf16PerRune = 2;
     }
 
     /// <summary>Default values.</summary>

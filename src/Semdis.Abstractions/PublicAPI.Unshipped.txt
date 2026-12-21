@@ -313,3 +313,5 @@ static Semdis.Abstractions.Results.StoreStats.operator !=(Semdis.Abstractions.Re
 static Semdis.Abstractions.Results.StoreStats.operator ==(Semdis.Abstractions.Results.StoreStats left, Semdis.Abstractions.Results.StoreStats right) -> bool
 ~override Semdis.Abstractions.Results.StoreStats.Equals(object obj) -> bool
 ~override Semdis.Abstractions.Results.StoreStats.ToString() -> string
+[SEMDIS001]Semdis.Abstractions.Interfaces.IQuestionNormalizer.GetStorageKey(string! question) -> string!
+[SEMDIS001]virtual Semdis.Abstractions.Matching.QuestionNormalizerBase.GetStorageKey(string! question) -> string!

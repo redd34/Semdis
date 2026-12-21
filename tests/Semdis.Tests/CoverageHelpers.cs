@@ -88,6 +88,12 @@ internal sealed class CoverageCountingNormalizer : IQuestionNormalizer
         Calls++;
         return _inner.CanonicalizeInto(text, destination);
     }
+
+    public string GetStorageKey(string question)
+    {
+        Calls++;
+        return _inner.GetStorageKey(question);
+    }
 }
 
 internal sealed class CoverageCountingGuard : IMatchGuard
