@@ -1095,6 +1095,19 @@ public class InMemoryStore : ISemdisStore
         {
             throw new InvalidOperationException($"Counters drifted: count {Volatile.Read(ref _count)} vs {count}, bytes {Volatile.Read(ref _bytes)} vs {bytes}, ids {_byId.Count}.");
         }
+
+        if (_absentVersions.Count > InMemoryConstants.Store.AbsentScopeVersionCap)
+        {
+            throw new InvalidOperationException(InMemoryConstants.Messages.AbsentVersionsOverCap);
+        }
+
+        foreach (CacheScope scope in _absentVersions.Keys)
+        {
+            if (_partitions.ContainsKey(scope))
+            {
+                throw new InvalidOperationException(InMemoryConstants.Messages.AbsentVersionForPublishedPartition);
+            }
+        }
     }
 
     /// <summary>Gets the expiry heap length, including removed entries awaiting cleanup. For tests.</summary>

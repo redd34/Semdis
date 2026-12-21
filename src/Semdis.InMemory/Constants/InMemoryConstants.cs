@@ -174,6 +174,12 @@ internal static class InMemoryConstants
         /// <summary>Message for a linked entry that disagrees with the indexes.</summary>
         internal const string LinkedEntryInconsistent = "A linked entry is inconsistent with the indexes.";
 
+        /// <summary>Message for an absent-scope version record that grew past its cap.</summary>
+        internal const string AbsentVersionsOverCap = "The absent-scope version record holds more scopes than its cap.";
+
+        /// <summary>Message for an absent-scope version record kept for a scope that has a published partition.</summary>
+        internal const string AbsentVersionForPublishedPartition = "An absent-scope version is recorded for a scope that has a published partition.";
+
         /// <summary>Message for a vector index and entry list that differ in size.</summary>
         internal const string VectorIndexAndEntryListSizesDiffer = "Vector index and entry list sizes differ.";
 

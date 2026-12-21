@@ -312,22 +312,38 @@ public sealed class ReviewFollowUpTests
     // ---------------------------------------------------------------- partitions (C1, perf-2)
 
     [Fact]
-    public void Removals_On_Unknown_Scopes_Create_No_Partitions_But_Still_Invalidate_Tokens()
+    public void Removals_On_Unknown_Scopes_Create_No_Partitions_And_Invalidate_Their_Own_Tokens()
     {
+        // Stays below the record's cap: the overflow fallback is covered by AbsentScopeInvalidationTests.
+        const int Ghosts = InMemoryConstants.Store.AbsentScopeVersionCap / 4;
         InMemoryStore cache = TestData.Cache();
         CacheScope never = TestData.Scope(tenant: "never-used");
-        long token = cache.GetScopeVersion(never);
+        long neverToken = cache.GetScopeVersion(never);
+        CacheScope[] byScope = [.. Enumerable.Range(0, Ghosts).Select(i => TestData.Scope(tenant: "ghost-" + i))];
+        CacheScope[] byTag = [.. Enumerable.Range(0, Ghosts).Select(i => TestData.Scope(tenant: "ghost-tag-" + i))];
+        long[] byScopeTokens = [.. byScope.Select(cache.GetScopeVersion)];
+        long[] byTagTokens = [.. byTag.Select(cache.GetScopeVersion)];
 
-        for (int i = 0; i < 1000; i++)
+        for (int i = 0; i < Ghosts; i++)
         {
-            cache.RemoveScope(TestData.Scope(tenant: "ghost-" + i));
-            cache.RemoveByTag(TestData.Scope(tenant: "ghost-tag-" + i), "t");
+            cache.RemoveScope(byScope[i]);
+            cache.RemoveByTag(byTag[i], "t");
         }
 
         Assert.Equal(0, cache.PartitionCount);
-        StoreResult late = cache.TryStore(never, TestData.ReturnQuestion, TestData.ReturnAnswer, TestData.ReturnVector, new CacheEntryOptions { ExpectedScopeVersion = token });
-        Assert.Equal(StoreStatus.RejectedStaleScope, late.Status);
+        for (int i = 0; i < Ghosts; i++)
+        {
+            Assert.Equal(StoreStatus.RejectedStaleScope, Late(cache, byScope[i], byScopeTokens[i]).Status);
+            Assert.Equal(StoreStatus.RejectedStaleScope, Late(cache, byTag[i], byTagTokens[i]).Status);
+        }
+
+        Assert.Equal(0, cache.PartitionCount);
+        Assert.Equal(StoreStatus.Stored, Late(cache, never, neverToken).Status);
+        cache.ValidateInvariants();
     }
+
+    private static StoreResult Late(InMemoryStore cache, CacheScope scope, long token) =>
+        cache.TryStore(scope, TestData.ReturnQuestion, TestData.ReturnAnswer, TestData.ReturnVector, new CacheEntryOptions { ExpectedScopeVersion = token });
 
     [Fact]
     public void Empty_Partitions_Left_By_Eviction_Are_Swept_Automatically()

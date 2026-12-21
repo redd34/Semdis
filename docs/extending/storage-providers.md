@@ -190,7 +190,7 @@ Tests for an optional capability are **skipped** when your factory does not repo
 
 Why they exist: while a slow model call is in flight, someone may invalidate the scope. When the late answer arrives, the facade passes the version it saw before the call as `ExpectedScopeVersion`. If the version has moved, the store must refuse to save it (`RejectedStaleScope`). Without this, deleted or outdated answers come back to life.
 
-In `InMemoryStore` the version is a per-process counter. A scope with no partition remembers its last version in a bounded per-scope record, with a cache-wide "floor" as the fallback, so that a re-created partition never has a version below one already handed out and invalidating one empty scope never rejects writes to another. A database provider needs:
+In `InMemoryStore` the version is a per-process counter. A scope with no partition remembers its last version in a bounded per-scope record, with a cache-wide "floor" as the fallback, so that a re-created partition never has a version below one already handed out. Invalidating one empty scope normally does not reject writes to another; when more than the cap (1024) of absent-scope records accumulate, the store falls back to raising the cache-wide floor, which is safe but can reject in-flight first writes in other scopes. A database provider needs:
 
 1. A **durable** per-scope counter that survives restarts and is shared by all nodes.
 2. An **atomic** "check the counter and insert" step (one transaction, one script, or one conditional write).
