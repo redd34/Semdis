@@ -33,6 +33,8 @@ Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveScopeOnlyAffectsTha
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveUnknownIdReturnsFalse() -> void
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.RequireCapability(Semdis.Abstractions.Stores.StoreCapabilities capability, string! reason) -> void
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.RequireMissingCapability(Semdis.Abstractions.Stores.StoreCapabilities capability, string! reason) -> void
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ScopedRemoveNeverCrossesScopes() -> void
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ScopedRemoveRemovesOwnEntryAndChangesVersion() -> void
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.ScopeVersionIsStableUntilInvalidated() -> void
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupFindsSimilarEntry() -> void
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupHonoursPerCallThreshold() -> void

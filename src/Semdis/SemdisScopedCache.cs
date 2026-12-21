@@ -67,7 +67,7 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
     }
 
     /// <inheritdoc/>
-    public ValueTask<bool> RemoveAsync(Guid entryId, CancellationToken cancellationToken = default) => new(_store.Remove(entryId));
+    public ValueTask<bool> RemoveAsync(Guid entryId, CancellationToken cancellationToken = default) => new(_store.Remove(scope, entryId));
 
     /// <inheritdoc/>
     public ValueTask<int> RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) => new(_store.RemoveByTag(scope, tag));

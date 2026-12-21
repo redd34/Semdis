@@ -14,6 +14,7 @@ First preview. Nothing is guaranteed to stay the same; see [STABILITY.md](STABIL
 - Scopes: tenant, authorization scope, knowledge revision, request context, embedding model and dimensions, with a stable SHA-256 fingerprint.
 - Expiry (default and per-entry lifetimes), entry and byte limits, second-chance (CLOCK) eviction, removal by id, tag or scope, and a scope version token that rejects late answers.
 - `SemdisCache` facade with scope handles: `GetAsync`, `SetAsync`, `GetOrCreateAsync`, `RemoveAsync`, `RemoveByTagAsync`, `InvalidateScopeAsync`.
+- `ISemdisStore.Remove(CacheScope, Guid)`: removes an entry only if it belongs to the scope. The scope handle's `RemoveAsync` uses it, so a handle for one tenant can no longer remove another tenant's entry by id.
 - Dependency injection (`AddSemdis`): named caches, settings layered from configuration and code, startup validation.
 - Embedding support through `Microsoft.Extensions.AI` generators, including keyed generators and custom embedders.
 - `IChatClient` middleware (`UseSemdis`, `AddSemdisChat`) in Observe mode: measures would-be hits without changing any answer; bypass rules, request fingerprinting, scope resolvers, per-stage timeouts and streaming support.

@@ -57,7 +57,7 @@ The interfaces fall into three groups: what the app calls, the engine parts (the
 |---|---|
 | `ISemdisCacheProvider` | Finds a cache by name: `Names`, `GetCache(name)`, `TryGetCache(name, out cache)`. |
 | `ISemdisCache` | One named cache: `Name`, `ForScope(SemdisScope)` and `CompactAsync`. |
-| `ISemdisScopedCache` | The cache bound to one scope. `GetAsync`, `SetAsync`, `GetOrCreateAsync<TState>`, `RemoveAsync(entryId)` (takes an entry id and is **not** scope-checked: it can remove another scope's entry if the id is known; only `RemoveByTagAsync` and `InvalidateScopeAsync` are limited to the scope), `RemoveByTagAsync`, `InvalidateScopeAsync`, and the `ScopeVersion` property. |
+| `ISemdisScopedCache` | The cache bound to one scope. `GetAsync`, `SetAsync`, `GetOrCreateAsync<TState>`, `RemoveAsync(entryId)` (removes the entry only if it belongs to the handle's scope; another scope's id returns `false` and changes nothing), `RemoveByTagAsync`, `InvalidateScopeAsync`, and the `ScopeVersion` property. |
 
 `SemdisScopedCacheExtensions.GetOrCreateAsync` (in `Caching/`) is a small overload for factories that need no state. It forwards to the stateful method with a static lambda so it does not allocate a closure.
 
@@ -75,7 +75,7 @@ The interfaces fall into three groups: what the app calls, the engine parts (the
 - Properties: `SimilarityThreshold`, `Count`, `EstimatedBytes`.
 - Write: `Store(...)` (throws when the entry is too large), `TryStore(...)` (returns a `StoreResult` instead).
 - Read: `FindExact(scope, question)`, `FindSimilar(scope, embedding)` and `FindSimilar(scope, embedding, threshold)`.
-- Invalidate: `GetScopeVersion`, `Remove(entryId)`, `RemoveScope`, `RemoveByTag`, `Compact`.
+- Invalidate: `GetScopeVersion`, `Remove(entryId)` (store-wide), `Remove(scope, entryId)` (scope-checked), `RemoveScope`, `RemoveByTag`, `Compact`.
 
 Embeddings pass in as `ReadOnlySpan<float>`, so the caller does not need to allocate an array.
 

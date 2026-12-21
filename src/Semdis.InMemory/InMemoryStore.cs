@@ -384,7 +384,7 @@ public class InMemoryStore : ISemdisStore
 
     /// <summary>
     /// Gets a token that changes whenever <paramref name="scope"/> is invalidated by
-    /// <see cref="RemoveScope"/>, <see cref="RemoveByTag"/> or a successful <see cref="Remove"/>.
+    /// <see cref="RemoveScope"/>, <see cref="RemoveByTag"/> or a successful <see cref="Remove(Guid)"/>.
     /// Read it before computing an answer outside the cache and pass it as
     /// <see cref="CacheEntryOptions.ExpectedScopeVersion"/>, so a late answer cannot bring back data
     /// that was invalidated meanwhile.
@@ -428,6 +428,22 @@ public class InMemoryStore : ISemdisStore
         {
             partition.Lock.ExitWriteLock();
         }
+    }
+
+    /// <summary>
+    /// Removes the entry with <paramref name="entryId"/> only if it belongs to <paramref name="scope"/>, like
+    /// <see cref="Remove(Guid)"/>. An entry of another scope is left alone and no version changes.
+    /// </summary>
+    /// <param name="scope">The scope the entry must belong to.</param>
+    /// <param name="entryId">The entry's <see cref="CacheEntry.Id"/>.</param>
+    /// <returns><see langword="true"/> if this call removed the entry; <see langword="false"/> if it was not found in <paramref name="scope"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="scope"/> is <see langword="null"/>.</exception>
+    public bool Remove(CacheScope scope, Guid entryId)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        // An id names one entry for its whole life and an entry never changes scope, so checking the scope first is race-free.
+        return _byId.TryGetValue(entryId, out CacheEntry? entry) && entry.Scope.Equals(scope) && Remove(entryId);
     }
 
     /// <summary>

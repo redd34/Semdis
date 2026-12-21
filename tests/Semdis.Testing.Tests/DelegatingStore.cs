@@ -32,6 +32,8 @@ public class DelegatingStore(ISemdisStore inner) : ISemdisStore
 
     public virtual bool Remove(Guid entryId) => Inner.Remove(entryId);
 
+    public virtual bool Remove(CacheScope scope, Guid entryId) => Inner.Remove(scope, entryId);
+
     public virtual int RemoveScope(CacheScope scope) => Inner.RemoveScope(scope);
 
     public virtual int RemoveByTag(CacheScope scope, string tag) => Inner.RemoveByTag(scope, tag);

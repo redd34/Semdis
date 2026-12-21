@@ -38,10 +38,10 @@ public interface ISemdisScopedCache
         CacheEntryOptions? options = null,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Removes an entry.</summary>
+    /// <summary>Removes an entry of this scope. An entry of another scope is left alone and its scope version does not change.</summary>
     /// <param name="entryId">The entry id.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
-    /// <returns><see langword="true"/> when removed.</returns>
+    /// <returns><see langword="true"/> when removed; <see langword="false"/> when no entry with that id exists in this scope.</returns>
     ValueTask<bool> RemoveAsync(Guid entryId, CancellationToken cancellationToken = default);
 
     /// <summary>Removes the entries that carry a tag.</summary>

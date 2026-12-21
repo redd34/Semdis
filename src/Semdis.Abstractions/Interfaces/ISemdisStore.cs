@@ -58,10 +58,19 @@ public interface ISemdisStore
     /// <returns>The version token.</returns>
     long GetScopeVersion(CacheScope scope);
 
-    /// <summary>Removes one entry.</summary>
+    /// <summary>Removes one entry, whatever its scope. This is a store-wide admin operation; code acting for one scope uses <see cref="Remove(CacheScope, Guid)"/>.</summary>
     /// <param name="entryId">The entry id.</param>
     /// <returns><see langword="true"/> when removed.</returns>
     bool Remove(Guid entryId);
+
+    /// <summary>
+    /// Removes one entry only if it belongs to <paramref name="scope"/>. When the entry belongs to another scope, or does not
+    /// exist, nothing changes (no scope version moves) and the result is <see langword="false"/>.
+    /// </summary>
+    /// <param name="scope">The scope the entry must belong to.</param>
+    /// <param name="entryId">The entry id.</param>
+    /// <returns><see langword="true"/> when removed.</returns>
+    bool Remove(CacheScope scope, Guid entryId);
 
     /// <summary>Removes every entry of a scope.</summary>
     /// <param name="scope">The scope.</param>

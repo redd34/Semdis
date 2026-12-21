@@ -255,7 +255,7 @@ Why test the squared norm with `float.IsNormal`: a NaN component gives NaN, an o
 
 ## Invalidation and late writes
 
-Every partition has a `Version`. `GetScopeVersion(scope)` returns it, or the "version floor" for a scope with no partition. Operations that remove data bump the version: `Remove(entryId)` on success, `RemoveScope`, and `RemoveByTag`.
+Every partition has a `Version`. `GetScopeVersion(scope)` returns it, or the "version floor" for a scope with no partition. Operations that remove data bump the version: `Remove(entryId)` and `Remove(scope, entryId)` on success, `RemoveScope`, and `RemoveByTag`.
 
 - `RemoveByTag` bumps the version **even if nothing matched**, because a late store may carry that tag.
 - `RemoveScope` on a scope with no partition raises the floor and creates no partition, so removals cannot leak empty partitions.

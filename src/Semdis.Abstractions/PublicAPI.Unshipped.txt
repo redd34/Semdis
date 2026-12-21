@@ -58,6 +58,7 @@ Semdis.Abstractions.Interfaces.ISemdisStore.FindSimilar(Semdis.Abstractions.Scop
 Semdis.Abstractions.Interfaces.ISemdisStore.FindSimilar(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlySpan<float> embedding, float threshold) -> Semdis.Abstractions.Results.CacheLookupResult
 Semdis.Abstractions.Interfaces.ISemdisStore.GetScopeVersion(Semdis.Abstractions.Scoping.CacheScope! scope) -> long
 Semdis.Abstractions.Interfaces.ISemdisStore.Remove(System.Guid entryId) -> bool
+Semdis.Abstractions.Interfaces.ISemdisStore.Remove(Semdis.Abstractions.Scoping.CacheScope! scope, System.Guid entryId) -> bool
 Semdis.Abstractions.Interfaces.ISemdisStore.RemoveByTag(Semdis.Abstractions.Scoping.CacheScope! scope, string! tag) -> int
 Semdis.Abstractions.Interfaces.ISemdisStore.RemoveScope(Semdis.Abstractions.Scoping.CacheScope! scope) -> int
 Semdis.Abstractions.Interfaces.ISemdisStore.SimilarityThreshold.get -> float

@@ -119,7 +119,7 @@ The chat middleware (`UseSemdis(cache, ...)`) works with any `ISemdisCache`. Whe
 This is the part that must not be wrong.
 
 - **Scope comes from credentials, not from the request body.** Today `SemdisScope` is trusted: whoever builds it chooses the tenant. A server must derive tenant (and usually authorization scope) from the authenticated identity and reject or overwrite whatever the client sent.
-- **`RemoveAsync(Guid)` is not scope-checked.** `SemdisScopedCache.RemoveAsync` calls `_store.Remove(entryId)` directly (`src/Semdis/SemdisScopedCache.cs`). A server must verify the entry belongs to the caller's tenant first, or the API must change.
+- **`RemoveAsync(Guid)` is scope-checked.** `SemdisScopedCache.RemoveAsync` calls `_store.Remove(scope, entryId)` (`src/Semdis/SemdisScopedCache.cs`), so a handle built from the caller's scope cannot delete another tenant's entry. A server must still never expose the store-wide `ISemdisStore.Remove(entryId)` to clients.
 - **Options for authentication** (not decided): API keys per tenant, OAuth 2 or OpenID Connect tokens, mutual TLS between services. Keep the choice behind ASP.NET Core's standard auth so it can change.
 - **Per-tenant limits**: request rate, entry count and bytes. `SemdisLimitsOptions` are global in-memory budgets today, not per tenant.
 - **Auditing and privacy**: a shared cache stores questions and answers from many users. Decide retention (TTL), deletion on request (tags such as a user id) and what logs may contain. In the chat middleware, question text is captured into outcomes, activity tags and debug logs only when `SemdisChatOptions.CaptureText` is turned on (off by default, `src/Semdis.Extensions.AI/Options/SemdisChatOptions.cs`). A server needs its own rule.
@@ -152,7 +152,6 @@ A container image would read the same `Semdis` configuration section the library
 | Wire contract and DTOs, a slim result type | Do not expose `CacheEntry` | Likely a new contracts package the client and server share |
 | Client package implementing `ISemdisCache` | Applications call it like the local cache | New package, depends on Abstractions only |
 | Scope derivation from credentials | Tenant isolation | Server |
-| Scope check on delete by id | Today `RemoveAsync(Guid)` ignores scope | `SemdisScopedCache` or the server |
 | Shared store provider and builder hook | Scale out | See [storage providers](storage-providers.md) |
 | Dockerfile and compose example | Easy start | Repo root or a new folder; none exists now |
 | Architecture tests for the new packages | Keep package boundaries | `tests/Semdis.Architecture.Tests` |
