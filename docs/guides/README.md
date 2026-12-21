@@ -5,6 +5,7 @@
 | Guide | What it covers |
 |---|---|
 | [Privacy and data isolation](privacy-and-isolation.md) | What a scope is, every scope field, a wrong use that leaks answers, what is stored in plain text, and what to do about it. |
+| [Choosing a threshold](choosing-a-threshold.md) | Measured hit and wrong-hit rates per threshold with a real embedding model, how to read them, and how to measure your own. |
 
 > **PLANNED - not built yet:** a guide and sample for using Semdis with durable agent frameworks. See [ADR 0008](../decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md) and the [roadmap](../roadmap.md).
 

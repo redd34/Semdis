@@ -1,0 +1,161 @@
+# Choosing a threshold
+
+**What this is:** measured numbers for the match threshold, from a real embedding model run through the cache, and how to get the same numbers for your own model and traffic. Read it before you pick `SimilarityThreshold` for a cache or `ServeSimilarityThreshold` for Serve mode. The short version: every threshold trades hits for wrong answers, no value removes wrong answers, and the numbers belong to one model on one dataset.
+
+## The short answer
+
+With all-MiniLM-L6-v2 on Quora question pairs:
+
+- **Observe:** 0.80 to 0.85 is a reasonable start. It records two in three to three in four true paraphrases as would-be hits, so you can read the borderline ones. Wrong would-be hits cost nothing in Observe.
+- **Serve:** 0.92 to 0.95, plus a [hit verifier](../components/chat-middleware/README.md#the-hit-verifier) when details matter. Even there, 2% to 5% of different-but-related questions still hit, and only a quarter to a third of paraphrases do.
+- **Another model needs its own numbers.** bge-small-en-v1.5 scores everything higher: at 0.80 it wrongly hits 8.3% of unrelated questions, where all-MiniLM-L6-v2 wrongly hits 3.2%.
+
+The table in the project README (0.90 as "a good first choice", 0.80 to 0.85 as "looser") points the right way but is too hopeful for this model. At 0.90 fewer than half of the reworded questions hit, and about 7% of related but different questions get the other question's answer.
+
+## What was measured
+
+| Item | Value |
+|---|---|
+| Model | [`sentence-transformers/all-MiniLM-L6-v2`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`, `onnx/model.onnx`, 384 dimensions. Licence Apache-2.0. |
+| Second model | [`BAAI/bge-small-en-v1.5`](https://huggingface.co/BAAI/bge-small-en-v1.5), revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`, `onnx/model.onnx`, 384 dimensions. Licence MIT. |
+| Dataset | Quora Question Pairs (QQP), dev split of the GLUE distribution (`QQP-clean.zip`, 40,430 labelled pairs). Licence: Quora released it under its own terms; the [GLUE dataset card](https://huggingface.co/datasets/nyu-mll/glue) refers users to that original licence, which is usually summarised as non-commercial use. Check the terms before you use it. The repo does not contain or redistribute it. |
+| Sample | Experiment 1: 4,000 pairs (1,406 duplicates, 2,594 non-duplicates). Experiment 2: 2,000 stored questions and 3,000 lookups. |
+| Seed | 42 |
+| Date | 2026-12-21 |
+| Hardware | Apple M1 Pro, 8 cores, 32 GB, macOS 15.7.4 (arm64), .NET 10.0.16 runtime (SDK 10.0.116), ONNX Runtime 1.32.0 on the CPU, Microsoft.ML.Tokenizers 3.0.0 |
+| Command | `dotnet run -c Release --project eval/Semdis.Eval` (add `-- --model bge-small` for the second model) |
+| Run time | About 40 seconds for all-MiniLM-L6-v2 and 2.5 minutes for bge-small-en-v1.5, build included |
+
+## How it is measured
+
+The harness is `eval/Semdis.Eval`. The solution build compiles it, but CI and the tests never run it, because it downloads files.
+
+1. **Embedder.** It runs the model in process with ONNX Runtime and the BERT WordPiece tokenizer from Microsoft.ML.Tokenizers. Each text gets `[CLS]` and `[SEP]` and is cut at the model's limit (256 word pieces for all-MiniLM-L6-v2, 512 for bge-small-en-v1.5). The token vectors are pooled the way each model's own pooling config says (mean for all-MiniLM-L6-v2, `[CLS]` for bge-small-en-v1.5), then scaled to length 1. It is wrapped as an `IEmbeddingGenerator<string, Embedding<float>>`, so the cache uses it like any other embedder. Code: `eval/Semdis.Eval/OnnxEmbeddingGenerator.cs`.
+2. **Downloads.** The model, the vocabulary and the dataset are downloaded on the first run into a `semdis-eval` folder under the system temp folder, from their official locations at pinned revisions. Every run checks each file against a SHA-256 pinned in `eval/Semdis.Eval/Constants/EvalConstants.cs` and stops if one differs.
+3. **Sanity check.** Before measuring, it embeds sentences with known scores. The sentence-transformers quickstart publishes 0.6660 and 0.1046 for two of them with all-MiniLM-L6-v2; the harness must reproduce both within 0.001 or it stops. It reproduces them exactly. The bge-small-en-v1.5 scores were checked against an independent Python run (onnxruntime and the Hugging Face tokenizer) and match to four decimals.
+4. **Through the cache.** Every score comes from the public API: `SemdisCache.Create`, `ForScope`, `SetAsync`, then `GetAsync`. The cache threshold is set to 0.000001, the smallest value it accepts, so every lookup returns its best match and that match's similarity. The real thresholds are applied afterwards to the recorded scores. `CacheLookupResult.Similarity` is 0 on a miss, so a best match at or below 0 is recorded as 0. That only happens to pairs far below any useful threshold. An exact text match reports 1, as it would in production.
+5. **Sample.** A fixed seed shuffles the dev split and takes the first pairs, so a rerun on the same files gives the same numbers.
+
+**Experiment 1, one stored question.** For each pair, store question 1 in a scope of its own, look up question 2, and record the score. A duplicate pair that scores at or above the threshold is a hit (recall counts these). A non-duplicate pair that does is a wrong hit (the false-hit rate counts these). QQP non-duplicates are not random: most pairs share a topic, so this is the hard case.
+
+**Experiment 2, a populated cache.** Load 2,000 questions into one scope. Half come from duplicate pairs and are looked up with their held-out paraphrase. Half come from non-duplicate pairs and are looked up with the related but different question. Then 1,000 questions from topics with nothing loaded are looked up too. QQP labels are pairwise, so the harness joins them into groups (A same as B and B same as C makes one group), and a hit is correct only if the best match is in the query's own group. Each chosen pair uses up both of its groups, so no lookup has a second right answer in the scope.
+
+## Results: all-MiniLM-L6-v2
+
+**Experiment 1: one stored question, one lookup (4,000 pairs)**
+
+| Threshold | Duplicates hit (recall) | Non-duplicates hit (false-hit rate) | Precision of hits |
+|---:|---:|---:|---:|
+| 0.70 | 1320 / 1406 (93.9%) | 960 / 2594 (37.0%) | 57.9% |
+| 0.74 | 1262 / 1406 (89.8%) | 794 / 2594 (30.6%) | 61.4% |
+| 0.80 | 1092 / 1406 (77.7%) | 556 / 2594 (21.4%) | 66.3% |
+| 0.84 | 929 / 1406 (66.1%) | 406 / 2594 (15.7%) | 69.6% |
+| 0.86 | 839 / 1406 (59.7%) | 310 / 2594 (12.0%) | 73.0% |
+| 0.88 | 736 / 1406 (52.3%) | 237 / 2594 (9.1%) | 75.6% |
+| 0.90 | 602 / 1406 (42.8%) | 172 / 2594 (6.6%) | 77.8% |
+| 0.92 | 476 / 1406 (33.9%) | 116 / 2594 (4.5%) | 80.4% |
+| 0.93 | 417 / 1406 (29.7%) | 90 / 2594 (3.5%) | 82.2% |
+| 0.95 | 310 / 1406 (22.0%) | 53 / 2594 (2.0%) | 85.4% |
+| 0.97 | 174 / 1406 (12.4%) | 21 / 2594 (0.8%) | 89.2% |
+| 0.99 | 50 / 1406 (3.6%) | 5 / 2594 (0.2%) | 90.9% |
+
+**Experiment 2: one populated scope (2,000 stored; 1,000 paraphrase, 1,000 related and 1,000 unrelated lookups)**
+
+| Threshold | Paraphrase: correct hit | Paraphrase: wrong hit | Paraphrase: miss | Related: wrong hit | Unrelated: wrong hit | Precision of hits |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.70 | 89.6% | 5.7% | 4.7% | 40.7% | 9.1% | 61.8% |
+| 0.80 | 76.1% | 3.6% | 20.3% | 22.1% | 3.2% | 72.5% |
+| 0.84 | 66.3% | 2.4% | 31.3% | 15.5% | 1.8% | 77.1% |
+| 0.86 | 61.4% | 2.1% | 36.5% | 12.7% | 1.6% | 78.9% |
+| 0.88 | 53.4% | 1.6% | 45.0% | 9.6% | 1.2% | 81.2% |
+| 0.90 | 44.8% | 0.8% | 54.4% | 7.3% | 1.1% | 83.0% |
+| 0.92 | 35.7% | 0.2% | 64.1% | 5.3% | 0.3% | 86.0% |
+| 0.93 | 32.0% | 0.2% | 67.8% | 4.3% | 0.2% | 87.2% |
+| 0.95 | 22.9% | 0.2% | 76.9% | 2.2% | 0.1% | 90.2% |
+| 0.97 | 12.9% | 0.0% | 87.1% | 1.0% | 0.0% | 92.8% |
+| 0.99 | 3.9% | 0.0% | 96.1% | 0.3% | 0.0% | 92.9% |
+
+The harness prints every threshold from 0.70 to 0.99 (every 0.02 up to 0.90, then every 0.01) and writes them to CSV files.
+
+**Check against the whole dev split.** The same run over all 40,430 pairs (`-- --pairs 40430`, about 5 minutes) agrees with the 4,000-pair sample within 1.5 points:
+
+| Threshold | Recall, 4,000 pairs | Recall, 40,430 pairs | False-hit rate, 4,000 pairs | False-hit rate, 40,430 pairs |
+|---:|---:|---:|---:|---:|
+| 0.80 | 77.7% | 76.7% | 21.4% | 20.8% |
+| 0.86 | 59.7% | 58.0% | 12.0% | 11.5% |
+| 0.90 | 42.8% | 42.2% | 6.6% | 6.5% |
+| 0.95 | 22.0% | 20.8% | 2.0% | 1.9% |
+
+## Results: bge-small-en-v1.5
+
+Same sample, seed and method. Selected rows:
+
+| Threshold | Exp. 1 recall | Exp. 1 false-hit rate | Exp. 2 paraphrase correct | Exp. 2 related wrong | Exp. 2 unrelated wrong | Exp. 2 precision |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.80 | 93.5% | 37.6% | 91.0% | 39.7% | 8.3% | 63.2% |
+| 0.86 | 77.5% | 21.1% | 78.6% | 22.0% | 2.8% | 73.3% |
+| 0.90 | 57.9% | 10.9% | 60.8% | 12.0% | 1.0% | 80.1% |
+| 0.92 | 48.3% | 7.1% | 50.8% | 7.9% | 0.5% | 84.4% |
+| 0.95 | 29.9% | 2.6% | 32.2% | 3.9% | 0.1% | 88.5% |
+| 0.97 | 17.4% | 1.0% | 19.0% | 1.4% | 0.0% | 92.7% |
+
+This model's scores sit higher (its model card says they fall mostly between 0.6 and 1), so the same number means less. At equal wrong-hit rates the two models are close: all-MiniLM-L6-v2 at 0.90 and bge-small-en-v1.5 at 0.92 both wrongly hit about 7% to 8% of related questions, and hit 45% and 51% of paraphrases. A threshold copied from one model to the other would be wrong.
+
+## How to read the tables
+
+- **Recall** (experiment 1) and **paraphrase: correct hit** (experiment 2): how many reworded questions the cache answers. Higher saves more calls.
+- **False-hit rate** and **related: wrong hit**: how often a different question that shares a topic gets the stored answer. This is the risk that matters, because real traffic is full of near neighbours ("rings once" against "rings twice").
+- **Unrelated: wrong hit**: a different question on another topic. It falls fast: about 1% or less from 0.90 up, for both models.
+- **Paraphrase: wrong hit**: the question had a stored paraphrase, but a different stored question scored higher. It is rare.
+- **Precision of hits**: the share of all hits that were right. It depends on the mix of traffic. Experiment 1 uses the dataset's mix (35% duplicates). Experiment 2 uses equal numbers of the three kinds. Your traffic will differ, so use the rates, not the precision, to compare thresholds.
+
+With 1,406 duplicates and 2,594 non-duplicates, a rate near 50% is accurate to about 2.6 points either way (95% interval), and a rate near 5% to about 0.8 points.
+
+## Why no threshold is clean
+
+Above 0.95, 53 non-duplicate pairs still hit in experiment 1. Reading the first 25 by hand:
+
+- **About half are label errors.** "What are some easy ways to make money?" and "What are some easy ways of making money?" (0.987) are labelled different. So are "How can I overcome regret?" and "How do you overcome regret?".
+- **The other half differ in one word, number or name.** "rings twice" against "rings once" (0.971), a "2 day" against a "3 days" tour plan (0.978), "Greene County" against "Stone County" (0.964), "lower crime" against "higher crime" (0.977), "How can you inspire me?" against "How can I inspire you?" (0.978).
+
+An embedding model places these as close as true paraphrases, so raising the threshold cannot separate them. That is what the hit verifier and `ServeSimilarityThreshold` in the chat middleware are for: serve only above a high bar, and check what is served when a wrong number or name would hurt.
+
+## Limits of these numbers
+
+- **QQP labels are noisy.** The examples above show it. Label errors push the measured precision down at high thresholds and the measured recall down at low ones. The true numbers are somewhat better than shown, by an amount these runs cannot tell.
+- **all-MiniLM-L6-v2 was trained on Quora duplicates.** Its model card lists 103,663 "Quora Question Triplets" in its training data. Some dev questions may be near what it saw, so its numbers may be better than on traffic it never saw. The bge-small-en-v1.5 card does not list its training data in that detail, so this was not checked for it.
+- **QQP is not your traffic.** These are short, English, general-interest questions. Support questions, code questions or other languages will score differently.
+- **Only two small models were measured.** Larger or hosted models were not run.
+- **One run per model.** The seed fixes the sample; another seed gives slightly different numbers within the intervals above.
+
+## Run it again
+
+```sh
+dotnet run -c Release --project eval/Semdis.Eval
+```
+
+Options, all optional:
+
+| Option | Default | What it does |
+|---|---|---|
+| `--model minilm` or `--model bge-small` | `minilm` | Which built-in model to run. |
+| `--pairs N` | 4000 | Pairs in experiment 1. The dev split has 40,430. |
+| `--populated N` | 2000 | Questions loaded in experiment 2 (half paraphrase targets, half related). |
+| `--seed N` | 42 | The sampling seed. |
+| `--data file.tsv` | the QQP dev split | Your own labelled pairs: a tab-separated file with a header row naming `question1`, `question2` and `is_duplicate` (1 or 0), and optionally `qid1` and `qid2`. |
+| `--out dir` | `artifacts/eval` | Where the CSV files go: `pairs-thresholds.csv`, `pairs-scores.csv` (every pair's score) and `populated-thresholds.csv`. |
+| `--cache dir` | `semdis-eval` under the temp folder | Where the model and dataset are kept between runs. |
+
+The first run downloads about 90 MB (all-MiniLM-L6-v2) or 130 MB (bge-small-en-v1.5), plus 42 MB of dataset. Later runs are offline.
+
+**Your own traffic is the best dataset.** Run Observe mode, collect question pairs that would have hit, label a few hundred by hand (same question or not), and pass them with `--data`. The tables then describe your users, not Quora's.
+
+**Another model.** For another BERT-style ONNX model, add an `EmbeddingModel` entry (repository, revision, checksum, token limit, pooling) in `eval/Semdis.Eval/EmbeddingModel.cs` and its constants. For a hosted model, such as an OpenAI or Azure OpenAI embedding model, replace the `OnnxEmbeddingGenerator` in `eval/Semdis.Eval/Program.cs` with that provider's `IEmbeddingGenerator<string, Embedding<float>>` from its Microsoft.Extensions.AI package. The experiments take any embedder. This was left out on purpose: it needs a key and costs money per run.
+
+## Related
+
+- [Project README: choosing the match threshold](../../README.md#choosing-the-match-threshold)
+- [Chat middleware: Serve mode and the hit verifier](../components/chat-middleware/README.md)
+- [Plugging in your own embedder](../extending/embedders.md)
+- [Benchmarks](../engineering/benchmarks.md)
+- [Guides](README.md)

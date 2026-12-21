@@ -4,6 +4,10 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- `eval/Semdis.Eval`: a threshold evaluation harness that runs a real embedding model (all-MiniLM-L6-v2 or bge-small-en-v1.5, in process with ONNX Runtime) over Quora Question Pairs through the cache, and the [choosing a threshold](docs/guides/choosing-a-threshold.md) guide with its measured results. Not packed, never run in CI.
+
 ## [0.1.0-preview.1] - 2026-12-21
 
 First preview. Nothing is guaranteed to stay the same; see [STABILITY.md](STABILITY.md).

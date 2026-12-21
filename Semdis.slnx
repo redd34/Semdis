@@ -20,4 +20,7 @@
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/Semdis.Benchmarks/Semdis.Benchmarks.csproj" />
   </Folder>
+  <Folder Name="/eval/">
+    <Project Path="eval/Semdis.Eval/Semdis.Eval.csproj" />
+  </Folder>
 </Solution>

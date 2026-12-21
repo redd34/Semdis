@@ -12,7 +12,7 @@
 | [`code-flow/`](code-flow/README.md) | How a request moves through the code, with diagrams |
 | [`components/`](components/README.md) | One subfolder per part of the product (see below) |
 | [`extending/`](extending/README.md) | How to add database providers, index algorithms, servers (mostly PLANNED) |
-| [`guides/`](guides/README.md) | Task-focused guides, such as privacy and data isolation |
+| [`guides/`](guides/README.md) | Task-focused guides, such as privacy and data isolation and choosing a threshold |
 | [`engineering/`](engineering/README.md) | Repo rules, build, lint, tests, CI, releasing, benchmarks |
 | [`roadmap.md`](roadmap.md) | What is done, in progress and planned |
 | [`decisions/`](decisions/README.md) | Why we chose what we chose |
@@ -92,6 +92,7 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 | [engineering/benchmarks.md](engineering/benchmarks.md) | What is measured, how to rerun, results and hardware |
 | [guides/README.md](guides/README.md) | Index of the guides |
 | [guides/privacy-and-isolation.md](guides/privacy-and-isolation.md) | Scopes, what is stored in plain text, and how to avoid leaking answers |
+| [guides/choosing-a-threshold.md](guides/choosing-a-threshold.md) | Measured hit and wrong-hit rates per threshold with a real embedding model, and how to rerun them |
 | [roadmap.md](roadmap.md) | Checkpoints, planned databases, server and open decisions |
 | [decisions/README.md](decisions/README.md) | Index of decision records |
 | [decisions/0001-namespaces-follow-folders.md](decisions/0001-namespaces-follow-folders.md) | ADR 0001: namespaces follow folders |

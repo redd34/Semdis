@@ -1,0 +1,10 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <!-- The evaluation harness is never packed or run in CI or tests. It downloads a model and a dataset only when you run it.
+         It keeps the root analyzers; only documentation, string-literal and fixed-address (S1075: it pins its download URLs) rules are relaxed. -->
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CA1303;S1075</NoWarn>
+  </PropertyGroup>
+</Project>

@@ -50,13 +50,19 @@ Full documentation lives in [`docs/`](https://github.com/redd34/Semdis/blob/main
 The threshold is the cosine similarity (from 0 to 1) a stored question must reach for the cache to treat a new
 question as the same. There is no default: you always pick one.
 
-| Threshold | What you get | Typical use |
-|---|---|---|
-| 0.95 and up | Only near-identical wording. Very few wrong answers, fewer hits. | Answers where a small difference matters (numbers, names, policies). |
-| 0.90 | Rewordings of the same question. A good first choice. | FAQ and support answers. |
-| 0.80 to 0.85 | Looser matches. More hits, more risk of a wrong answer. | Broad documentation search, with a human check. |
+Higher values give fewer wrong answers and fewer hits; no value gives none. Measured with **one model, all-MiniLM-L6-v2**,
+on 4,000 Quora question pairs ([threshold guide](https://github.com/redd34/Semdis/blob/main/docs/guides/choosing-a-threshold.md)):
 
-The numbers depend on your embedding model, so measure with your own traffic:
+| Threshold | Reworded questions that hit | Related but different questions that hit |
+|---|---|---|
+| 0.80 | 78% | 21% |
+| 0.86 | 60% | 12% |
+| 0.90 | 43% | 7% |
+| 0.95 | 22% | 2% |
+
+Questions that differ in one number or name ("2 day" or "3 day" tour) score as high as true rewordings, so use a hit
+verifier where details matter. Another model needs other values: bge-small-en-v1.5 scores everything higher. So measure
+with your own traffic:
 
 1. Run the chat middleware in **Observe** mode (the default). It never changes an answer, and records what the cache *would* have done.
 2. Collect the would-hit outcomes (`WouldHit*`, and the `semdis.chat.requests` metric) and read a sample of the matched pairs by hand.
