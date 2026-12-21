@@ -1,0 +1,228 @@
+using System.Text;
+
+namespace Semdis.Storage.PostgreSql.Constants;
+
+/// <summary>Constants of the Semdis.Storage.PostgreSql package: defaults, limits, SQL and messages.</summary>
+internal static class PostgreSqlConstants
+{
+    /// <summary>Default option values.</summary>
+    internal static class Defaults
+    {
+        /// <summary>The schema that holds the tables when none is set.</summary>
+        internal const string Schema = "public";
+
+        /// <summary>Whether the store creates the extension, schema, tables and indexes on first use.</summary>
+        internal const bool CreateSchema = true;
+    }
+
+    /// <summary>Limits that come from PostgreSQL and pgvector.</summary>
+    internal static class Limits
+    {
+        /// <summary>The longest identifier PostgreSQL keeps, in bytes (NAMEDATALEN - 1). Longer names are cut silently, so they are refused.</summary>
+        internal const int MaxIdentifierLength = 63;
+
+        /// <summary>The most dimensions a pgvector HNSW index on a <c>vector</c> column accepts. Above it the table has no vector index.</summary>
+        internal const int MaxHnswDimensions = 2000;
+
+        /// <summary>Semantic scores this close to 1 are reported as exactly 1, as <c>CacheLookupResult.Similarity</c> promises.</summary>
+        internal const float RoundsToOne = 1f - 1e-5f;
+
+        /// <summary>The oldest pgvector with iterative index scans, without which a filtered HNSW search can run out of candidates.</summary>
+        internal const string MinimumPgVector = "0.8.0";
+
+        /// <summary>The most expired rows one compaction statement deletes.</summary>
+        internal const int CompactionBatch = 1000;
+    }
+
+    /// <summary>
+    /// Table, constraint and index names: the prefix, the cache name, then for every name but the entries table a suffix that starts with
+    /// <c>$</c>, a character a cache name cannot contain, so the names of two caches never meet.
+    /// </summary>
+    internal static class Names
+    {
+        /// <summary>The prefix of every table, constraint and index name.</summary>
+        internal const string TablePrefix = "semdis_";
+
+        /// <summary>The scope versions table.</summary>
+        internal const string VersionsSuffix = "$versions";
+
+        /// <summary>The entries table's primary key.</summary>
+        internal const string PrimaryKeySuffix = "$pkey";
+
+        /// <summary>The entries table's unique (scope, key_hash) constraint.</summary>
+        internal const string UniqueKeySuffix = "$key";
+
+        /// <summary>The HNSW index.</summary>
+        internal const string VectorIndexSuffix = "$hnsw";
+
+        /// <summary>The tag index.</summary>
+        internal const string TagIndexSuffix = "$tags";
+
+        /// <summary>The expiry index.</summary>
+        internal const string ExpiryIndexSuffix = "$expiry";
+
+        /// <summary>The versions table's primary key, the longest suffix: it decides the longest cache name.</summary>
+        internal const string VersionsKeySuffix = "$versions_pkey";
+
+        /// <summary>The character that quotes an identifier.</summary>
+        internal const char Quote = '"';
+
+        /// <summary>The separator between a schema and a table name.</summary>
+        internal const char Dot = '.';
+
+        /// <summary>The separator between the exact-match mode and the storage key in the hashed exact-match key.</summary>
+        internal const char KeySeparator = ':';
+    }
+
+    /// <summary>
+    /// The SQL. Identifiers are validated and quoted before they are put into a format; every value is a positional parameter.
+    /// Format arguments: {0} the quoted schema, {1} the quoted entries table, {2} the quoted versions table, {3} the bare entries
+    /// table name (for index names), {4} the vector dimensions.
+    /// </summary>
+    internal static class Sql
+    {
+        /// <summary>Serializes schema creation across processes for the rest of the transaction (the key is arbitrary and fixed).</summary>
+        internal const string LockSchema = "SELECT pg_advisory_xact_lock(6004223744205390739)";
+
+        /// <summary>Creates pgvector when it is missing.</summary>
+        internal const string CreateExtension = "CREATE EXTENSION IF NOT EXISTS vector";
+
+        /// <summary>Creates the schema when it is missing.</summary>
+        internal const string CreateSchema = "CREATE SCHEMA IF NOT EXISTS {0}";
+
+        /// <summary>Creates the entries table. <c>key_hash</c> is the SHA-256 of the exact-match mode and storage key, so long questions fit a btree.</summary>
+        internal const string CreateEntries =
+            "CREATE TABLE IF NOT EXISTS {1} (id uuid NOT NULL, scope text NOT NULL, key_hash bytea NOT NULL, question text NOT NULL, response text NOT NULL, "
+            + "embedding vector({4}) NOT NULL, tags text[] NOT NULL, expires_at timestamptz, created_at timestamptz NOT NULL, "
+            + "CONSTRAINT \"{3}" + Names.PrimaryKeySuffix + "\" PRIMARY KEY (id), CONSTRAINT \"{3}" + Names.UniqueKeySuffix + "\" UNIQUE (scope, key_hash))";
+
+        /// <summary>Creates the HNSW index. Embeddings are stored at unit length, so inner product orders like cosine.</summary>
+        internal const string CreateVectorIndex = "CREATE INDEX IF NOT EXISTS \"{3}" + Names.VectorIndexSuffix + "\" ON {1} USING hnsw (embedding vector_ip_ops)";
+
+        /// <summary>Creates the index used by the delete by tag.</summary>
+        internal const string CreateTagIndex = "CREATE INDEX IF NOT EXISTS \"{3}" + Names.TagIndexSuffix + "\" ON {1} USING gin (tags)";
+
+        /// <summary>Creates the index used by compaction.</summary>
+        internal const string CreateExpiryIndex = "CREATE INDEX IF NOT EXISTS \"{3}" + Names.ExpiryIndexSuffix + "\" ON {1} (expires_at) WHERE expires_at IS NOT NULL";
+
+        /// <summary>Creates the scope versions table. Its rows are never deleted, so a version never goes backwards.</summary>
+        internal const string CreateVersions =
+            "CREATE TABLE IF NOT EXISTS {2} (scope text NOT NULL, version bigint NOT NULL, CONSTRAINT \"{3}" + Names.VersionsKeySuffix + "\" PRIMARY KEY (scope))";
+
+        /// <summary>
+        /// Reads, without taking any lock: the vector length of the entries table $1 (null unless it is a table), whether the versions table
+        /// $2 is a table, how many of the indexes named in $3 exist and are valid, and the pgvector version (null when it is not installed).
+        /// </summary>
+        internal const string ReadSchema =
+            "SELECT (SELECT a.atttypmod FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid WHERE c.oid = to_regclass($1) AND c.relkind = 'r' AND a.attname = 'embedding' AND NOT a.attisdropped), "
+            + "EXISTS (SELECT 1 FROM pg_class WHERE oid = to_regclass($2) AND relkind = 'r'), "
+            + "(SELECT count(*) FROM pg_index WHERE indisvalid AND indexrelid IN (SELECT to_regclass(name) FROM unnest($3::text[]) AS name)), "
+            + "(SELECT extversion FROM pg_extension WHERE extname = 'vector')";
+
+        /// <summary>Turns on pgvector's iterative index scans, in exact distance order, for this transaction only, so a scope filter cannot starve the HNSW search.</summary>
+        internal const string IterativeScan = "SELECT set_config('hnsw.iterative_scan', 'strict_order', true)";
+
+        /// <summary>Finds a live entry by scope ($1) and key hash ($2) at time $3.</summary>
+        internal const string FindExact =
+            "SELECT id, question, response, tags, expires_at FROM {1} WHERE scope = $1 AND key_hash = $2 AND (expires_at IS NULL OR expires_at > $3)";
+
+        /// <summary>Finds the live entry of scope $1 with the largest inner product with the unit vector $2 at time $3, and that product.</summary>
+        internal const string FindSimilar =
+            "SELECT id, question, response, tags, expires_at, -(embedding <#> $2::vector) FROM {1} "
+            + "WHERE scope = $1 AND (expires_at IS NULL OR expires_at > $3) ORDER BY embedding <#> $2::vector LIMIT 1";
+
+        /// <summary>Replaces the row with the same scope and key; returns whether the row is new (xmax is 0 only for a fresh insert).</summary>
+        private const string Upsert =
+            " ON CONFLICT (scope, key_hash) DO UPDATE SET id = excluded.id, question = excluded.question, response = excluded.response, "
+            + "embedding = excluded.embedding, tags = excluded.tags, expires_at = excluded.expires_at, created_at = excluded.created_at RETURNING e.xmax = 0";
+
+        /// <summary>The columns written by a store.</summary>
+        private const string InsertInto = "INSERT INTO {1} AS e (id, scope, key_hash, question, response, embedding, tags, expires_at, created_at) ";
+
+        /// <summary>Stores or replaces an entry: $1 id, $2 scope, $3 key hash, $4 question, $5 response, $6 unit vector, $7 tags, $8 expiry, $9 now.</summary>
+        internal const string Store = InsertInto + "VALUES ($1, $2, $3, $4, $5, $6::vector, $7, $8, $9)" + Upsert;
+
+        /// <summary>
+        /// Like <see cref="Store"/>, but first locks the scope's version row (creating it at 0) and writes only when the version equals $10.
+        /// The lock is held to the end of the statement's transaction, so an invalidation of the scope waits for this write or this write waits
+        /// for it and then reads its new version. No row returned means a stale scope.
+        /// </summary>
+        internal const string StoreIfVersion =
+            "WITH locked AS (INSERT INTO {2} AS v (scope, version) VALUES ($2, 0) ON CONFLICT (scope) DO UPDATE SET version = v.version RETURNING v.version) "
+            + InsertInto + "SELECT $1, $2, $3, $4, $5, $6::vector, $7, $8, $9 FROM locked WHERE locked.version = $10" + Upsert;
+
+        /// <summary>Locks the version row of scope $1 without moving it (creating it at 0).</summary>
+        internal const string LockVersion = "INSERT INTO {2} AS v (scope, version) VALUES ($1, 0) ON CONFLICT (scope) DO UPDATE SET version = v.version";
+
+        /// <summary>Locks and raises the version of scope $1 (creating it at 1).</summary>
+        internal const string BumpVersion = "INSERT INTO {2} AS v (scope, version) VALUES ($1, 1) ON CONFLICT (scope) DO UPDATE SET version = v.version + 1";
+
+        /// <summary>Reads the version of scope $1; no row means 0.</summary>
+        internal const string ReadVersion = "SELECT version FROM {2} WHERE scope = $1";
+
+        /// <summary>Deletes entry $2 of scope $1 and, only when it did, raises the scope's (already locked) version. One row affected means removed.</summary>
+        internal const string RemoveEntry =
+            "WITH removed AS (DELETE FROM {1} WHERE scope = $1 AND id = $2 RETURNING id) UPDATE {2} AS v SET version = v.version + 1 WHERE v.scope = $1 AND EXISTS (SELECT 1 FROM removed)";
+
+        /// <summary>Deletes every entry of scope $1.</summary>
+        internal const string RemoveScope = "DELETE FROM {1} WHERE scope = $1";
+
+        /// <summary>Deletes the entries of scope $1 that carry tag $2.</summary>
+        internal const string RemoveByTag = "DELETE FROM {1} WHERE scope = $1 AND tags @> ARRAY[$2::text]";
+
+        /// <summary>
+        /// Deletes at most $2 entries expired at time $1, in id order, skipping rows another session has locked, so compactions and
+        /// invalidations running together never wait for each other in a cycle.
+        /// </summary>
+        internal const string Compact =
+            "DELETE FROM {1} WHERE id IN (SELECT id FROM {1} WHERE expires_at <= $1 ORDER BY id LIMIT $2 FOR UPDATE SKIP LOCKED)";
+
+        /// <summary>Counts the rows and reads the disk size of the entries table $1 with its indexes and TOAST data.</summary>
+        internal const string Stats = "SELECT count(*), pg_total_relation_size(to_regclass($1)) FROM {1}";
+    }
+
+    /// <summary>Fixed exception messages.</summary>
+    internal static class Messages
+    {
+        /// <summary>Composite format for a name that cannot be a PostgreSQL identifier: what is named, the name, the longest length.</summary>
+        internal const string InvalidIdentifierFormat = "The {0} '{1}' cannot name a PostgreSQL table: use 1 to {2} ASCII letters, digits, '_' or '-'.";
+
+        /// <summary>The parsed form of <see cref="InvalidIdentifierFormat"/>.</summary>
+        internal static readonly CompositeFormat InvalidIdentifier = CompositeFormat.Parse(InvalidIdentifierFormat);
+
+        /// <summary>What a cache name is called in <see cref="InvalidIdentifierFormat"/>.</summary>
+        internal const string CacheNameSubject = "cache name";
+
+        /// <summary>What a schema name is called in <see cref="InvalidIdentifierFormat"/>.</summary>
+        internal const string SchemaSubject = "schema";
+
+        /// <summary>Composite format for an entries table whose vector length differs: table, its length, the embedder's length.</summary>
+        internal const string DimensionMismatchFormat =
+            "Table {0} stores {1}-dimension embeddings, but the cache's embedder makes {2}. Use another cache name, or drop the table and its versions table to start again; the store does not migrate data.";
+
+        /// <summary>The parsed form of <see cref="DimensionMismatchFormat"/>.</summary>
+        internal static readonly CompositeFormat DimensionMismatch = CompositeFormat.Parse(DimensionMismatchFormat);
+
+        /// <summary>Composite format for missing tables or indexes: entries table, versions table.</summary>
+        internal const string TablesMissingFormat =
+            "Table {0}, table {1}, one of their indexes or the vector extension does not exist or is not valid. Create them with the DDL in docs/extending/storage-providers.md, or set PgVectorStoreOptions.CreateSchema.";
+
+        /// <summary>The parsed form of <see cref="TablesMissingFormat"/>.</summary>
+        internal static readonly CompositeFormat TablesMissing = CompositeFormat.Parse(TablesMissingFormat);
+
+        /// <summary>Composite format for a pgvector that is too old: its version, the minimum.</summary>
+        internal const string PgVectorTooOldFormat = "The vector extension is version {0}; the PostgreSQL store needs pgvector {1} or later for iterative index scans. Run ALTER EXTENSION vector UPDATE.";
+
+        /// <summary>The parsed form of <see cref="PgVectorTooOldFormat"/>.</summary>
+        internal static readonly CompositeFormat PgVectorTooOld = CompositeFormat.Parse(PgVectorTooOldFormat);
+
+        /// <summary>Message for a store call that passes a version token.</summary>
+        internal const string StoreCannotReportStaleScope = "StoreAsync cannot report a stale scope. Use TryStoreAsync with ExpectedScopeVersion.";
+
+        /// <summary>Message for a question that normalizes to nothing.</summary>
+        internal const string QuestionOnlyWhiteSpace = "The question is only white space.";
+
+        /// <summary>Message for a threshold outside (0, 1].</summary>
+        internal const string ThresholdOutOfRange = "The threshold must be greater than 0 and at most 1.";
+    }
+}

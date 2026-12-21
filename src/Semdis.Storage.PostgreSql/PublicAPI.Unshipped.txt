@@ -1,0 +1,24 @@
+#nullable enable
+override Semdis.Storage.PostgreSql.PgVectorStoreFactory.Capabilities.get -> Semdis.Abstractions.Stores.StoreCapabilities
+override Semdis.Storage.PostgreSql.PgVectorStoreFactory.CreateStore(Semdis.Abstractions.Stores.StoreCreationContext! context) -> Semdis.Abstractions.Interfaces.ISemdisStore!
+Semdis.Storage.PostgreSql.PgVectorStore
+Semdis.Storage.PostgreSql.PgVectorStore.CompactAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Storage.PostgreSql.PgVectorStore.FindExactAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
+Semdis.Storage.PostgreSql.PgVectorStore.FindSimilarAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlyMemory<float> embedding, float? threshold = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
+Semdis.Storage.PostgreSql.PgVectorStore.GetScopeVersionAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<long>
+Semdis.Storage.PostgreSql.PgVectorStore.GetStatsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreStats>
+Semdis.Storage.PostgreSql.PgVectorStore.PgVectorStore(Npgsql.NpgsqlDataSource! dataSource, Semdis.Abstractions.Stores.StoreCreationContext! context, Semdis.Storage.PostgreSql.PgVectorStoreOptions? options = null) -> void
+Semdis.Storage.PostgreSql.PgVectorStore.RemoveAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Guid entryId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+Semdis.Storage.PostgreSql.PgVectorStore.RemoveByTagAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! tag, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Storage.PostgreSql.PgVectorStore.RemoveScopeAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Storage.PostgreSql.PgVectorStore.SimilarityThreshold.get -> float
+Semdis.Storage.PostgreSql.PgVectorStore.StoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheEntry!>
+Semdis.Storage.PostgreSql.PgVectorStore.TryStoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreResult>
+Semdis.Storage.PostgreSql.PgVectorStoreFactory
+Semdis.Storage.PostgreSql.PgVectorStoreFactory.PgVectorStoreFactory(Npgsql.NpgsqlDataSource! dataSource, Semdis.Storage.PostgreSql.PgVectorStoreOptions? options = null) -> void
+Semdis.Storage.PostgreSql.PgVectorStoreOptions
+Semdis.Storage.PostgreSql.PgVectorStoreOptions.CreateSchema.get -> bool
+Semdis.Storage.PostgreSql.PgVectorStoreOptions.CreateSchema.set -> void
+Semdis.Storage.PostgreSql.PgVectorStoreOptions.PgVectorStoreOptions() -> void
+Semdis.Storage.PostgreSql.PgVectorStoreOptions.Schema.get -> string!
+Semdis.Storage.PostgreSql.PgVectorStoreOptions.Schema.set -> void

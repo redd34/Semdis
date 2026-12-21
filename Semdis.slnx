@@ -3,6 +3,7 @@
     <Project Path="src/Semdis.Abstractions/Semdis.Abstractions.csproj" />
     <Project Path="src/Semdis.Extensions.AI/Semdis.Extensions.AI.csproj" />
     <Project Path="src/Semdis.InMemory/Semdis.InMemory.csproj" />
+    <Project Path="src/Semdis.Storage.PostgreSql/Semdis.Storage.PostgreSql.csproj" />
     <Project Path="src/Semdis.Testing/Semdis.Testing.csproj" />
     <Project Path="src/Semdis/Semdis.csproj" />
   </Folder>
@@ -10,6 +11,7 @@
     <Project Path="tests/Semdis.Architecture.Tests/Semdis.Architecture.Tests.csproj" />
     <Project Path="tests/Semdis.Extensions.AI.Tests/Semdis.Extensions.AI.Tests.csproj" />
     <Project Path="tests/Semdis.InMemory.Tests/Semdis.InMemory.Tests.csproj" />
+    <Project Path="tests/Semdis.Storage.PostgreSql.Tests/Semdis.Storage.PostgreSql.Tests.csproj" />
     <Project Path="tests/Semdis.Testing.SampleProvider/Semdis.Testing.SampleProvider.csproj" />
     <Project Path="tests/Semdis.Testing.Tests/Semdis.Testing.Tests.csproj" />
     <Project Path="tests/Semdis.Tests/Semdis.Tests.csproj" />

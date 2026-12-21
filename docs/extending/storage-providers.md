@@ -1,8 +1,8 @@
 # Storage providers
 
-**What this is:** the guide to building a database-backed store for Semdis, for example on PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis or Qdrant. It explains the contract a store must honour, how each database could map to it, and what in the repo gets in the way today. Read it before you design or start a provider package.
+**What this is:** the guide to building a database-backed store for Semdis, for example on PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis or Qdrant. It explains the contract a store must honour, how each database could map to it, and what in the repo gets in the way today. It also shows how to use the PostgreSQL store that ships today ([PostgreSQL with pgvector](#postgresql-with-pgvector)). Read it before you design or start a provider package, or before you put a cache on PostgreSQL.
 
-> **Status:** the plug-in seam is built and the store contract is asynchronous ([ADR 0014](../decisions/0014-async-store-contract.md), `0.1.0-preview.2`; the published `0.1.0-preview.1` has the old synchronous contract). A provider implements `ISemdisStore`, wraps it in an `ISemdisStoreFactory`, and registers it with `UseStore(...)`. A shared test kit (`Semdis.Testing`) checks the provider against the store contract. There is still **no database store in the repo**: the only store is `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`). Everything below about specific databases is a design guide. Database capabilities are summarised from general knowledge of each product and were **not** checked against vendor documentation while writing this page. Verify them before you build.
+> **Status:** the plug-in seam is built and the store contract is asynchronous ([ADR 0014](../decisions/0014-async-store-contract.md), `0.1.0-preview.2`; the published `0.1.0-preview.1` has the old synchronous contract). A provider implements `ISemdisStore`, wraps it in an `ISemdisStoreFactory`, and registers it with `UseStore(...)`. A shared test kit (`Semdis.Testing`) checks the provider against the store contract. There are two stores: `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`) and the PostgreSQL store with pgvector, `Semdis.Storage.PostgreSql` (`src/Semdis.Storage.PostgreSql/PgVectorStore.cs`; see [PostgreSQL with pgvector](#postgresql-with-pgvector)). Everything below about other databases is a design guide. Database capabilities are summarised from general knowledge of each product and were **not** checked against vendor documentation while writing this page. Verify them before you build.
 
 ![Where a database storage provider plugs in](../assets/images/extending/storage-provider-seam.svg)
 
@@ -35,6 +35,94 @@
 | **Cancellation** | Each async member checks its token first and returns a completed `ValueTask`. | Pass the token to your driver. Honour it before you start work, so a cancelled call changes nothing. The chat middleware cancels it when a stage deadline passes (see gap 6 below). |
 | **Time** | Takes the time from the `TimeProvider` it was built with. | Take every timestamp (expiry, entry ids) from `StoreCreationContext.TimeProvider`, never from `DateTimeOffset.UtcNow`. The conformance kit moves a fake clock and checks expiry against it. |
 | **Concurrency** | Per-partition reader-writer locks. Lookups allocate nothing. | Your store is called by many threads. Do not hold a lock across a network call that could stall readers. |
+
+## PostgreSQL with pgvector
+
+`Semdis.Storage.PostgreSql` (`src/Semdis.Storage.PostgreSql`) is the first database store. It references `Semdis.Abstractions` and Npgsql only, and reports `Baseline | Tags | TimeToLive`. It passes the conformance kit against a real PostgreSQL with pgvector (`tests/Semdis.Storage.PostgreSql.Tests`; the four skipped kit tests are the two size-limit tests and the two refusal tests for capabilities it has). It needs **pgvector 0.8 or later**: the first call fails with a clear `InvalidOperationException` on an older version, because without iterative index scans a search filtered to one scope can come back empty (see the operational notes).
+
+### Register it
+
+Without dependency injection, give the factory an `NpgsqlDataSource`:
+
+```csharp
+await using NpgsqlDataSource dataSource = NpgsqlDataSource.Create("Host=db;Database=app;Username=app;Password=...");
+ISemdisCache cache = SemdisCache.Create("orders", b => b
+    .Configure(o => o.SimilarityThreshold = 0.9f)
+    .UseEmbeddingGenerator(generator)
+    .UseStore(new PgVectorStoreFactory(dataSource)));
+```
+
+With dependency injection, register the data source (and, optionally, a `PgVectorStoreOptions`) and select the factory type; the container builds the factory with them:
+
+```csharp
+services.AddSingleton(NpgsqlDataSource.Create(connectionString));
+services.AddSingleton(new PgVectorStoreOptions { Schema = "semdis" });   // optional
+services.AddSemdis().AddCache("orders", c => c.UseStore<PgVectorStoreFactory>());
+```
+
+The factory never disposes the data source. One factory serves every cache that selects it, and each cache gets its own tables, named from the cache name. A cache name must be 1 to 42 ASCII letters, digits, `_` or `-` (a schema name 1 to 63), because PostgreSQL silently cuts longer names; anything else is refused with an `ArgumentException` when the cache is built. Names are quoted, so they are case-sensitive, and never concatenated without that check; every value is a parameter. The data source needs no extra setup: vectors are sent as `real[]` and cast to `vector` in SQL, so the pgvector .NET plug-in (`UseVector()`) is not needed.
+
+`PgVectorStoreOptions` has two settings: `Schema` (default `public`) and `CreateSchema` (default `true`). On its first call each store reads the catalog, without taking locks, and checks that both tables exist as tables, that every index below exists and is valid, that pgvector is 0.8 or later and that the vector length matches. Only when something is missing, and `CreateSchema` is on, does it run the DDL below (under an advisory lock, so several processes can start together) and check again. So once the schema exists, no DDL runs and nothing queues behind live writes.
+
+**Privileges.** To create the schema (`CreateSchema = true` and something missing) the role needs to create the extension (or have it installed already), `CREATE` on the database if the schema is new, and `CREATE` on the schema. Once everything exists, with either setting, the role needs only `USAGE` on the schema and `SELECT, INSERT, UPDATE, DELETE` on the two tables; the store then only reads the catalog. Without those rights to create, run the DDL yourself (or let a deploy step run the store once with an owner role) and keep `CreateSchema` as it is, or set it to `false` to make a missing piece fail instead of being created.
+
+### The tables
+
+For a cache named `orders` in schema `public` with a 1536-dimension embedder:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;   -- 0.8 or later
+CREATE TABLE IF NOT EXISTS "public"."semdis_orders" (
+    id uuid NOT NULL,                    -- Guid v7 from the store's clock
+    scope text NOT NULL,                 -- CacheScope.Fingerprint
+    key_hash bytea NOT NULL,             -- SHA-256 of the exact-match mode and the question's storage key
+    question text NOT NULL,              -- as given
+    response text NOT NULL,
+    embedding vector(1536) NOT NULL,     -- unit length
+    tags text[] NOT NULL,                -- validated, de-duplicated
+    expires_at timestamptz,              -- NULL never expires
+    created_at timestamptz NOT NULL,
+    CONSTRAINT "semdis_orders$pkey" PRIMARY KEY (id),
+    CONSTRAINT "semdis_orders$key" UNIQUE (scope, key_hash));
+CREATE INDEX IF NOT EXISTS "semdis_orders$hnsw" ON "public"."semdis_orders" USING hnsw (embedding vector_ip_ops);
+CREATE INDEX IF NOT EXISTS "semdis_orders$tags" ON "public"."semdis_orders" USING gin (tags);
+CREATE INDEX IF NOT EXISTS "semdis_orders$expiry" ON "public"."semdis_orders" (expires_at) WHERE expires_at IS NOT NULL;
+CREATE TABLE IF NOT EXISTS "public"."semdis_orders$versions" (
+    scope text NOT NULL,
+    version bigint NOT NULL,
+    CONSTRAINT "semdis_orders$versions_pkey" PRIMARY KEY (scope));
+```
+
+Every name but the entries table ends in a suffix that starts with `$`, a character a cache name cannot contain, so the names of two caches never meet (caches `foo` and `foo_hnsw`, or `x` and `x_versions`, coexist with all their objects).
+Above 2,000 dimensions pgvector cannot build an HNSW index on a `vector` column, so the store skips that index and semantic lookups scan the scope's rows exactly. If the table exists with another vector length (the embedder changed), the first call fails with an `InvalidOperationException` that names both lengths; the store never migrates data. Use a new cache name, or drop both tables.
+
+### How it maps the contract
+
+- **Exact lookup** reads by `(scope, key_hash)`. The key is `IQuestionNormalizer.GetStorageKey` for the cache's `ExactMatch` mode, hashed in .NET (SHA-256 of the UTF-16 code units of `<mode number>:<storage key>`), so a question of any length fits the unique index and the database never folds case or collates. The mode is part of the key, so after a change of `ExactMatch` old entries no longer match exactly (they still match semantically).
+- **Store** is one `INSERT ... ON CONFLICT (scope, key_hash) DO UPDATE`, which reports `Stored` for a new row and `Replaced` for an existing one.
+- **Semantic lookup** stores and queries unit-length vectors (`EmbeddingValidator.CreateNormalizedCopy`), so the inner product (`<#>`, index `vector_ip_ops`) is the cosine similarity and is computed the same way as the in-memory dot product. It takes the top row of the scope among live rows, then checks the threshold in .NET on the score it read. The same batch first turns on pgvector's iterative index scans in exact distance order (`set_config('hnsw.iterative_scan', 'strict_order', true)`), for that transaction only, never for the pooled session.
+- **Expiry** is computed in .NET from `StoreCreationContext.TimeProvider` (a huge time to live is clamped to the end of the calendar) and truncated to microseconds, the precision PostgreSQL keeps, so an entry can expire up to one microsecond early. Every read and delete compares `expires_at` with a `now` parameter from the same clock, never SQL `now()`. So the clock is each application instance's own: instances whose clocks disagree by a second disagree by a second about what has expired. Keep their clocks synchronised (NTP).
+- **Versions** live in the versions table. A scope with no row has version 0; the first invalidation makes it 1. Rows are never deleted by the store, so a version never goes backwards, across restarts and across processes. A versioned write creates its scope's row too, so the table keeps one small row for every scope ever written, and every new knowledge revision, tenant or embedding model is a new scope. To prune it, delete only rows of scopes that will never be written again (for example old knowledge revisions you retired) and only after no request that started before the retirement can still be running, because a deleted row reads as version 0 again: `DELETE FROM "public"."semdis_orders$versions" v WHERE NOT EXISTS (SELECT 1 FROM "public"."semdis_orders" e WHERE e.scope = v.scope)` is safe only under those two conditions.
+- **Stats**: `EntryCount` is an exact `count(*)` of the cache's table, expired rows included, so it scans the table; `EstimatedBytes` is `pg_total_relation_size` of the table (rows, indexes and TOAST data, dead rows included).
+- **Errors** from the database (a lost connection, a missing privilege, a cancelled command) surface as the exceptions Npgsql throws, never as a miss.
+
+### How the compare-and-store stays race-free
+
+A late write (`TryStoreAsync` with `ExpectedScopeVersion`) is one statement: a CTE upserts the scope's version row (`INSERT ... ON CONFLICT (scope) DO UPDATE SET version = version`), which takes a row lock held to the end of the transaction and returns the current version, and the entry insert runs only if that version equals the expected one. Every invalidation is one batch, two statements in one implicit transaction: the first locks the same row (and raises the version, except for `RemoveAsync(scope, id)`, which raises it only when its delete removed a row), the second deletes. Under PostgreSQL's default `READ COMMITTED`, the delete takes its snapshot after the lock is held, so it sees every write that held the lock before it; a write that waits for the lock reads the new version and is rejected. Deleting in the same statement as the bump would not be safe: that statement's snapshot is taken before it waits for the lock, so a write committed in between would survive. `tests/Semdis.Storage.PostgreSql.Tests` races 24 writers against invalidations on separate connections, and fails with that single-statement version.
+
+### Operational notes
+
+- **Approximate search.** For a lookup PostgreSQL either uses the unique index on `(scope, key_hash)` to read the scope's rows and sorts them, which is exact, or walks the HNSW index and filters by scope, which is approximate: it can miss the nearest row, so a lookup can miss where an exact scan would hit. It never returns a wrong answer or a row of another scope: the scope is always in the `WHERE` clause and the threshold is checked on the returned score. Iterative index scans (pgvector 0.8 and later, turned on by the store for each lookup) keep a filtered HNSW search from running out of candidates when a small scope shares a large table; without them recall collapses for small scopes.
+- **Index build cost.** The HNSW index is created with the empty table and maintained on every write, which makes writes slower than reads. Building it later over many rows is slow and needs `maintenance_work_mem`; see the pgvector documentation for `m` and `ef_construction` if you tune it.
+- **Expiry cleanup.** Expired rows are never returned, but they stay on disk until `CompactAsync` deletes them. Call it on a schedule (for example from a hosted service), not on the request path. It deletes in batches of 1,000 rows in id order and skips rows another session holds (`FOR UPDATE SKIP LOCKED`), so several instances can compact at once and compaction never deadlocks with an invalidation; it checks cancellation between batches.
+- **Connection pooling.** Every operation borrows a connection from the data source for one round trip (one statement, or one batch in an implicit transaction) and returns it; nothing is held across awaits. Size `Maximum Pool Size` for your concurrency. Versioned writes and invalidations of the same scope queue on that scope's version row, which is held only for one short statement.
+- **Cancellation** is passed to Npgsql, which cancels a running command on the server.
+
+### Not supported
+
+- **Size limits** (`MaxEntries`, `MaxBytes`, `MaxEntryBytes`) and the in-memory **component overrides**: the startup check refuses a cache that sets them. Use time to live and `CompactAsync` instead.
+- **Text PostgreSQL cannot store**: a question, answer or tag with U+0000 fails with a `PostgresException`, and one with an unpaired surrogate fails with Npgsql's `EncoderFallbackException`. Nothing is stored, and nothing is stored changed.
+- **Schema migration**: a changed vector length fails clearly, it is not migrated. There is no background expiry and no table partitioning.
 
 ## Mapping to databases (design guide, to be verified)
 
@@ -86,27 +174,20 @@ Why a factory and not just a store? To build a store you need the cache name, th
 
 Derive from `SemdisStoreFactoryBase` instead of implementing the interface directly. It checks the context and gives a plain error that names the cache if your `CreateStore` returns `null`.
 
-```csharp
-using Semdis.Abstractions.Interfaces;
-using Semdis.Abstractions.Stores;
+The PostgreSQL factory (`src/Semdis.Storage.PostgreSql/PgVectorStoreFactory.cs`) is the whole pattern:
 
-public class PgVectorStoreFactory : SemdisStoreFactoryBase
+```csharp
+public class PgVectorStoreFactory(NpgsqlDataSource dataSource, PgVectorStoreOptions? options = null) : SemdisStoreFactoryBase
 {
     // Say honestly what the store can do. Baseline is required.
     public override StoreCapabilities Capabilities =>
         StoreCapabilities.Baseline | StoreCapabilities.Tags | StoreCapabilities.TimeToLive;
 
-    protected override ISemdisStore CreateStore(StoreCreationContext context)
-        => new PgVectorStore(
-            connectionString: "Host=localhost;Database=cache",   // read it from context.Services in real code
-            table: context.CacheName,
-            dimensions: context.Embedder.Dimensions,
-            settings: context.Settings,
-            time: context.TimeProvider);
+    protected override ISemdisStore CreateStore(StoreCreationContext context) => new PgVectorStore(dataSource, context, options);
 }
 ```
 
-`PgVectorStore` is your `ISemdisStore`. (This sketch is not compiled; it shows the shape.)
+`PgVectorStore` is the `ISemdisStore`. It takes the cache name, settings, vector length and clock from the context.
 
 ## Building results and entries
 
@@ -168,6 +249,7 @@ The chat middleware (`Semdis.Extensions.AI`) in Observe mode writes every entry 
 | Register `ISemdisStoreFactory` before `AddSemdis` | Change the **default** store for every cache that does not choose one. |
 
 ```csharp
+services.AddSingleton(NpgsqlDataSource.Create(connectionString));   // the factory's constructor takes it from the container
 services.AddSemdis()
     .ConfigureDefaults(o => o.SimilarityThreshold = 0.9f)
     .AddCache("orders", c => c.UseStore<PgVectorStoreFactory>())   // database
@@ -184,7 +266,7 @@ Because the choice is stored per cache, two named caches can use different store
 ISemdisCache cache = SemdisCache.Create("orders", b => b
     .Configure(o => o.SimilarityThreshold = 0.9f)
     .UseEmbeddingGenerator(generator)
-    .UseStore(new PgVectorStoreFactory()));
+    .UseStore(new PgVectorStoreFactory(dataSource)));
 ```
 
 The in-memory factory (`InMemoryStoreFactory`, `src/Semdis/Stores/InMemoryStoreFactory.cs`) is the default and reports every capability. The component overrides (`UseNormalizer` and the other four) reach only the in-memory factory, through a `ComposedStoreCreationContext` that the composer passes. A provider ignores them, and the startup check stops a user from setting them by mistake.
@@ -209,13 +291,19 @@ Provider settings (connection string, table name) can be read through `Configure
 using Semdis.Abstractions.Interfaces;
 using Semdis.Testing.Conformance;
 
-public sealed class PgVectorConformanceTests : SemdisStoreConformanceTests
+public sealed class PgVectorConformanceTests(PostgresFixture database) : SemdisStoreConformanceTests
 {
-    public override ISemdisStoreFactory CreateFactory() => new PgVectorStoreFactory();
+    public override ISemdisStoreFactory CreateFactory()
+    {
+        database.RequireDatabase();   // skips the test when there is no database
+        return new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = PostgresFixture.NewSchema() });
+    }
 }
 ```
 
-`CreateFactory` is called once per test, so each test gets a fresh store. If your tests need a database, create an empty schema or a unique table name inside `CreateFactory`. The kit gives the store a fake clock (`FakeTimeProvider`) through `StoreCreationContext.TimeProvider`, so your store must take its time from there.
+That is the real kit class of the PostgreSQL store (`tests/Semdis.Storage.PostgreSql.Tests/PgVectorConformanceTests.cs`).
+
+`CreateFactory` is called once per test. Every store a test creates is a separate cache: the kit names them `conformance_1`, `conformance_2` and so on (only `[a-z0-9_]`), counting per test, so two stores of one test never share a table even when their settings differ. The names repeat from test to test, so if your tests share a database, give each test an empty schema inside `CreateFactory`, or override the protected `CacheNameFor(int storeNumber)` to make the names unique. The kit gives the store a fake clock (`FakeTimeProvider`) through `StoreCreationContext.TimeProvider`, so your store must take its time from there.
 
 The kit's tests are asynchronous (`Task`-returning, with a `PutAsync` helper), and every store call gets the test's cancellation token. What the kit checks (53 tests): exact and semantic hits, normalized exact matching, threshold inclusiveness, a per-call threshold, the best of several candidates, entry validation (empty question, wrong or invalid vectors, null arguments, bad tags), scope isolation for every scope field, `RemoveScopeAsync`, version tokens and late-write rejection, time to live with a fake clock (live one tick before the deadline, gone at it), per-entry time to live, `CompactAsync`, entry-count and per-entry byte limits, tags and `RemoveByTag`, the scope-checked `RemoveAsync(scope, entryId)`, and the `NotSupportedException` rule for missing capabilities.
 
@@ -247,8 +335,8 @@ In `InMemoryStore` the version is a per-process counter. A scope with no partiti
 
 Be honest about these before you promise a provider. They are facts about the current code. The earlier gaps (a synchronous contract, a `StoreResult` and `CacheEntry` that a provider could not build, and missing shared helpers) were closed by [ADR 0014](../decisions/0014-async-store-contract.md).
 
-1. **No database store exists yet.** The only store is `InMemoryStore`. A PostgreSQL store with pgvector is the next planned step (see the [roadmap](../roadmap.md)).
-2. **Scope versions are per process** for the in-memory store. A database provider needs a durable counter. See the section above. How a database store keeps a version that never goes backwards across processes is up to the provider and is not designed here.
+1. **One database store so far.** PostgreSQL with pgvector ships ([below](#postgresql-with-pgvector)); Azure Cosmos DB, MongoDB and the others are planned (see the [roadmap](../roadmap.md)).
+2. **Scope versions are per process** for the in-memory store. A database provider needs a durable counter. See the section above. How a database store keeps a version that never goes backwards across processes is up to the provider; the PostgreSQL store's answer is [below](#how-the-compare-and-store-stays-race-free).
 3. **Limits options are in-memory ideas.** `MaxEntries`, `MaxBytes` and `MaxEntryBytes` (`SemdisLimitsOptions`) are an in-memory budget presented as general options. A provider that does not report `SizeLimits` makes a cache that sets them fail at startup.
 4. **`Semdis` still references `Semdis.InMemory`**, so every app pulls the in-memory engine even when it uses another store (`src/Semdis/Semdis.csproj`).
 5. **`CacheEntry` keeps in-memory members** (`IsReferenced`, `MarkReferenced`, `TryClearReferenced`, `IsRemoved`, `EstimatedBytes`). They are documented as in-memory only; splitting them out waits for the engine redesign ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)).

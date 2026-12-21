@@ -331,7 +331,7 @@ These come from reading the code, not from a tracker.
 - `InMemoryStore` is a public class that is not `sealed` and has no `virtual` members. What consumers may rely on (the class, or only `ISemdisStore`) is a redesign question.
 - Only the flat index and cosine scorer ship. A factory for other scorers does not exist.
 
-> **PLANNED - not built yet:** storage providers for other databases through `ISemdisStore` (pgvector/PostgreSQL, Azure Cosmos DB, MongoDB, Redis, Qdrant and others), more index algorithms, a hybrid lexical guard, and a standalone Semdis server. None of these exist in the repo today. This engine is the only `ISemdisStore` implementation.
+> **PLANNED - not built yet:** storage providers for more databases through `ISemdisStore` (Azure Cosmos DB, MongoDB, Redis, Qdrant and others), more index algorithms, a hybrid lexical guard, and a standalone Semdis server. None of these exist in the repo today. The other `ISemdisStore` implementation that exists is the PostgreSQL store ([PostgreSQL with pgvector](../../extending/storage-providers.md#postgresql-with-pgvector)), which does not use this engine.
 
 ## Related
 

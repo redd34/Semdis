@@ -1,6 +1,6 @@
 # Overview: what Semdis is and how the repo fits together
 
-**What this is:** the first page to read. It explains what a semantic cache is in plain words, what Semdis does, the four runtime packages (plus the `Semdis.Testing` test kit) and how they depend on each other, where things live in the repository, and the few entry points you will actually call. Read it before any other section. For a visual version of the folder tour, open [codebase.html](codebase.html). For word definitions, see the [glossary](glossary.md).
+**What this is:** the first page to read. It explains what a semantic cache is in plain words, what Semdis does, the runtime packages (plus the `Semdis.Testing` test kit) and how they depend on each other, where things live in the repository, and the few entry points you will actually call. Read it before any other section. For a visual version of the folder tour, open [codebase.html](codebase.html). For word definitions, see the [glossary](glossary.md).
 
 ## What Semdis is
 
@@ -43,7 +43,7 @@ Imagine a support bot with the threshold set to 0.9. The numbers below are made 
 
 A **scope** says who may see an entry. `SemdisScope` has four required strings: `TenantId`, `AuthorizationScope`, `KnowledgeRevision` and `RequestContext` (see `src/Semdis.Abstractions/Scoping/SemdisScope.cs`). When a scope handle is created, Semdis adds the embedding model name and size to make a `CacheScope`, and every lookup stays inside that one scope. There is no default tenant and no default threshold: you always choose both. This prevents the worst cache bug in multi-user apps, which is leaking one user's answer to another.
 
-## The four packages (and a test kit)
+## The packages (and a test kit)
 
 | Package | Role | Depends on | Folder |
 |---|---|---|---|
@@ -51,14 +51,15 @@ A **scope** says who may see an entry. `SemdisScope` has four required strings: 
 | `Semdis.InMemory` | The engine: `InMemoryStore` plus its default parts (normalizer, vector index, eviction, size estimator). | Abstractions, `System.Numerics.Tensors` | `src/Semdis.InMemory/` |
 | `Semdis` | The easy front door: `SemdisCache`, `AddSemdis`, builders, options, embedder lookup. Most apps reference this one. | Abstractions, InMemory, Microsoft.Extensions.* | `src/Semdis/` |
 | `Semdis.Extensions.AI` | Middleware for `IChatClient` from Microsoft.Extensions.AI: `UseSemdis`, request fingerprint, bypass rules, telemetry. | Semdis (and so the other two) | `src/Semdis.Extensions.AI/` |
+| `Semdis.Storage.PostgreSql` | A store provider: `PgVectorStoreFactory` puts a cache on PostgreSQL with pgvector, durable and shared by every process. Optional; select it with `UseStore`. See [PostgreSQL with pgvector](../extending/storage-providers.md#postgresql-with-pgvector). | Abstractions, Npgsql | `src/Semdis.Storage.PostgreSql/` |
 
-`Semdis.Testing` is not a runtime package. It is the store conformance kit: provider authors derive from it in their own test project to check a store against the `ISemdisStore` contract (see [the store conformance kit](../engineering/testing.md#the-store-conformance-kit)). It references only `Semdis.Abstractions`, and nothing in the four packages references it.
+`Semdis.Testing` is not a runtime package. It is the store conformance kit: provider authors derive from it in their own test project to check a store against the `ISemdisStore` contract (see [the store conformance kit](../engineering/testing.md#the-store-conformance-kit)). It references only `Semdis.Abstractions`, and no runtime package references it.
 
-These references come from the `.csproj` files in each folder. The direction is enforced by tests in `tests/Semdis.Architecture.Tests/ArchitectureRulesTests.cs`: Abstractions depends on no other Semdis assembly, InMemory depends only on Abstractions, and Semdis does not depend on Extensions.AI.
+These references come from the `.csproj` files in each folder. The direction is enforced by tests in `tests/Semdis.Architecture.Tests/ArchitectureRulesTests.cs`: Abstractions depends on no other Semdis assembly, InMemory and Storage.PostgreSql depend only on Abstractions, and Semdis does not depend on Extensions.AI.
 
 ![Four packages stacked, each pointing to the package it references, with the NuGet packages they use and a dashed planned box for store providers](../assets/images/overview/package-dependencies.svg)
 
-*Figure 2. Package dependencies. Arrows point at what a package depends on. The dashed box is planned, not built.*
+*Figure 2. Package dependencies. Arrows point at what a package depends on. The dashed box stands for store providers: `Semdis.Storage.PostgreSql` is the first, the others are planned.*
 
 ### Why the layers look like this
 
@@ -66,7 +67,7 @@ These references come from the `.csproj` files in each folder. The direction is 
 
 *Figure 3. The layers. Everything depends downward on Abstractions.*
 
-- **Abstractions depends on no other Semdis package, on purpose.** A future store provider (say, for PostgreSQL) should only need the contracts, not the in-memory engine. Keeping the contracts in their own package makes that possible.
+- **Abstractions depends on no other Semdis package, on purpose.** A store provider needs only the contracts, not the in-memory engine. Keeping the contracts in their own package makes that possible: `Semdis.Storage.PostgreSql` references `Semdis.Abstractions` and Npgsql, nothing else.
 - **InMemory knows only the contracts.** It implements the asynchronous `ISemdisStore`. Nothing above it reaches into its internals.
 - **Semdis wires parts together.** It builds a `SemdisCache` from one store and one embedder. `CacheComposer` asks an `ISemdisStoreFactory` for the store, and the default factory builds an `InMemoryStore`, so another store plugs in with `UseStore(...)` (see [storage providers](../extending/storage-providers.md)). `Semdis` still references `Semdis.InMemory`.
 - **Extensions.AI sits on top.** The chat middleware only needs the cache, so it depends on Semdis and nothing depends on it.
@@ -239,7 +240,7 @@ services.AddChatClient(sp => openAiChatClient)
 
 | Area | Today | Planned |
 |---|---|---|
-| Storage | `InMemoryStore` only; data lives in the process and is lost on restart | Store providers for other databases through `ISemdisStore`: PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others |
+| Storage | `InMemoryStore` (data lives in the process and is lost on restart) and the PostgreSQL store with pgvector (`Semdis.Storage.PostgreSql`, durable and shared) | Store providers for more databases through `ISemdisStore`: Azure Cosmos DB, MongoDB, Redis, Qdrant and others |
 | Vector search | `FlatVectorIndex`, an exact brute-force scan | More algorithms: HNSW, IVF, quantization |
 | Match quality | Exact plus cosine similarity; an optional `IMatchGuard` veto exists but no default guard ships | Hybrid lexical guard and sparse matching |
 | Deployment | A library inside your app | A standalone, dockerized Semdis server that exposes the cache over the network |

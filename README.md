@@ -6,9 +6,9 @@ inside an explicit scope (tenant, permissions, knowledge revision, request conte
 
 > **Status:** preview. The first preview on nuget.org was `0.1.0-preview.1`. Every version after it, and `main`, has an asynchronous store contract, which breaks anyone who implements `ISemdisStore` (see [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md) and [ADR 0014](https://github.com/redd34/Semdis/blob/main/docs/decisions/0014-async-store-contract.md)).
 >
-> What exists today: the in-memory store is complete and the `IChatClient` middleware is in
-> `Semdis.Extensions.AI`, with passive Observe mode (the default) and opt-in Serve mode; database providers are planned (see the
-> [roadmap](https://github.com/redd34/Semdis/blob/main/docs/roadmap.md)). Any public API may change before 1.0: read [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md).
+> What exists today: the in-memory store is complete, a PostgreSQL store with pgvector is in `Semdis.Storage.PostgreSql` (not yet
+> on nuget.org), and the `IChatClient` middleware is in `Semdis.Extensions.AI`, with passive Observe mode (the default) and opt-in
+> Serve mode; other database providers are planned (see the [roadmap](https://github.com/redd34/Semdis/blob/main/docs/roadmap.md)). Any public API may change before 1.0: read [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md).
 
 ```sh
 dotnet add package Semdis --prerelease
@@ -71,7 +71,7 @@ with your own traffic:
 
 ## Known limits
 
-- **In memory only today.** Each process owns its cache. Nothing is shared between processes or kept across restarts. Database stores are planned.
+- **One database store so far.** The in-memory store is per process and lost on restart. `Semdis.Storage.PostgreSql` keeps entries and scope versions in PostgreSQL, shared by every process; it has no size limits (use time to live and `CompactAsync` on a schedule). Other database stores are planned.
 - **No background sweeper.** Expired entries are removed by later writes, eviction or `Compact()`.
 - **No circuit breaker.** A failing embedder is retried on every request (each call is bounded by a timeout).
 - **Scope hashes are not keyed.** The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed. See the [privacy guide](https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md).
@@ -86,10 +86,11 @@ with your own traffic:
 | `Semdis.InMemory` | The in-memory store (`InMemoryStore`) and its default components | Abstractions, System.Numerics.Tensors |
 | `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings and embedding support | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
 | `Semdis.Extensions.AI` | The `IChatClient` middleware (`UseSemdis`): passive Observe mode, opt-in Serve mode, scope resolution, request fingerprint, bypass rules, telemetry | Semdis, Microsoft.Extensions.AI |
+| `Semdis.Storage.PostgreSql` | A durable store on PostgreSQL with pgvector (`PgVectorStoreFactory`): exact and cosine lookup, tags, time to live and scope versions shared by every process. See [PostgreSQL with pgvector](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#postgresql-with-pgvector) | Abstractions, Npgsql |
 | `Semdis.Testing` | The store conformance kit (`SemdisStoreConformanceTests`): an abstract xUnit v3 test class a store provider derives from to check its store against the `ISemdisStore` contract | Abstractions, xunit.v3.assert, xunit.v3.extensibility.core, Microsoft.Extensions.TimeProvider.Testing |
 
-Most apps reference `Semdis`. Store providers (pgvector, Cosmos DB, MongoDB) will reference only
-`Semdis.Abstractions`.
+Most apps reference `Semdis`. Store providers reference only `Semdis.Abstractions` and their database
+driver: `Semdis.Storage.PostgreSql` today, Cosmos DB and MongoDB later.
 
 ## Using dependency injection
 
@@ -466,7 +467,8 @@ dotnet format Semdis.slnx --verify-no-changes
 
 Warnings are errors. The build runs the .NET analyzers, Meziantou.Analyzer, public API tracking and a
 banned-API list (no blocking waits or `DateTime.Now` in library code). Tests use fixed synthetic vectors
-and make no network calls.
+and make no network calls. The PostgreSQL store tests start PostgreSQL with pgvector in Docker (Testcontainers), or use the
+database in `SEMDIS_POSTGRES_CONNECTION`; without either they are skipped.
 
 ## Repository layout
 
@@ -476,10 +478,12 @@ src/Semdis.Abstractions/       contracts and component interfaces
 src/Semdis.InMemory/           in-memory store and default components
 src/Semdis/                    cache facade, dependency injection, settings, embeddings
 src/Semdis.Extensions.AI/      IChatClient middleware (UseSemdis), Observe and Serve modes, telemetry
+src/Semdis.Storage.PostgreSql/ PostgreSQL store with pgvector
 src/Semdis.Testing/            conformance kit for checking a store implementation
 tests/Semdis.InMemory.Tests/   store tests
 tests/Semdis.Tests/            facade, DI and settings tests
 tests/Semdis.Extensions.AI.Tests/  middleware tests (fakes only, no network)
+tests/Semdis.Storage.PostgreSql.Tests/  PostgreSQL store tests (the kit and more; need Docker or a database)
 tests/Semdis.Testing.Tests/    tests for the conformance kit
 tests/Semdis.Architecture.Tests/  rule checks for the repo (layout, docs links, public API)
 samples/Semdis.Quickstart/     offline quickstart (no API key)

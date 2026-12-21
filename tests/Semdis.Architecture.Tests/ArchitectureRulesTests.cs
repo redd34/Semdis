@@ -5,12 +5,13 @@ using ArchUnitNET.xUnitV3;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Extensions.AI;
 using Semdis.InMemory;
+using Semdis.Storage.PostgreSql;
 using Semdis.Testing.Interfaces;
 
 namespace Semdis.Architecture.Tests;
 
 /// <summary>
-/// ArchUnitNET rules for the dependency graph and naming/visibility conventions of the four shipped assemblies.
+/// ArchUnitNET rules for the dependency graph and naming/visibility conventions of the shipped assemblies.
 /// Where a rule overlaps a reflection check in <see cref="StructureRulesTests"/> the stronger reflection check is kept there and this file
 /// only adds what reflection cannot express (assembly layering, type-level dependency edges).
 /// </summary>
@@ -21,6 +22,7 @@ public sealed class ArchitectureRulesTests
     private static readonly Assembly s_di = typeof(SemdisCache).Assembly;
     private static readonly Assembly s_chat = typeof(SemdisChatClient).Assembly;
     private static readonly Assembly s_testing = typeof(IStoreConformanceSuite).Assembly;
+    private static readonly Assembly s_postgreSql = typeof(PgVectorStore).Assembly;
 
     private static readonly ArchUnitNET.Domain.Architecture s_architecture = new ArchLoader()
         .LoadAssemblies(
@@ -28,7 +30,8 @@ public sealed class ArchitectureRulesTests
             s_inMemory,
             s_di,
             s_chat,
-            s_testing)
+            s_testing,
+            s_postgreSql)
         .Build();
 
     [Fact]
@@ -37,13 +40,31 @@ public sealed class ArchitectureRulesTests
             .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
                 .Or().ResideInAssembly(s_di)
                 .Or().ResideInAssembly(s_chat)
-                .Or().ResideInAssembly(s_testing))
+                .Or().ResideInAssembly(s_testing)
+                .Or().ResideInAssembly(s_postgreSql))
             .Check(s_architecture);
 
     [Fact]
     public void InMemory_Depends_Only_On_Abstractions()
         => ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
             .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_di)
+                .Or().ResideInAssembly(s_chat)
+                .Or().ResideInAssembly(s_testing)
+                .Or().ResideInAssembly(s_postgreSql))
+            .Check(s_architecture);
+
+    [Fact]
+    public void Extensions_AI_Does_Not_Depend_On_PostgreSql()
+        => ArchRuleDefinition.Types().That().ResideInAssembly(s_chat)
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_postgreSql))
+            .Check(s_architecture);
+
+    // A storage provider brings only its database driver, never an engine it does not use (docs/extending/storage-providers.md).
+    [Fact]
+    public void PostgreSql_Depends_Only_On_Abstractions()
+        => ArchRuleDefinition.Types().That().ResideInAssembly(s_postgreSql)
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
+                .Or().ResideInAssembly(s_di)
                 .Or().ResideInAssembly(s_chat)
                 .Or().ResideInAssembly(s_testing))
             .Check(s_architecture);
@@ -60,12 +81,20 @@ public sealed class ArchitectureRulesTests
             .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_testing))
             .Check(s_architecture);
 
+    // An application chooses a store provider; the packages it builds on never pull one in.
+    [Fact]
+    public void Semdis_Does_Not_Depend_On_PostgreSql()
+        => ArchRuleDefinition.Types().That().ResideInAssembly(s_di)
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_postgreSql))
+            .Check(s_architecture);
+
     [Fact]
     public void Testing_Depends_Only_On_Abstractions()
         => ArchRuleDefinition.Types().That().ResideInAssembly(s_testing)
             .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
                 .Or().ResideInAssembly(s_di)
-                .Or().ResideInAssembly(s_chat))
+                .Or().ResideInAssembly(s_chat)
+                .Or().ResideInAssembly(s_postgreSql))
             .Check(s_architecture);
 
     // Overlaps StructureRulesTests.A_Every_Public_Interface_Lives_In_An_Interfaces_Namespace (reflection, stronger: also checks the reverse direction).

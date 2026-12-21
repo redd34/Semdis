@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Time.Testing;
 using Semdis.Abstractions.Caching;
 using Semdis.Abstractions.Embeddings;
@@ -19,6 +20,7 @@ namespace Semdis.Testing.Conformance;
 public abstract partial class SemdisStoreConformanceTests : IStoreConformanceSuite
 {
     private ISemdisStoreFactory? _factory;
+    private int _storesCreated;
 
     /// <summary>Gets the fake clock handed to the store. Move it with <see cref="FakeTimeProvider.Advance"/> to test expiry.</summary>
     protected FakeTimeProvider Clock { get; } = new();
@@ -42,19 +44,29 @@ public abstract partial class SemdisStoreConformanceTests : IStoreConformanceSui
     public void FactoryReportsBaselineCapabilities()
         => Assert.True((Factory.Capabilities & StoreCapabilities.Baseline) == StoreCapabilities.Baseline, SemdisTestingConstants.Messages.BaselineMissing);
 
-    /// <summary>Creates a fresh store through the factory under test.</summary>
+    /// <summary>Creates a fresh store through the factory under test, as a cache of its own (see <see cref="CacheNameFor"/>).</summary>
     /// <param name="settings">The settings, or <see langword="null"/> for <see cref="DefaultSettings"/>.</param>
     /// <returns>The store.</returns>
     protected ISemdisStore CreateStore(StoreSettings? settings = null)
     {
         var context = new StoreCreationContext(
-            SemdisTestingConstants.Cache.Name,
+            CacheNameFor(++_storesCreated),
             settings ?? DefaultSettings,
             new EmbedderIdentity(SemdisTestingConstants.Cache.Model, SemdisTestingConstants.Cache.Dimensions),
             Services: null,
             Clock);
         return Factory.Create(context);
     }
+
+    /// <summary>
+    /// Names the cache of a store a test creates. Every store of a test is a separate cache, even when two have different settings,
+    /// so a store that keeps one table per cache name never sees another store's rows. The default is <c>conformance_1</c>,
+    /// <c>conformance_2</c> and so on (only <c>[a-z0-9_]</c>), counted per test. Override it if your names must differ across tests too.
+    /// </summary>
+    /// <param name="storeNumber">1 for the test's first store, 2 for its second, and so on.</param>
+    /// <returns>The cache name.</returns>
+    protected virtual string CacheNameFor(int storeNumber)
+        => SemdisTestingConstants.Cache.Name + SemdisTestingConstants.Cache.NameSeparator + storeNumber.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Skips the test unless the factory reports <paramref name="capability"/>.</summary>
     /// <param name="capability">The capability the test needs.</param>

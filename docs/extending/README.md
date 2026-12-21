@@ -22,7 +22,7 @@
 
 | Seam | Package | What it is for | Default | Plug in | Exp. |
 |---|---|---|---|---|---|
-| `ISemdisStore` | Abstractions | Where entries live and how lookups run: exact, semantic, TTL, tags, scope versions. Fully asynchronous (`ValueTask`, `ReadOnlyMemory<float>`, a `CancellationToken` on every call) | `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`) | `new SemdisCache(name, store, embedder)` by hand. `UseStore(factory)` on the builder (wrap your store in an `ISemdisStoreFactory`). See [storage providers](storage-providers.md) | no |
+| `ISemdisStore` | Abstractions | Where entries live and how lookups run: exact, semantic, TTL, tags, scope versions. Fully asynchronous (`ValueTask`, `ReadOnlyMemory<float>`, a `CancellationToken` on every call) | `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`); `PgVectorStore` (`src/Semdis.Storage.PostgreSql/PgVectorStore.cs`) | `new SemdisCache(name, store, embedder)` by hand. `UseStore(factory)` on the builder (wrap your store in an `ISemdisStoreFactory`). See [storage providers](storage-providers.md) | no |
 | `IVectorIndexFactory` / `IVectorIndex` | Abstractions | How the best semantic neighbour is found inside one scope | `FlatVectorIndexFactory` (exhaustive scan) | `UseVectorIndex(ctx => factory)` | yes |
 | `ISimilarityScorer` | InMemory (`Semdis.InMemory.Interfaces`) | The math inside `FlatVectorIndex<TScorer>` (a `struct` with static members) | `CosineUnitScorer` | Only by returning `new FlatVectorIndex<MyScorer>(dims)` from your own index factory | no |
 | `IMatchGuard` | Abstractions | A last yes/no check on the winning semantic candidate | none (accept everything) | `UseMatchGuard(ctx => guard)` | yes |
@@ -70,7 +70,7 @@ Details for each chat seam are in [chat policies](chat-policies.md).
 | I want to... | Implement or use | Guide |
 |---|---|---|
 | Use a different embedding model or vendor | `IEmbeddingGenerator<string, Embedding<float>>` (preferred) or `IEmbedder` | [embedders](embedders.md) |
-| Store entries in a database so they survive restarts or are shared | `ISemdisStore` (**PLANNED** provider packages) | [storage providers](storage-providers.md) |
+| Store entries in a database so they survive restarts or are shared | `ISemdisStore`: PostgreSQL with pgvector (`Semdis.Storage.PostgreSql`) today, other databases **PLANNED** | [storage providers](storage-providers.md#postgresql-with-pgvector) |
 | Search faster with many entries (HNSW, IVF, quantization) | `IVectorIndexFactory` + `IVectorIndex` | [indexes and algorithms](indexes-and-algorithms.md) |
 | Change the similarity math of the flat scan | `ISimilarityScorer` struct in a custom index factory | [indexes and algorithms](indexes-and-algorithms.md) |
 | Reject near-misses that "feel" wrong | `IMatchGuard` | [indexes and algorithms](indexes-and-algorithms.md) |
@@ -101,8 +101,8 @@ These come from the project's engineering rules and are checked by `tests/Semdis
 
 Stated plainly so you do not go looking:
 
-- No database store exists yet; `InMemoryStore` is the only store. The store contract itself is ready for one ([ADR 0014](../decisions/0014-async-store-contract.md)).
-- Scope versions are per process for the in-memory store; a database provider needs a durable counter ([storage providers](storage-providers.md#gaps-in-the-repo-today)).
+- One database store exists: PostgreSQL with pgvector ([storage providers](storage-providers.md#postgresql-with-pgvector)). The store contract is ready for more ([ADR 0014](../decisions/0014-async-store-contract.md)).
+- Scope versions are per process for the in-memory store; a database provider needs a durable counter ([storage providers](storage-providers.md#gaps-in-the-repo-today)), as the PostgreSQL store keeps one.
 - A chat-middleware stage deadline cancels the store call's token and stops waiting for it, but cannot cut short a store call that blocks its thread. That is bounded only by the probe-level wait.
 - No sparse or lexical retrieval seam; `IMatchGuard` does not see the query text.
 - No staleness policy or built-in verifier for Serve mode; only the `IChatHitVerifier` hook exists.
@@ -113,7 +113,7 @@ Stated plainly so you do not go looking:
 | Page | Read it when |
 |---|---|
 | [Extension points (illustrated)](extension-points.html) | You want the picture first |
-| [Storage providers](storage-providers.md) | You want to back the cache with a database (PLANNED) |
+| [Storage providers](storage-providers.md) | You want to back the cache with a database (PostgreSQL today, others PLANNED) |
 | [Indexes and algorithms](indexes-and-algorithms.md) | You want a faster index, a guard, a normalizer or an eviction policy |
 | [Embedders](embedders.md) | You want a different embedding source |
 | [Chat policies](chat-policies.md) | You want to change what the chat middleware caches |

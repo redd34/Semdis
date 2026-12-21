@@ -6,17 +6,18 @@ Semdis promises things that are easy to break quietly: no answer ever leaks betw
 
 ## Test projects
 
-All five use xUnit v3 on the Microsoft Testing Platform (package `xunit.v3.mtp-v2`), are `Exe` projects, and collect coverage through `Microsoft.Testing.Extensions.CodeCoverage`. The counts are the `[Fact]` and `[Theory]` methods found in each project on 21 December 2026; a theory runs several cases, so the real number of test cases is higher (`bash eng/lint.sh` on that day ran 1166 test cases: 1160 passed and 6 were skipped).
+All of them use xUnit v3 on the Microsoft Testing Platform (package `xunit.v3.mtp-v2`), are `Exe` projects, and collect coverage through `Microsoft.Testing.Extensions.CodeCoverage`. The counts are the `[Fact]` and `[Theory]` methods found in each project on 21 December 2026; a theory runs several cases, so the real number of test cases is higher (`bash eng/lint.sh` on that day ran 1166 test cases: 1160 passed and 6 were skipped).
 
 | Project | Methods | What it covers | Main helpers |
 |---|---|---|---|
 | `tests/Semdis.InMemory.Tests` | 281 | The engine in `Semdis.InMemory`: exact and normalized lookup, cosine lookup, scope isolation, expiry, limits, eviction, removal and tags, late-response protection, immutability, embedding validation, concurrency, allocation. | `TestData` (synthetic 8-dimension vectors for a return-policy FAQ), `GatedVectorIndexFactory` (a vector index that runs a callback while the store holds its read lock) |
 | `tests/Semdis.Tests` | 108 | The `Semdis` package: the `SemdisCache` facade, dependency injection, options layering (defaults, per-cache, code), the composer, store selection and capability checks, embedder precedence, provider lookup, component invocation. | `FakeEmbeddingGenerator` (deterministic bag-of-words embeddings with a call counter), `CoverageHelpers`, `CountingEvictionPolicy` |
 | `tests/Semdis.Extensions.AI.Tests` | 240 | The `IChatClient` middleware: Observe and Bypass behaviour, bypass rules, fingerprinting, scope resolution, tenant isolation, privacy of logs and metrics, cancellation, failure isolation, streaming, telemetry, option validation, DI. No network. | `Support/Rig` (a fully wired middleware over a real in-memory cache with spies, a fake clock, logs, metrics and activity capture), `CountingChatClient`, `SpyCache`, `MutableOptionsMonitor` |
-| `tests/Semdis.Testing.Tests` | 16 (plus the 53 kit tests, inherited twice) | The store conformance kit in `Semdis.Testing`: runs it against the real in-memory store and the reference provider in `tests/Semdis.Testing.SampleProvider` (all pass) and against deliberately broken stores (each must fail the kit tests that cover its bug). See [the store conformance kit](#the-store-conformance-kit). | `DelegatingStore`, `BrokenStoreFactory`, `ConformanceRunner` |
-| `tests/Semdis.Architecture.Tests` | 22 | The repository's structure and layering rules (see [engineering overview](README.md#the-owners-rules)). `StructureRulesTests` uses reflection; `ArchitectureRulesTests` uses ArchUnitNET. | Allowlists inside the test files |
+| `tests/Semdis.Testing.Tests` | 18 (plus the 53 kit tests, inherited twice) | The store conformance kit in `Semdis.Testing`: runs it against the real in-memory store and the reference provider in `tests/Semdis.Testing.SampleProvider` (all pass) and against deliberately broken stores (each must fail the kit tests that cover its bug). See [the store conformance kit](#the-store-conformance-kit). | `DelegatingStore`, `BrokenStoreFactory`, `ConformanceRunner` |
+| `tests/Semdis.Storage.PostgreSql.Tests` | 20 (plus the 53 kit tests it inherits) | The PostgreSQL store against a real PostgreSQL with pgvector: the whole conformance kit, then what the kit cannot see (entries and versions survive a new data source, two caches do not share tables, cache names that look like derived names, a role with only row rights, processes creating the schema together, a missing index, batched compaction racing invalidations, a changed vector length fails clearly, missing tables, late writes racing invalidations on many connections, cancelling a command that waits on the database, cache and schema names that are not plain identifiers, long questions, wide vectors, text PostgreSQL cannot hold, a lost connection, the facade with and without dependency injection). | `PostgresFixture` (one database for the run, a new schema per test) |
+| `tests/Semdis.Architecture.Tests` | 25 | The repository's structure and layering rules (see [engineering overview](README.md#the-owners-rules)). `StructureRulesTests` uses reflection; `ArchitectureRulesTests` uses ArchUnitNET. | Allowlists inside the test files |
 
-Layering of the test projects mirrors the packages: InMemory tests reference `Semdis.InMemory`, facade tests reference `Semdis` (and get `Semdis.InMemory` through it), middleware tests reference `Semdis.Extensions.AI`, the conformance-kit tests reference `Semdis.Testing`, `Semdis` and the reference provider, and the architecture tests load all five packages.
+Layering of the test projects mirrors the packages: InMemory tests reference `Semdis.InMemory`, facade tests reference `Semdis` (and get `Semdis.InMemory` through it), middleware tests reference `Semdis.Extensions.AI`, the conformance-kit tests reference `Semdis.Testing`, `Semdis` and the reference provider, the PostgreSQL tests reference `Semdis.Storage.PostgreSql`, `Semdis.Testing` and `Semdis`, and the architecture tests load all six packages.
 
 Shared settings for every test project live in `tests/Directory.Build.props` (not packable, XML docs on, warning `CS1591` for missing docs off, `Microsoft.Extensions.Options` and `DependencyInjection.Abstractions` lifted to 11.x so tests can use `IAsyncStartupValidator`).
 
@@ -44,7 +45,7 @@ How the kit is tested (`tests/Semdis.Testing.Tests`):
 
 ## Conventions
 
-1. **No network, no real clocks, no real models.** Embeddings are fixed synthetic vectors. Time is a `FakeTimeProvider` (the library bans `DateTime.Now`; see [banned APIs](quality-tools.md#banned-apis)). Provider clients are fakes.
+1. **No network, no real clocks, no real models.** Embeddings are fixed synthetic vectors. Time is a `FakeTimeProvider` (the library bans `DateTime.Now`; see [banned APIs](quality-tools.md#banned-apis)). Provider clients are fakes. The one exception is `tests/Semdis.Storage.PostgreSql.Tests`, which needs a real database (see [the database tests](#the-database-tests)).
 2. **Names say what happens.** The style is `Method_Scenario_Expectation` (for example `OneChangedScopeField_ExactTextAndIdenticalVectorBothMiss`); some chat tests use a readable sentence with underscores (`Passthrough_preserves_updates_order_and_identity_no_buffering`). The `Async` suffix is not used on test methods; `VSTHRD200` is switched off under `tests/`.
 3. **One concept per test class**, named after what it proves (`TenantIsolationTests`, `PrivacyTests`, `LateResponseTests`).
 4. **Test classes are `public sealed`**, helpers are `internal sealed`.
@@ -106,9 +107,17 @@ dotnet test --project tests/Semdis.InMemory.Tests -c Release
 - The whole gate, including coverage and analyzers, is `eng/lint.sh` ([quality tools](quality-tools.md#the-local-gate)).
 - CI runs the same tests on Ubuntu, Windows and macOS and uploads the results as an artifact.
 
+## The database tests
+
+`tests/Semdis.Storage.PostgreSql.Tests` needs PostgreSQL with pgvector. `PostgresFixture` starts one `pgvector/pgvector` container with Testcontainers for the whole run, and every test works in a new schema, so each store starts empty. Its clock is still a `FakeTimeProvider`: the store compares expiry with a time it sends, never with the database clock.
+
+- **Without Docker** (or with Docker that cannot run Linux containers, as on GitHub's Windows and macOS runners) the tests that need the database are **skipped** with the reason, so `eng/lint.sh` stays green on any machine.
+- **On the Linux CI leg and in the release gate**, `SEMDIS_REQUIRE_DOCKER=true` turns a missing Docker into a failure, so a broken provider cannot hide behind a skip.
+- **With a database of your own**, set `SEMDIS_POSTGRES_CONNECTION` to its connection string (it needs pgvector and the right to create schemas); the fixture then starts no container, and drops every schema the run created when it ends.
+
 ## What is not tested yet
 
-> **PLANNED - not built yet:** storage providers for other databases (see [extending](../extending/README.md)). They have no code and so no tests. Nothing is decided about a shared test suite for providers. One option worth considering is a set of contract tests, run against every `ISemdisStore` implementation, so a new database is held to the same promises as the in-memory engine (scope isolation, expiry, limits, late-response protection). That kit does not exist yet.
+> **PLANNED - not built yet:** storage providers for more databases (see [extending](../extending/README.md)). They have no code and so no tests. Each will run the conformance kit, as the in-memory and PostgreSQL stores do.
 
 ## Related
 

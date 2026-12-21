@@ -60,6 +60,10 @@ jobs:
           bash eng/verify-packages.sh
 
       - name: Test
+        env:
+          # GitHub's Linux runners have Docker, so the PostgreSQL store tests must run there: a missing Docker fails the job instead of
+          # skipping them. macOS and Windows runners cannot run Linux containers, so those tests are skipped there.
+          SEMDIS_REQUIRE_DOCKER: ${{ matrix.os == 'ubuntu-latest' }}
         run: >
           dotnet test --solution Semdis.slnx --configuration Release --no-build
           --results-directory TestResults --report-xunit-trx

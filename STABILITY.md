@@ -6,7 +6,7 @@ The first published version was `0.1.0-preview.1`. Every version after it, and `
 
 - **Any public API may change in a minor version** (0.1 to 0.2). We keep changes small and try to avoid churn, but we do not promise source or binary compatibility yet.
 - Preview versions (`-preview.N`) can change from one preview to the next.
-- Package versions move together: every Semdis package (today `Semdis.Abstractions`, `Semdis.InMemory`, `Semdis`, `Semdis.Extensions.AI` and `Semdis.Testing`) shares one version. Use the same version for all of them.
+- Package versions move together: every Semdis package (today `Semdis.Abstractions`, `Semdis.InMemory`, `Semdis`, `Semdis.Extensions.AI`, `Semdis.Storage.PostgreSql` and `Semdis.Testing`) shares one version. Use the same version for all of them.
 
 ## What we keep unless we say otherwise
 

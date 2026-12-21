@@ -14,6 +14,30 @@ public sealed class BrokenStoreDetectionTests
     [Fact]
     public async Task RealInMemoryStorePassesEveryKitTest() => Assert.Empty(await ConformanceRunner.FailedTests(() => new InMemoryStoreFactory()));
 
+    // A database store keeps one table per cache name, so a second store of the same name sees the first one's rows,
+    // whatever its settings. Each store of a kit test must therefore be its own cache, named [a-z0-9_]+.
+    [Fact]
+    public async Task StoreSharedByCacheNamePassesEveryKitTest_AndEachStoreOfATestHasItsOwnPlainName()
+    {
+        var names = new List<string>();
+        var stores = new Dictionary<string, ISemdisStore>(StringComparer.Ordinal);
+        BrokenStoreFactory Factory() => new(context =>
+        {
+            names.Add(context.CacheName);
+            if (!stores.TryGetValue(context.CacheName, out ISemdisStore? store))
+            {
+                store = new InMemoryStoreFactory().Create(context);
+                stores.Add(context.CacheName, store);
+            }
+
+            return store;
+        });
+
+        Assert.Empty(await ConformanceRunner.FailedTests(() => { stores.Clear(); return Factory(); }));
+        Assert.All(names, name => Assert.Matches("^[a-z0-9_]+$", name));
+        Assert.Contains(names, name => name != names[0]);
+    }
+
     [Fact]
     public async Task StoreThatIgnoresScopesFailsIsolationTests()
     {

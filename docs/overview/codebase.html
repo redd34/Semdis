@@ -25,12 +25,12 @@
     <header class="page-header">
       <p class="eyebrow">Overview</p>
       <h1>Codebase tour</h1>
-      <p class="lead"><strong>What this is:</strong> a picture-first walk through the Semdis repository. It shows the four packages (plus the Semdis.Testing store conformance kit) and how they depend on each other, what is inside each package folder, and a quick table for finding things. Read it after the <a href="README.md">overview</a> and before you open the code.</p>
+      <p class="lead"><strong>What this is:</strong> a picture-first walk through the Semdis repository. It shows the packages (plus the Semdis.Testing store conformance kit) and how they depend on each other, what is inside each package folder, and a quick table for finding things. Read it after the <a href="README.md">overview</a> and before you open the code.</p>
     </header>
 
     <div class="content wide">
-      <h2>1. The four packages and the test kit</h2>
-      <p>Semdis is split into four packages so that each one can be used, replaced or extended on its own. The lowest package, Abstractions, depends on no other Semdis package. Each higher package depends on the ones below it, never the other way. A test in <code>tests/Semdis.Architecture.Tests/ArchitectureRulesTests.cs</code> fails the test run (and so CI) if that direction is broken.</p>
+      <h2>1. The packages and the test kit</h2>
+      <p>Semdis is split into packages so that each one can be used, replaced or extended on its own. The lowest package, Abstractions, depends on no other Semdis package. Each higher package depends on the ones below it, never the other way. A test in <code>tests/Semdis.Architecture.Tests/ArchitectureRulesTests.cs</code> fails the test run (and so CI) if that direction is broken.</p>
       <figure class="diagram">
         <img src="../assets/images/overview/package-dependencies.svg" alt="Four Semdis packages stacked from Extensions.AI at the top to Abstractions at the bottom, with the NuGet packages each one uses and a dashed box for planned store providers">
         <figcaption><strong>Figure 1.</strong> Package dependencies. Arrows point at what a package depends on. The dashed box is planned and does not exist yet.</figcaption>
@@ -45,7 +45,7 @@
 
       <div class="callout planned">
         <span class="callout-title">Store providers</span>
-        <p>The dashed box is a plan. Today <code>CacheComposer</code> (<code>src/Semdis/Composition/CacheComposer.cs</code>) creates an <code>InMemoryStore</code> directly, so swapping the store will need a new seam in the Semdis package. Nothing for PostgreSQL, Cosmos DB, MongoDB, Redis or Qdrant exists yet.</p>
+        <p>The dashed box stands for store providers. <code>CacheComposer</code> (<code>src/Semdis/Composition/CacheComposer.cs</code>) asks an <code>ISemdisStoreFactory</code> for each cache's store, so a provider plugs in with <code>UseStore</code>. The first provider exists: <code>Semdis.Storage.PostgreSql</code> (PostgreSQL with pgvector, <code>src/Semdis.Storage.PostgreSql/</code>, see <a href="../extending/storage-providers.md#postgresql-with-pgvector">PostgreSQL with pgvector</a>). Nothing for Cosmos DB, MongoDB, Redis or Qdrant exists yet.</p>
       </div>
 
       <h2>3. One lookup in one picture</h2>
@@ -111,6 +111,8 @@
         </table>
       </div>
 
+      <h3>Semdis.Storage.PostgreSql</h3>
+      <p>The PostgreSQL store with pgvector. Depends on Abstractions and Npgsql. Path: <code>src/Semdis.Storage.PostgreSql/</code>: <code>PgVectorStoreFactory</code>, <code>PgVectorStore</code>, <code>PgVectorStoreOptions</code> and <code>Constants/PostgreSqlConstants</code> (internal; it holds the SQL).</p>
       <h3>Semdis.Testing (test kit)</h3>
       <p>The store conformance kit, not a runtime package. Path: <code>src/Semdis.Testing/</code> with <code>Conformance/</code>, <code>Constants/</code> and <code>Interfaces/</code>. It references only Abstractions. Provider authors derive from it to test a store.</p>
       <h3>Semdis.Extensions.AI</h3>

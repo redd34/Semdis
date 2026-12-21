@@ -13,7 +13,7 @@ Status markers:
 
 ## Where we are
 
-The in-memory store, the cache facade, dependency injection and the `IChatClient` middleware in Observe mode and opt-in Serve mode are **DONE**. See the [overview](overview/README.md) and the [changelog](../CHANGELOG.md).
+The in-memory store, the PostgreSQL store with pgvector, the cache facade, dependency injection and the `IChatClient` middleware in Observe mode and opt-in Serve mode are **DONE**. See the [overview](overview/README.md) and the [changelog](../CHANGELOG.md).
 
 ## This checkpoint: three tracks
 
@@ -29,7 +29,7 @@ The in-memory store, the cache facade, dependency injection and the `IChatClient
 |---|---|---|
 | Async store contract | `ISemdisStore` is asynchronous with cancellation, results and entries that a provider outside the repo can construct, and shared normalization and embedding checks. It ships in `0.1.0-preview.2` as a breaking change for store implementers. See [ADR 0014](decisions/0014-async-store-contract.md). What is still open for a provider is listed in [storage providers](extending/storage-providers.md#gaps-in-the-repo-today). | DONE |
 
-This came before any database store. pgvector is next.
+This came before any database store.
 
 ## Then: database stores
 
@@ -37,7 +37,7 @@ Each store is its own package that references only `Semdis.Abstractions`. See [s
 
 | Order | Store | Status |
 |---|---|---|
-| 1 | PostgreSQL with pgvector | PLANNED |
+| 1 | PostgreSQL with pgvector: `Semdis.Storage.PostgreSql`, see [PostgreSQL with pgvector](extending/storage-providers.md#postgresql-with-pgvector) | DONE |
 | 2 | Azure Cosmos DB | PLANNED |
 | 3 | MongoDB | PLANNED |
 | 4 | Redis | PLANNED |
@@ -55,7 +55,7 @@ pgvector, Cosmos DB and MongoDB come before Redis, Qdrant, SQL Server and SQLite
 | Engine redesign | The owner will redesign the core in-memory engine ([ADR 0007](decisions/0007-core-engine-frozen-until-redesign.md)). Nothing changes in its logic until then. | PLANNED |
 | Lexical and sparse guards | Extra checks that can veto a match (for example, matching key words). They come after the engine redesign. See [indexes and algorithms](extending/indexes-and-algorithms.md). | PLANNED |
 | Durable agents guide and sample | How to use Semdis inside agent frameworks ([ADR 0008](decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md)). | PLANNED |
-| Background sweeper | Remove expired entries on a timer. Today they are cleaned up by later writes and `Compact()` (`CompactAsync`). | PLANNED |
+| Background sweeper | Remove expired entries on a timer. Today they are cleaned up by later writes and `Compact()` (`CompactAsync`); the PostgreSQL store removes them only in `CompactAsync`. | PLANNED |
 | Circuit breaker | Stop calling a failing embedder for a while. | PLANNED |
 | Embedding model evaluation guide | How to choose similarity thresholds with a real embedding model, with a way to measure them. See [choosing a threshold](guides/choosing-a-threshold.md) and `eval/Semdis.Eval`. | DONE |
 | Single-flight misses | Concurrent identical misses share one model call instead of each making their own. | PLANNED |
