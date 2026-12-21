@@ -63,3 +63,9 @@ static Semdis.Testing.Conformance.SemdisStoreConformanceTests.PutAsync(Semdis.Ab
 static Semdis.Testing.Conformance.SemdisStoreConformanceTests.ScopeFor(string! tenant = "contoso") -> Semdis.Abstractions.Scoping.CacheScope!
 static Semdis.Testing.Conformance.SemdisStoreConformanceTests.VectorAt(float cosine) -> float[]!
 static Semdis.Testing.Conformance.SemdisStoreConformanceTests.Token.get -> System.Threading.CancellationToken
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.CancelledTokenStopsEveryCallAndChangesNothing() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.TryStoreResultCarriesItsStatusAndEntry() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.StatsMoveWithStoresAndRemovals() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactMatchingAgreesWithSharedNormalizer() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.HitReturnsEntryAsStored() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentInvalidation() -> System.Threading.Tasks.Task!
