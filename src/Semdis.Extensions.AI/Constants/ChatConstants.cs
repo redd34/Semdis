@@ -434,6 +434,7 @@ internal static class ChatConstants
             internal const string SystemAuthor = "system.author";
             internal const string SystemText = "system.text";
             internal const string SystemContent = "system.content";
+            internal const string SystemIndex = "system.index";
             internal const string UserAuthor = "user.author";
             internal const string Format = "format";
             internal const string FormatName = "format.name";

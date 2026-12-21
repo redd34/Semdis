@@ -114,20 +114,35 @@ public class Sha256ChatRequestFingerprinter : ChatRequestFingerprinterBase
     private static void WriteSystem(ICanonicalWriter w, ChatRequestView request)
     {
         int count = 0;
+        bool seenOther = false;
+        bool leading = true;
         foreach (ChatMessage message in request.Messages)
         {
             if (ChatRequestView.IsSystemRole(message.Role))
             {
                 count++;
+                leading &= !seenOther;
+            }
+            else
+            {
+                seenOther = true;
             }
         }
 
         w.WriteInt64(ChatConstants.Fingerprint.Tags.System, count);
-        foreach (ChatMessage message in request.Messages)
+        for (int i = 0; i < request.Messages.Count; i++)
         {
+            ChatMessage message = request.Messages[i];
             if (!ChatRequestView.IsSystemRole(message.Role))
             {
                 continue;
+            }
+
+            // Where a system message sits can change the answer ([system, user] is not [user, system]). Written only when a system message comes
+            // after another message, so the usual leading system messages keep their encoding.
+            if (!leading)
+            {
+                w.WriteInt64(ChatConstants.Fingerprint.Tags.SystemIndex, i);
             }
 
             w.WriteString(ChatConstants.Fingerprint.Tags.SystemRole, message.Role.Value);
