@@ -29,6 +29,12 @@ internal static class InMemoryConstants
         /// <summary>Empty partitions tolerated beyond the entry count before a write sweeps them.</summary>
         internal const int EmptyPartitionSlack = 1024;
 
+        /// <summary>
+        /// The most scopes without a partition whose last version the store remembers individually. Past it the store
+        /// raises its cache-wide version floor instead and forgets them, so memory stays bounded.
+        /// </summary>
+        internal const int AbsentScopeVersionCap = 1024;
+
         /// <summary>Extra reprieves the eviction loop grants on top of the live entry count.</summary>
         internal const int EvictionReprieveSlack = 16;
 

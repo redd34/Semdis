@@ -366,11 +366,10 @@ public sealed class LateResponseTests
     }
 
     [Fact]
-    public void Compact_Floor_Raise_Over_Rejects_Tokens_Of_Absent_Scopes_By_Design()
+    public void Invalidating_Another_Absent_Scope_And_Compacting_Does_Not_Reject_Tokens_Of_Absent_Scopes()
     {
-        // Documented over-rejection: a token for a scope with no partition equals the cache-wide floor.
-        // Dropping a bumped partition elsewhere raises the floor, so such a token is rejected even
-        // though its own scope was never invalidated. This only costs a missed cache fill.
+        // Invalidating a scope with no partition is remembered for that scope alone, not by raising a
+        // cache-wide floor, so a cold write to an untouched scope keeps its token.
         InMemoryStore cache = TestData.Cache();
         CacheScope absent = TestData.Scope(tenant: "never-used");
         CacheScope other = TestData.Scope(tenant: "other");
@@ -379,8 +378,9 @@ public sealed class LateResponseTests
         cache.RemoveScope(other);
         cache.Compact();
 
-        AssertRejected(cache, LateStore(cache, absent, absentToken), 0);
-        Assert.Equal(StoreStatus.Stored, LateStore(cache, absent, cache.GetScopeVersion(absent)).Status);
+        Assert.Equal(absentToken, cache.GetScopeVersion(absent));
+        Assert.Equal(StoreStatus.Stored, LateStore(cache, absent, absentToken).Status);
+        cache.ValidateInvariants();
     }
 
     [Fact]
