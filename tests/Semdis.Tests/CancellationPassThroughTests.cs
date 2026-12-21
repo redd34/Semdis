@@ -14,7 +14,7 @@ public sealed class CancellationPassThroughTests
     }
 
     [Fact]
-    public async Task Every_Facade_Call_Passes_The_Callers_Token_To_The_Store()
+    public async Task Every_Facade_Call_Passes_The_Callers_Token_To_The_Store_Except_Storing_A_Paid_Answer()
     {
         (SemdisCache cache, TokenRecordingStore store) = NewCache();
         ISemdisScopedCache handle = cache.ForScope(CoverageHelpers.Scope);
@@ -33,7 +33,10 @@ public sealed class CancellationPassThroughTests
 
         string[] expected = ["GetScopeVersion", "TryStore", "FindExact", "FindExact", "FindSimilar", "GetScopeVersion", "FindExact", "FindSimilar", "TryStore", "GetScopeVersion", "Remove", "RemoveByTag", "RemoveScope", "Compact"];
         Assert.Equal(expected, store.Calls.Select(c => c.Method));
-        Assert.All(store.Calls, c => Assert.Equal(token, c.Token));
+        // The one exception: once GetOrCreateAsync's factory has returned, the answer is stored without the caller's token.
+        const int storeAfterFactory = 8;
+        Assert.Equal(CancellationToken.None, store.Calls[storeAfterFactory].Token);
+        Assert.All(store.Calls.Where((_, i) => i != storeAfterFactory), c => Assert.Equal(token, c.Token));
     }
 
     [Fact]

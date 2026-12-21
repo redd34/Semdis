@@ -17,7 +17,7 @@ public interface ISemdisScopedCache
     /// <returns>A hit or a miss.</returns>
     ValueTask<CacheLookupResult> GetAsync(string question, CancellationToken cancellationToken = default);
 
-    /// <summary>Stores an answer.</summary>
+    /// <summary>Stores an answer. Reads the scope version first unless <see cref="CacheEntryOptions.ExpectedScopeVersion"/> is supplied. A store failure is thrown.</summary>
     /// <param name="question">The question.</param>
     /// <param name="response">The answer.</param>
     /// <param name="options">Optional per-entry settings.</param>
@@ -26,6 +26,12 @@ public interface ISemdisScopedCache
     ValueTask<CacheEntry?> SetAsync(string question, CachedResponse response, CacheEntryOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>Returns the cached answer or computes and stores it. A miss embeds exactly once.</summary>
+    /// <remarks>
+    /// Once <paramref name="factory"/> has returned, its answer is always returned: storing it does not observe
+    /// <paramref name="cancellationToken"/>, and a store failure (other than a fatal one such as <see cref="OutOfMemoryException"/>)
+    /// is ignored, so the answer is simply not cached. Cancellation and failures before the factory returns are thrown as usual.
+    /// The scope version is read before any other store call, unless <see cref="CacheEntryOptions.ExpectedScopeVersion"/> is supplied.
+    /// </remarks>
     /// <typeparam name="TState">The factory state, passed to avoid a closure.</typeparam>
     /// <param name="question">The question.</param>
     /// <param name="state">The factory state.</param>

@@ -41,9 +41,10 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
         ArgumentNullException.ThrowIfNull(response);
         options?.Validate(nameof(options)); // before the embedding, so invalid options cost nothing
         cancellationToken.ThrowIfCancellationRequested();
-        long version = await _store.GetScopeVersionAsync(scope, cancellationToken).ConfigureAwait(false);
+        long version = await ScopeVersionAsync(options, cancellationToken).ConfigureAwait(false);
         ReadOnlyMemory<float> vector = await _embedder.EmbedAsync(question, cancellationToken).ConfigureAwait(false);
-        return await TryStoreAsync(question, response, vector, options, version, cancellationToken).ConfigureAwait(false);
+        StoreResult result = await _store.TryStoreAsync(scope, question, response, vector, StoredOptions(options, version), cancellationToken).ConfigureAwait(false);
+        return result.Entry;
     }
 
     /// <inheritdoc/>
@@ -60,7 +61,7 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
         cancellationToken.ThrowIfCancellationRequested();
 
         // Read first, before any other work, so a late answer cannot resurrect invalidated data.
-        long version = await _store.GetScopeVersionAsync(scope, cancellationToken).ConfigureAwait(false);
+        long version = await ScopeVersionAsync(options, cancellationToken).ConfigureAwait(false);
         CacheLookupResult exact = await _store.FindExactAsync(scope, question, cancellationToken).ConfigureAwait(false);
         if (exact.IsHit)
         {
@@ -75,7 +76,18 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
         }
 
         CachedResponse response = await factory(state, cancellationToken).ConfigureAwait(false);
-        await TryStoreAsync(question, response, vector, options, version, cancellationToken).ConfigureAwait(false); // reuses the vector: a miss embeds exactly once
+
+        // The answer is paid for: from here on it is always returned. Storing it ignores the caller's cancellation, and a store
+        // failure only means the answer is not cached. Reuses the vector: a miss embeds exactly once.
+        try
+        {
+            await _store.TryStoreAsync(scope, question, response, vector, StoredOptions(options, version), CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or InsufficientExecutionStackException))
+        {
+            // Deliberately ignored; see ISemdisScopedCache.GetOrCreateAsync.
+        }
+
         return response;
     }
 
@@ -100,15 +112,14 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
         return await _store.FindSimilarAsync(scope, vector, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<CacheEntry?> TryStoreAsync(string question, CachedResponse response, ReadOnlyMemory<float> vector, CacheEntryOptions? options, long version, CancellationToken cancellationToken)
+    // A version the caller supplied is used as it is, so the store is not asked again.
+    private ValueTask<long> ScopeVersionAsync(CacheEntryOptions? options, CancellationToken cancellationToken) =>
+        options?.ExpectedScopeVersion is { } supplied ? new ValueTask<long>(supplied) : _store.GetScopeVersionAsync(scope, cancellationToken);
+
+    private static CacheEntryOptions StoredOptions(CacheEntryOptions? options, long version) => new()
     {
-        var stored = new CacheEntryOptions
-        {
-            TimeToLive = options?.TimeToLive,
-            Tags = options?.Tags,
-            ExpectedScopeVersion = options?.ExpectedScopeVersion ?? version,
-        };
-        StoreResult result = await _store.TryStoreAsync(scope, question, response, vector, stored, cancellationToken).ConfigureAwait(false);
-        return result.Entry;
-    }
+        TimeToLive = options?.TimeToLive,
+        Tags = options?.Tags,
+        ExpectedScopeVersion = version,
+    };
 }
