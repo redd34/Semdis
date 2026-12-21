@@ -36,6 +36,18 @@ public readonly struct Deadline : IDisposable, IEquatable<Deadline>
         return new Deadline(deadline, linked, linked.Token);
     }
 
+    /// <summary>
+    /// Starts a deadline with no clock of its own: its token is cancelled when the parent is, or by <see cref="ReleaseAfter"/>. For a caller that races
+    /// the work against the clock itself only when the work goes asynchronous, so work that completes synchronously never starts a timer.
+    /// </summary>
+    /// <param name="parent">The parent token.</param>
+    /// <returns>The deadline. Dispose it, or hand it to <see cref="ReleaseAfter"/>.</returns>
+    internal static Deadline Linked(CancellationToken parent)
+    {
+        CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(parent);
+        return new Deadline(null, linked, linked.Token);
+    }
+
     /// <summary>Determines whether two deadlines are the same deadline.</summary>
     /// <param name="left">The first deadline.</param>
     /// <param name="right">The second deadline.</param>

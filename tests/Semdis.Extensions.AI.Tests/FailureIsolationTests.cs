@@ -322,7 +322,7 @@ public sealed class FailureIsolationTests
     }
 
     // Runs the scenario, waits until the orphan has failed, then lets the finalizer find any task whose fault nobody observed.
-    private static async Task AssertNoUnobservedAsync(string marker, Func<bool> orphanFailed, Func<Task> scenario)
+    internal static async Task AssertNoUnobservedAsync(string marker, Func<bool> orphanFailed, Func<Task> scenario)
     {
         var unobserved = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
         void Handler(object? sender, UnobservedTaskExceptionEventArgs e)
@@ -353,7 +353,7 @@ public sealed class FailureIsolationTests
         }
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
+    internal static async Task WaitUntilAsync(Func<bool> condition)
     {
         for (int i = 0; i < 1000 && !condition(); i++)
         {

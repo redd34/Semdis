@@ -28,6 +28,7 @@ All notable changes to this project are written here. The format follows [Keep a
 - `GetOrCreateAsync` always returns the factory's answer once the factory has returned: storing it ignores cancellation, and a store failure leaves the answer uncached instead of failing the call. `SetAsync` still throws store failures.
 - `SetAsync` and `GetOrCreateAsync` no longer read the scope version when `CacheEntryOptions.ExpectedScopeVersion` is supplied.
 - The provider `CacheEntry` constructor checks tags and drops duplicates like the in-memory store.
+- The chat middleware's store stages are pre-emptive: the scope version read, the exact and semantic lookups and admission each give the store a token that is cancelled at the stage deadline, and stop waiting at the deadline even when the store ignores it. The scope version is now read inside the exact-lookup stage, under its deadline, so a slow or failing read is an `exact` timeout or error instead of an unbounded wait or a `scope_error` bypass.
 
 ## [0.1.0-preview.1] - 2026-12-21
 

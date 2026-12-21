@@ -58,7 +58,7 @@ public class ChatProbeRunner : IChatProbeRunner
         SemdisChatOptions options = p.Settings.Options;
         SemdisChatTimeouts timeouts = options.Timeouts;
 
-        // An abandoned or cancelled probe stops before every synchronous store call: the throw becomes the abandoned or cancelled result in RunAsync.
+        // An abandoned or cancelled probe stops before every stage: the throw becomes the abandoned or cancelled result in RunAsync.
         probeToken.ThrowIfCancellationRequested();
 
         // P1: the scope is resolved per request and never captured at registration.
@@ -103,7 +103,6 @@ public class ChatProbeRunner : IChatProbeRunner
         {
             cacheScope = scope.Bind(rt.Engine.Embedder.Identity);
             probe.CacheScope = cacheScope;
-            probe.Version = await store.GetScopeVersionAsync(cacheScope, probeToken).ConfigureAwait(false); // before any other work: a later invalidation must reject admission
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -116,17 +115,22 @@ public class ChatProbeRunner : IChatProbeRunner
         string question = p.Question;
         probeToken.ThrowIfCancellationRequested();
 
-        // P3: exact lookup. A hit means no embedding at all.
-        (StageStatus exactStatus, CacheLookupResult exact, Exception? exactError) = await LookupAsync(rt, p, ChatConstants.Stages.Exact, timeouts.ExactLookup, () => store.FindExactAsync(cacheScope, question, probeToken), probeToken).ConfigureAwait(false);
+        // P3: the scope version, then the exact lookup, as one store stage under the exact-lookup deadline. The version is read before any lookup, so an
+        // invalidation after it rejects the admission. A hit means no embedding at all.
+        (StageStatus exactStatus, (long Version, CacheLookupResult Result) exact, Exception? exactError) = await LookupAsync(
+            rt, p, ChatConstants.Stages.Exact, timeouts.ExactLookup,
+            async ct => (await store.GetScopeVersionAsync(cacheScope, ct).ConfigureAwait(false), await store.FindExactAsync(cacheScope, question, ct).ConfigureAwait(false)),
+            probeToken, callerToken).ConfigureAwait(false);
         if (exactStatus != StageStatus.Ok)
         {
-            Fail(rt, p, probe, ChatConstants.Stages.Exact, exactStatus == StageStatus.Timeout ? ChatConstants.Reasons.Timeout : ChatConstants.Reasons.Error, exactError, timeouts.ExactLookup, reported: true);
+            StageFailure(rt, p, probe, ChatConstants.Stages.Exact, exactStatus, exactError, timeouts.ExactLookup, reported: true);
             return;
         }
 
-        if (exact.IsHit)
+        probe.Version = exact.Version;
+        if (exact.Result.IsHit)
         {
-            SetHit(probe, ChatOutcomeKind.WouldHitExact, exact);
+            SetHit(probe, ChatOutcomeKind.WouldHitExact, exact.Result);
             return;
         }
 
@@ -149,10 +153,11 @@ public class ChatProbeRunner : IChatProbeRunner
 
         // P5: semantic lookup.
         probeToken.ThrowIfCancellationRequested();
-        (StageStatus similarStatus, CacheLookupResult similar, Exception? similarError) = await LookupAsync(rt, p, ChatConstants.Stages.Semantic, timeouts.SemanticLookup, () => store.FindSimilarAsync(cacheScope, vector, cancellationToken: probeToken), probeToken).ConfigureAwait(false);
+        (StageStatus similarStatus, CacheLookupResult similar, Exception? similarError) = await LookupAsync(
+            rt, p, ChatConstants.Stages.Semantic, timeouts.SemanticLookup, ct => store.FindSimilarAsync(cacheScope, vector, cancellationToken: ct), probeToken, callerToken).ConfigureAwait(false);
         if (similarStatus != StageStatus.Ok)
         {
-            Fail(rt, p, probe, ChatConstants.Stages.Semantic, similarStatus == StageStatus.Timeout ? ChatConstants.Reasons.Timeout : ChatConstants.Reasons.Error, similarError, timeouts.SemanticLookup, reported: true);
+            StageFailure(rt, p, probe, ChatConstants.Stages.Semantic, similarStatus, similarError, timeouts.SemanticLookup, reported: true);
             return;
         }
 
@@ -176,7 +181,6 @@ public class ChatProbeRunner : IChatProbeRunner
         try
         {
             scoped = rt.Cache.ForScope(scope);
-            probe.Version = await scoped.GetScopeVersionAsync(probeToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -186,18 +190,23 @@ public class ChatProbeRunner : IChatProbeRunner
             return;
         }
 
-        probe.Scoped = scoped;
         string question = p.Question;
         probeToken.ThrowIfCancellationRequested();
-        (StageStatus status, CacheLookupResult result, Exception? error) = await StageAsync(
+
+        // The scope version is read first, under the same deadline as the lookup, so a slow or failing read is a cache failure like the lookup's own.
+        (StageStatus status, (long Version, CacheLookupResult Result) read, Exception? error) = await StageAsync(
             rt, p, ChatConstants.Stages.Exact, combined, ChatConstants.Telemetry.Activities.CacheLookup,
-            ct => scoped.GetAsync(question, ct), probeToken, callerToken).ConfigureAwait(false);
+            async ct => (await scoped.GetScopeVersionAsync(ct).ConfigureAwait(false), await scoped.GetAsync(question, ct).ConfigureAwait(false)),
+            probeToken, callerToken).ConfigureAwait(false);
         if (status != StageStatus.Ok)
         {
             StageFailure(rt, p, probe, ChatConstants.Stages.Exact, status, error, combined);
             return;
         }
 
+        probe.Version = read.Version;
+        probe.Scoped = scoped;
+        CacheLookupResult result = read.Result;
         if (result.IsHit)
         {
             SetHit(probe, result.MatchKind == CacheMatchKind.Exact ? ChatOutcomeKind.WouldHitExact : ChatOutcomeKind.WouldHitSemantic, result);
@@ -262,36 +271,84 @@ public class ChatProbeRunner : IChatProbeRunner
         return (status, value, error);
     }
 
-    // Awaits the store call to the end and only then compares the elapsed time with the deadline (a detective deadline).
-    private static async ValueTask<(StageStatus Status, T Value, Exception? Error)> LookupAsync<T>(IChatRuntime rt, PreparedChatRequest p, string stage, TimeSpan timeout, Func<ValueTask<T>> work, CancellationToken probeToken)
+    // A store stage. The store gets a token that the stage deadline, the probe and the caller all cancel.
+    // A call that completes synchronously (the in-memory store) costs one linked token source: no timer, no task, no thread hop. It cannot be pre-empted,
+    // so an overrun is caught afterwards and its late result discarded (a detective deadline).
+    // A call that goes asynchronous (a database) is raced against what is left of the deadline. When the deadline wins, the call's token is cancelled, and
+    // released only once the call ends, with its fault observed: a store that ignores the token, or never returns, cannot hold the probe past the deadline.
+    // Every timeout is recorded here.
+    private static async ValueTask<(StageStatus Status, T Value, Exception? Error)> LookupAsync<T>(
+        IChatRuntime rt,
+        PreparedChatRequest p,
+        string stage,
+        TimeSpan timeout,
+        Func<CancellationToken, ValueTask<T>> work,
+        CancellationToken probeToken,
+        CancellationToken callerToken)
     {
         using Activity? activity = rt.StartChild(p, ChatConstants.Telemetry.Activities.CacheLookup);
         long start = rt.TimeProvider.GetTimestamp();
+        Deadline deadline = Deadline.Linked(probeToken);
+        Task<T>? pending = null;
         T value = default!;
         StageStatus status = StageStatus.Ok;
         Exception? error = null;
         try
         {
-            value = await work().ConfigureAwait(false);
+            ValueTask<T> call = work(deadline.Token);
+            if (call.IsCompleted)
+            {
+                value = await call.ConfigureAwait(false);
+            }
+            else
+            {
+                pending = call.AsTask();
+                TimeSpan left = timeout - rt.TimeProvider.GetElapsedTime(start);
+                value = await pending.WaitAsync(left > TimeSpan.Zero ? left : TimeSpan.Zero, rt.TimeProvider, probeToken).ConfigureAwait(false);
+            }
         }
-        catch (OperationCanceledException) when (probeToken.IsCancellationRequested)
+        catch (TimeoutException ex) when (pending is not null && !ReferenceEquals(ex, pending.Exception?.InnerException))
         {
-            throw; // the probe was cancelled: propagate like the checks between stages do
+            status = StageStatus.Timeout; // the deadline won the race; a TimeoutException of the store's own is a store error
+        }
+        catch (OperationCanceledException ex)
+        {
+            // Our deadline never cancels the token before the race is lost, so a cancellation here is the caller's, the probe's or the store's own.
+            error = ex;
+            status = (callerToken.IsCancellationRequested, probeToken.IsCancellationRequested) switch
+            {
+                (true, _) => StageStatus.CallerCanceled,
+                (_, true) => StageStatus.Abandoned,
+                _ => StageStatus.Error,
+            };
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             error = ex;
             status = StageStatus.Error;
         }
+        finally
+        {
+            if (pending is null)
+            {
+                deadline.Dispose();
+            }
+            else
+            {
+                deadline.ReleaseAfter(pending);
+            }
+        }
 
         TimeSpan elapsed = rt.TimeProvider.GetElapsedTime(start);
         if (status == StageStatus.Ok && elapsed > timeout)
         {
-            // Detective deadline: the call cannot be pre-empted, so the late result is discarded.
             status = StageStatus.Timeout;
+            value = default!;
             rt.RecordFallback(p, stage, ChatConstants.Reasons.Timeout, null, timeout, elapsed);
-            Record(rt, stage, status, elapsed);
-            return (status, default!, null);
+        }
+        else if (status == StageStatus.Timeout)
+        {
+            rt.RecordFallback(p, stage, ChatConstants.Reasons.Timeout, null, timeout);
         }
 
         Record(rt, stage, status, elapsed);
@@ -341,7 +398,7 @@ public class ChatProbeRunner : IChatProbeRunner
         }
     }
 
-    private static void StageFailure(IChatRuntime rt, PreparedChatRequest p, ChatProbe probe, string stage, StageStatus status, Exception? error, TimeSpan timeout)
+    private static void StageFailure(IChatRuntime rt, PreparedChatRequest p, ChatProbe probe, string stage, StageStatus status, Exception? error, TimeSpan timeout, bool reported = false)
     {
         switch (status)
         {
@@ -352,7 +409,7 @@ public class ChatProbeRunner : IChatProbeRunner
                 Abandon(probe);
                 break;
             default:
-                Fail(rt, p, probe, stage, status == StageStatus.Timeout ? ChatConstants.Reasons.Timeout : ChatConstants.Reasons.Error, error, timeout);
+                Fail(rt, p, probe, stage, status == StageStatus.Timeout ? ChatConstants.Reasons.Timeout : ChatConstants.Reasons.Error, error, timeout, reported: reported);
                 break;
         }
     }

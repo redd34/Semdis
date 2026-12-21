@@ -37,8 +37,18 @@ internal sealed class OpaqueCache(ISemdisCache inner) : ISemdisCache
     public ValueTask<int> CompactAsync(CancellationToken cancellationToken = default) => inner.CompactAsync(cancellationToken);
 }
 
+/// <summary>The store calls a test can hold up or break through <see cref="SpyStore.Gate"/>.</summary>
+internal enum StoreCall
+{
+    Version,
+    Exact,
+    Similar,
+    TryStore,
+}
+
 internal sealed class SpyStore(ISemdisStore inner) : ISemdisStore
 {
+    private readonly CancellationToken[] _tokens = new CancellationToken[4];
     private int _exact;
     private int _similar;
     private int _store;
@@ -58,6 +68,12 @@ internal sealed class SpyStore(ISemdisStore inner) : ISemdisStore
 
     public Func<StoreResult?>? TryStoreOverride { get; set; }
 
+    /// <summary>
+    /// Gets or sets a step that runs when a call reaches the store, before the real store, with the token the call received. Throw from it to fail
+    /// synchronously, return a faulted task to fail asynchronously, or return a task that yields, never ends, or waits for the token, to play a database.
+    /// </summary>
+    public Func<StoreCall, CancellationToken, ValueTask>? Gate { get; set; }
+
     public int ExactCalls => Volatile.Read(ref _exact);
 
     public int SimilarCalls => Volatile.Read(ref _similar);
@@ -67,6 +83,9 @@ internal sealed class SpyStore(ISemdisStore inner) : ISemdisStore
     public int TotalCalls => ExactCalls + SimilarCalls + StoreCalls + Volatile.Read(ref _version) + Volatile.Read(ref _other);
 
     public float SimilarityThreshold => inner.SimilarityThreshold;
+
+    /// <summary>Gets the token the last call of a kind received.</summary>
+    public CancellationToken TokenOf(StoreCall call) => _tokens[(int)call];
 
     public ValueTask<StoreStats> GetStatsAsync(CancellationToken cancellationToken = default) => inner.GetStatsAsync(cancellationToken);
 
@@ -80,28 +99,26 @@ internal sealed class SpyStore(ISemdisStore inner) : ISemdisStore
     {
         Interlocked.Increment(ref _store);
         OnTryStore?.Invoke();
-        return inner.TryStoreAsync(scope, question, response, embedding, options, cancellationToken);
+        return Through(StoreCall.TryStore, () => inner.TryStoreAsync(scope, question, response, embedding, options, cancellationToken), cancellationToken);
     }
 
     public ValueTask<CacheLookupResult> FindExactAsync(CacheScope scope, string question, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _exact);
         OnFindExact?.Invoke(scope);
-        return inner.FindExactAsync(scope, question, cancellationToken);
+        return Through(StoreCall.Exact, () => inner.FindExactAsync(scope, question, cancellationToken), cancellationToken);
     }
 
-    public async ValueTask<CacheLookupResult> FindSimilarAsync(CacheScope scope, ReadOnlyMemory<float> embedding, float? threshold = null, CancellationToken cancellationToken = default)
+    public ValueTask<CacheLookupResult> FindSimilarAsync(CacheScope scope, ReadOnlyMemory<float> embedding, float? threshold = null, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _similar);
-        OnFindSimilar?.Invoke();
-        CacheLookupResult result = await inner.FindSimilarAsync(scope, embedding, threshold, cancellationToken);
-        return MapSimilar is { } map ? map(result) : result;
+        return Through(StoreCall.Similar, () => SimilarAsync(scope, embedding, threshold, cancellationToken), cancellationToken);
     }
 
     public ValueTask<long> GetScopeVersionAsync(CacheScope scope, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _version);
-        return inner.GetScopeVersionAsync(scope, cancellationToken);
+        return Through(StoreCall.Version, () => inner.GetScopeVersionAsync(scope, cancellationToken), cancellationToken);
     }
 
     public ValueTask<bool> RemoveAsync(CacheScope scope, Guid entryId, CancellationToken cancellationToken = default)
@@ -126,6 +143,33 @@ internal sealed class SpyStore(ISemdisStore inner) : ISemdisStore
     {
         Interlocked.Increment(ref _other);
         return inner.CompactAsync(cancellationToken);
+    }
+
+    // OnFindSimilar runs inside the async method, so what it throws is a faulted task, as it always was.
+    private async ValueTask<CacheLookupResult> SimilarAsync(CacheScope scope, ReadOnlyMemory<float> embedding, float? threshold, CancellationToken cancellationToken)
+    {
+        OnFindSimilar?.Invoke();
+        CacheLookupResult result = await inner.FindSimilarAsync(scope, embedding, threshold, cancellationToken);
+        return MapSimilar is { } map ? map(result) : result;
+    }
+
+    // Without a gate, or with one that completed at once, the call stays synchronous like the in-memory store; otherwise it goes on after the gate.
+    private ValueTask<T> Through<T>(StoreCall call, Func<ValueTask<T>> next, CancellationToken cancellationToken)
+    {
+        _tokens[(int)call] = cancellationToken;
+        if (Gate is not { } gate)
+        {
+            return next();
+        }
+
+        ValueTask step = gate(call, cancellationToken);
+        return step.IsCompletedSuccessfully ? next() : AfterAsync(step, next);
+    }
+
+    private static async ValueTask<T> AfterAsync<T>(ValueTask step, Func<ValueTask<T>> next)
+    {
+        await step.ConfigureAwait(false);
+        return await next().ConfigureAwait(false);
     }
 }
 

@@ -419,11 +419,14 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             else
             {
                 // A store may block (the in-memory one completes synchronously): run it off the caller's stack so the deadline can fire even if it blocks.
+                // The store gets the deadline token too, so a database write abandoned at the deadline is told to stop.
                 ISemdisStore store = rt.Engine!.Store;
                 CacheScope cacheScope = probe.CacheScope!;
                 string question = prepared.Question;
                 ReadOnlyMemory<float> vector = probe.Vector;
-                Task<StoreResult> run = Task.Run(() => store.TryStoreAsync(cacheScope, question, new CachedResponse(text), vector, entryOptions, CancellationToken.None).AsTask(), CancellationToken.None);
+                Deadline d = Deadline.Start(rt.TimeProvider, deadline, cancellationToken);
+                CancellationToken token = d.Token;
+                Task<StoreResult> run = Task.Run(() => store.TryStoreAsync(cacheScope, question, new CachedResponse(text), vector, entryOptions, token).AsTask(), CancellationToken.None);
                 StoreResult result;
                 try
                 {
@@ -435,8 +438,9 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
                 }
                 finally
                 {
-                    // On a timeout or a caller cancellation alike, the abandoned call's fault must be observed, even one that landed just now.
-                    ObserveOrphan(run);
+                    // On a timeout or a caller cancellation alike: cancels the token, releases it only once the abandoned call ended, and observes the
+                    // call's fault, even one that landed just now.
+                    d.ReleaseAfter(run);
                 }
 
                 _admission = result.Status switch
@@ -483,9 +487,6 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
         TimeSpan left = deadline - rt.TimeProvider.GetElapsedTime(start);
         return left > TimeSpan.Zero ? left : TimeSpan.Zero;
     }
-
-    // The abandoned store call keeps running on its own; its eventual failure is observed so it never surfaces as an unobserved task exception.
-    private static void ObserveOrphan(Task task) => _ = task.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
     private ChatCacheOutcome BuildOutcome()
     {
