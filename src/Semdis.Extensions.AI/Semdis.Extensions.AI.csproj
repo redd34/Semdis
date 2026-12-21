@@ -5,7 +5,7 @@
     <IsAotCompatible>false</IsAotCompatible>
     <!-- Background responses and continuation tokens are experimental MEAI APIs; the bypass rules need to look at them. -->
     <NoWarn>$(NoWarn);MEAI001</NoWarn>
-    <Description>Semdis chat middleware for Microsoft.Extensions.AI: an IChatClient decorator that observes (and, in later phases, serves) semantic cache hits with strict scope isolation.</Description>
+    <Description>Semdis chat middleware for Microsoft.Extensions.AI: an IChatClient decorator that observes semantic cache hits by default (Observe mode) and can serve them (opt-in Serve mode), with strict scope isolation.</Description>
     <PackageTags>$(PackageTags);ichatclient;microsoft-extensions-ai</PackageTags>
   </PropertyGroup>
 
