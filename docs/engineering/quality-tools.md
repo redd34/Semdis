@@ -160,7 +160,7 @@ These are summarised from the comments in `.globalconfig` and `.editorconfig`.
 |---|---|---|
 | `test-runner` | `mtp` | Microsoft Testing Platform. The commit message calls this runner preview. |
 | `mutate` | `!**/Constants/*.cs` | Constants files are skipped. Changing a value there is not interesting logic. |
-| thresholds | `high` 80, `low` 70, `break` 65 | Score 80 or more is green, below 70 is a warning, **below 65 fails the run**. |
+| thresholds | `high` 80, `low` 70, `break` 65 | Score 80 or more is green, below 70 is a warning, **below 65 fails the run**. CI overrides `break` per project with `--break-at` (from `STRYKER_BREAK`, set in the workflow matrix); the 65 applies to local whole-solution runs. |
 | reporters | html, progress, json | Reports land in `artifacts/stryker/reports/`. |
 | `coverage-analysis` | `perTest` (default) | Each mutant runs only the tests that cover it. |
 
@@ -182,3 +182,15 @@ CI runs one matrix leg per project (`Semdis.Abstractions`, `Semdis.InMemory`, `S
 - [Testing](testing.md): how tests are organised and run
 - [ADR 0010: lint and quality tooling](../decisions/0010-lint-and-quality-tooling.md)
 - [Decisions](../decisions/README.md)
+
+**Measured scores** (run [50769923638](https://github.com/redd34/Semdis/actions/runs/50769923638), 21 December 2026, `ubuntu-latest`, one matrix leg per project; score = (killed + timeout) / (killed + timeout + survived + no coverage)):
+
+| Project | Killed | Timeout | Survived | No coverage | Score | Leg time | `break` |
+|---|---|---|---|---|---|---|---|
+| Semdis.Abstractions | 199 | 3 | 24 | 5 | 87.45% | 33 min | 82 |
+| Semdis.InMemory | 377 | 11 | 76 | 13 | 81.34% | 33 min | 76 |
+| Semdis | 191 | 0 | 75 | 17 | 67.49% | 10 min | 63 |
+| Semdis.Extensions.AI | 1090 | 7 | 346 | 109 | 70.68% | 67 min | 66 |
+| Semdis.Storage.PostgreSql | 94 | 2 | 62 | 4 | 59.26% | 8 min | 55 |
+
+Each `break` sits about 4 to 5 points under the measured score. Three projects are below the old global 65 or close to it; the thresholds record that rather than hide it. Weakest files (survived plus no-coverage mutants): `Sha256ChatRequestFingerprinter.cs` (77), `InMemoryStore.cs` (63), `PgVectorStore.cs` (66), `ObserveSession.cs` (51), `ChatProbeRunner.cs` (48), `SemdisChatBuilder.cs` (42), `SemdisCacheOptionsValidator.cs` (20), `SemdisScopedCache.cs` (20). Raise each `break` as these are fixed.

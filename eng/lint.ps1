@@ -90,6 +90,7 @@ if ($Mutation) {
     Step 'Stryker mutation testing'
     $strykerArgs = @('--config-file', 'stryker-config.json', '--output', 'artifacts/stryker')
     if ($Project) { $strykerArgs += @('--project', "$Project.csproj") }
+    if ($env:STRYKER_BREAK) { $strykerArgs += @('--break-at', $env:STRYKER_BREAK) }
     Invoke-Checked dotnet dotnet-stryker @strykerArgs
 }
 

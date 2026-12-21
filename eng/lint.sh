@@ -2,7 +2,7 @@
 # Local quality gate. Mirrors CI and adds coverage, Roslynator, a pack-and-verify check and (optionally) deep inspections and mutation testing.
 # Usage: eng/lint.sh [--deep] [--mutation] [--deep-only] [--mutation-only] [--project <ProjectName>]
 # --deep-only and --mutation-only skip the normal gate and run just that one extra check (CI runs them as separate jobs).
-# --project (or STRYKER_PROJECT) limits mutation testing to one source project, for example Semdis.InMemory; CI runs one per matrix leg.
+# --project (or STRYKER_PROJECT) limits mutation testing to one source project, for example Semdis.InMemory; CI runs one per matrix leg, with its own break threshold in STRYKER_BREAK.
 set -euo pipefail
 
 deep=false
@@ -90,6 +90,7 @@ if $mutation; then
   step "Stryker mutation testing"
   stryker_args=(--config-file stryker-config.json --output artifacts/stryker)
   [ -n "$project" ] && stryker_args+=(--project "$project.csproj")
+  [ -n "${STRYKER_BREAK:-}" ] && stryker_args+=(--break-at "$STRYKER_BREAK")
   dotnet dotnet-stryker "${stryker_args[@]}"
 fi
 
