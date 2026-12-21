@@ -75,11 +75,11 @@ These references come from the `.csproj` files in each folder. The direction is 
 
 This follows `GetOrCreateAsync` in `src/Semdis/SemdisScopedCache.cs`. The numbers match Figure 1.
 
-1. **Question arrives** on a scope handle. The handle first reads the scope's version token, before any `await`. Why: if the scope is invalidated while the model is thinking, the late answer must not be stored.
-2. **Exact lookup** (`ISemdisStore.FindExact`). Text is compared after cleaning (trim, collapse whitespace, Unicode normalization). A hit returns at once with no embedding.
+1. **Question arrives** on a scope handle. The handle first reads the scope's version token, before any other store call (a version you pass in `CacheEntryOptions.ExpectedScopeVersion` is used as it is). Why: if the scope is invalidated while the model is thinking, the late answer must not be stored.
+2. **Exact lookup** (`ISemdisStore.FindExactAsync`). Text is compared after cleaning (trim, collapse whitespace, Unicode normalization). A hit returns at once with no embedding.
 3. **Embed** (`IEmbedder.EmbedAsync`). Only after an exact miss, and only once.
-4. **Similar lookup** (`ISemdisStore.FindSimilar`). Best cosine score in the same scope; a hit needs the score to be at or above the threshold.
-5. **On a miss**, your factory function produces the answer, and Semdis stores it with the same vector (no second embedding).
+4. **Similar lookup** (`ISemdisStore.FindSimilarAsync`). Best cosine score in the same scope; a hit needs the score to be at or above the threshold.
+5. **On a miss**, your factory function produces the answer, and Semdis stores it with the same vector (no second embedding). Once the factory returns, you always get its answer: a failed or cancelled write only means it is not cached.
 
 `GetAsync` runs steps 2 to 4 only; `SetAsync` embeds and stores. The deeper walk-through lives in the [code flow section](../code-flow/README.md).
 

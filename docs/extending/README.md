@@ -103,7 +103,7 @@ Stated plainly so you do not go looking:
 
 - No database store exists yet; `InMemoryStore` is the only store. The store contract itself is ready for one ([ADR 0014](../decisions/0014-async-store-contract.md)).
 - Scope versions are per process for the in-memory store; a database provider needs a durable counter ([storage providers](storage-providers.md#gaps-in-the-repo-today)).
-- A chat-middleware deadline does not cancel a slow store call yet; the deadline is detective.
+- A chat-middleware stage deadline cancels the store call's token and stops waiting for it, but cannot cut short a store call that blocks its thread. That is bounded only by the probe-level wait.
 - No sparse or lexical retrieval seam; `IMatchGuard` does not see the query text.
 - No staleness policy or built-in verifier for Serve mode; only the `IChatHitVerifier` hook exists.
 - No server project, Dockerfile or wire contract in the repo.

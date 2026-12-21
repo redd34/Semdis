@@ -4,7 +4,7 @@
 cache, first by matching the question text, then by the similarity of question embeddings, strictly
 inside an explicit scope (tenant, permissions, knowledge revision, request context, embedding model).
 
-> **Status:** preview. The latest published version is `0.1.0-preview.1`, the first preview, on nuget.org. The next preview, `0.1.0-preview.2`, makes the store contract asynchronous, which breaks anyone who implements `ISemdisStore` (see [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md) and [ADR 0014](https://github.com/redd34/Semdis/blob/main/docs/decisions/0014-async-store-contract.md)).
+> **Status:** preview. The first preview on nuget.org was `0.1.0-preview.1`. Every version after it, and `main`, has an asynchronous store contract, which breaks anyone who implements `ISemdisStore` (see [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md) and [ADR 0014](https://github.com/redd34/Semdis/blob/main/docs/decisions/0014-async-store-contract.md)).
 >
 > What exists today: the in-memory store is complete and the `IChatClient` middleware is in
 > `Semdis.Extensions.AI`, with passive Observe mode (the default) and opt-in Serve mode; database providers are planned (see the
@@ -153,6 +153,11 @@ ISemdisCache cache = SemdisCache.Create(myEmbeddingGenerator, threshold: 0.9f);
 The scope handle also has `GetAsync`, `SetAsync`, `RemoveAsync`, `RemoveByTagAsync` and
 `InvalidateScopeAsync`. There is no default tenant and no default threshold: both are always explicit.
 
+Once the factory of `GetOrCreateAsync` returns, its answer is always returned. Storing it ignores the
+caller's cancellation, and a failed cache write only means the answer is not cached. `SetAsync` still
+throws when the store fails. Both read the scope version before other store work, unless you supply
+`CacheEntryOptions.ExpectedScopeVersion`: a supplied version is used as it is and not read again.
+
 ## Namespaces
 
 Each namespace matches its package and folder. The `AddSemdis`, `AddSemdisChat` and `UseSemdis`
@@ -271,7 +276,9 @@ stop sequences and trusted additional properties; the embedder identity is part 
 
 **Failure behaviour.** The cache is never the reason a request fails. Every stage has a deadline (`Timeouts`: scope 50 ms, exact 25 ms, embedding 300 ms,
 semantic 50 ms, admission 100 ms, post-provider wait 100 ms). Any cache or embedding failure or timeout proceeds to the provider with no cache work and is counted
-(`semdis.chat.fallbacks`). Store calls take the caller's cancellation token, but a deadline does not cancel them yet, so lookup deadlines are detective: a slow call is flagged and its result is discarded.
+(`semdis.chat.fallbacks`). Each store call gets a token that is cancelled at its stage deadline, and the middleware stops waiting at the deadline even if the
+store ignores the token. The exact stage reads the scope version and then looks up the question, so with a database store `ExactLookup` covers two round
+trips and usually needs raising. A store that blocks its thread synchronously is bounded by the probe-level wait, not per stage.
 The provider is never retried; caller cancellation reaches it unchanged.
 
 **Options and live reload.** Bound from `Semdis:Defaults:Chat`, then `Semdis:Caches:{name}:Chat`, then code (`SemdisChatBuilder.Configure`):

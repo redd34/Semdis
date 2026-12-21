@@ -112,17 +112,24 @@ Privacy note: `CaptureText` and `CaptureFailureDetail` are separate switches on 
 
 ### Timeouts (`SemdisChatTimeouts`)
 
-A stage that overruns is a **fallback, never an error for the caller**: the request goes to the provider as if there were no cache. The store's lookups and writes (`FindExactAsync`, `FindSimilarAsync` and `TryStoreAsync`) are awaited to the end and their deadlines are not yet used to cancel them, so these deadlines are *detective*: the time is measured, a slow call is logged and counted as a timeout and its result is discarded, but it cannot be cut short.
+A stage that overruns is a **fallback, never an error for the caller**: the request goes to the provider as if there were no cache.
+
+The three *store stages* (exact lookup, semantic lookup, admission) pass the store a cancellation token that is cancelled at the stage deadline. A store call that goes asynchronous, as a database call does, is raced against the deadline: when the deadline wins, the middleware stops waiting and cancels the token, even if the store ignores it. Some limits:
+
+- **The exact stage covers two store calls.** It reads the scope version (`GetScopeVersionAsync`) and then looks up the question (`FindExactAsync`), both under `ExactLookup`. With a database store that is two round trips, so the 25 ms default usually needs raising.
+- **A store that blocks its thread is not stopped per stage.** A call that completes synchronously, like the in-memory store's, cannot be cut short. It is bounded only by the probe-level wait (`TotalPreProviderBudget` or `MaxPostProviderWait`). A lookup that completes after its deadline is logged (event 2008), counted as a timeout and its result is discarded.
+- **Admission runs off the caller's thread,** so even a blocking write never holds the response past `Admission`. The write's token is its own, not linked to the caller's, and is cancelled at the deadline or when the caller cancels.
+- **A cache with no engine** (the degraded path) runs its lookup as one stage under the sum of `ExactLookup`, `Embedding` and `SemanticLookup`, raced the same way.
 
 Config path: `Chat:Timeouts:<name>`. Values are `TimeSpan` strings such as `00:00:00.050`.
 
 | Name | Default | Meaning | Kind |
 |---|---|---|---|
 | `ScopeResolution` | 50 ms | Resolving the tenant scope. | |
-| `ExactLookup` | 25 ms | Exact lookup. | detective |
+| `ExactLookup` | 25 ms | Scope version read, then exact lookup. | store stage |
 | `Embedding` | 300 ms | Embedding the question. | |
-| `SemanticLookup` | 50 ms | Semantic lookup. | detective |
-| `Admission` | 100 ms | Storing a response. | detective |
+| `SemanticLookup` | 50 ms | Semantic lookup. | store stage |
+| `Admission` | 100 ms | Storing a response. | store stage |
 | `MaxPostProviderWait` | 100 ms | How long to wait for a concurrent probe after the provider returned. Used only when `ConcurrentProbe` is on. | |
 | `TotalPreProviderBudget` | 400 ms | Total time a sequential probe may take before the provider call. Used when `ConcurrentProbe` is off, and always in Serve mode, where it also covers the verifier. | |
 | `Verifier` | 100 ms | Deadline of the hit verifier in Serve mode. It runs inside `TotalPreProviderBudget`, so it gets the smaller of this value and the time left in the budget. | |

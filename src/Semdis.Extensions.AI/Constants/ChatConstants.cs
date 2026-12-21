@@ -614,7 +614,7 @@ internal static class ChatConstants
             internal const string ScopeResolverFailed = "Semdis scope resolver failed on cache {Cache} ({ExceptionType}); the request bypasses the cache. Suppressed since last log: {Suppressed}";
             internal const string CacheStageTimedOut = "Semdis cache stage {Stage} timed out after {TimeoutMs} ms on cache {Cache}; the provider is called without cache work. Suppressed since last log: {Suppressed}";
             internal const string CacheStageFailed = "Semdis cache stage {Stage} failed on cache {Cache} ({ExceptionType}); the provider is called without cache work. Suppressed since last log: {Suppressed}";
-            internal const string SlowSyncLookup = "Semdis synchronous stage {Stage} on cache {Cache} took {ElapsedMs} ms against a deadline of {DeadlineMs} ms; its result was discarded. Suppressed since last log: {Suppressed}";
+            internal const string SlowSyncLookup = "Semdis store call in stage {Stage} on cache {Cache} completed after {ElapsedMs} ms, past its deadline of {DeadlineMs} ms; the stage counts as a timeout. Suppressed since last log: {Suppressed}";
             internal const string AdmissionSkipped = "Semdis did not admit a response on cache {Cache}: {Result} ({Code})";
             internal const string OptionsReloadRejected = "Semdis chat options reload of cache {Cache} was rejected (failure {FailureCount}); the last good options stay in force";
             internal const string ObserverFailed = "Semdis outcome observer {ObserverType} failed on cache {Cache} ({ExceptionType}). Suppressed since last log: {Suppressed}";
