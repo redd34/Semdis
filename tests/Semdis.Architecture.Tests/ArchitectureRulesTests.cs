@@ -53,6 +53,12 @@ public sealed class ArchitectureRulesTests
                 .Or().ResideInAssembly(s_postgreSql))
             .Check(s_architecture);
 
+    [Fact]
+    public void Extensions_AI_Does_Not_Depend_On_PostgreSql()
+        => ArchRuleDefinition.Types().That().ResideInAssembly(s_chat)
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_postgreSql))
+            .Check(s_architecture);
+
     // A storage provider brings only its database driver, never an engine it does not use (docs/extending/storage-providers.md).
     [Fact]
     public void PostgreSql_Depends_Only_On_Abstractions()
@@ -72,8 +78,14 @@ public sealed class ArchitectureRulesTests
     [Fact]
     public void Semdis_Does_Not_Depend_On_Testing()
         => ArchRuleDefinition.Types().That().ResideInAssembly(s_di)
-            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_testing)
-                .Or().ResideInAssembly(s_postgreSql))
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_testing))
+            .Check(s_architecture);
+
+    // An application chooses a store provider; the packages it builds on never pull one in.
+    [Fact]
+    public void Semdis_Does_Not_Depend_On_PostgreSql()
+        => ArchRuleDefinition.Types().That().ResideInAssembly(s_di)
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_postgreSql))
             .Check(s_architecture);
 
     [Fact]
