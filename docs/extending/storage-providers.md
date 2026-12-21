@@ -26,7 +26,7 @@
 | **TTL** | Entry TTL, else the store default. `null` or `Timeout.InfiniteTimeSpan` means never. Expired entries are never returned; they are removed lazily or by `Compact()`. | Never return an expired row. Use the database's native expiry if it has one, or an `expires_at` column filtered on read plus a cleanup in `Compact()`. |
 | **Tags** | Up to 16 tags, each up to 128 characters (`AbstractionsConstants.Limits`). `RemoveByTag(scope, tag)` deletes by exact tag and always bumps the scope version, even when nothing matched. | Index tags (join table, array column, set, or payload filter). Keep the "bump even if nothing matched" rule: a late write may still carry that tag. |
 | **Scope version** | `GetScopeVersion` returns a number that rises on `RemoveScope`, `RemoveByTag` and a successful `Remove`. `TryStore` with `CacheEntryOptions.ExpectedScopeVersion` returns `RejectedStaleScope` if the number moved. | Keep a **durable, monotonic** counter per scope and do the compare-and-store atomically. See "Version tokens" below. |
-| **Ids** | The store assigns a v7 `Guid` per entry. `Remove(Guid)` is not scope-checked. | Generate `Guid.CreateVersion7()`. Consider scope-checking removal in your own provider. |
+| **Ids** | The store assigns a v7 `Guid` per entry. `Remove(Guid)` is a store-wide admin operation. `Remove(scope, Guid)` removes the entry only if it belongs to that scope; otherwise it returns `false` and changes nothing, not even a version. The scope handle uses the scoped one. | Generate `Guid.CreateVersion7()`. Filter the delete by scope and id together (for example `WHERE scope = @scope AND id = @id`), and bump the version only when a row was deleted. |
 | **Size limits** | `ISizeEstimator`, `MaxEntryBytes`, `MaxBytes`, `MaxEntries`, eviction. Too-large entries give `RejectedTooLarge` (`Store()` throws `CacheEntryTooLargeException`). | Optional (`StoreCapabilities.SizeLimits`). If you do not report it, a startup check refuses a cache that sets a limit. |
 | **Results** | `Store` returns a `CacheEntry`. `TryStore` returns a `StoreResult` with a `StoreStatus`. Lookups return `CacheLookupResult.ExactHit`, `SemanticHit` or `Miss`. | Same. See the gaps section for the `StoreResult` problem. |
 | **Counters** | `Count` includes expired-but-not-removed entries. `EstimatedBytes` is the tracked total. | Approximate values are acceptable for a remote store. Document the cost. |
@@ -182,7 +182,7 @@ public sealed class PgVectorConformanceTests : SemdisStoreConformanceTests
 
 `CreateFactory` is called once per test, so each test gets a fresh store. If your tests need a database, create an empty schema or a unique table name inside `CreateFactory`. The kit gives the store a fake clock (`FakeTimeProvider`) through `StoreCreationContext.TimeProvider`, so your store must take its time from there.
 
-What the kit checks (45 tests): exact and semantic hits, normalized exact matching, threshold inclusiveness, a per-call threshold, the best of several candidates, entry validation (empty question, wrong or invalid vectors, null arguments, bad tags), scope isolation for every scope field, `RemoveScope`, version tokens and late-write rejection, time to live with a fake clock (live one tick before the deadline, gone at it), per-entry time to live, `Compact`, entry-count and per-entry byte limits, tags and `RemoveByTag`, `Remove(entryId)`, and the `NotSupportedException` rule for missing capabilities.
+What the kit checks (47 tests): exact and semantic hits, normalized exact matching, threshold inclusiveness, a per-call threshold, the best of several candidates, entry validation (empty question, wrong or invalid vectors, null arguments, bad tags), scope isolation for every scope field, `RemoveScope`, version tokens and late-write rejection, time to live with a fake clock (live one tick before the deadline, gone at it), per-entry time to live, `Compact`, entry-count and per-entry byte limits, tags and `RemoveByTag`, `Remove(entryId)`, the scope-checked `Remove(scope, entryId)`, and the `NotSupportedException` rule for missing capabilities.
 
 Tests for an optional capability are **skipped** when your factory does not report it. The baseline tests are never skipped. The kit is itself tested: `tests/Semdis.Testing.Tests` runs it against the real in-memory store (all pass) and against deliberately broken stores that ignore scopes, expiry, tags or version tokens, or that accept tags they cannot keep (each must fail the kit tests that cover its bug).
 
@@ -190,12 +190,12 @@ Tests for an optional capability are **skipped** when your factory does not repo
 
 Why they exist: while a slow model call is in flight, someone may invalidate the scope. When the late answer arrives, the facade passes the version it saw before the call as `ExpectedScopeVersion`. If the version has moved, the store must refuse to save it (`RejectedStaleScope`). Without this, deleted or outdated answers come back to life.
 
-In `InMemoryStore` the version is a per-process counter with a "floor" so that a re-created partition never has a version below one already handed out. A database provider needs:
+In `InMemoryStore` the version is a per-process counter. A scope with no partition remembers its last version in a bounded per-scope record, with a cache-wide "floor" as the fallback, so that a re-created partition never has a version below one already handed out and invalidating one empty scope never rejects writes to another. A database provider needs:
 
 1. A **durable** per-scope counter that survives restarts and is shared by all nodes.
 2. An **atomic** "check the counter and insert" step (one transaction, one script, or one conditional write).
 3. A bump on `RemoveScope`, `RemoveByTag` (even when nothing matched) and a successful `Remove`.
-4. A defined answer for a scope that has no counter yet (the in-memory floor logic returns a floor value).
+4. A defined answer for a scope that has no counter yet (the in-memory store returns the scope's recorded version, or the floor).
 
 ## Gaps in the repo today
 

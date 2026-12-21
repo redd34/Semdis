@@ -37,6 +37,8 @@ public class ScopeIgnoringStore(ISemdisStore inner) : DelegatingStore(inner)
 
     public override long GetScopeVersion(CacheScope scope) => base.GetScopeVersion(Shared(scope));
 
+    public override bool Remove(CacheScope scope, Guid entryId) => base.Remove(Shared(scope), entryId);
+
     public override int RemoveScope(CacheScope scope) => base.RemoveScope(Shared(scope));
 
     public override int RemoveByTag(CacheScope scope, string tag) => base.RemoveByTag(Shared(scope), tag);

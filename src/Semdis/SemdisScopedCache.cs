@@ -30,6 +30,7 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
     {
         ArgumentException.ThrowIfNullOrEmpty(question);
         ArgumentNullException.ThrowIfNull(response);
+        options?.Validate(nameof(options)); // before the embedding, so invalid options cost nothing
         cancellationToken.ThrowIfCancellationRequested();
         long version = ScopeVersion;
         ReadOnlyMemory<float> vector = await _embedder.EmbedAsync(question, cancellationToken).ConfigureAwait(false);
@@ -46,6 +47,7 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
     {
         ArgumentException.ThrowIfNullOrEmpty(question);
         ArgumentNullException.ThrowIfNull(factory);
+        options?.Validate(nameof(options)); // before the embedding and the factory, so a paid answer is never lost to bad options
         cancellationToken.ThrowIfCancellationRequested();
         long version = ScopeVersion; // before any awaited work, so a late answer cannot resurrect invalidated data
         CacheLookupResult exact = _store.FindExact(scope, question);
@@ -67,7 +69,7 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
     }
 
     /// <inheritdoc/>
-    public ValueTask<bool> RemoveAsync(Guid entryId, CancellationToken cancellationToken = default) => new(_store.Remove(entryId));
+    public ValueTask<bool> RemoveAsync(Guid entryId, CancellationToken cancellationToken = default) => new(_store.Remove(scope, entryId));
 
     /// <inheritdoc/>
     public ValueTask<int> RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) => new(_store.RemoveByTag(scope, tag));

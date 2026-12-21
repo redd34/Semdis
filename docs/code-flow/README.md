@@ -50,7 +50,7 @@ Source: `src/Semdis/SemdisScopedCache.cs` (`GetOrCreateAsync`).
 ![Three removal operations lead to one unlink-and-bump-version step; below, a late TryStore with an old version is rejected as stale.](../assets/images/code-flow/invalidation.svg)
 
 `RemoveAsync`, `RemoveByTagAsync` and `InvalidateScopeAsync` unlink entries under the partition write lock. Explicit removals (`Remove` when it removes something, `RemoveByTag`, `RemoveScope`) bump the scope version. Eviction and expiry do not. A write that read an older version (because its slow work started before the invalidation) is rejected with `RejectedStaleScope`, so it cannot bring back removed data.
-> **Not scope-checked:** `RemoveAsync(entryId)` and `ISemdisStore.Remove` take only an entry id and do not check the handle's scope. A handle for tenant A can remove tenant B's entry if it knows the id, and that bumps tenant B's scope version. Entry ids are `Guid.CreateVersion7` values, so treat them as internal. Only `RemoveByTag` and `InvalidateScope` are limited to the scope.
+`RemoveAsync(entryId)` is scope-checked: the handle calls `ISemdisStore.Remove(scope, entryId)`, which removes the entry only if it belongs to the handle's scope. A handle for tenant A that passes tenant B's entry id gets `false`, and tenant B's entry and scope version are untouched. The unscoped `ISemdisStore.Remove(entryId)` stays on the store as a store-wide admin operation.
 
 Source: `src/Semdis.InMemory/InMemoryStore.cs` (`Remove`, `RemoveByTag`, `RemoveScope`, `TryStore`).
 

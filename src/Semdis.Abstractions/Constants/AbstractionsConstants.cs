@@ -48,6 +48,21 @@ internal static class AbstractionsConstants
 
         /// <summary>The parsed form of <see cref="StoreFactoryReturnedNullFormat"/>, cached for repeated use.</summary>
         internal static readonly CompositeFormat StoreFactoryReturnedNull = CompositeFormat.Parse(StoreFactoryReturnedNullFormat);
+
+        /// <summary>Composite format for an invalid tag: the longest tag allowed. Same text as the in-memory store's message.</summary>
+        internal const string TagInvalidFormat = "Each tag must be 1 to {0} characters with no leading or trailing white space.";
+
+        /// <summary>The parsed form of <see cref="TagInvalidFormat"/>, cached for repeated use.</summary>
+        internal static readonly CompositeFormat TagInvalid = CompositeFormat.Parse(TagInvalidFormat);
+
+        /// <summary>Composite format for too many distinct tags: the most tags allowed. Same text as the in-memory store's message.</summary>
+        internal const string TooManyTagsFormat = "An entry may have at most {0} tags.";
+
+        /// <summary>The parsed form of <see cref="TooManyTagsFormat"/>, cached for repeated use.</summary>
+        internal static readonly CompositeFormat TooManyTags = CompositeFormat.Parse(TooManyTagsFormat);
+
+        /// <summary>Message for a time to live that is neither positive nor infinite. Same text as the in-memory store's message.</summary>
+        internal const string TimeToLiveInvalid = "The time to live must be positive or infinite.";
     }
 
     /// <summary>Limits for the default canonicalization buffer growth.</summary>

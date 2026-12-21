@@ -24,6 +24,7 @@ public sealed class BrokenStoreDetectionTests
                 nameof(SemdisStoreConformanceTests.ExactLookupNeverCrossesScopes),
                 nameof(SemdisStoreConformanceTests.RemoveByTagIsScopedToOneScope),
                 nameof(SemdisStoreConformanceTests.RemoveScopeOnlyAffectsThatScope),
+                nameof(SemdisStoreConformanceTests.ScopedRemoveNeverCrossesScopes),
                 nameof(SemdisStoreConformanceTests.SemanticLookupNeverCrossesScopes),
             ],
             failed.Order(StringComparer.Ordinal));
@@ -72,6 +73,7 @@ public sealed class BrokenStoreDetectionTests
                 nameof(SemdisStoreConformanceTests.RemoveByUnknownTagRemovesNothing),
                 nameof(SemdisStoreConformanceTests.RemoveEntryChangesScopeVersion),
                 nameof(SemdisStoreConformanceTests.RemoveScopeChangesScopeVersion),
+                nameof(SemdisStoreConformanceTests.ScopedRemoveRemovesOwnEntryAndChangesVersion),
                 nameof(SemdisStoreConformanceTests.StoreRefusesVersionToken),
             ],
             failed.Order(StringComparer.Ordinal));

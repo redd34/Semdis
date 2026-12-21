@@ -115,6 +115,12 @@ internal sealed class SpyStore(ISemdisStore inner) : ISemdisStore
         return inner.Remove(entryId);
     }
 
+    public bool Remove(CacheScope scope, Guid entryId)
+    {
+        Interlocked.Increment(ref _other);
+        return inner.Remove(scope, entryId);
+    }
+
     public int RemoveScope(CacheScope scope)
     {
         Interlocked.Increment(ref _other);

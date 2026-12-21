@@ -723,4 +723,48 @@ public sealed class RemovalTests
         Assert.Equal(0, cache.EstimatedBytes);
         cache.ValidateInvariants();
     }
+
+    [Fact]
+    public void Scoped_Remove_Of_Another_Scopes_Entry_Changes_Nothing()
+    {
+        InMemoryStore cache = TestData.Cache();
+        CacheScope a = TestData.Scope(tenant: "contoso");
+        CacheScope b = TestData.Scope(tenant: "fabrikam");
+        Put(cache, a, "kept in a");
+        CacheEntry entryB = Put(cache, b, TestData.ReturnQuestion);
+        long versionA = cache.GetScopeVersion(a);
+        long versionB = cache.GetScopeVersion(b);
+        long token = versionB;
+
+        Assert.False(cache.Remove(a, entryB.Id));
+
+        AssertPresent(cache, b, TestData.ReturnQuestion);
+        Assert.Equal(versionA, cache.GetScopeVersion(a));
+        Assert.Equal(versionB, cache.GetScopeVersion(b));
+        Assert.Equal(2, cache.Count);
+        StoreResult late = cache.TryStore(b, "late in b", TestData.ReturnAnswer, TestData.UnrelatedVector, new CacheEntryOptions { ExpectedScopeVersion = token });
+        Assert.Equal(StoreStatus.Stored, late.Status);
+        cache.ValidateInvariants();
+    }
+
+    [Fact]
+    public void Scoped_Remove_Of_Own_Entry_Removes_It_And_Bumps_Version()
+    {
+        InMemoryStore cache = TestData.Cache();
+        CacheScope scope = TestData.Scope();
+        CacheEntry entry = Put(cache, scope, TestData.ReturnQuestion);
+        long before = cache.GetScopeVersion(scope);
+
+        Assert.True(cache.Remove(scope, entry.Id));
+        long after = cache.GetScopeVersion(scope);
+        Assert.False(cache.Remove(scope, entry.Id));
+        Assert.False(cache.Remove(scope, Guid.NewGuid()));
+
+        AssertGone(cache, scope, TestData.ReturnQuestion);
+        Assert.NotEqual(before, after);
+        Assert.Equal(after, cache.GetScopeVersion(scope));
+        Assert.Equal(0, cache.Count);
+        Assert.Throws<ArgumentNullException>(() => cache.Remove(null!, entry.Id));
+        cache.ValidateInvariants();
+    }
 }

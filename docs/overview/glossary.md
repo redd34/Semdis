@@ -32,7 +32,7 @@
 | **Scope fingerprint** (`CacheScope.Fingerprint`) | A stable id for a scope: `v1:` plus 64 hex characters of a SHA-256 hash. It identifies a scope, it does not authorize access. | `src/Semdis.Abstractions/Scoping/CacheScope.cs` |
 | **Scope version token** | A `long` that changes when a scope is invalidated. Read it with `ScopeVersion` or `GetScopeVersion` before any `await`. | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
 | **ExpectedScopeVersion** | An option on `CacheEntryOptions`. If the scope was invalidated since the token was read, `TryStore` returns `RejectedStaleScope` and nothing is stored. This stops a late model answer from reviving cleared data. | `src/Semdis.Abstractions/Caching/CacheEntryOptions.cs` |
-| **Version floor** | `_versionFloor` in `InMemoryStore`: the lowest version a new or recreated partition may start at, raised when a partition is dropped so old tokens can never become valid again. Engine bookkeeping. | `src/Semdis.InMemory/InMemoryStore.cs` |
+| **Version floor** | `_versionFloor` in `InMemoryStore`: the lowest version a new or recreated partition may start at. Invalidated or dropped scopes are normally remembered one by one in `_absentVersions`; the floor is raised only when that bounded record is full, so old tokens can never become valid again. Engine bookkeeping. | `src/Semdis.InMemory/InMemoryStore.cs` |
 | **InvalidateScope / RemoveScope** | Remove every entry of a scope and invalidate stores still in flight. | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
 
 ## Entries and storage

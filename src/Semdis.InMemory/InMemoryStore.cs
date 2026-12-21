@@ -76,6 +76,11 @@ public class InMemoryStore : ISemdisStore
     // * _partitionGate makes "read the version floor and publish a new partition" atomic with "raise the
     //   floor and unpublish a dropped partition", so a partition can never be published with a version
     //   below a token that was already invalidated.
+    // * A scope with no partition has the version max(_versionFloor, _absentVersions[scope]). Invalidating such a
+    //   scope, or dropping its empty partition, records a version for that scope alone (under _partitionGate), so other
+    //   scopes' tokens stay valid. Creating the partition takes that version and then forgets the record. When the record
+    //   is full, the floor is raised past every recorded version first and the record is cleared, so a scope's version
+    //   never goes back. Lock-free readers read the record before the floor, then check for a partition again.
     // * User code under locks: IVectorIndex (all members), IMatchGuard.Accept and IEvictionPolicy.OnAdded run under the
     //   partition lock (write lock for mutators and OnAdded, read lock for TryFindBest and Accept), and
     //   IEvictionPolicy.OnAccessed under the read lock. Such code must not call back into the store (the lock is
@@ -103,6 +108,7 @@ public class InMemoryStore : ISemdisStore
 
     private readonly ConcurrentDictionary<CacheScope, Partition> _partitions = new();
     private readonly ConcurrentDictionary<Guid, CacheEntry> _byId = new();
+    private readonly ConcurrentDictionary<CacheScope, long> _absentVersions = new();
 
     private long _bytes;
     private int _count;
@@ -255,7 +261,11 @@ public class InMemoryStore : ISemdisStore
         bool replaced;
         while (true)
         {
-            Partition partition = GetOrAddPartition(scope);
+            if (GetOrAddPartition(scope, options?.ExpectedScopeVersion) is not { } partition)
+            {
+                return new StoreResult(StoreStatus.RejectedStaleScope, null, bytes); // stale for an absent scope: no partition is created
+            }
+
             partition.Lock.EnterWriteLock();
             try
             {
@@ -384,7 +394,7 @@ public class InMemoryStore : ISemdisStore
 
     /// <summary>
     /// Gets a token that changes whenever <paramref name="scope"/> is invalidated by
-    /// <see cref="RemoveScope"/>, <see cref="RemoveByTag"/> or a successful <see cref="Remove"/>.
+    /// <see cref="RemoveScope"/>, <see cref="RemoveByTag"/> or a successful <see cref="Remove(Guid)"/>.
     /// Read it before computing an answer outside the cache and pass it as
     /// <see cref="CacheEntryOptions.ExpectedScopeVersion"/>, so a late answer cannot bring back data
     /// that was invalidated meanwhile.
@@ -395,9 +405,16 @@ public class InMemoryStore : ISemdisStore
     public long GetScopeVersion(CacheScope scope)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        return _partitions.TryGetValue(scope, out Partition? partition)
-            ? Volatile.Read(ref partition.Version)
-            : Volatile.Read(ref _versionFloor);
+        if (_partitions.TryGetValue(scope, out Partition? partition))
+        {
+            return Volatile.Read(ref partition.Version);
+        }
+
+        // Record first, then floor: a full record raises the floor before it is cleared. Then look for a partition
+        // again, because one created meanwhile took the recorded version and forgot it.
+        long recorded = _absentVersions.TryGetValue(scope, out long version) ? version : 0;
+        long floor = Volatile.Read(ref _versionFloor);
+        return _partitions.TryGetValue(scope, out partition) ? Volatile.Read(ref partition.Version) : Math.Max(recorded, floor);
     }
 
     /// <summary>
@@ -428,6 +445,22 @@ public class InMemoryStore : ISemdisStore
         {
             partition.Lock.ExitWriteLock();
         }
+    }
+
+    /// <summary>
+    /// Removes the entry with <paramref name="entryId"/> only if it belongs to <paramref name="scope"/>, like
+    /// <see cref="Remove(Guid)"/>. An entry of another scope is left alone and no version changes.
+    /// </summary>
+    /// <param name="scope">The scope the entry must belong to.</param>
+    /// <param name="entryId">The entry's <see cref="CacheEntry.Id"/>.</param>
+    /// <returns><see langword="true"/> if this call removed the entry; <see langword="false"/> if it was not found in <paramref name="scope"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="scope"/> is <see langword="null"/>.</exception>
+    public bool Remove(CacheScope scope, Guid entryId)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        // An id names one entry for its whole life and an entry never changes scope, so checking the scope first is race-free.
+        return _byId.TryGetValue(entryId, out CacheEntry? entry) && entry.Scope.Equals(scope) && Remove(entryId);
     }
 
     /// <summary>
@@ -747,7 +780,12 @@ public class InMemoryStore : ISemdisStore
             : throw new ArgumentException($"An entry may have at most {CacheEntryOptions.MaxTags} tags.", paramName);
     }
 
-    private Partition GetOrAddPartition(CacheScope scope)
+    /// <summary>
+    /// Returns the scope's partition, creating it at the scope's absent version if needed. Returns <see langword="null"/>
+    /// instead of creating one when <paramref name="expectedVersion"/> is set and differs from that version, because the
+    /// store would be rejected anyway and must not leave an empty partition behind.
+    /// </summary>
+    private Partition? GetOrAddPartition(CacheScope scope, long? expectedVersion)
     {
         if (_partitions.TryGetValue(scope, out Partition? partition))
         {
@@ -758,8 +796,20 @@ public class InMemoryStore : ISemdisStore
         {
             if (!_partitions.TryGetValue(scope, out partition))
             {
-                partition = new Partition(_normalizer.KeyComparer, _indexFactory.Create(scope.EmbeddingDimensions), Volatile.Read(ref _versionFloor));
+                long version = Volatile.Read(ref _versionFloor);
+                if (_absentVersions.TryGetValue(scope, out long recorded) && recorded > version)
+                {
+                    version = recorded;
+                }
+
+                if (expectedVersion is long expected && expected != version)
+                {
+                    return null;
+                }
+
+                partition = new Partition(_normalizer.KeyComparer, _indexFactory.Create(scope.EmbeddingDimensions), version);
                 _partitions[scope] = partition;
+                _absentVersions.TryRemove(scope, out _); // after publishing: the partition now carries the version
                 Interlocked.Increment(ref _partitionCount);
             }
 
@@ -768,8 +818,8 @@ public class InMemoryStore : ISemdisStore
     }
 
     /// <summary>
-    /// Returns the scope's partition, or, when it has none, invalidates every absent scope by raising the
-    /// version floor (no partition is created, so removals cannot leak empty partitions).
+    /// Returns the scope's partition, or, when it has none, invalidates that scope alone by recording a new version
+    /// for it (no partition is created, so removals cannot leak empty partitions).
     /// </summary>
     private Partition? TryGetPartitionOrInvalidateAbsent(CacheScope scope)
     {
@@ -785,12 +835,12 @@ public class InMemoryStore : ISemdisStore
                 return partition;
             }
 
-            RaiseFloor(Interlocked.Increment(ref _versionCounter));
+            RecordAbsentVersion(scope, Interlocked.Increment(ref _versionCounter));
             return null;
         }
     }
 
-    /// <summary>Drops partitions that hold no entries. Each drop raises the floor so tokens stay safe.</summary>
+    /// <summary>Drops partitions that hold no entries. Each drop records the partition's version for its scope so tokens stay safe.</summary>
     private void DropEmptyPartitions()
     {
         foreach (KeyValuePair<CacheScope, Partition> pair in _partitions)
@@ -807,9 +857,9 @@ public class InMemoryStore : ISemdisStore
                 partition.Dead = true;
                 lock (_partitionGate)
                 {
-                    // Raise the floor before unpublishing, so a recreated partition starts at a version
+                    // Record the version before unpublishing, so a recreated partition starts at a version
                     // no lower than any token handed out for this one.
-                    RaiseFloor(Volatile.Read(ref partition.Version));
+                    RecordAbsentVersion(pair.Key, Volatile.Read(ref partition.Version));
                     if (_partitions.TryRemove(pair))
                     {
                         Interlocked.Decrement(ref _partitionCount);
@@ -844,6 +894,29 @@ public class InMemoryStore : ISemdisStore
 
     private void BumpVersion(Partition partition) =>
         Volatile.Write(ref partition.Version, Interlocked.Increment(ref _versionCounter));
+
+    /// <summary>
+    /// Remembers that <paramref name="scope"/>, which has no published partition, is at least at <paramref name="version"/>.
+    /// When the record is full, raises the floor past every version handed out so far and clears the record instead.
+    /// Caller holds <see cref="_partitionGate"/>.
+    /// </summary>
+    private void RecordAbsentVersion(CacheScope scope, long version)
+    {
+        if (version <= Volatile.Read(ref _versionFloor))
+        {
+            return; // the floor already covers it
+        }
+
+        if (_absentVersions.Count >= InMemoryConstants.Store.AbsentScopeVersionCap && !_absentVersions.ContainsKey(scope))
+        {
+            // Raise the floor before clearing, so a reader that misses a cleared record still sees a high enough floor.
+            RaiseFloor(Volatile.Read(ref _versionCounter));
+            _absentVersions.Clear();
+            return;
+        }
+
+        _absentVersions[scope] = version;
+    }
 
     private void RaiseFloor(long version)
     {

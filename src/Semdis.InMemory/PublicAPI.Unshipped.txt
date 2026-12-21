@@ -12,6 +12,7 @@ Semdis.InMemory.InMemoryStore.GetScopeVersion(Semdis.Abstractions.Scoping.CacheS
 Semdis.InMemory.InMemoryStore.InMemoryStore(Semdis.InMemory.InMemoryStoreOptions! options) -> void
 Semdis.InMemory.InMemoryStore.InMemoryStore(Semdis.InMemory.InMemoryStoreOptions! options, Semdis.InMemory.InMemoryStoreComponents! components) -> void
 Semdis.InMemory.InMemoryStore.Remove(System.Guid entryId) -> bool
+Semdis.InMemory.InMemoryStore.Remove(Semdis.Abstractions.Scoping.CacheScope! scope, System.Guid entryId) -> bool
 Semdis.InMemory.InMemoryStore.RemoveByTag(Semdis.Abstractions.Scoping.CacheScope! scope, string! tag) -> int
 Semdis.InMemory.InMemoryStore.RemoveScope(Semdis.Abstractions.Scoping.CacheScope! scope) -> int
 Semdis.InMemory.InMemoryStore.SimilarityThreshold.get -> float

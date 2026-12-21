@@ -93,7 +93,7 @@ When `Compact()` or the sweep drops an empty partition, it marks it `Dead` under
 
 ### The partition gate
 
-A small lock in the store, `_partitionGate`, makes two actions atomic: "read the version floor and publish a new partition", and "raise the floor and unpublish a dropped partition". The result: a partition can never appear with a version lower than a token that was already invalidated.
+A small lock in the store, `_partitionGate`, makes these actions atomic: "read the scope's absent version and publish a new partition", "record a dropped partition's version and unpublish it", and "record an invalidation of a scope that has no partition". The result: a partition can never appear with a version lower than a token that was already invalidated.
 
 ## Flat index and scorer
 
@@ -255,11 +255,13 @@ Why test the squared norm with `float.IsNormal`: a NaN component gives NaN, an o
 
 ## Invalidation and late writes
 
-Every partition has a `Version`. `GetScopeVersion(scope)` returns it, or the "version floor" for a scope with no partition. Operations that remove data bump the version: `Remove(entryId)` on success, `RemoveScope`, and `RemoveByTag`.
+Every partition has a `Version`. `GetScopeVersion(scope)` returns it, or, for a scope with no partition, the larger of the cache-wide "version floor" and the version recorded for that scope. Operations that remove data bump the version: `Remove(entryId)` and `Remove(scope, entryId)` on success, `RemoveScope`, and `RemoveByTag`.
 
 - `RemoveByTag` bumps the version **even if nothing matched**, because a late store may carry that tag.
-- `RemoveScope` on a scope with no partition raises the floor and creates no partition, so removals cannot leak empty partitions.
-- A new partition starts at the current floor, and a dropped partition raises the floor first. So a token handed out for an old partition is never equal to a later version of the scope.
+- `RemoveScope` or `RemoveByTag` on a scope with no partition records a new version for that scope alone and creates no partition, so removals cannot leak empty partitions, and an in-flight write to another scope keeps its token.
+- A dropped partition records its version for its scope before it is unpublished. A new partition starts at the scope's recorded version (or the floor, if higher), and the record is then forgotten. So a token handed out for an old partition is never equal to a later version of the scope.
+- The record is bounded (`InMemoryConstants.Store.AbsentScopeVersionCap`, 1024 scopes). When it is full, the store falls back to the old behaviour: it raises the cache-wide floor past every version handed out and clears the record. That is always safe, but it rejects in-flight writes to every scope without a partition, which only costs missed cache fills.
+- A `TryStore` with a stale `ExpectedScopeVersion` for a scope with no partition is rejected without creating the partition.
 
 The store compares `ExpectedScopeVersion` for equality under the write lock. See [Abstractions](../abstractions/README.md#late-write-protection-in-practice) for the caller's steps. Tokens only mean something inside one process.
 
@@ -271,7 +273,7 @@ The store compares `ExpectedScopeVersion` for equality under the write lock. See
 | 2 | Plug-in call first, then change state. | A plug-in may throw and the store must stay consistent. |
 | 3 | One thread unlinks an entry (sets the `Removed` flag under the write lock) and only it refunds bytes, count and the id map. | Counters stay exact while eviction, expiry and removal race. |
 | 4 | Lock order and leaf locks. User code never re-enters the store. | No deadlock. |
-| 5 | Version floor under the partition gate. | Tokens are never reused after an invalidation or drop. |
+| 5 | Per-scope absent versions and the version floor change only under the partition gate; a scope's version never goes back. | Tokens are never reused after an invalidation or drop, and invalidating one absent scope does not reject other scopes' writes. |
 | 6 | Version bump on `RemoveByTag` with no match and on `RemoveScope` of an absent scope. | A late store might still arrive. |
 | 7 | Expired entries are never returned. | Correctness of the time to live. |
 | 8 | Lazy structures are bounded: heap and queue rebuilt above `2 * live + 1024`, empty partitions swept above `count + 1024`. | Memory does not grow without bound. |

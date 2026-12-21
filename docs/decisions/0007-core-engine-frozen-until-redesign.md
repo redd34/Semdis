@@ -25,6 +25,13 @@ The engine is the part of Semdis with the strictest promises: thread-safe (one r
 
 > **PLANNED - not built yet:** the engine redesign. Do not treat anything in this docs section as a design for it.
 
+## Exceptions
+
+Engine bugs go to the owner first. These targeted changes were approved by the owner as exceptions to the freeze; nothing else in the engine changed with them.
+
+- **2026-12-21, scoped remove.** `InMemoryStore.Remove(CacheScope, Guid)` was added so the scope handle's `RemoveAsync` can no longer remove, and bump the version of, another tenant's entry by id. It checks the entry's scope and then calls the existing `Remove(Guid)`; the locking is unchanged.
+- **2026-12-21, per-scope version record.** Invalidating a scope with no partition (and dropping an empty partition) used to raise the cache-wide version floor, so one tenant's routine invalidation rejected every other tenant's in-flight first write. `InMemoryStore` now records the version for that scope alone in a bounded map (`AbsentScopeVersionCap`) under `_partitionGate`, and falls back to raising the floor when the map is full. A stale write to a scope with no partition is now rejected before a partition is created. The lock order and the plug-in rules are unchanged.
+
 ## Related
 
 - [Engineering overview](../engineering/README.md#the-owners-rules)

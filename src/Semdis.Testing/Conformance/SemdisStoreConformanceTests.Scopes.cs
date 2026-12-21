@@ -155,4 +155,37 @@ public abstract partial class SemdisStoreConformanceTests
 
         Assert.ThrowsAny<ArgumentException>(() => Put(store, scope, SemdisTestingConstants.Texts.Question, Axis(), options));
     }
+
+    /// <summary>Removing an entry by id through another scope removes nothing, returns false and leaves the owner's version alone.</summary>
+    [Fact]
+    public void ScopedRemoveNeverCrossesScopes()
+    {
+        ISemdisStore store = CreateStore();
+        CacheScope a = ScopeFor(SemdisTestingConstants.Scopes.TenantA);
+        CacheScope b = ScopeFor(SemdisTestingConstants.Scopes.TenantB);
+        CacheEntry entryB = Put(store, b, SemdisTestingConstants.Texts.Question, Axis());
+        long versionB = store.GetScopeVersion(b);
+
+        Assert.False(store.Remove(a, entryB.Id));
+
+        Assert.True(store.FindExact(b, SemdisTestingConstants.Texts.Question).IsHit);
+        Assert.Equal(versionB, store.GetScopeVersion(b));
+        Assert.Equal(1, store.Count);
+    }
+
+    /// <summary>Removing an entry by id through its own scope removes it, returns true once, and changes that scope's version.</summary>
+    [Fact]
+    public void ScopedRemoveRemovesOwnEntryAndChangesVersion()
+    {
+        ISemdisStore store = CreateStore();
+        CacheScope scope = ScopeFor();
+        CacheEntry entry = Put(store, scope, SemdisTestingConstants.Texts.Question, Axis());
+        long before = store.GetScopeVersion(scope);
+
+        Assert.True(store.Remove(scope, entry.Id));
+        Assert.False(store.Remove(scope, entry.Id));
+
+        AssertMiss(store.FindExact(scope, SemdisTestingConstants.Texts.Question));
+        Assert.NotEqual(before, store.GetScopeVersion(scope));
+    }
 }

@@ -57,7 +57,7 @@ The interfaces fall into three groups: what the app calls, the engine parts (the
 |---|---|
 | `ISemdisCacheProvider` | Finds a cache by name: `Names`, `GetCache(name)`, `TryGetCache(name, out cache)`. |
 | `ISemdisCache` | One named cache: `Name`, `ForScope(SemdisScope)` and `CompactAsync`. |
-| `ISemdisScopedCache` | The cache bound to one scope. `GetAsync`, `SetAsync`, `GetOrCreateAsync<TState>`, `RemoveAsync(entryId)` (takes an entry id and is **not** scope-checked: it can remove another scope's entry if the id is known; only `RemoveByTagAsync` and `InvalidateScopeAsync` are limited to the scope), `RemoveByTagAsync`, `InvalidateScopeAsync`, and the `ScopeVersion` property. |
+| `ISemdisScopedCache` | The cache bound to one scope. `GetAsync`, `SetAsync`, `GetOrCreateAsync<TState>`, `RemoveAsync(entryId)` (removes the entry only if it belongs to the handle's scope; another scope's id returns `false` and changes nothing), `RemoveByTagAsync`, `InvalidateScopeAsync`, and the `ScopeVersion` property. |
 
 `SemdisScopedCacheExtensions.GetOrCreateAsync` (in `Caching/`) is a small overload for factories that need no state. It forwards to the stateful method with a static lambda so it does not allocate a closure.
 
@@ -75,7 +75,7 @@ The interfaces fall into three groups: what the app calls, the engine parts (the
 - Properties: `SimilarityThreshold`, `Count`, `EstimatedBytes`.
 - Write: `Store(...)` (throws when the entry is too large), `TryStore(...)` (returns a `StoreResult` instead).
 - Read: `FindExact(scope, question)`, `FindSimilar(scope, embedding)` and `FindSimilar(scope, embedding, threshold)`.
-- Invalidate: `GetScopeVersion`, `Remove(entryId)`, `RemoveScope`, `RemoveByTag`, `Compact`.
+- Invalidate: `GetScopeVersion`, `Remove(entryId)` (store-wide), `Remove(scope, entryId)` (scope-checked), `RemoveScope`, `RemoveByTag`, `Compact`.
 
 Embeddings pass in as `ReadOnlySpan<float>`, so the caller does not need to allocate an array.
 
@@ -167,6 +167,8 @@ Some members of `CacheEntry` are `internal` on purpose: `CanonicalKey`, `Expires
 | `TimeToLive` | Overrides the store's default lifetime. `null` uses the store default. `Timeout.InfiniteTimeSpan` means never expire. |
 | `Tags` | Labels for `RemoveByTag`. At most `CacheEntryOptions.MaxTags` (16) distinct tags, each 1 to `MaxTagLength` (128) chars. |
 | `ExpectedScopeVersion` | The version token described above. |
+
+`Validate(paramName)` checks the tags and time to live and throws the same `ArgumentException` or `ArgumentOutOfRangeException`, with the same message, that the in-memory store throws from `Store` and `TryStore`. The scope handle's `SetAsync` and `GetOrCreateAsync` call it first, so invalid options fail before the embedding and before the caller's factory (a paid model call) runs, instead of losing the answer when it is stored. The in-memory store keeps its own copy of the checks (the engine is frozen, see [ADR 0007](../../decisions/0007-core-engine-frozen-until-redesign.md)); a test in `tests/Semdis.Tests/OptionsValidationBeforeWorkTests.cs` keeps the two in step.
 
 ## CacheScope and its fingerprint
 
