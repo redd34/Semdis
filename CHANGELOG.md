@@ -7,6 +7,7 @@ All notable changes to this project are written here. The format follows [Keep a
 ### Added
 
 - `Semdis.Storage.PostgreSql`: a store on PostgreSQL with pgvector (`PgVectorStoreFactory`, `PgVectorStore`, `PgVectorStoreOptions`). Entries and scope versions are durable and shared by every process; it supports tags and time to live, creates its tables on first use (or checks the ones you create), and passes the conformance kit against a real database. See [PostgreSQL with pgvector](docs/extending/storage-providers.md#postgresql-with-pgvector).
+- `SemdisStoreConformanceTests.CacheNameFor(int)`: a protected virtual hook that names the cache of each store a kit test creates.
 - `eval/Semdis.Eval`: a threshold evaluation harness that runs a real embedding model (all-MiniLM-L6-v2 or bge-small-en-v1.5, in process with ONNX Runtime) over Quora Question Pairs through the cache, and the [choosing a threshold](docs/guides/choosing-a-threshold.md) guide with its measured results. Not packed, never run in CI.
 - `StoreResult.Stored`, `StoreResult.Replaced`, `StoreResult.RejectedTooLarge` and `StoreResult.RejectedStaleScope`, so a store provider can report every outcome.
 - A public `CacheEntryTooLargeException(long estimatedBytes, long limitBytes)` constructor.
@@ -18,6 +19,7 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ### Changed
 
+- The conformance kit gives every store a test creates its own cache name (`conformance_1`, `conformance_2`, ...) instead of `conformance` for all of them, so a store that keeps one table per cache name is not forced to treat different `ExactMatch` modes of one name as separate caches.
 - **Breaking:** `ISemdisStore` is asynchronous ([ADR 0014](docs/decisions/0014-async-store-contract.md)). Every operation returns a `ValueTask`, takes embeddings as `ReadOnlyMemory<float>` and accepts a `CancellationToken`: `StoreAsync`, `TryStoreAsync`, `FindExactAsync`, `FindSimilarAsync` (one member with an optional threshold), `GetScopeVersionAsync`, `RemoveAsync(CacheScope, Guid)`, `RemoveScopeAsync`, `RemoveByTagAsync` and `CompactAsync`. `Count` and `EstimatedBytes` are replaced by `GetStatsAsync`, which returns `StoreStats`. The unscoped `Remove(Guid)` is no longer on the interface; `InMemoryStore` keeps it.
 - **Breaking:** `ISemdisScopedCache.ScopeVersion` is replaced by `GetScopeVersionAsync(CancellationToken)`.
 - **Breaking:** `UnicodeQuestionNormalizer`, `OrdinalQuestionNormalizer` and `QuestionNormalizerFactory` moved from `Semdis.InMemory.Matching` to `Semdis.Abstractions.Matching`, and `IQuestionNormalizerFactory` from `Semdis.InMemory.Interfaces` to `Semdis.Abstractions.Interfaces`. Their behaviour is unchanged.

@@ -69,3 +69,4 @@ Semdis.Testing.Conformance.SemdisStoreConformanceTests.StatsMoveWithStoresAndRem
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactMatchingAgreesWithSharedNormalizer() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.HitReturnsEntryAsStored() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentInvalidation() -> System.Threading.Tasks.Task!
+virtual Semdis.Testing.Conformance.SemdisStoreConformanceTests.CacheNameFor(int storeNumber) -> string!

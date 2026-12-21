@@ -8,8 +8,11 @@ internal static class SemdisTestingConstants
     /// <summary>The cache that the kit creates.</summary>
     internal static class Cache
     {
-        /// <summary>The cache name given to the factory.</summary>
+        /// <summary>The base of the cache names given to the factory.</summary>
         internal const string Name = "conformance";
+
+        /// <summary>Joins the base cache name and the store number.</summary>
+        internal const string NameSeparator = "_";
 
         /// <summary>The embedding model id given to the factory.</summary>
         internal const string Model = "kit-embedding-8d";
