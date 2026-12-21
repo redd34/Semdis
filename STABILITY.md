@@ -1,6 +1,6 @@
 # Stability
 
-The latest published version is `0.1.0-preview.1`. The next preview, `0.1.0-preview.2`, is a **breaking change for anyone who implements `ISemdisStore` or `ISemdisScopedCache`**: the store contract is now asynchronous ([ADR 0014](docs/decisions/0014-async-store-contract.md)). Code that only calls the cache through `ISemdisCache` and `SemdisCache` is not affected. This page says what you can rely on and how changes are announced.
+The first published version was `0.1.0-preview.1`. Every version after it, and `main`, is a **breaking change for anyone who implements `ISemdisStore` or `ISemdisScopedCache`**: the store contract is asynchronous ([ADR 0014](docs/decisions/0014-async-store-contract.md)). Code that only calls the cache through `ISemdisCache` and `SemdisCache` is not affected. This page says what you can rely on and how changes are announced.
 
 ## While the version starts with 0
 

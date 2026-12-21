@@ -29,7 +29,7 @@ The engine in `src/Semdis.InMemory` is frozen ([ADR 0007](0007-core-engine-froze
 - **A supplied scope version is not read again.** `SetAsync` and `GetOrCreateAsync` use `CacheEntryOptions.ExpectedScopeVersion` when the caller supplies it (the chat middleware's admission always does) and only otherwise ask the store, which saves one database round trip per admission.
 - **Shared helpers live in `Semdis.Abstractions`.** The normalizers (`UnicodeQuestionNormalizer`, `OrdinalQuestionNormalizer`), `QuestionNormalizerFactory`, `IQuestionNormalizerFactory` and the canonical-key code (`QuestionKey`, internal) moved unchanged from `Semdis.InMemory` to `Semdis.Abstractions.Matching` and `Semdis.Abstractions.Interfaces`. `EmbeddingValidator` moved to `Semdis.Abstractions.Embeddings` and is now public: `GetValidatedNorm` rejects a wrong length, NaN, infinity and a zero or subnormal norm with the same messages, and `CreateNormalizedCopy` returns the unit-length copy the in-memory store keeps.
 - **The facade passes the caller's token everywhere.** `ISemdisScopedCache.ScopeVersion` became `GetScopeVersionAsync(CancellationToken)`. `RemoveAsync`, `RemoveByTagAsync`, `InvalidateScopeAsync` and `CompactAsync` used to ignore their token; now they pass it to the store. `SetAsync` and `GetOrCreateAsync` still read the scope version before any other awaited work.
-- **The chat middleware only awaits.** It awaits the async members inside its existing stages. The lookup deadline is still detective (the elapsed time is compared after the call), and admission still runs the store on `Task.Run`. Pre-empting a slow store call is follow-up work.
+- **The chat middleware only awaits.** It awaits the async members inside its existing stages. The lookup deadline is still detective (the elapsed time is compared after the call), and admission still runs the store on `Task.Run`. Pre-empting a slow store call is follow-up work. (Superseded: the middleware now cancels store calls at their stage deadlines, see the addendum.)
 
 ## Consequences
 
@@ -46,7 +46,17 @@ Not decided:
 - **Distributed scope versions.** Scope versions are still per process in the in-memory store. How a database store keeps a version that never goes backwards across processes is up to the provider and is not designed here.
 - **Choosing a store from configuration.** A store is still chosen in code (`UseStore`).
 - **The engine redesign** ([ADR 0007](0007-core-engine-frozen-until-redesign.md)), which may change `CacheEntry` and the in-memory members again.
-- **Pre-empting deadlines in the chat middleware**, now that a store call can be cancelled.
+- **Pre-empting deadlines in the chat middleware**, now that a store call can be cancelled. (Decided later, see the addendum.)
+
+## Addendum (2026-12-21): store-stage deadlines in the chat middleware
+
+The decision "The chat middleware only awaits" above describes the first step. The middleware now cancels store calls at their deadlines:
+
+- Each store stage (exact lookup, semantic lookup, admission) passes the store a token that is cancelled at the stage deadline. A call that goes asynchronous is raced against the deadline. When the deadline wins, the middleware stops waiting and cancels the token, even if the store ignores it. The token is released only once the call ends, and a late fault is observed.
+- The scope version is read inside the exact stage, before the exact lookup, under `Timeouts.ExactLookup`. With a database store that one timeout covers two round trips. A failed version read is reported as `CacheUnavailable` with stage `exact` and reason `error`.
+- A call that completes synchronously, like the in-memory store's, still cannot be cut short. A store that blocks its thread is bounded only by the probe-level wait. A lookup that completes after its deadline is counted as a timeout and its result discarded (event 2008, `SlowSyncLookup`, keeps its id and name).
+- An admission write runs on the thread pool and gets its own token, not linked to the caller's, cancelled at the `Admission` deadline or when the caller cancels.
+- A cache with no engine (the degraded path) runs its lookup under one combined deadline, raced the same way.
 
 ## Related
 

@@ -30,6 +30,10 @@ All notable changes to this project are written here. The format follows [Keep a
 - The provider `CacheEntry` constructor checks tags and drops duplicates like the in-memory store.
 - The chat middleware's store stages are pre-emptive: the scope version read, the exact and semantic lookups and admission each give the store a token that is cancelled at the stage deadline, and stop waiting at the deadline even when the store ignores it. The scope version is now read inside the exact-lookup stage, under its deadline, so a slow or failing read is an `exact` timeout or error instead of an unbounded wait or a `scope_error` bypass.
 
+### Fixed
+
+- Chat middleware: a cache with no engine (the degraded path) whose lookup ignored its token held the probe, and its registration on the caller's token, until the call returned. The degraded lookup now stops waiting at its deadline. An admission write that never returned kept a registration on the caller's token for every request; the write now gets a token of its own, cancelled at the deadline or when the caller cancels. The message of event 2008 (`SlowSyncLookup`) now fits asynchronous stores.
+
 ## [0.1.0-preview.1] - 2026-12-21
 
 First preview. Nothing is guaranteed to stay the same; see [STABILITY.md](STABILITY.md).

@@ -61,6 +61,8 @@ The interfaces fall into three groups: what the app calls, the engine parts (the
 
 `SemdisScopedCacheExtensions.GetOrCreateAsync` (in `Caching/`) is a small overload for factories that need no state. It forwards to the stateful method with a static lambda so it does not allocate a closure.
 
+Once the factory of `GetOrCreateAsync` returns, its answer is always returned: the write ignores the caller's cancellation, and a store failure only means the answer is not cached. `SetAsync` still throws when the store fails, because storing is what its caller asked for. Both read the scope version before other store work, unless `CacheEntryOptions.ExpectedScopeVersion` is supplied; a supplied version is used as it is and not read again (`src/Semdis/SemdisScopedCache.cs`).
+
 ### Engine parts
 
 | Interface | Members | Notes |

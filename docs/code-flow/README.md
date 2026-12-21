@@ -42,7 +42,7 @@ Source: `src/Semdis.InMemory/Indexing/FlatVectorIndex.cs`, `src/Semdis.InMemory/
 
 ![Sequence diagram: GetOrCreateAsync reads the scope version, tries FindExactAsync, embeds once, tries FindSimilarAsync, calls the caller's factory, stores with the expected version.](../assets/images/code-flow/get-or-create.svg)
 
-Look up exactly, embed once, look up semantically, and only on a full miss call your factory and store the result. The vector from the lookup is reused for the store. You always get an answer, even if the store rejects the entry.
+Look up exactly, embed once, look up semantically, and only on a full miss call your factory and store the result. The vector from the lookup is reused for the store. Once the factory returns you always get its answer, even if the store rejects the entry, the write fails or you cancelled after the factory returned. A supplied `ExpectedScopeVersion` is used as it is and not read again.
 Source: `src/Semdis/SemdisScopedCache.cs` (`GetOrCreateAsync`).
 
 ## 6. Invalidation and late-write protection
@@ -65,7 +65,7 @@ Source: `src/Semdis.InMemory/Expiry/ExpiryTracker.cs`, `src/Semdis.InMemory/Evic
 
 ![Sequence diagram: caller, ObserveChatHandler, cache side and provider. Prepare, then a probe and the provider call run at the same time; the handler waits briefly for the probe, admits a would-miss answer, emits one outcome and returns the provider's own response.](../assets/images/code-flow/chat-observe-request.svg)
 
-The provider is called exactly once with the caller's own data and its response is returned as the same object. Beside it, a probe resolves the scope, checks exact then semantic matches (embedding only after an exact miss) and reports "would hit" or "would miss". A would-miss answer is stored with the expected scope version. Every cache stage has a deadline; a failure falls back to the provider alone. Observe never answers from the cache; the opt-in Serve mode is flow 11.
+The provider is called exactly once with the caller's own data and its response is returned as the same object. Beside it, a probe resolves the scope, checks exact then semantic matches (embedding only after an exact miss) and reports "would hit" or "would miss". A would-miss answer is stored with the expected scope version. Every cache stage has a deadline, and each store call is raced against its stage deadline and cancelled when it passes; a failure falls back to the provider alone. Observe never answers from the cache; the opt-in Serve mode is flow 11.
 Source: `src/Semdis.Extensions.AI/Runtime/ObserveChatHandler.cs`, `ObserveSession.cs`, `ChatProbeRunner.cs`.
 
 ## 9. Chat middleware: streaming
