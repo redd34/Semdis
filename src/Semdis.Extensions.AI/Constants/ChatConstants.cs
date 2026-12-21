@@ -627,5 +627,6 @@ internal static class ChatConstants
     {
         internal const string TagContainsNul = "A fingerprint tag cannot contain a NUL character.";
         internal const string EmbedderWrongDimension = "The embedder returned a vector of the wrong dimension.";
+        internal const string ProbeRunnerReturnedNull = "The probe runner returned no probe.";
     }
 }

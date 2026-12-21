@@ -23,6 +23,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
     private Task<ChatProbe>? _probeTask;
     private ChatProbe? _probe;
     private bool _probeTimedOut;
+    private long _probeEnd;
     private long _providerStart;
     private bool _providerStarted;
     private TimeSpan _providerDuration;
@@ -64,8 +65,31 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
         }
 
         _probeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _probeTask = rt.Dependencies.ProbeRunner.RunAsync(rt, prepared, _probeCts.Token, cancellationToken, yieldFirst: prepared.Settings.Options.ConcurrentProbe && prepared.Settings.Mode != SemdisChatMode.Serve);
+        CancellationToken probeToken = _probeCts.Token;
+
+        // Always on the thread pool, never on the caller's stack (or a captured synchronization context): a resolver, store or embedder that blocks
+        // synchronously can then never hold the caller longer than the bounded wait, in any mode.
+        _probeTask = Task.Run(() => RunProbeAsync(probeToken), CancellationToken.None);
         _ = DisposeWhenDoneAsync(_probeTask, _probeCts);
+    }
+
+    // A replaced runner that throws, or returns no probe, breaks its contract: that is a probe failure, never a failed request.
+    private async Task<ChatProbe> RunProbeAsync(CancellationToken probeToken)
+    {
+        ChatProbe probe;
+        try
+        {
+            probe = await rt.Dependencies.ProbeRunner.RunAsync(rt, prepared, probeToken, cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidOperationException(ChatConstants.Messages.ProbeRunnerReturnedNull);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            probe = new ChatProbe { FallbackStage = ChatConstants.Stages.Probe, FallbackReason = ChatConstants.Reasons.Error };
+            rt.RecordFallback(prepared, ChatConstants.Stages.Probe, ChatConstants.Reasons.Error, ex, TimeSpan.Zero);
+        }
+
+        _probeEnd = rt.TimeProvider.GetTimestamp();
+        return probe;
     }
 
     // The probe never throws, so this only waits; it releases the linked source (and its registration on the caller's token) whenever the probe ends, even if the request abandoned it.
@@ -90,7 +114,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             return;
         }
 
-        await WaitForProbeAsync(prepared.Settings.Options.Timeouts.TotalPreProviderBudget).ConfigureAwait(false);
+        await WaitForProbeAsync(preProvider: true).ConfigureAwait(false);
 
         // A caller that cancelled while the probe ran never reaches the provider.
         cancellationToken.ThrowIfCancellationRequested();
@@ -106,7 +130,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
 
         if (_probe is null && !_probeTimedOut)
         {
-            await WaitForProbeAsync(prepared.Settings.Options.Timeouts.TotalPreProviderBudget).ConfigureAwait(false);
+            await WaitForProbeAsync(preProvider: true).ConfigureAwait(false);
         }
 
         // A caller that cancelled while the probe ran never reaches the cache answer or the provider.
@@ -174,7 +198,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             return;
         }
 
-        await WaitForProbeAsync(prepared.Settings.Options.Timeouts.MaxPostProviderWait).ConfigureAwait(false);
+        await WaitForProbeAsync(preProvider: false).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -293,8 +317,13 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
         }
     }
 
-    private async ValueTask WaitForProbeAsync(TimeSpan wait)
+    // Before the provider the wait is what is left of the budget, counted from the start of the request, so the budget bounds the whole pre-provider delay
+    // however late this wait begins. A probe that finished after the budget is discarded, like a late synchronous lookup.
+    private async ValueTask WaitForProbeAsync(bool preProvider)
     {
+        SemdisChatTimeouts timeouts = prepared.Settings.Options.Timeouts;
+        TimeSpan limit = preProvider ? timeouts.TotalPreProviderBudget : timeouts.MaxPostProviderWait;
+        TimeSpan wait = preProvider ? RemainingPreProviderBudget() : limit;
         Task<ChatProbe> task = _probeTask!;
         if (!task.IsCompleted)
         {
@@ -304,14 +333,26 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             }
             catch (TimeoutException)
             {
-                _probeTimedOut = true;
-                CancelProbe();
-                rt.RecordFallback(prepared, ChatConstants.Stages.Probe, ChatConstants.Reasons.Timeout, null, wait);
+                ProbeTimedOut(limit);
                 return;
             }
         }
 
-        _probe = await task.ConfigureAwait(false);
+        ChatProbe probe = await task.ConfigureAwait(false);
+        if (preProvider && rt.TimeProvider.GetElapsedTime(_start, _probeEnd) >= limit)
+        {
+            ProbeTimedOut(limit);
+            return;
+        }
+
+        _probe = probe;
+    }
+
+    private void ProbeTimedOut(TimeSpan limit)
+    {
+        _probeTimedOut = true;
+        CancelProbe();
+        rt.RecordFallback(prepared, ChatConstants.Stages.Probe, ChatConstants.Reasons.Timeout, null, limit);
     }
 
     private void CancelProbe()
@@ -337,13 +378,16 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             if (probe.Scoped is { } scoped)
             {
                 using Deadline d = Deadline.Start(rt.TimeProvider, deadline, cancellationToken);
+                CancellationToken token = d.Token;
+                string question = prepared.Question;
 
-                // The deadline token is only cooperative: race the call against the clock so a cache that ignores it can never hold the caller's response back.
-                Task<CacheEntry?> set = scoped.SetAsync(prepared.Question, new CachedResponse(text), entryOptions, d.Token).AsTask();
+                // The deadline token is only cooperative: run the call off the caller's stack and race it against the clock, so a cache that blocks or ignores
+                // the token can never hold the caller's response back.
+                Task<CacheEntry?> set = Task.Run(() => scoped.SetAsync(question, new CachedResponse(text), entryOptions, token).AsTask(), CancellationToken.None);
                 CacheEntry? entry;
                 try
                 {
-                    entry = await set.WaitAsync(deadline, rt.TimeProvider, cancellationToken).ConfigureAwait(false);
+                    entry = await set.WaitAsync(Left(start, deadline), rt.TimeProvider, cancellationToken).ConfigureAwait(false);
                 }
                 catch (TimeoutException)
                 {
@@ -365,7 +409,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
                 StoreResult result;
                 try
                 {
-                    result = await run.WaitAsync(deadline, rt.TimeProvider, cancellationToken).ConfigureAwait(false);
+                    result = await run.WaitAsync(Left(start, deadline), rt.TimeProvider, cancellationToken).ConfigureAwait(false);
                 }
                 catch (TimeoutException)
                 {
@@ -409,6 +453,13 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             _admissionFallback = ChatConstants.Reasons.Timeout;
             rt.RecordFallback(prepared, ChatConstants.Stages.Admission, ChatConstants.Reasons.Timeout, null, deadline, elapsed);
         }
+    }
+
+    // What is left of a deadline counted from start, so a wait that begins late still ends on time.
+    private TimeSpan Left(long start, TimeSpan deadline)
+    {
+        TimeSpan left = deadline - rt.TimeProvider.GetElapsedTime(start);
+        return left > TimeSpan.Zero ? left : TimeSpan.Zero;
     }
 
     // The abandoned store call keeps running on its own; its eventual failure is observed so it never surfaces as an unobserved task exception.

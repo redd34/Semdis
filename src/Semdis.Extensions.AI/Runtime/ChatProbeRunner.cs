@@ -33,7 +33,7 @@ public class ChatProbeRunner : IChatProbeRunner
         var probe = new ChatProbe();
         if (yieldFirst)
         {
-            // Concurrent mode: hand the thread back to the caller at once so the provider call starts before any synchronous resolver, store or embedder work.
+            // Hand the thread back to a direct caller at once, before any synchronous resolver, store or embedder work. The middleware runs the probe on the thread pool instead.
             await Task.Yield();
         }
 

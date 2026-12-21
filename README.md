@@ -293,8 +293,9 @@ Set `Mode = Serve` on one cache (opt in; Observe stays the default) to return th
 ineligible request, a timeout or any cache failure calls the provider exactly once and admits the answer like Observe (tag `semdis:serve`). Entries written
 in Observe are served after you switch.
 
-- **One budget.** The probe runs before the provider (`ConcurrentProbe` is ignored) and is awaited for at most `TotalPreProviderBudget` (400 ms), so that is
-  the worst-case delay a cache problem can add.
+- **One budget.** The probe runs before the provider (`ConcurrentProbe` is ignored), on the thread pool, and is awaited for at most `TotalPreProviderBudget`
+  (400 ms) counted from the start of the request. That is the most a cache problem can delay the provider call, even when a store, embedder or scope
+  resolver blocks its thread. A probe that finishes after the budget is not used. Storing a fresh answer after the provider adds at most `Timeouts.Admission` (100 ms).
 - **Optional hit verifier.** `UseHitVerifier(...)` registers an `IChatHitVerifier` (or derive from `ChatHitVerifierBase`) that checks every hit before it
   is served, within `Timeouts.Verifier` (100 ms) and the same budget. Reject, exception and timeout all fail closed: the provider is called and the outcome
   is `HitRejected`.

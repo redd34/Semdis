@@ -114,6 +114,25 @@ public sealed class ObserveFixTests
     }
 
     [Fact]
+    public async Task Provider_response_is_returned_while_a_scoped_SetAsync_blocks_its_thread_synchronously()
+    {
+        using var rig = Rig.Create();
+        using var block = new SyncBlock();
+        var hanging = new HangingCache(rig.Cache) { BeforeSet = block.Hold };
+        rig.Client.Dispose();
+        using var client = new SemdisChatClient(rig.Inner, hanging, new SemdisChatDependenciesBuilder(rig).Create());
+
+        Task<ChatResponse> call = client.GetResponseAsync(Rig.Ask(Q), Rig.Opts(), TestContext.Current.CancellationToken);
+        await hanging.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        rig.Time.Advance(TimeSpan.FromMilliseconds(101));
+        ChatResponse response = await call.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.False(block.Returned, "the response waited for a store call that blocked its thread");
+        Assert.Equal("answer 1", response.Text);
+        Assert.Equal(ChatAdmissionResult.TimedOut, Assert.Single(rig.Observer.Outcomes).Admission);
+    }
+
+    [Fact]
     public async Task Stream_outcome_is_emitted_even_when_the_inner_enumerator_dispose_throws()
     {
         using var rig = Rig.Create();
@@ -185,12 +204,21 @@ public sealed class ObserveFixTests
 
         public string Name => inner.Name;
 
-        public ISemdisScopedCache ForScope(SemdisScope scope) => new HangingScoped(inner.ForScope(scope), Entered);
+        /// <summary>Gets or sets work that runs synchronously inside <c>SetAsync</c>, on the caller's thread, before it returns its never-ending task.</summary>
+        public Action? BeforeSet { get; set; }
+
+        /// <summary>Gets or sets the task <c>SetAsync</c> returns; by default one that never completes.</summary>
+        public Task<CacheEntry?> SetResult { get; set; } = new TaskCompletionSource<CacheEntry?>().Task;
+
+        /// <summary>Gets the token the last <c>SetAsync</c> call received.</summary>
+        public CancellationToken LastSetToken { get; set; }
+
+        public ISemdisScopedCache ForScope(SemdisScope scope) => new HangingScoped(inner.ForScope(scope), this);
 
         public ValueTask<int> CompactAsync(CancellationToken cancellationToken = default) => inner.CompactAsync(cancellationToken);
     }
 
-    private sealed class HangingScoped(ISemdisScopedCache inner, TaskCompletionSource entered) : ISemdisScopedCache
+    private sealed class HangingScoped(ISemdisScopedCache inner, HangingCache owner) : ISemdisScopedCache
     {
         public long ScopeVersion => inner.ScopeVersion;
 
@@ -198,8 +226,10 @@ public sealed class ObserveFixTests
 
         public ValueTask<CacheEntry?> SetAsync(string question, CachedResponse response, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
         {
-            entered.TrySetResult();
-            return new ValueTask<CacheEntry?>(new TaskCompletionSource<CacheEntry?>().Task); // ignores the token, never completes
+            owner.LastSetToken = cancellationToken;
+            owner.Entered.TrySetResult();
+            owner.BeforeSet?.Invoke();
+            return new ValueTask<CacheEntry?>(owner.SetResult); // ignores the token; by default never completes
         }
 
         public ValueTask<CachedResponse> GetOrCreateAsync<TState>(string question, TState state, Func<TState, CancellationToken, ValueTask<CachedResponse>> factory, CacheEntryOptions? options = null, CancellationToken cancellationToken = default) =>

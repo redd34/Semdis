@@ -152,7 +152,7 @@ The *probe* is the cache-side work: scope, exact lookup, embedding, semantic loo
 *Figure 2. Steps 1 to 5 match the list below.*
 
 1. **Prepare** (synchronous, before any cache or provider work): build the request view, run eligibility, check provider identity, compute the fingerprint. A fault in any of these becomes a bypass.
-2. **Start the probe.** By default (`ConcurrentProbe = true`) it begins with `Task.Yield()`, so the provider call starts first and the probe runs beside it. That is why Observe adds almost no latency. In sequential mode the probe runs first, up to `TotalPreProviderBudget`.
+2. **Start the probe.** It always runs on the thread pool, never on your thread, so a store, embedder or scope resolver that blocks cannot hold your call. By default (`ConcurrentProbe = true`) the provider call starts at once and the probe runs beside it. That is why Observe adds almost no latency. In sequential mode the provider waits for the probe, up to `TotalPreProviderBudget` counted from the start of the request; a probe that finishes later is not used.
 3. **Call the provider once**, with your data and token.
 4. **Wait for the probe** (at most `MaxPostProviderWait` in concurrent mode), then run admission.
 5. **Publish** the outcome (metrics, activity, log, observers) exactly once, and return the response.
@@ -167,7 +167,7 @@ Probe stages and default deadlines (`src/Semdis.Extensions.AI/Options/SemdisChat
 | Semantic lookup | 50 ms | Detective deadline |
 | Admission | 100 ms | Detective, and the store call is raced against it |
 | `MaxPostProviderWait` | 100 ms | Concurrent mode only |
-| `TotalPreProviderBudget` | 400 ms | Sequential mode only |
+| `TotalPreProviderBudget` | 400 ms | Sequential and Serve modes. Counted from the start of the request, so it bounds every stage before the provider |
 
 The validator requires each lookup timeout to be above zero, at most 30 seconds, and at most the pre-provider budget. A timeout never reaches the provider: the deadline token is separate from the caller's token.
 
@@ -200,7 +200,7 @@ Serve mode is the step after Observe. **Opt in per cache** (`Mode = Serve`) only
 What happens for one request (`src/Semdis.Extensions.AI/Runtime/ServeChatHandler.cs`):
 
 1. **Prepare and probe**, exactly as in Observe. The probe always runs *before* the provider in Serve (the setting `ConcurrentProbe` is ignored), because the answer is needed first.
-2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms default). If it times out, fails or the request is ineligible, go to step 6.
+2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms default) counted from the start of the request. The probe runs on the thread pool, so this holds even when a store, embedder or scope resolver blocks its thread. If it times out (or finishes after the budget), fails or the request is ineligible, go to step 6.
 3. **Hit check.** If the probe found an exact or semantic hit, take the cached answer from the matched entry. A miss goes to step 6.
 4. **Verify (optional).** If you registered a [hit verifier](#the-hit-verifier), it decides. Accept goes on. Reject, an exception or a timeout all mean "not served", go to step 6.
 5. **Serve.** Build a response from the cached text and return it. The provider is not called. Outcome: `ServedExact` or `ServedSemantic`.
@@ -208,7 +208,7 @@ What happens for one request (`src/Semdis.Extensions.AI/Runtime/ServeChatHandler
 
 `ServeChatHandler` derives from `ObserveChatHandler` and only adds step 2 to 5. The provider call, admission, stream capture and failure handling are inherited, so the tests that guard "the provider is called exactly once" in Observe guard Serve too.
 
-**Failure isolation.** The wait for the probe and the verifier share one budget, `TotalPreProviderBudget`. A cache problem therefore never delays the caller by more than that budget, and never fails the call. Only your own cancellation token still cancels the request, as in Observe.
+**Failure isolation.** The wait for the probe and the verifier share one budget, `TotalPreProviderBudget`. A cache problem therefore never delays the provider call by more than that budget, and never fails the call. Storing the fresh answer after a miss adds at most `Timeouts.Admission` (100 ms), as in Observe. Only your own cancellation token still cancels the request, as in Observe.
 
 ### What a served response contains
 
