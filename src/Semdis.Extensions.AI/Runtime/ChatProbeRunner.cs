@@ -194,10 +194,11 @@ public class ChatProbeRunner : IChatProbeRunner
         probeToken.ThrowIfCancellationRequested();
 
         // The scope version is read first, under the same deadline as the lookup, so a slow or failing read is a cache failure like the lookup's own.
+        // The call is raced against the deadline, so a cache that ignores its token still ends the stage, and with it the probe, on time.
         (StageStatus status, (long Version, CacheLookupResult Result) read, Exception? error) = await StageAsync(
             rt, p, ChatConstants.Stages.Exact, combined, ChatConstants.Telemetry.Activities.CacheLookup,
             async ct => (await scoped.GetScopeVersionAsync(ct).ConfigureAwait(false), await scoped.GetAsync(question, ct).ConfigureAwait(false)),
-            probeToken, callerToken).ConfigureAwait(false);
+            probeToken, callerToken, raced: true).ConfigureAwait(false);
         if (status != StageStatus.Ok)
         {
             StageFailure(rt, p, probe, ChatConstants.Stages.Exact, status, error, combined);
@@ -225,6 +226,8 @@ public class ChatProbeRunner : IChatProbeRunner
         probe.Entry = result.Entry;
     }
 
+    // A stage under a deadline token. Raced, a call that goes asynchronous is also abandoned when the token is cancelled: the token is released only once
+    // the call ends, with its fault observed, so a call that ignores the token or never returns cannot hold the probe past the deadline.
     private static async ValueTask<(StageStatus Status, T Value, Exception? Error)> StageAsync<T>(
         IChatRuntime rt,
         PreparedChatRequest p,
@@ -233,17 +236,28 @@ public class ChatProbeRunner : IChatProbeRunner
         string activityName,
         Func<CancellationToken, ValueTask<T>> work,
         CancellationToken probeToken,
-        CancellationToken callerToken)
+        CancellationToken callerToken,
+        bool raced = false)
     {
         using Activity? activity = rt.StartChild(p, activityName);
-        using Deadline deadline = Deadline.Start(rt.TimeProvider, timeout, probeToken);
+        Deadline deadline = Deadline.Start(rt.TimeProvider, timeout, probeToken);
         long start = rt.TimeProvider.GetTimestamp();
+        Task<T>? pending = null;
         StageStatus status = StageStatus.Ok;
         T value = default!;
         Exception? error = null;
         try
         {
-            value = await work(deadline.Token).ConfigureAwait(false);
+            ValueTask<T> call = work(deadline.Token);
+            if (raced && !call.IsCompleted)
+            {
+                pending = call.AsTask();
+                value = await pending.WaitAsync(deadline.Token).ConfigureAwait(false);
+            }
+            else
+            {
+                value = await call.ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException ex)
         {
@@ -265,6 +279,17 @@ public class ChatProbeRunner : IChatProbeRunner
         {
             error = ex;
             status = StageStatus.Error;
+        }
+        finally
+        {
+            if (pending is null)
+            {
+                deadline.Dispose();
+            }
+            else
+            {
+                deadline.ReleaseAfter(pending);
+            }
         }
 
         Record(rt, stage, status, rt.TimeProvider.GetElapsedTime(start));

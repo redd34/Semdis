@@ -288,6 +288,191 @@ public sealed class StoreDeadlineTests
         Assert.Equal("timeout", outcome.FallbackReason);
     }
 
+    [Fact]
+    public async Task Degraded_cache_that_ignores_its_token_times_out_at_the_lookup_deadline_and_the_probe_ends()
+    {
+        var runner = new SignallingRunner();
+        using Rig rig = Rig.Create(o => o.ConcurrentProbe = false);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var never = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string marker = "orphan-" + Guid.NewGuid().ToString("N");
+        CancellationToken token = default;
+        using SemdisChatClient client = DegradedClient(rig, runner, entered, never.Task, ct => token = ct);
+        ChatResponse response = null!;
+        ChatProbe probe = null!;
+
+        await FailureIsolationTests.AssertNoUnobservedAsync(marker, () => never.Task.IsCompleted, async () =>
+        {
+            Task<ChatResponse> request = client.GetResponseAsync(Rig.Ask(Q), Rig.Opts(), TestContext.Current.CancellationToken);
+            await entered.Task.WaitAsync(s_wait, TestContext.Current.CancellationToken);
+            rig.Time.Advance(TimeSpan.FromMilliseconds(376)); // the degraded path has one combined deadline: 25 + 300 + 50 ms, inside the 400 ms budget
+            response = await request.WaitAsync(s_wait, TestContext.Current.CancellationToken);
+            probe = await runner.Finished.Task.WaitAsync(s_wait, TestContext.Current.CancellationToken);
+
+            Assert.True(token.IsCancellationRequested, "the abandoned cache call was not told to stop");
+            Assert.False(IsReleased(token), "the token was released while the abandoned call could still read it");
+            never.SetException(new InvalidOperationException(marker)); // the abandoned call fails after nobody waits for it
+        });
+
+        Assert.Same(rig.Inner.LastResponse, response);
+        Assert.Equal("exact", probe.FallbackStage);
+        Assert.Equal("timeout", probe.FallbackReason);
+        ChatCacheOutcome outcome = rig.Observer.Single;
+        Assert.Equal(ChatOutcomeKind.CacheUnavailable, outcome.Kind);
+        Assert.Equal("exact", outcome.FallbackStage);
+        Assert.Equal("timeout", outcome.FallbackReason);
+        Assert.Equal(1.0, rig.Metrics.Sum("semdis.chat.fallbacks", (ChatTags.Stage, "exact"), (ChatTags.Reason, "timeout")));
+        await FailureIsolationTests.WaitUntilAsync(() => IsReleased(token));
+        await FailureIsolationTests.WaitUntilAsync(() => runner.Released); // the probe's registration on the caller's token is gone
+    }
+
+    [Fact]
+    public async Task Degraded_probe_given_up_while_a_token_ignoring_cache_hangs_still_ends_as_abandoned()
+    {
+        var runner = new SignallingRunner();
+        using Rig rig = Rig.Create();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var never = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken token = default;
+        using SemdisChatClient client = DegradedClient(rig, runner, entered, never.Task, ct => token = ct);
+
+        Task<ChatResponse> request = client.GetResponseAsync(Rig.Ask(Q), Rig.Opts(), TestContext.Current.CancellationToken);
+        await entered.Task.WaitAsync(s_wait, TestContext.Current.CancellationToken);
+        ChatResponse response = await StepUntilAsync(rig, request); // the provider answers and the 100 ms post-provider wait gives up on the probe
+        ChatProbe probe = await runner.Finished.Task.WaitAsync(s_wait, TestContext.Current.CancellationToken);
+
+        Assert.Same(rig.Inner.LastResponse, response);
+        Assert.True(token.IsCancellationRequested);
+        Assert.Equal("probe", probe.FallbackStage);
+        Assert.Equal("abandoned", probe.FallbackReason);
+        ChatCacheOutcome outcome = rig.Observer.Single;
+        Assert.Equal("probe", outcome.FallbackStage);
+        Assert.Equal("timeout", outcome.FallbackReason);
+        Assert.Equal(0.0, rig.Metrics.Sum("semdis.chat.fallbacks", (ChatTags.Stage, "exact")));
+        await FailureIsolationTests.WaitUntilAsync(() => runner.Released);
+        never.SetResult();
+    }
+
+    [Theory]
+    [InlineData("engine")]
+    [InlineData("degraded")]
+    public async Task Caller_cancelling_during_an_admission_write_that_never_returns_cancels_the_write(string path)
+    {
+        using Rig rig = Rig.Create();
+        using var cts = new CancellationTokenSource();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        HangingCache? hanging = null;
+        SemdisChatClient? degraded = null;
+        if (path == "engine")
+        {
+            rig.Store.Gate = (c, _) => c == StoreCall.TryStore ? new ValueTask(EnterAsync(entered, new TaskCompletionSource().Task)) : default;
+        }
+        else
+        {
+            hanging = new HangingCache(rig.Cache); // SetAsync ignores its token and never returns
+            rig.Client.Dispose();
+            degraded = new SemdisChatClient(rig.Inner, hanging, new SemdisChatDependenciesBuilder(rig).Create());
+        }
+
+        using SemdisChatClient? owned = degraded;
+        SemdisChatClient client = degraded ?? rig.Client;
+        Task<ChatResponse> request = client.GetResponseAsync(Rig.Ask(Q), Rig.Opts(), cts.Token);
+        await (hanging?.Entered.Task ?? entered.Task).WaitAsync(s_wait, TestContext.Current.CancellationToken);
+        await cts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request.WaitAsync(s_wait, TestContext.Current.CancellationToken));
+        CancellationToken token = hanging?.LastSetToken ?? rig.Store.TokenOf(StoreCall.TryStore);
+
+        await FailureIsolationTests.WaitUntilAsync(() => token.IsCancellationRequested); // told to stop, though its token is not linked to the caller's
+        Assert.False(IsReleased(token), "the token was released while the abandoned call could still read it");
+        Assert.Equal(1, rig.Inner.Calls);
+    }
+
+    [Fact]
+    public async Task Admission_write_that_never_returns_leaves_nothing_on_a_long_lived_caller_token()
+    {
+        using Rig rig = Rig.Create();
+        using var cts = new CancellationTokenSource(); // the caller's token outlives the request and is never cancelled
+        var hanging = new HangingCache(rig.Cache);
+        rig.Client.Dispose();
+        using var client = new SemdisChatClient(rig.Inner, hanging, new SemdisChatDependenciesBuilder(rig).Create());
+
+        WeakReference write = await AbandonWriteAsync(rig, client, hanging, cts.Token);
+        await FailureIsolationTests.CollectUntilGoneAsync(write);
+
+        // Only the abandoned write, which nothing references any more, could keep its token source alive. A link to the caller's token would keep it
+        // alive for as long as the caller's token lives, one per request.
+        Assert.False(write.IsAlive, "the abandoned write's token source is still reachable from the caller's token");
+        Assert.False(cts.IsCancellationRequested);
+    }
+
+    [Theory]
+    [InlineData("engine")]
+    [InlineData("degraded")]
+    public async Task Admission_write_that_never_returns_is_cancelled_at_its_deadline_without_the_callers_token(string path)
+    {
+        using Rig rig = Rig.Create();
+        using var cts = new CancellationTokenSource();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        HangingCache? hanging = null;
+        SemdisChatClient? degraded = null;
+        if (path == "engine")
+        {
+            rig.Store.Gate = (c, _) => c == StoreCall.TryStore ? new ValueTask(EnterAsync(entered, new TaskCompletionSource().Task)) : default;
+        }
+        else
+        {
+            hanging = new HangingCache(rig.Cache);
+            rig.Client.Dispose();
+            degraded = new SemdisChatClient(rig.Inner, hanging, new SemdisChatDependenciesBuilder(rig).Create());
+        }
+
+        using SemdisChatClient? owned = degraded;
+        SemdisChatClient client = degraded ?? rig.Client;
+        Task<ChatResponse> request = client.GetResponseAsync(Rig.Ask(Q), Rig.Opts(), cts.Token);
+        await (hanging?.Entered.Task ?? entered.Task).WaitAsync(s_wait, TestContext.Current.CancellationToken);
+        rig.Time.Advance(TimeSpan.FromMilliseconds(101)); // the admission deadline is 100 ms
+        ChatResponse response = await request.WaitAsync(s_wait, TestContext.Current.CancellationToken);
+        CancellationToken token = hanging?.LastSetToken ?? rig.Store.TokenOf(StoreCall.TryStore);
+
+        Assert.Same(rig.Inner.LastResponse, response);
+        Assert.True(token.IsCancellationRequested, "the abandoned write was not told to stop");
+        Assert.False(cts.IsCancellationRequested);
+        Assert.False(IsReleased(token));
+        Assert.Equal(ChatAdmissionResult.TimedOut, rig.Observer.Single.Admission);
+        await cts.CancelAsync(); // a caller that cancels its long-lived token later is not affected
+        Assert.Equal(ChatAdmissionResult.TimedOut, rig.Observer.Single.Admission);
+    }
+
+    private static SemdisChatClient DegradedClient(Rig rig, SignallingRunner runner, TaskCompletionSource entered, Task never, Action<CancellationToken> seen)
+    {
+        // A cache with no engine (the degraded path) whose scope version read ignores its token and never returns.
+        var hanging = new HangingCache(rig.Cache)
+        {
+            BeforeVersion = ct =>
+            {
+                seen(ct);
+                return new ValueTask(EnterAsync(entered, never));
+            },
+        };
+        rig.Client.Dispose();
+        return new SemdisChatClient(rig.Inner, hanging, new SemdisChatDependenciesBuilder(rig) { ProbeRunner = runner }.Create());
+    }
+
+    // Times the admission write out, then drops every reference the test holds to it. Returns a weak reference to its token source's wait handle.
+    private static async Task<WeakReference> AbandonWriteAsync(Rig rig, SemdisChatClient client, HangingCache hanging, CancellationToken callerToken)
+    {
+        Task<ChatResponse> request = client.GetResponseAsync(Rig.Ask(Q), Rig.Opts(), callerToken);
+        await hanging.Entered.Task.WaitAsync(s_wait, TestContext.Current.CancellationToken);
+        rig.Time.Advance(TimeSpan.FromMilliseconds(101)); // the admission deadline is 100 ms
+        await request.WaitAsync(s_wait, TestContext.Current.CancellationToken);
+        Assert.Equal(ChatAdmissionResult.TimedOut, rig.Observer.Single.Admission);
+
+        var write = new WeakReference(hanging.LastSetToken.WaitHandle);
+        hanging.LastSetToken = default;
+        hanging.SetResult = Task.FromResult<CacheEntry?>(null); // the never-ending write is now referenced only by its own continuations
+        return write;
+    }
+
     private static Rig RigFor(string mode) => mode switch
     {
         "observe" => Rig.Create(),

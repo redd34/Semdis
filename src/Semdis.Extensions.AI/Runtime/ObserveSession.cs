@@ -391,12 +391,13 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
         {
             if (probe.Scoped is { } scoped)
             {
-                Deadline d = Deadline.Start(rt.TimeProvider, deadline, cancellationToken);
+                Deadline d = Deadline.Start(rt.TimeProvider, deadline, CancellationToken.None);
                 CancellationToken token = d.Token;
                 string question = prepared.Question;
 
                 // The deadline token is only cooperative: run the call off the caller's stack and race it against the clock, so a cache that blocks or ignores
-                // the token can never hold the caller's response back.
+                // the token can never hold the caller's response back. The token is never linked to the caller's: a call that never returns would keep that
+                // link on a long-lived caller token. A caller cancellation ends the wait, and ReleaseAfter then cancels the token.
                 Task<CacheEntry?> set = Task.Run(() => scoped.SetAsync(question, new CachedResponse(text), entryOptions, token).AsTask(), CancellationToken.None);
                 CacheEntry? entry;
                 try
@@ -419,12 +420,13 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             else
             {
                 // A store may block (the in-memory one completes synchronously): run it off the caller's stack so the deadline can fire even if it blocks.
-                // The store gets the deadline token too, so a database write abandoned at the deadline is told to stop.
+                // The store gets the deadline token too, so a database write abandoned at the deadline is told to stop. As above, the token is not linked
+                // to the caller's.
                 ISemdisStore store = rt.Engine!.Store;
                 CacheScope cacheScope = probe.CacheScope!;
                 string question = prepared.Question;
                 ReadOnlyMemory<float> vector = probe.Vector;
-                Deadline d = Deadline.Start(rt.TimeProvider, deadline, cancellationToken);
+                Deadline d = Deadline.Start(rt.TimeProvider, deadline, CancellationToken.None);
                 CancellationToken token = d.Token;
                 Task<StoreResult> run = Task.Run(() => store.TryStoreAsync(cacheScope, question, new CachedResponse(text), vector, entryOptions, token).AsTask(), CancellationToken.None);
                 StoreResult result;

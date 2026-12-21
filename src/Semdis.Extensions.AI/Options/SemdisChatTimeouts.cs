@@ -4,9 +4,18 @@ namespace Semdis.Extensions.AI.Options;
 
 /// <summary>Deadlines for each cache-side stage of the chat middleware. A stage that overruns is a fallback, never an error for the caller.</summary>
 /// <remarks>
+/// <para>
 /// The store stages (exact lookup, semantic lookup, admission) give the store a token that is cancelled at the stage deadline, and stop waiting at
-/// the deadline even when the store ignores it. A store call that completes synchronously, like the in-memory store's, cannot be pre-empted: its
-/// elapsed time is measured afterwards, and a slow call is logged and counted as a timeout and its result discarded.
+/// the deadline even when the store ignores the token. The exact lookup stage reads the scope version and then looks up the question, so with a
+/// database store <see cref="ExactLookup"/> covers two round trips. A cache that exposes no engine runs its lookup as one stage under the sum of
+/// <see cref="ExactLookup"/>, <see cref="Embedding"/> and <see cref="SemanticLookup"/>, and stops waiting at that deadline in the same way.
+/// </para>
+/// <para>
+/// A lookup that completes synchronously, like the in-memory store's, cannot be pre-empted: a store that blocks its thread is bounded only by the
+/// probe-level wait (<see cref="TotalPreProviderBudget"/> or <see cref="MaxPostProviderWait"/>), not per stage. A lookup by the engine's store
+/// that completes after its deadline is logged, counted as a timeout and its result discarded. Admission runs off the caller's thread, so even a
+/// write that blocks never holds the response past <see cref="Admission"/>.
+/// </para>
 /// </remarks>
 public class SemdisChatTimeouts
 {

@@ -353,6 +353,17 @@ public sealed class FailureIsolationTests
         }
     }
 
+    // Collects until the object is gone, or gives up: a test then asserts IsAlive.
+    internal static async Task CollectUntilGoneAsync(WeakReference reference)
+    {
+        for (int i = 0; i < 20 && reference.IsAlive; i++)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+    }
+
     internal static async Task WaitUntilAsync(Func<bool> condition)
     {
         for (int i = 0; i < 1000 && !condition(); i++)
