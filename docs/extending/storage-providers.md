@@ -38,7 +38,7 @@
 
 ## PostgreSQL with pgvector
 
-`Semdis.Storage.PostgreSql` (`src/Semdis.Storage.PostgreSql`) is the first database store. It references `Semdis.Abstractions` and Npgsql only, and reports `Baseline | Tags | TimeToLive`. It passes the conformance kit against a real PostgreSQL with pgvector (`tests/Semdis.Storage.PostgreSql.Tests`; the four skipped kit tests are the two size-limit tests and the two refusal tests for capabilities it has). It needs pgvector 0.5 or later (HNSW); 0.8 or later is recommended (see the operational notes).
+`Semdis.Storage.PostgreSql` (`src/Semdis.Storage.PostgreSql`) is the first database store. It references `Semdis.Abstractions` and Npgsql only, and reports `Baseline | Tags | TimeToLive`. It passes the conformance kit against a real PostgreSQL with pgvector (`tests/Semdis.Storage.PostgreSql.Tests`; the four skipped kit tests are the two size-limit tests and the two refusal tests for capabilities it has). It needs **pgvector 0.8 or later**: the first call fails with a clear `InvalidOperationException` on an older version, because without iterative index scans a search filtered to one scope can come back empty (see the operational notes).
 
 ### Register it
 
@@ -60,18 +60,20 @@ services.AddSingleton(new PgVectorStoreOptions { Schema = "semdis" });   // opti
 services.AddSemdis().AddCache("orders", c => c.UseStore<PgVectorStoreFactory>());
 ```
 
-The factory never disposes the data source. One factory serves every cache that selects it, and each cache gets its own tables, named from the cache name. A cache name must be 1 to 47 ASCII letters, digits, `_` or `-` (a schema name 1 to 63), because PostgreSQL silently cuts longer names; anything else is refused with an `ArgumentException` when the cache is built. Names are quoted, so they are case-sensitive, and never concatenated without that check; every value is a parameter. The data source needs no extra setup: vectors are sent as `real[]` and cast to `vector` in SQL, so the pgvector .NET plug-in (`UseVector()`) is not needed.
+The factory never disposes the data source. One factory serves every cache that selects it, and each cache gets its own tables, named from the cache name. A cache name must be 1 to 42 ASCII letters, digits, `_` or `-` (a schema name 1 to 63), because PostgreSQL silently cuts longer names; anything else is refused with an `ArgumentException` when the cache is built. Names are quoted, so they are case-sensitive, and never concatenated without that check; every value is a parameter. The data source needs no extra setup: vectors are sent as `real[]` and cast to `vector` in SQL, so the pgvector .NET plug-in (`UseVector()`) is not needed.
 
-`PgVectorStoreOptions` has two settings: `Schema` (default `public`) and `CreateSchema` (default `true`). With `CreateSchema`, the first call of each store runs the DDL below under an advisory lock, so several processes can start together. That needs the privileges to create the extension, the schema and the tables. Without those privileges, set `CreateSchema = false` and run the DDL yourself; the store then only checks, on its first call, that the tables exist and that the vector length matches.
+`PgVectorStoreOptions` has two settings: `Schema` (default `public`) and `CreateSchema` (default `true`). On its first call each store reads the catalog, without taking locks, and checks that both tables exist as tables, that every index below exists and is valid, that pgvector is 0.8 or later and that the vector length matches. Only when something is missing, and `CreateSchema` is on, does it run the DDL below (under an advisory lock, so several processes can start together) and check again. So once the schema exists, no DDL runs and nothing queues behind live writes.
+
+**Privileges.** To create the schema (`CreateSchema = true` and something missing) the role needs to create the extension (or have it installed already), `CREATE` on the database if the schema is new, and `CREATE` on the schema. Once everything exists, with either setting, the role needs only `USAGE` on the schema and `SELECT, INSERT, UPDATE, DELETE` on the two tables; the store then only reads the catalog. Without those rights to create, run the DDL yourself (or let a deploy step run the store once with an owner role) and keep `CreateSchema` as it is, or set it to `false` to make a missing piece fail instead of being created.
 
 ### The tables
 
 For a cache named `orders` in schema `public` with a 1536-dimension embedder:
 
 ```sql
-CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS vector;   -- 0.8 or later
 CREATE TABLE IF NOT EXISTS "public"."semdis_orders" (
-    id uuid PRIMARY KEY,                 -- Guid v7 from the store's clock
+    id uuid NOT NULL,                    -- Guid v7 from the store's clock
     scope text NOT NULL,                 -- CacheScope.Fingerprint
     key_hash bytea NOT NULL,             -- SHA-256 of the exact-match mode and the question's storage key
     question text NOT NULL,              -- as given
@@ -80,22 +82,27 @@ CREATE TABLE IF NOT EXISTS "public"."semdis_orders" (
     tags text[] NOT NULL,                -- validated, de-duplicated
     expires_at timestamptz,              -- NULL never expires
     created_at timestamptz NOT NULL,
-    UNIQUE (scope, key_hash));
-CREATE INDEX IF NOT EXISTS "semdis_orders_hnsw" ON "public"."semdis_orders" USING hnsw (embedding vector_ip_ops);
-CREATE INDEX IF NOT EXISTS "semdis_orders_tags" ON "public"."semdis_orders" USING gin (tags);
-CREATE INDEX IF NOT EXISTS "semdis_orders_expiry" ON "public"."semdis_orders" (expires_at) WHERE expires_at IS NOT NULL;
-CREATE TABLE IF NOT EXISTS "public"."semdis_orders_versions" (scope text PRIMARY KEY, version bigint NOT NULL);
+    CONSTRAINT "semdis_orders$pkey" PRIMARY KEY (id),
+    CONSTRAINT "semdis_orders$key" UNIQUE (scope, key_hash));
+CREATE INDEX IF NOT EXISTS "semdis_orders$hnsw" ON "public"."semdis_orders" USING hnsw (embedding vector_ip_ops);
+CREATE INDEX IF NOT EXISTS "semdis_orders$tags" ON "public"."semdis_orders" USING gin (tags);
+CREATE INDEX IF NOT EXISTS "semdis_orders$expiry" ON "public"."semdis_orders" (expires_at) WHERE expires_at IS NOT NULL;
+CREATE TABLE IF NOT EXISTS "public"."semdis_orders$versions" (
+    scope text NOT NULL,
+    version bigint NOT NULL,
+    CONSTRAINT "semdis_orders$versions_pkey" PRIMARY KEY (scope));
 ```
 
+Every name but the entries table ends in a suffix that starts with `$`, a character a cache name cannot contain, so the names of two caches never meet (caches `foo` and `foo_hnsw`, or `x` and `x_versions`, coexist with all their objects).
 Above 2,000 dimensions pgvector cannot build an HNSW index on a `vector` column, so the store skips that index and semantic lookups scan the scope's rows exactly. If the table exists with another vector length (the embedder changed), the first call fails with an `InvalidOperationException` that names both lengths; the store never migrates data. Use a new cache name, or drop both tables.
 
 ### How it maps the contract
 
 - **Exact lookup** reads by `(scope, key_hash)`. The key is `IQuestionNormalizer.GetStorageKey` for the cache's `ExactMatch` mode, hashed in .NET (SHA-256 of the UTF-16 code units of `<mode number>:<storage key>`), so a question of any length fits the unique index and the database never folds case or collates. The mode is part of the key, so after a change of `ExactMatch` old entries no longer match exactly (they still match semantically).
 - **Store** is one `INSERT ... ON CONFLICT (scope, key_hash) DO UPDATE`, which reports `Stored` for a new row and `Replaced` for an existing one.
-- **Semantic lookup** stores and queries unit-length vectors (`EmbeddingValidator.CreateNormalizedCopy`), so the inner product (`<#>`, index `vector_ip_ops`) is the cosine similarity and is computed the same way as the in-memory dot product. It takes the top row of the scope among live rows, then checks the threshold in .NET on the score it read.
-- **Expiry** is computed in .NET from `StoreCreationContext.TimeProvider` (a huge time to live is clamped to the end of the calendar) and truncated to microseconds, the precision PostgreSQL keeps. Every read and delete compares `expires_at` with a `now` parameter from the same clock, never SQL `now()`.
-- **Versions** live in the versions table. A scope with no row has version 0; the first invalidation makes it 1. Rows are never deleted, so a version never goes backwards, across restarts and across processes.
+- **Semantic lookup** stores and queries unit-length vectors (`EmbeddingValidator.CreateNormalizedCopy`), so the inner product (`<#>`, index `vector_ip_ops`) is the cosine similarity and is computed the same way as the in-memory dot product. It takes the top row of the scope among live rows, then checks the threshold in .NET on the score it read. The same batch first turns on pgvector's iterative index scans in exact distance order (`set_config('hnsw.iterative_scan', 'strict_order', true)`), for that transaction only, never for the pooled session.
+- **Expiry** is computed in .NET from `StoreCreationContext.TimeProvider` (a huge time to live is clamped to the end of the calendar) and truncated to microseconds, the precision PostgreSQL keeps, so an entry can expire up to one microsecond early. Every read and delete compares `expires_at` with a `now` parameter from the same clock, never SQL `now()`. So the clock is each application instance's own: instances whose clocks disagree by a second disagree by a second about what has expired. Keep their clocks synchronised (NTP).
+- **Versions** live in the versions table. A scope with no row has version 0; the first invalidation makes it 1. Rows are never deleted by the store, so a version never goes backwards, across restarts and across processes. A versioned write creates its scope's row too, so the table keeps one small row for every scope ever written, and every new knowledge revision, tenant or embedding model is a new scope. To prune it, delete only rows of scopes that will never be written again (for example old knowledge revisions you retired) and only after no request that started before the retirement can still be running, because a deleted row reads as version 0 again: `DELETE FROM "public"."semdis_orders$versions" v WHERE NOT EXISTS (SELECT 1 FROM "public"."semdis_orders" e WHERE e.scope = v.scope)` is safe only under those two conditions.
 - **Stats**: `EntryCount` is an exact `count(*)` of the cache's table, expired rows included, so it scans the table; `EstimatedBytes` is `pg_total_relation_size` of the table (rows, indexes and TOAST data, dead rows included).
 - **Errors** from the database (a lost connection, a missing privilege, a cancelled command) surface as the exceptions Npgsql throws, never as a miss.
 
@@ -105,9 +112,9 @@ A late write (`TryStoreAsync` with `ExpectedScopeVersion`) is one statement: a C
 
 ### Operational notes
 
-- **Approximate search.** HNSW can miss the nearest row, so a lookup can miss when an exact scan would hit, but it never returns a wrong answer: the threshold is checked on the returned score. Lookups filter by scope, so on a table shared by many scopes use pgvector 0.8 or later, where iterative index scans keep a filtered search from running out of candidates. They are on by default from pgvector 1.0; on 0.8 turn them on, for example with `Options=-c hnsw.iterative_scan=relaxed_order` in the connection string.
+- **Approximate search.** For a lookup PostgreSQL either uses the unique index on `(scope, key_hash)` to read the scope's rows and sorts them, which is exact, or walks the HNSW index and filters by scope, which is approximate: it can miss the nearest row, so a lookup can miss where an exact scan would hit. It never returns a wrong answer or a row of another scope: the scope is always in the `WHERE` clause and the threshold is checked on the returned score. Iterative index scans (pgvector 0.8 and later, turned on by the store for each lookup) keep a filtered HNSW search from running out of candidates when a small scope shares a large table; without them recall collapses for small scopes.
 - **Index build cost.** The HNSW index is created with the empty table and maintained on every write, which makes writes slower than reads. Building it later over many rows is slow and needs `maintenance_work_mem`; see the pgvector documentation for `m` and `ef_construction` if you tune it.
-- **Expiry cleanup.** Expired rows are never returned, but they stay on disk until `CompactAsync` deletes them. Call it on a schedule (for example from a hosted service), not on the request path.
+- **Expiry cleanup.** Expired rows are never returned, but they stay on disk until `CompactAsync` deletes them. Call it on a schedule (for example from a hosted service), not on the request path. It deletes in batches of 1,000 rows in id order and skips rows another session holds (`FOR UPDATE SKIP LOCKED`), so several instances can compact at once and compaction never deadlocks with an invalidation; it checks cancellation between batches.
 - **Connection pooling.** Every operation borrows a connection from the data source for one round trip (one statement, or one batch in an implicit transaction) and returns it; nothing is held across awaits. Size `Maximum Pool Size` for your concurrency. Versioned writes and invalidations of the same scope queue on that scope's version row, which is held only for one short statement.
 - **Cancellation** is passed to Npgsql, which cancels a running command on the server.
 

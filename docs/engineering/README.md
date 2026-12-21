@@ -49,7 +49,7 @@ Two details that surprise people:
 
 ![Four runtime packages stacked, each depending only on those below](../assets/images/engineering/package-layers.svg)
 
-*Figure 1. Dependencies point down. The picture shows four packages. A fifth, `Semdis.Testing` (the store conformance kit), references only `Semdis.Abstractions`; no other package references it. Store providers would reference only `Semdis.Abstractions` too.*
+*Figure 1. Dependencies point down. The picture shows four packages. Two more reference only `Semdis.Abstractions`: `Semdis.Testing` (the store conformance kit) and `Semdis.Storage.PostgreSql` (the PostgreSQL store, which also uses Npgsql); no other package references either of them.*
 
 The layering is checked in two ways: the project references in each `.csproj`, and five ArchUnitNET rules (`Abstractions_Depends_On_No_Other_Semdis_Assembly`, `InMemory_Depends_Only_On_Abstractions`, `Semdis_Does_Not_Depend_On_Extensions_AI`, `Semdis_Does_Not_Depend_On_Testing`, `Testing_Depends_Only_On_Abstractions`). Note that `Semdis` references both `Semdis.Abstractions` and `Semdis.InMemory`.
 

@@ -13,7 +13,7 @@ Status markers:
 
 ## Where we are
 
-The in-memory store, the cache facade, dependency injection and the `IChatClient` middleware in Observe mode and opt-in Serve mode are **DONE**. See the [overview](overview/README.md) and the [changelog](../CHANGELOG.md).
+The in-memory store, the PostgreSQL store with pgvector, the cache facade, dependency injection and the `IChatClient` middleware in Observe mode and opt-in Serve mode are **DONE**. See the [overview](overview/README.md) and the [changelog](../CHANGELOG.md).
 
 ## This checkpoint: three tracks
 
@@ -37,7 +37,7 @@ Each store is its own package that references only `Semdis.Abstractions`. See [s
 
 | Order | Store | Status |
 |---|---|---|
-| 1 | PostgreSQL with pgvector: `Semdis.Storage.PostgreSql`, see [PostgreSQL with pgvector](extending/storage-providers.md#postgresql-with-pgvector) | IN PROGRESS |
+| 1 | PostgreSQL with pgvector: `Semdis.Storage.PostgreSql`, see [PostgreSQL with pgvector](extending/storage-providers.md#postgresql-with-pgvector) | DONE |
 | 2 | Azure Cosmos DB | PLANNED |
 | 3 | MongoDB | PLANNED |
 | 4 | Redis | PLANNED |

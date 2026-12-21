@@ -6,7 +6,7 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ### Added
 
-- `Semdis.Storage.PostgreSql`: a store on PostgreSQL with pgvector (`PgVectorStoreFactory`, `PgVectorStore`, `PgVectorStoreOptions`). Entries and scope versions are durable and shared by every process; it supports tags and time to live, creates its tables on first use (or checks the ones you create), and passes the conformance kit against a real database. See [PostgreSQL with pgvector](docs/extending/storage-providers.md#postgresql-with-pgvector).
+- `Semdis.Storage.PostgreSql`: a store on PostgreSQL with pgvector (`PgVectorStoreFactory`, `PgVectorStore`, `PgVectorStoreOptions`). Entries and scope versions are durable and shared by every process; it supports tags and time to live, checks its tables on first use and creates only what is missing, needs pgvector 0.8 or later, and passes the conformance kit against a real database. See [PostgreSQL with pgvector](docs/extending/storage-providers.md#postgresql-with-pgvector).
 - `SemdisStoreConformanceTests.CacheNameFor(int)`: a protected virtual hook that names the cache of each store a kit test creates.
 - `eval/Semdis.Eval`: a threshold evaluation harness that runs a real embedding model (all-MiniLM-L6-v2 or bge-small-en-v1.5, in process with ONNX Runtime) over Quora Question Pairs through the cache, and the [choosing a threshold](docs/guides/choosing-a-threshold.md) guide with its measured results. Not packed, never run in CI.
 - `StoreResult.Stored`, `StoreResult.Replaced`, `StoreResult.RejectedTooLarge` and `StoreResult.RejectedStaleScope`, so a store provider can report every outcome.
