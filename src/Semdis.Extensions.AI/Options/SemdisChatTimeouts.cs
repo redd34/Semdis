@@ -4,24 +4,25 @@ namespace Semdis.Extensions.AI.Options;
 
 /// <summary>Deadlines for each cache-side stage of the chat middleware. A stage that overruns is a fallback, never an error for the caller.</summary>
 /// <remarks>
-/// The engine's <c>FindExact</c>, <c>FindSimilar</c> and <c>TryStore</c> are synchronous, so their deadlines are detective: the elapsed
-/// time is measured, a slow call is logged and counted as a timeout, and its result is discarded. They cannot be pre-empted.
+/// The store stages (exact lookup, semantic lookup, admission) give the store a token that is cancelled at the stage deadline, and stop waiting at
+/// the deadline even when the store ignores it. A store call that completes synchronously, like the in-memory store's, cannot be pre-empted: its
+/// elapsed time is measured afterwards, and a slow call is logged and counted as a timeout and its result discarded.
 /// </remarks>
 public class SemdisChatTimeouts
 {
     /// <summary>Gets or sets the deadline for resolving the scope.</summary>
     public TimeSpan ScopeResolution { get; set; } = ChatConstants.Defaults.Timeouts.ScopeResolution;
 
-    /// <summary>Gets or sets the deadline for the exact lookup (detective).</summary>
+    /// <summary>Gets or sets the deadline for the exact lookup stage: reading the scope version, then the exact lookup.</summary>
     public TimeSpan ExactLookup { get; set; } = ChatConstants.Defaults.Timeouts.ExactLookup;
 
     /// <summary>Gets or sets the deadline for the question embedding.</summary>
     public TimeSpan Embedding { get; set; } = ChatConstants.Defaults.Timeouts.Embedding;
 
-    /// <summary>Gets or sets the deadline for the semantic lookup (detective).</summary>
+    /// <summary>Gets or sets the deadline for the semantic lookup.</summary>
     public TimeSpan SemanticLookup { get; set; } = ChatConstants.Defaults.Timeouts.SemanticLookup;
 
-    /// <summary>Gets or sets the deadline for admission (detective).</summary>
+    /// <summary>Gets or sets the deadline for admission (storing the provider's answer).</summary>
     public TimeSpan Admission { get; set; } = ChatConstants.Defaults.Timeouts.Admission;
 
     /// <summary>Gets or sets how long to wait for a concurrent probe after the provider returned. Used only when <see cref="SemdisChatOptions.ConcurrentProbe"/> is on.</summary>
