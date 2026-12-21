@@ -12,11 +12,11 @@ public class VersionIgnoringStore(ISemdisStore inner) : DelegatingStore(inner)
         ? null
         : new CacheEntryOptions { TimeToLive = options.TimeToLive, Tags = options.Tags };
 
-    public override CacheEntry Store(CacheScope scope, string question, CachedResponse response, ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
-        => base.Store(scope, question, response, embedding, WithoutVersion(options));
+    public override ValueTask<CacheEntry> StoreAsync(CacheScope scope, string question, CachedResponse response, ReadOnlyMemory<float> embedding, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
+        => base.StoreAsync(scope, question, response, embedding, WithoutVersion(options), cancellationToken);
 
-    public override StoreResult TryStore(CacheScope scope, string question, CachedResponse response, ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
-        => base.TryStore(scope, question, response, embedding, WithoutVersion(options));
+    public override ValueTask<StoreResult> TryStoreAsync(CacheScope scope, string question, CachedResponse response, ReadOnlyMemory<float> embedding, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
+        => base.TryStoreAsync(scope, question, response, embedding, WithoutVersion(options), cancellationToken);
 
-    public override long GetScopeVersion(CacheScope scope) => 0;
+    public override ValueTask<long> GetScopeVersionAsync(CacheScope scope, CancellationToken cancellationToken = default) => new(0L);
 }

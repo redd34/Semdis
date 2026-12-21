@@ -410,7 +410,7 @@ public sealed class LateResponseTests
         {
             InMemoryStore cache = TestData.Cache();
             CacheScope scope = TestData.Scope();
-            long preInvalidation = cache.GetScopeVersion(scope);
+            long preInvalidation = await cache.GetScopeVersionAsync(scope, TestContext.Current.CancellationToken);
             var start = new Barrier(Writers + 1);
             var storedEntries = new System.Collections.Concurrent.ConcurrentBag<(CacheEntry Entry, long Token)>();
             var tasks = new List<Task>();
@@ -456,7 +456,7 @@ public sealed class LateResponseTests
 
             await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
-            long finalVersion = cache.GetScopeVersion(scope);
+            long finalVersion = await cache.GetScopeVersionAsync(scope, TestContext.Current.CancellationToken);
             Assert.NotEqual(preInvalidation, finalVersion);
 
             // Every accepted store must have carried the version current when it was stored. After
@@ -464,7 +464,7 @@ public sealed class LateResponseTests
             // and no entry stored with the pre-invalidation token can remain.
             foreach ((CacheEntry entry, long token) in storedEntries)
             {
-                bool survives = cache.FindExact(scope, entry.Question) is { IsHit: true } hit && ReferenceEquals(hit.Entry, entry);
+                bool survives = (await cache.FindExactAsync(scope, entry.Question, TestContext.Current.CancellationToken)) is { IsHit: true } hit && ReferenceEquals(hit.Entry, entry);
                 if (token == preInvalidation)
                 {
                     // Accepted before RemoveScope ran; it must have been wiped by it.
@@ -493,7 +493,7 @@ public sealed class LateResponseTests
         {
             InMemoryStore cache = TestData.Cache();
             CacheScope scope = TestData.Scope();
-            long stale = cache.GetScopeVersion(scope);
+            long stale = await cache.GetScopeVersionAsync(scope, TestContext.Current.CancellationToken);
             var start = new Barrier(3);
             int accepted = 0;
 

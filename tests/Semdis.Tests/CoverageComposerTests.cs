@@ -60,7 +60,7 @@ public sealed class CoverageComposerTests
 
         Assert.NotNull(await handle.SetAsync("small", new CachedResponse("ok"), cancellationToken: Ct));
         Assert.Null(await handle.SetAsync("big", new CachedResponse(new string('x', 10_000)), cancellationToken: Ct));
-        Assert.Equal(1, Store(sp).Count);
+        Assert.Equal(1, (await Store(sp).GetStatsAsync(Ct)).EntryCount);
         Assert.False((await handle.GetAsync("big", Ct)).IsHit);
     }
 
@@ -70,7 +70,7 @@ public sealed class CoverageComposerTests
         // Calibrate: one entry of this shape costs N bytes; allow a bit more than one.
         using ServiceProvider probe = Build(null, c => c.Configure(o => o.SimilarityThreshold = 0.99f));
         await Handle(probe).SetAsync("aaa one", new CachedResponse("answer aaa"), cancellationToken: Ct);
-        long one = Store(probe).EstimatedBytes;
+        long one = (await Store(probe).GetStatsAsync(Ct)).EstimatedBytes;
         Assert.True(one > 0);
 
         using ServiceProvider sp = Build(null, c => c.Configure(o => { o.SimilarityThreshold = 0.99f; o.Limits.MaxBytes = one + (one / 2); }));
@@ -78,8 +78,8 @@ public sealed class CoverageComposerTests
         await handle.SetAsync("aaa one", new CachedResponse("answer aaa"), cancellationToken: Ct);
         await handle.SetAsync("bbb two", new CachedResponse("answer bbb"), cancellationToken: Ct);
 
-        Assert.Equal(1, Store(sp).Count);
-        Assert.True(Store(sp).EstimatedBytes <= one + (one / 2));
+        Assert.Equal(1, (await Store(sp).GetStatsAsync(Ct)).EntryCount);
+        Assert.True((await Store(sp).GetStatsAsync(Ct)).EstimatedBytes <= one + (one / 2));
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class CoverageComposerTests
             await handle.SetAsync(q, new CachedResponse(q), cancellationToken: Ct);
         }
 
-        Assert.Equal(2, Store(sp).Count);
+        Assert.Equal(2, (await Store(sp).GetStatsAsync(Ct)).EntryCount);
     }
 
     [Theory]

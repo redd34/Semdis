@@ -12,11 +12,11 @@ public class TagIgnoringStore(ISemdisStore inner) : DelegatingStore(inner)
         ? null
         : new CacheEntryOptions { TimeToLive = options.TimeToLive, ExpectedScopeVersion = options.ExpectedScopeVersion };
 
-    public override CacheEntry Store(CacheScope scope, string question, CachedResponse response, ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
-        => base.Store(scope, question, response, embedding, WithoutTags(options));
+    public override ValueTask<CacheEntry> StoreAsync(CacheScope scope, string question, CachedResponse response, ReadOnlyMemory<float> embedding, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
+        => base.StoreAsync(scope, question, response, embedding, WithoutTags(options), cancellationToken);
 
-    public override StoreResult TryStore(CacheScope scope, string question, CachedResponse response, ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
-        => base.TryStore(scope, question, response, embedding, WithoutTags(options));
+    public override ValueTask<StoreResult> TryStoreAsync(CacheScope scope, string question, CachedResponse response, ReadOnlyMemory<float> embedding, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
+        => base.TryStoreAsync(scope, question, response, embedding, WithoutTags(options), cancellationToken);
 
-    public override int RemoveByTag(CacheScope scope, string tag) => 0;
+    public override ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default) => new(0);
 }

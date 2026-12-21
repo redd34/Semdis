@@ -43,19 +43,19 @@ public sealed class CoverageComponentInvocationTests
         ISemdisStore store = cache.Store;
         for (int i = 0; i < 3; i++)
         {
-            store.FindExact(scope, "how do I return an item");
-            store.FindExact(scope, "nothing like it");
-            store.FindSimilar(scope, hitQuery.Span);
-            store.FindSimilar(scope, missQuery.Span);
+            await store.FindExactAsync(scope, "how do I return an item", ct);
+            await store.FindExactAsync(scope, "nothing like it", ct);
+            await store.FindSimilarAsync(scope, hitQuery, cancellationToken: ct);
+            await store.FindSimilarAsync(scope, missQuery, cancellationToken: ct);
         }
 
         int scansBefore = index.Scans;
         int guardBefore = guard.Calls;
         long before = GC.GetAllocatedBytesForCurrentThread();
-        CacheLookupResult exactHit = store.FindExact(scope, "how do I return an item");
-        CacheLookupResult exactMiss = store.FindExact(scope, "nothing like it");
-        CacheLookupResult similarHit = store.FindSimilar(scope, hitQuery.Span);
-        CacheLookupResult similarMiss = store.FindSimilar(scope, missQuery.Span);
+        CacheLookupResult exactHit = await store.FindExactAsync(scope, "how do I return an item", ct);
+        CacheLookupResult exactMiss = await store.FindExactAsync(scope, "nothing like it", ct);
+        CacheLookupResult similarHit = await store.FindSimilarAsync(scope, hitQuery, cancellationToken: ct);
+        CacheLookupResult similarMiss = await store.FindSimilarAsync(scope, missQuery, cancellationToken: ct);
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.True(exactHit.IsHit);

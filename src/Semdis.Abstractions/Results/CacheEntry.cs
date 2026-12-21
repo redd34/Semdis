@@ -7,7 +7,8 @@ namespace Semdis.Abstractions.Results;
 /// An immutable question, answer and embedding stored in one cache scope.
 /// </summary>
 /// <remarks>
-/// Entries are created by the store that holds them. The embedding is a private,
+/// Entries are created by the store that holds them. A store other than the in-memory one uses the public
+/// constructor, which needs no in-memory bookkeeping. In an entry of the in-memory store the embedding is a private,
 /// unit-length copy of the vector supplied when the entry was stored, so later changes to the
 /// caller's buffer cannot affect the cache.
 /// </remarks>
@@ -21,7 +22,34 @@ public sealed class CacheEntry
     private int _referenced;   // eviction hint (CLOCK second-chance bit): set on hit, cleared by the eviction policy
     internal int Removed;      // set to 1 exactly once, under the partition write lock, when unlinked
 
-    /// <summary>Initializes a new instance of the <see cref="CacheEntry"/> class. Stores call this; providers use it to build entries.</summary>
+    /// <summary>Initializes a new instance of the <see cref="CacheEntry"/> class for a store that keeps its own bookkeeping, such as a database provider.</summary>
+    /// <remarks>
+    /// The entry carries no embedding (<see cref="Embedding"/> is empty) and an <see cref="EstimatedBytes"/> of <c>0</c>, and its
+    /// eviction hint (<see cref="IsReferenced"/>) is only meaningful to the in-memory store.
+    /// </remarks>
+    /// <param name="id">The entry id, as the store assigned it when the entry was stored.</param>
+    /// <param name="scope">The scope the entry belongs to.</param>
+    /// <param name="question">The question, exactly as it was stored.</param>
+    /// <param name="response">The answer.</param>
+    /// <param name="tags">The entry's tags, or <see langword="null"/> for none. The list is copied.</param>
+    /// <param name="expiresAt">When the entry expires, or <see langword="null"/> if it never does.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="scope"/>, <paramref name="question"/> or <paramref name="response"/> is <see langword="null"/>.</exception>
+    public CacheEntry(Guid id, CacheScope scope, string question, CachedResponse response, IReadOnlyCollection<string>? tags = null, DateTimeOffset? expiresAt = null)
+        : this(
+            id,
+            scope ?? throw new ArgumentNullException(nameof(scope)),
+            question ?? throw new ArgumentNullException(nameof(question)),
+            question,
+            response ?? throw new ArgumentNullException(nameof(response)),
+            [],
+            tags is null || tags.Count == 0 ? [] : [.. tags],
+            long.MaxValue,
+            expiresAt,
+            0)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="CacheEntry"/> class with the in-memory store's bookkeeping. For the in-memory engine only.</summary>
     /// <param name="id">The entry id.</param>
     /// <param name="scope">The scope.</param>
     /// <param name="question">The question as stored.</param>
@@ -32,7 +60,7 @@ public sealed class CacheEntry
     /// <param name="expiresAtTimestamp">The monotonic expiry timestamp, or <see cref="long.MaxValue"/>.</param>
     /// <param name="expiresAt">The display expiry.</param>
     /// <param name="estimatedBytes">The estimated size.</param>
-    public CacheEntry(
+    internal CacheEntry(
         Guid id,
         CacheScope scope,
         string question,
@@ -57,10 +85,10 @@ public sealed class CacheEntry
         EstimatedBytes = estimatedBytes;
     }
 
-    /// <summary>Gets a value indicating whether a hit has marked this entry since the eviction policy last cleared the hint.</summary>
+    /// <summary>Gets a value indicating whether a hit has marked this entry since the eviction policy last cleared the hint. Used by the in-memory store's eviction policy only.</summary>
     public bool IsReferenced => Volatile.Read(ref _referenced) != 0;
 
-    /// <summary>Gets a value indicating whether the store has unlinked this entry. Eviction policies should skip such entries.</summary>
+    /// <summary>Gets a value indicating whether the in-memory store has unlinked this entry. Eviction policies should skip such entries.</summary>
     public bool IsRemoved => Volatile.Read(ref Removed) != 0;
 
     /// <summary>Sets the eviction hint. Wait-free; writes only when the hint is not already set.</summary>
@@ -88,21 +116,21 @@ public sealed class CacheEntry
     /// <summary>Gets the cached answer.</summary>
     public CachedResponse Response { get; }
 
-    /// <summary>Gets a read-only view of the stored embedding, normalized to unit length.</summary>
+    /// <summary>Gets a read-only view of the stored embedding, normalized to unit length. Empty for an entry built with the public constructor.</summary>
     public ReadOnlySpan<float> Embedding => _embedding;
 
     /// <summary>Gets the entry's tags, or an empty list when it has none.</summary>
     public IReadOnlyList<string> Tags => _tagView;
 
     /// <summary>
-    /// Gets when the entry expires, or <see langword="null"/> if it never does. For display only:
+    /// Gets when the entry expires, or <see langword="null"/> if it never does. In the in-memory store this is for display only:
     /// expiry is decided with the cache's monotonic clock, so wall-clock changes do not affect it.
     /// </summary>
     public DateTimeOffset? ExpiresAt { get; }
 
     /// <summary>
     /// Gets the estimated memory this entry costs, including its share of the cache's indexes, as
-    /// counted against the store's byte budget.
+    /// counted against the in-memory store's byte budget; <c>0</c> for an entry built with the public constructor.
     /// </summary>
     public long EstimatedBytes { get; }
 

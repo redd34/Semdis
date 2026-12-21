@@ -20,6 +20,8 @@ public sealed class InMemoryStoreFactoryTests
 
     private static readonly float[] s_axis = [1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f];
 
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     private static StoreCreationContext Context(StoreSettings settings, TimeProvider? time = null) =>
         new("orders", settings, new EmbedderIdentity("fake-8d", 8), Services: null, time ?? TimeProvider.System);
 
@@ -33,7 +35,7 @@ public sealed class InMemoryStoreFactoryTests
     }
 
     [Fact]
-    public void Plain_Context_Builds_An_InMemoryStore_With_The_Given_Settings()
+    public async Task Plain_Context_Builds_An_InMemoryStore_With_The_Given_Settings()
     {
         var settings = new StoreSettings(0.8f, ExactMatchMode.Ordinal, null, 3, null, null);
 
@@ -41,29 +43,29 @@ public sealed class InMemoryStoreFactoryTests
 
         Assert.IsType<InMemoryStore>(store);
         Assert.Equal(0.8f, store.SimilarityThreshold);
-        store.Store(s_scope, "Hello", new CachedResponse("a"), s_axis);
-        Assert.False(store.FindExact(s_scope, "hello").IsHit); // Ordinal: letter case matters
-        Assert.True(store.FindExact(s_scope, "Hello").IsHit);
+        await store.StoreAsync(s_scope, "Hello", new CachedResponse("a"), s_axis, cancellationToken: Ct);
+        Assert.False((await store.FindExactAsync(s_scope, "hello", Ct)).IsHit); // Ordinal: letter case matters
+        Assert.True((await store.FindExactAsync(s_scope, "Hello", Ct)).IsHit);
     }
 
     [Fact]
-    public void Entry_Limit_And_Time_To_Live_Come_From_The_Settings()
+    public async Task Entry_Limit_And_Time_To_Live_Come_From_The_Settings()
     {
         var time = new CoverageTimeProvider();
         var settings = new StoreSettings(0.9f, ExactMatchMode.Normalized, TimeSpan.FromMinutes(1), 2, null, null);
         ISemdisStore store = new InMemoryStoreFactory().Create(Context(settings, time));
 
-        store.Store(s_scope, "q1", new CachedResponse("a"), s_axis);
-        store.Store(s_scope, "q2", new CachedResponse("a"), s_axis);
-        store.Store(s_scope, "q3", new CachedResponse("a"), s_axis);
-        Assert.Equal(2, store.Count);
+        await store.StoreAsync(s_scope, "q1", new CachedResponse("a"), s_axis, cancellationToken: Ct);
+        await store.StoreAsync(s_scope, "q2", new CachedResponse("a"), s_axis, cancellationToken: Ct);
+        await store.StoreAsync(s_scope, "q3", new CachedResponse("a"), s_axis, cancellationToken: Ct);
+        Assert.Equal(2, (await store.GetStatsAsync(Ct)).EntryCount);
 
         time.Advance(TimeSpan.FromMinutes(1));
-        Assert.False(store.FindExact(s_scope, "q3").IsHit);
+        Assert.False((await store.FindExactAsync(s_scope, "q3", Ct)).IsHit);
     }
 
     [Fact]
-    public void Composed_Context_Applies_The_Component_Overrides()
+    public async Task Composed_Context_Applies_The_Component_Overrides()
     {
         var normalizer = new CoverageCountingNormalizer();
         var registry = new ComponentRegistry { Normalizer = _ => normalizer };
@@ -72,7 +74,7 @@ public sealed class InMemoryStoreFactoryTests
         var context = new ComposedStoreCreationContext("orders", settings, new EmbedderIdentity("fake-8d", 8), null, TimeProvider.System, component);
 
         ISemdisStore store = new InMemoryStoreFactory().Create(context);
-        store.Store(s_scope, "q", new CachedResponse("a"), s_axis);
+        await store.StoreAsync(s_scope, "q", new CachedResponse("a"), s_axis, cancellationToken: Ct);
 
         Assert.True(normalizer.Calls > 0);
     }

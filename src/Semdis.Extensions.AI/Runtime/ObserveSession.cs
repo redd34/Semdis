@@ -418,12 +418,12 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             }
             else
             {
-                // The store is synchronous: run it off the caller's stack so the deadline can fire even if it blocks.
+                // A store may block (the in-memory one completes synchronously): run it off the caller's stack so the deadline can fire even if it blocks.
                 ISemdisStore store = rt.Engine!.Store;
                 CacheScope cacheScope = probe.CacheScope!;
                 string question = prepared.Question;
                 ReadOnlyMemory<float> vector = probe.Vector;
-                Task<StoreResult> run = Task.Run(() => store.TryStore(cacheScope, question, new CachedResponse(text), vector.Span, entryOptions), CancellationToken.None);
+                Task<StoreResult> run = Task.Run(() => store.TryStoreAsync(cacheScope, question, new CachedResponse(text), vector, entryOptions, CancellationToken.None).AsTask(), CancellationToken.None);
                 StoreResult result;
                 try
                 {

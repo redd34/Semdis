@@ -12,31 +12,26 @@ public class DelegatingStore(ISemdisStore inner) : ISemdisStore
 
     public virtual float SimilarityThreshold => Inner.SimilarityThreshold;
 
-    public virtual int Count => Inner.Count;
+    public virtual ValueTask<StoreStats> GetStatsAsync(CancellationToken cancellationToken = default) => Inner.GetStatsAsync(cancellationToken);
 
-    public virtual long EstimatedBytes => Inner.EstimatedBytes;
+    public virtual ValueTask<CacheEntry> StoreAsync(CacheScope scope, string question, CachedResponse response, ReadOnlyMemory<float> embedding, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
+        => Inner.StoreAsync(scope, question, response, embedding, options, cancellationToken);
 
-    public virtual CacheEntry Store(CacheScope scope, string question, CachedResponse response, ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
-        => Inner.Store(scope, question, response, embedding, options);
+    public virtual ValueTask<StoreResult> TryStoreAsync(CacheScope scope, string question, CachedResponse response, ReadOnlyMemory<float> embedding, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
+        => Inner.TryStoreAsync(scope, question, response, embedding, options, cancellationToken);
 
-    public virtual StoreResult TryStore(CacheScope scope, string question, CachedResponse response, ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
-        => Inner.TryStore(scope, question, response, embedding, options);
+    public virtual ValueTask<CacheLookupResult> FindExactAsync(CacheScope scope, string question, CancellationToken cancellationToken = default) => Inner.FindExactAsync(scope, question, cancellationToken);
 
-    public virtual CacheLookupResult FindExact(CacheScope scope, string question) => Inner.FindExact(scope, question);
+    public virtual ValueTask<CacheLookupResult> FindSimilarAsync(CacheScope scope, ReadOnlyMemory<float> embedding, float? threshold = null, CancellationToken cancellationToken = default)
+        => Inner.FindSimilarAsync(scope, embedding, threshold, cancellationToken);
 
-    public virtual CacheLookupResult FindSimilar(CacheScope scope, ReadOnlySpan<float> embedding) => Inner.FindSimilar(scope, embedding);
+    public virtual ValueTask<long> GetScopeVersionAsync(CacheScope scope, CancellationToken cancellationToken = default) => Inner.GetScopeVersionAsync(scope, cancellationToken);
 
-    public virtual CacheLookupResult FindSimilar(CacheScope scope, ReadOnlySpan<float> embedding, float threshold) => Inner.FindSimilar(scope, embedding, threshold);
+    public virtual ValueTask<bool> RemoveAsync(CacheScope scope, Guid entryId, CancellationToken cancellationToken = default) => Inner.RemoveAsync(scope, entryId, cancellationToken);
 
-    public virtual long GetScopeVersion(CacheScope scope) => Inner.GetScopeVersion(scope);
+    public virtual ValueTask<int> RemoveScopeAsync(CacheScope scope, CancellationToken cancellationToken = default) => Inner.RemoveScopeAsync(scope, cancellationToken);
 
-    public virtual bool Remove(Guid entryId) => Inner.Remove(entryId);
+    public virtual ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default) => Inner.RemoveByTagAsync(scope, tag, cancellationToken);
 
-    public virtual bool Remove(CacheScope scope, Guid entryId) => Inner.Remove(scope, entryId);
-
-    public virtual int RemoveScope(CacheScope scope) => Inner.RemoveScope(scope);
-
-    public virtual int RemoveByTag(CacheScope scope, string tag) => Inner.RemoveByTag(scope, tag);
-
-    public virtual int Compact() => Inner.Compact();
+    public virtual ValueTask<int> CompactAsync(CancellationToken cancellationToken = default) => Inner.CompactAsync(cancellationToken);
 }

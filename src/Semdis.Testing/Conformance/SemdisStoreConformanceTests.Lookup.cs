@@ -12,13 +12,13 @@ public abstract partial class SemdisStoreConformanceTests
 {
     /// <summary>An exact lookup returns the stored entry as an exact hit with similarity 1.</summary>
     [Fact]
-    public void ExactLookupFindsStoredEntry()
+    public async Task ExactLookupFindsStoredEntry()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        CacheEntry stored = Put(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
+        CacheEntry stored = await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
 
-        CacheLookupResult result = store.FindExact(scope, SemdisTestingConstants.Texts.Question);
+        CacheLookupResult result = await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token);
 
         Assert.True(result.IsHit);
         Assert.Equal(CacheMatchKind.Exact, result.MatchKind);
@@ -29,79 +29,79 @@ public abstract partial class SemdisStoreConformanceTests
 
     /// <summary>With normalized exact matching, extra white space does not change the question.</summary>
     [Fact]
-    public void ExactLookupIgnoresExtraWhiteSpace()
+    public async Task ExactLookupIgnoresExtraWhiteSpace()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        Put(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
 
-        Assert.True(store.FindExact(scope, SemdisTestingConstants.Texts.QuestionPadded).IsHit);
+        Assert.True((await store.FindExactAsync(scope, SemdisTestingConstants.Texts.QuestionPadded, Token)).IsHit);
     }
 
     /// <summary>With ordinal exact matching, extra white space makes a different question, but the same text still hits.</summary>
     [Fact]
-    public void OrdinalExactLookupIsLiteral()
+    public async Task OrdinalExactLookupIsLiteral()
     {
         ISemdisStore store = CreateStore(DefaultSettings with { ExactMatch = ExactMatchMode.Ordinal });
         CacheScope scope = ScopeFor();
-        Put(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
 
-        Assert.True(store.FindExact(scope, SemdisTestingConstants.Texts.Question).IsHit);
-        AssertMiss(store.FindExact(scope, SemdisTestingConstants.Texts.QuestionPadded));
-        AssertMiss(store.FindExact(scope, SemdisTestingConstants.Texts.Question.ToUpperInvariant()));
+        Assert.True((await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token)).IsHit);
+        AssertMiss(await store.FindExactAsync(scope, SemdisTestingConstants.Texts.QuestionPadded, Token));
+        AssertMiss(await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question.ToUpperInvariant(), Token));
     }
 
     /// <summary>With normalized exact matching, letter case still matters. With the ignore-case mode, it does not.</summary>
     [Fact]
-    public void ExactLookupHonoursLetterCaseMode()
+    public async Task ExactLookupHonoursLetterCaseMode()
     {
         string upper = SemdisTestingConstants.Texts.Question.ToUpperInvariant();
         CacheScope scope = ScopeFor();
 
         ISemdisStore normalized = CreateStore(DefaultSettings with { ExactMatch = ExactMatchMode.Normalized });
-        Put(normalized, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
-        AssertMiss(normalized.FindExact(scope, upper));
+        await PutAsync(normalized, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
+        AssertMiss(await normalized.FindExactAsync(scope, upper, Token));
 
         ISemdisStore ignoreCase = CreateStore(DefaultSettings with { ExactMatch = ExactMatchMode.NormalizedIgnoreCase });
-        Put(ignoreCase, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
-        Assert.True(ignoreCase.FindExact(scope, upper).IsHit);
-        Assert.True(ignoreCase.FindExact(scope, SemdisTestingConstants.Texts.QuestionPadded).IsHit);
+        await PutAsync(ignoreCase, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
+        Assert.True((await ignoreCase.FindExactAsync(scope, upper, Token)).IsHit);
+        Assert.True((await ignoreCase.FindExactAsync(scope, SemdisTestingConstants.Texts.QuestionPadded, Token)).IsHit);
     }
 
     /// <summary>An exact lookup of a question that was never stored is a miss.</summary>
     [Fact]
-    public void ExactLookupMissesUnknownQuestion()
+    public async Task ExactLookupMissesUnknownQuestion()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        Put(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
 
-        AssertMiss(store.FindExact(scope, SemdisTestingConstants.Texts.UnknownQuestion));
+        AssertMiss(await store.FindExactAsync(scope, SemdisTestingConstants.Texts.UnknownQuestion, Token));
     }
 
     /// <summary>Storing the same question again replaces the entry instead of adding a second one.</summary>
     [Fact]
-    public void StoringSameQuestionReplacesEntry()
+    public async Task StoringSameQuestionReplacesEntry()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        Put(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
 
-        StoreResult second = store.TryStore(scope, SemdisTestingConstants.Texts.Question, new CachedResponse(SemdisTestingConstants.Texts.SecondAnswer), VectorAt(SemdisTestingConstants.Cosines.Close));
+        StoreResult second = await store.TryStoreAsync(scope, SemdisTestingConstants.Texts.Question, new CachedResponse(SemdisTestingConstants.Texts.SecondAnswer), VectorAt(SemdisTestingConstants.Cosines.Close), cancellationToken: Token);
 
         Assert.Equal(StoreStatus.Replaced, second.Status);
-        Assert.Equal(SemdisTestingConstants.Texts.SecondAnswer, store.FindExact(scope, SemdisTestingConstants.Texts.Question).Entry?.Response.Text);
+        Assert.Equal(SemdisTestingConstants.Texts.SecondAnswer, (await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token)).Entry?.Response.Text);
     }
 
     /// <summary>A semantic lookup returns an entry whose similarity is above the threshold.</summary>
     [Fact]
-    public void SemanticLookupFindsSimilarEntry()
+    public async Task SemanticLookupFindsSimilarEntry()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        Put(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
 
-        CacheLookupResult result = store.FindSimilar(scope, Axis());
+        CacheLookupResult result = await store.FindSimilarAsync(scope, Axis(), cancellationToken: Token);
 
         Assert.True(result.IsHit);
         Assert.Equal(CacheMatchKind.Semantic, result.MatchKind);
@@ -110,115 +110,115 @@ public abstract partial class SemdisStoreConformanceTests
 
     /// <summary>A semantic lookup misses when the best entry is below the threshold.</summary>
     [Fact]
-    public void SemanticLookupMissesBelowThreshold()
+    public async Task SemanticLookupMissesBelowThreshold()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        Put(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Far));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Far));
 
-        AssertMiss(store.FindSimilar(scope, Axis()));
+        AssertMiss(await store.FindSimilarAsync(scope, Axis(), cancellationToken: Token));
     }
 
     /// <summary>The threshold is inclusive: a score equal to the threshold hits, and the next float above it misses.</summary>
     [Fact]
-    public void SemanticThresholdIsInclusive()
+    public async Task SemanticThresholdIsInclusive()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        Put(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Boundary));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Boundary));
 
         // Measure the score this store reports for the entry, then use exactly that score as the threshold.
-        float score = store.FindSimilar(scope, Axis(), SemdisTestingConstants.Cosines.MeasureThreshold).Similarity;
+        float score = (await store.FindSimilarAsync(scope, Axis(), SemdisTestingConstants.Cosines.MeasureThreshold, cancellationToken: Token)).Similarity;
 
-        Assert.True(store.FindSimilar(scope, Axis(), score).IsHit);
-        AssertMiss(store.FindSimilar(scope, Axis(), MathF.BitIncrement(score)));
+        Assert.True((await store.FindSimilarAsync(scope, Axis(), score, cancellationToken: Token)).IsHit);
+        AssertMiss(await store.FindSimilarAsync(scope, Axis(), MathF.BitIncrement(score), cancellationToken: Token));
     }
 
     /// <summary>A threshold given for one call replaces the default for that call only.</summary>
     [Fact]
-    public void SemanticLookupHonoursPerCallThreshold()
+    public async Task SemanticLookupHonoursPerCallThreshold()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        Put(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Far));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Far));
 
-        Assert.True(store.FindSimilar(scope, Axis(), SemdisTestingConstants.Cosines.LoweredThreshold).IsHit);
-        AssertMiss(store.FindSimilar(scope, Axis()));
+        Assert.True((await store.FindSimilarAsync(scope, Axis(), SemdisTestingConstants.Cosines.LoweredThreshold, cancellationToken: Token)).IsHit);
+        AssertMiss(await store.FindSimilarAsync(scope, Axis(), cancellationToken: Token));
     }
 
     /// <summary>When several entries qualify, the closest one is returned.</summary>
     [Fact]
-    public void SemanticLookupReturnsClosestEntry()
+    public async Task SemanticLookupReturnsClosestEntry()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        Put(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
-        CacheEntry closest = Put(store, scope, SemdisTestingConstants.Texts.SecondQuestion, VectorAt(SemdisTestingConstants.Cosines.Closest));
-        Put(store, scope, SemdisTestingConstants.Texts.ThirdQuestion, VectorAt(SemdisTestingConstants.Cosines.Boundary));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
+        CacheEntry closest = await PutAsync(store, scope, SemdisTestingConstants.Texts.SecondQuestion, VectorAt(SemdisTestingConstants.Cosines.Closest));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.ThirdQuestion, VectorAt(SemdisTestingConstants.Cosines.Boundary));
 
-        Assert.Equal(closest.Id, store.FindSimilar(scope, Axis()).Entry?.Id);
+        Assert.Equal(closest.Id, (await store.FindSimilarAsync(scope, Axis(), cancellationToken: Token)).Entry?.Id);
     }
 
     /// <summary>A threshold of 0 or below, or above 1, is rejected.</summary>
     [Fact]
-    public void SemanticLookupRejectsInvalidThreshold()
+    public async Task SemanticLookupRejectsInvalidThreshold()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => store.FindSimilar(scope, Axis(), SemdisTestingConstants.Cosines.InvalidLow));
-        Assert.Throws<ArgumentOutOfRangeException>(() => store.FindSimilar(scope, Axis(), SemdisTestingConstants.Cosines.InvalidHigh));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () => await store.FindSimilarAsync(scope, Axis(), SemdisTestingConstants.Cosines.InvalidLow, cancellationToken: Token));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () => await store.FindSimilarAsync(scope, Axis(), SemdisTestingConstants.Cosines.InvalidHigh, cancellationToken: Token));
     }
 
     /// <summary>An empty question is rejected on store and on lookup.</summary>
     [Fact]
-    public void EmptyQuestionIsRejected()
+    public async Task EmptyQuestionIsRejected()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
 
-        Assert.ThrowsAny<ArgumentException>(() => Put(store, scope, string.Empty, Axis()));
-        Assert.ThrowsAny<ArgumentException>(() => store.FindExact(scope, string.Empty));
+        await Assert.ThrowsAnyAsync<ArgumentException>(async () => await PutAsync(store, scope, string.Empty, Axis()));
+        await Assert.ThrowsAnyAsync<ArgumentException>(async () => await store.FindExactAsync(scope, string.Empty, Token));
     }
 
     /// <summary>A vector of the wrong length is rejected on store and on lookup.</summary>
     [Fact]
-    public void WrongVectorLengthIsRejected()
+    public async Task WrongVectorLengthIsRejected()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
 
-        Assert.ThrowsAny<ArgumentException>(() => Put(store, scope, SemdisTestingConstants.Texts.Question, SemdisTestingConstants.Vectors.WrongLength));
-        Assert.ThrowsAny<ArgumentException>(() => store.FindSimilar(scope, SemdisTestingConstants.Vectors.WrongLength));
+        await Assert.ThrowsAnyAsync<ArgumentException>(async () => await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, SemdisTestingConstants.Vectors.WrongLength));
+        await Assert.ThrowsAnyAsync<ArgumentException>(async () => await store.FindSimilarAsync(scope, SemdisTestingConstants.Vectors.WrongLength, cancellationToken: Token));
     }
 
     /// <summary>A vector with NaN, or with no direction, is rejected.</summary>
     [Fact]
-    public void InvalidVectorsAreRejected()
+    public async Task InvalidVectorsAreRejected()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
 
-        Assert.ThrowsAny<ArgumentException>(() => Put(store, scope, SemdisTestingConstants.Texts.Question, SemdisTestingConstants.Vectors.NotANumber));
-        Assert.ThrowsAny<ArgumentException>(() => Put(store, scope, SemdisTestingConstants.Texts.Question, SemdisTestingConstants.Vectors.Zero));
-        Assert.ThrowsAny<ArgumentException>(() => store.FindSimilar(scope, SemdisTestingConstants.Vectors.Zero));
+        await Assert.ThrowsAnyAsync<ArgumentException>(async () => await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, SemdisTestingConstants.Vectors.NotANumber));
+        await Assert.ThrowsAnyAsync<ArgumentException>(async () => await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, SemdisTestingConstants.Vectors.Zero));
+        await Assert.ThrowsAnyAsync<ArgumentException>(async () => await store.FindSimilarAsync(scope, SemdisTestingConstants.Vectors.Zero, cancellationToken: Token));
     }
 
     /// <summary>A missing scope or response is rejected.</summary>
     [Fact]
-    public void NullScopeAndResponseAreRejected()
+    public async Task NullScopeAndResponseAreRejected()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
 
-        Assert.Throws<ArgumentNullException>(() => store.Store(null!, SemdisTestingConstants.Texts.Question, new CachedResponse(SemdisTestingConstants.Texts.Answer), Axis()));
-        Assert.Throws<ArgumentNullException>(() => store.Store(scope, SemdisTestingConstants.Texts.Question, null!, Axis()));
-        Assert.Throws<ArgumentNullException>(() => store.FindExact(null!, SemdisTestingConstants.Texts.Question));
+        await Assert.ThrowsAsync<ArgumentNullException>(async () => await store.StoreAsync(null!, SemdisTestingConstants.Texts.Question, new CachedResponse(SemdisTestingConstants.Texts.Answer), Axis(), cancellationToken: Token));
+        await Assert.ThrowsAsync<ArgumentNullException>(async () => await store.StoreAsync(scope, SemdisTestingConstants.Texts.Question, null!, Axis(), cancellationToken: Token));
+        await Assert.ThrowsAsync<ArgumentNullException>(async () => await store.FindExactAsync(null!, SemdisTestingConstants.Texts.Question, Token));
     }
 
     /// <summary>Tags with leading white space, too many tags and too-long tags are rejected.</summary>
     [Fact]
-    public void InvalidTagsAreRejected()
+    public async Task InvalidTagsAreRejected()
     {
         RequireCapability(StoreCapabilities.Tags, SemdisTestingConstants.Skips.NoTags);
         ISemdisStore store = CreateStore();
@@ -227,8 +227,8 @@ public abstract partial class SemdisStoreConformanceTests
         string[] tooLong = [new string('x', SemdisTestingConstants.Limits.TooLongTag)];
         string[] spaced = [SemdisTestingConstants.Texts.TagWithSpace];
 
-        Assert.ThrowsAny<ArgumentException>(() => Put(store, scope, SemdisTestingConstants.Texts.Question, Axis(), new CacheEntryOptions { Tags = tooMany }));
-        Assert.ThrowsAny<ArgumentException>(() => Put(store, scope, SemdisTestingConstants.Texts.Question, Axis(), new CacheEntryOptions { Tags = tooLong }));
-        Assert.ThrowsAny<ArgumentException>(() => Put(store, scope, SemdisTestingConstants.Texts.Question, Axis(), new CacheEntryOptions { Tags = spaced }));
+        await Assert.ThrowsAnyAsync<ArgumentException>(async () => await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Axis(), new CacheEntryOptions { Tags = tooMany }));
+        await Assert.ThrowsAnyAsync<ArgumentException>(async () => await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Axis(), new CacheEntryOptions { Tags = tooLong }));
+        await Assert.ThrowsAnyAsync<ArgumentException>(async () => await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Axis(), new CacheEntryOptions { Tags = spaced }));
     }
 }

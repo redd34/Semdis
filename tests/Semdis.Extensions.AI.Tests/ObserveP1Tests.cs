@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Semdis.InMemory;
 
 namespace Semdis.Extensions.AI.Tests;
 
@@ -51,7 +52,7 @@ public sealed class ObserveP1Tests
         ChatCacheOutcome second = rig.Observer.Outcomes[1];
         Assert.Equal(ChatOutcomeKind.WouldHitSemantic, second.Kind);
         Assert.True(second.Similarity >= 0.9f);
-        Assert.Equal(1, rig.Store.Count);
+        Assert.Equal(1, (await rig.Store.GetStatsAsync(TestContext.Current.CancellationToken)).EntryCount);
         Assert.Equal(ChatAdmissionResult.SkippedWouldHit, second.Admission);
     }
 
@@ -71,7 +72,7 @@ public sealed class ObserveP1Tests
 
         Assert.Equal(50, rig.Inner.Calls);
         Assert.Equal(50, responses.Select(r => r.Text).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(1, rig.Store.Count);
+        Assert.Equal(1, (await rig.Store.GetStatsAsync(TestContext.Current.CancellationToken)).EntryCount);
         Assert.All(rig.Observer.Outcomes, o => Assert.True(o.Admission is ChatAdmissionResult.Stored or ChatAdmissionResult.Replaced or ChatAdmissionResult.SkippedWouldHit));
         Assert.Equal(50, rig.Observer.Outcomes.Count);
     }
@@ -178,12 +179,12 @@ public sealed class ObserveP1Tests
         using var rig = Rig.Create();
 
         // The scope is invalidated after the probe read its version and before the provider answered.
-        rig.Store.OnFindExact = scope => rig.Store.Inner.RemoveScope(scope);
+        rig.Store.OnFindExact = scope => ((InMemoryStore)rig.Store.Inner).RemoveScope(scope); // the in-memory store: a synchronous hook may call it directly
 
         await rig.SendAsync("how do i return an item");
 
         Assert.Equal(ChatAdmissionResult.RejectedStaleScope, rig.Observer.Single.Admission);
-        Assert.Equal(0, rig.Store.Count);
+        Assert.Equal(0, (await rig.Store.GetStatsAsync(TestContext.Current.CancellationToken)).EntryCount);
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S2094:Classes should not be empty", Justification = "Minimal ResponseContinuationToken subclass; the base type needs no members.")]

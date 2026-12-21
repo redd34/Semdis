@@ -47,8 +47,8 @@ public sealed class StreamingTests
         ChatCacheOutcome outcome = rig.Observer.Single;
         Assert.True(outcome.Streaming);
         Assert.Equal(ChatAdmissionResult.Stored, outcome.Admission);
-        Assert.Equal(CacheMatchKind.Exact, rig.Store.Inner.FindExact(StoredScope(rig), Q).MatchKind);
-        Assert.Equal("answer 1", rig.Store.Inner.FindExact(StoredScope(rig), Q).Entry!.Response.Text);
+        Assert.Equal(CacheMatchKind.Exact, (await rig.Store.Inner.FindExactAsync(StoredScope(rig), Q, TestContext.Current.CancellationToken)).MatchKind);
+        Assert.Equal("answer 1", (await rig.Store.Inner.FindExactAsync(StoredScope(rig), Q, TestContext.Current.CancellationToken)).Entry!.Response.Text);
     }
 
     [Fact]

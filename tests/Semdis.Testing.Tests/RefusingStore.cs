@@ -16,17 +16,17 @@ public class RefusingStore(ISemdisStore inner) : DelegatingStore(inner)
         }
     }
 
-    public override CacheEntry Store(CacheScope scope, string question, CachedResponse response, ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
+    public override ValueTask<CacheEntry> StoreAsync(CacheScope scope, string question, CachedResponse response, ReadOnlyMemory<float> embedding, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
     {
         Refuse(options);
-        return base.Store(scope, question, response, embedding, options);
+        return base.StoreAsync(scope, question, response, embedding, options, cancellationToken);
     }
 
-    public override StoreResult TryStore(CacheScope scope, string question, CachedResponse response, ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
+    public override ValueTask<StoreResult> TryStoreAsync(CacheScope scope, string question, CachedResponse response, ReadOnlyMemory<float> embedding, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
     {
         Refuse(options);
-        return base.TryStore(scope, question, response, embedding, options);
+        return base.TryStoreAsync(scope, question, response, embedding, options, cancellationToken);
     }
 
-    public override int RemoveByTag(CacheScope scope, string tag) => throw new NotSupportedException("This store does not support tags.");
+    public override ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default) => throw new NotSupportedException("This store does not support tags.");
 }

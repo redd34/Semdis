@@ -4,10 +4,13 @@ using Semdis.Abstractions.Interfaces;
 namespace Semdis.Abstractions.Results;
 
 /// <summary>
-/// The outcome of <see cref="ISemdisStore.TryStore"/>.
+/// The outcome of <see cref="ISemdisStore.TryStoreAsync"/>.
 /// </summary>
 public enum StoreStatus
 {
+    /// <summary>No outcome: the status of a <see langword="default"/> <see cref="StoreResult"/>. Nothing was stored.</summary>
+    None = -1,
+
     /// <summary>A new entry was added.</summary>
     Stored = 0,
 

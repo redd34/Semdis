@@ -68,80 +68,64 @@ internal sealed class SpyStore(ISemdisStore inner) : ISemdisStore
 
     public float SimilarityThreshold => inner.SimilarityThreshold;
 
-    public int Count => inner.Count;
+    public ValueTask<StoreStats> GetStatsAsync(CancellationToken cancellationToken = default) => inner.GetStatsAsync(cancellationToken);
 
-    public long EstimatedBytes => inner.EstimatedBytes;
-
-    public CacheEntry Store(CacheScope scope, string question, CachedResponse response, ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
+    public ValueTask<CacheEntry> StoreAsync(CacheScope scope, string question, CachedResponse response, ReadOnlyMemory<float> embedding, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _store);
-        return inner.Store(scope, question, response, embedding, options);
+        return inner.StoreAsync(scope, question, response, embedding, options, cancellationToken);
     }
 
-    public StoreResult TryStore(CacheScope scope, string question, CachedResponse response, ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
+    public ValueTask<StoreResult> TryStoreAsync(CacheScope scope, string question, CachedResponse response, ReadOnlyMemory<float> embedding, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _store);
         OnTryStore?.Invoke();
-        return inner.TryStore(scope, question, response, embedding, options);
+        return inner.TryStoreAsync(scope, question, response, embedding, options, cancellationToken);
     }
 
-    public CacheLookupResult FindExact(CacheScope scope, string question)
+    public ValueTask<CacheLookupResult> FindExactAsync(CacheScope scope, string question, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _exact);
         OnFindExact?.Invoke(scope);
-        return inner.FindExact(scope, question);
+        return inner.FindExactAsync(scope, question, cancellationToken);
     }
 
-    public CacheLookupResult FindSimilar(CacheScope scope, ReadOnlySpan<float> embedding)
+    public async ValueTask<CacheLookupResult> FindSimilarAsync(CacheScope scope, ReadOnlyMemory<float> embedding, float? threshold = null, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _similar);
         OnFindSimilar?.Invoke();
-        CacheLookupResult result = inner.FindSimilar(scope, embedding);
+        CacheLookupResult result = await inner.FindSimilarAsync(scope, embedding, threshold, cancellationToken);
         return MapSimilar is { } map ? map(result) : result;
     }
 
-    public CacheLookupResult FindSimilar(CacheScope scope, ReadOnlySpan<float> embedding, float threshold)
-    {
-        Interlocked.Increment(ref _similar);
-        OnFindSimilar?.Invoke();
-        CacheLookupResult result = inner.FindSimilar(scope, embedding, threshold);
-        return MapSimilar is { } map ? map(result) : result;
-    }
-
-    public long GetScopeVersion(CacheScope scope)
+    public ValueTask<long> GetScopeVersionAsync(CacheScope scope, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _version);
-        return inner.GetScopeVersion(scope);
+        return inner.GetScopeVersionAsync(scope, cancellationToken);
     }
 
-    public bool Remove(Guid entryId)
+    public ValueTask<bool> RemoveAsync(CacheScope scope, Guid entryId, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _other);
-        return inner.Remove(entryId);
+        return inner.RemoveAsync(scope, entryId, cancellationToken);
     }
 
-    public bool Remove(CacheScope scope, Guid entryId)
+    public ValueTask<int> RemoveScopeAsync(CacheScope scope, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _other);
-        return inner.Remove(scope, entryId);
+        return inner.RemoveScopeAsync(scope, cancellationToken);
     }
 
-    public int RemoveScope(CacheScope scope)
+    public ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _other);
-        return inner.RemoveScope(scope);
+        return inner.RemoveByTagAsync(scope, tag, cancellationToken);
     }
 
-    public int RemoveByTag(CacheScope scope, string tag)
+    public ValueTask<int> CompactAsync(CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _other);
-        return inner.RemoveByTag(scope, tag);
-    }
-
-    public int Compact()
-    {
-        Interlocked.Increment(ref _other);
-        return inner.Compact();
+        return inner.CompactAsync(cancellationToken);
     }
 }
 

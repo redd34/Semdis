@@ -14,14 +14,23 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
     private readonly IEmbedder _embedder = owner.Embedder;
 
     /// <inheritdoc/>
-    public long ScopeVersion => _store.GetScopeVersion(scope);
+    public ValueTask<long> GetScopeVersionAsync(CancellationToken cancellationToken = default) => _store.GetScopeVersionAsync(scope, cancellationToken);
 
     /// <inheritdoc/>
     public ValueTask<CacheLookupResult> GetAsync(string question, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(question);
         cancellationToken.ThrowIfCancellationRequested();
-        CacheLookupResult exact = _store.FindExact(scope, question);
+        ValueTask<CacheLookupResult> pending = _store.FindExactAsync(scope, question, cancellationToken);
+        if (!pending.IsCompletedSuccessfully)
+        {
+            return GetAfterExactAsync(pending, question, cancellationToken);
+        }
+
+        // A store that completes synchronously (the in-memory one) keeps an exact hit free of allocations.
+#pragma warning disable VSTHRD103 // The task already completed successfully (checked above), so Result does not block.
+        CacheLookupResult exact = pending.Result;
+#pragma warning restore VSTHRD103
         return exact.IsHit ? new ValueTask<CacheLookupResult>(exact) : GetSimilarAsync(question, cancellationToken);
     }
 
@@ -32,9 +41,9 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
         ArgumentNullException.ThrowIfNull(response);
         options?.Validate(nameof(options)); // before the embedding, so invalid options cost nothing
         cancellationToken.ThrowIfCancellationRequested();
-        long version = ScopeVersion;
+        long version = await _store.GetScopeVersionAsync(scope, cancellationToken).ConfigureAwait(false);
         ReadOnlyMemory<float> vector = await _embedder.EmbedAsync(question, cancellationToken).ConfigureAwait(false);
-        return TryStore(question, response, vector, options, version);
+        return await TryStoreAsync(question, response, vector, options, version, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -49,41 +58,49 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
         ArgumentNullException.ThrowIfNull(factory);
         options?.Validate(nameof(options)); // before the embedding and the factory, so a paid answer is never lost to bad options
         cancellationToken.ThrowIfCancellationRequested();
-        long version = ScopeVersion; // before any awaited work, so a late answer cannot resurrect invalidated data
-        CacheLookupResult exact = _store.FindExact(scope, question);
+
+        // Read first, before any other work, so a late answer cannot resurrect invalidated data.
+        long version = await _store.GetScopeVersionAsync(scope, cancellationToken).ConfigureAwait(false);
+        CacheLookupResult exact = await _store.FindExactAsync(scope, question, cancellationToken).ConfigureAwait(false);
         if (exact.IsHit)
         {
             return exact.Entry.Response;
         }
 
         ReadOnlyMemory<float> vector = await _embedder.EmbedAsync(question, cancellationToken).ConfigureAwait(false);
-        CacheLookupResult similar = _store.FindSimilar(scope, vector.Span);
+        CacheLookupResult similar = await _store.FindSimilarAsync(scope, vector, cancellationToken: cancellationToken).ConfigureAwait(false);
         if (similar.IsHit)
         {
             return similar.Entry.Response;
         }
 
         CachedResponse response = await factory(state, cancellationToken).ConfigureAwait(false);
-        TryStore(question, response, vector, options, version); // reuses the vector: a miss embeds exactly once
+        await TryStoreAsync(question, response, vector, options, version, cancellationToken).ConfigureAwait(false); // reuses the vector: a miss embeds exactly once
         return response;
     }
 
     /// <inheritdoc/>
-    public ValueTask<bool> RemoveAsync(Guid entryId, CancellationToken cancellationToken = default) => new(_store.Remove(scope, entryId));
+    public ValueTask<bool> RemoveAsync(Guid entryId, CancellationToken cancellationToken = default) => _store.RemoveAsync(scope, entryId, cancellationToken);
 
     /// <inheritdoc/>
-    public ValueTask<int> RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) => new(_store.RemoveByTag(scope, tag));
+    public ValueTask<int> RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) => _store.RemoveByTagAsync(scope, tag, cancellationToken);
 
     /// <inheritdoc/>
-    public ValueTask<int> InvalidateScopeAsync(CancellationToken cancellationToken = default) => new(_store.RemoveScope(scope));
+    public ValueTask<int> InvalidateScopeAsync(CancellationToken cancellationToken = default) => _store.RemoveScopeAsync(scope, cancellationToken);
+
+    private async ValueTask<CacheLookupResult> GetAfterExactAsync(ValueTask<CacheLookupResult> pending, string question, CancellationToken cancellationToken)
+    {
+        CacheLookupResult exact = await pending.ConfigureAwait(false);
+        return exact.IsHit ? exact : await GetSimilarAsync(question, cancellationToken).ConfigureAwait(false);
+    }
 
     private async ValueTask<CacheLookupResult> GetSimilarAsync(string question, CancellationToken cancellationToken)
     {
         ReadOnlyMemory<float> vector = await _embedder.EmbedAsync(question, cancellationToken).ConfigureAwait(false);
-        return _store.FindSimilar(scope, vector.Span);
+        return await _store.FindSimilarAsync(scope, vector, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
-    private CacheEntry? TryStore(string question, CachedResponse response, ReadOnlyMemory<float> vector, CacheEntryOptions? options, long version)
+    private async ValueTask<CacheEntry?> TryStoreAsync(string question, CachedResponse response, ReadOnlyMemory<float> vector, CacheEntryOptions? options, long version, CancellationToken cancellationToken)
     {
         var stored = new CacheEntryOptions
         {
@@ -91,6 +108,7 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
             Tags = options?.Tags,
             ExpectedScopeVersion = options?.ExpectedScopeVersion ?? version,
         };
-        return _store.TryStore(scope, question, response, vector.Span, stored).Entry;
+        StoreResult result = await _store.TryStoreAsync(scope, question, response, vector, stored, cancellationToken).ConfigureAwait(false);
+        return result.Entry;
     }
 }

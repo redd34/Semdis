@@ -103,7 +103,7 @@ public class ChatProbeRunner : IChatProbeRunner
         {
             cacheScope = scope.Bind(rt.Engine.Embedder.Identity);
             probe.CacheScope = cacheScope;
-            probe.Version = store.GetScopeVersion(cacheScope); // before any await: a later invalidation must reject admission
+            probe.Version = await store.GetScopeVersionAsync(cacheScope, probeToken).ConfigureAwait(false); // before any other work: a later invalidation must reject admission
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -117,7 +117,7 @@ public class ChatProbeRunner : IChatProbeRunner
         probeToken.ThrowIfCancellationRequested();
 
         // P3: exact lookup. A hit means no embedding at all.
-        (StageStatus exactStatus, CacheLookupResult exact, Exception? exactError) = Sync(rt, p, ChatConstants.Stages.Exact, timeouts.ExactLookup, () => store.FindExact(cacheScope, question));
+        (StageStatus exactStatus, CacheLookupResult exact, Exception? exactError) = await LookupAsync(rt, p, ChatConstants.Stages.Exact, timeouts.ExactLookup, () => store.FindExactAsync(cacheScope, question, probeToken), probeToken).ConfigureAwait(false);
         if (exactStatus != StageStatus.Ok)
         {
             Fail(rt, p, probe, ChatConstants.Stages.Exact, exactStatus == StageStatus.Timeout ? ChatConstants.Reasons.Timeout : ChatConstants.Reasons.Error, exactError, timeouts.ExactLookup, reported: true);
@@ -149,7 +149,7 @@ public class ChatProbeRunner : IChatProbeRunner
 
         // P5: semantic lookup.
         probeToken.ThrowIfCancellationRequested();
-        (StageStatus similarStatus, CacheLookupResult similar, Exception? similarError) = Sync(rt, p, ChatConstants.Stages.Semantic, timeouts.SemanticLookup, () => store.FindSimilar(cacheScope, vector.Span));
+        (StageStatus similarStatus, CacheLookupResult similar, Exception? similarError) = await LookupAsync(rt, p, ChatConstants.Stages.Semantic, timeouts.SemanticLookup, () => store.FindSimilarAsync(cacheScope, vector, cancellationToken: probeToken), probeToken).ConfigureAwait(false);
         if (similarStatus != StageStatus.Ok)
         {
             Fail(rt, p, probe, ChatConstants.Stages.Semantic, similarStatus == StageStatus.Timeout ? ChatConstants.Reasons.Timeout : ChatConstants.Reasons.Error, similarError, timeouts.SemanticLookup, reported: true);
@@ -176,7 +176,7 @@ public class ChatProbeRunner : IChatProbeRunner
         try
         {
             scoped = rt.Cache.ForScope(scope);
-            probe.Version = scoped.ScopeVersion;
+            probe.Version = await scoped.GetScopeVersionAsync(probeToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -262,7 +262,8 @@ public class ChatProbeRunner : IChatProbeRunner
         return (status, value, error);
     }
 
-    private static (StageStatus Status, T Value, Exception? Error) Sync<T>(IChatRuntime rt, PreparedChatRequest p, string stage, TimeSpan timeout, Func<T> work)
+    // Awaits the store call to the end and only then compares the elapsed time with the deadline (a detective deadline).
+    private static async ValueTask<(StageStatus Status, T Value, Exception? Error)> LookupAsync<T>(IChatRuntime rt, PreparedChatRequest p, string stage, TimeSpan timeout, Func<ValueTask<T>> work, CancellationToken probeToken)
     {
         using Activity? activity = rt.StartChild(p, ChatConstants.Telemetry.Activities.CacheLookup);
         long start = rt.TimeProvider.GetTimestamp();
@@ -271,7 +272,11 @@ public class ChatProbeRunner : IChatProbeRunner
         Exception? error = null;
         try
         {
-            value = work();
+            value = await work().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (probeToken.IsCancellationRequested)
+        {
+            throw; // the probe was cancelled: propagate like the checks between stages do
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

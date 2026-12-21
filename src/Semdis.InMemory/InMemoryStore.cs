@@ -63,7 +63,7 @@ namespace Semdis.InMemory;
 /// }
 /// </code>
 /// </example>
-public class InMemoryStore : ISemdisStore
+public partial class InMemoryStore : ISemdisStore
 {
     // Concurrency model
     // -----------------

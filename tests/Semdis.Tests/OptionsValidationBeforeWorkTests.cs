@@ -79,7 +79,7 @@ public sealed class OptionsValidationBeforeWorkTests
             await cache.ForScope(CoverageHelpers.Scope).SetAsync("how do I return an item", new CachedResponse("a"), options, Ct));
 
         Assert.Equal(0, embedder.Calls);
-        Assert.Equal(0, cache.Store.Count);
+        Assert.Equal(0, (await cache.Store.GetStatsAsync(Ct)).EntryCount);
         AssertSameAsStore(options, thrown);
     }
 
@@ -97,6 +97,6 @@ public sealed class OptionsValidationBeforeWorkTests
             "how do I return an item", 0, (_, _) => new ValueTask<CachedResponse>(new CachedResponse("a")), options, Ct);
 
         Assert.Equal("a", response.Text);
-        Assert.Equal(1, cache.Store.Count);
+        Assert.Equal(1, (await cache.Store.GetStatsAsync(Ct)).EntryCount);
     }
 }

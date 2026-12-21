@@ -9,11 +9,11 @@ internal static class ConformanceRunner
 {
     private const string DynamicSkipPrefix = "$XunitDynamicSkip$";
 
-    public static IReadOnlyList<string> FailedTests(Func<ISemdisStoreFactory> factory) => Run(factory).Failed;
+    public static async Task<IReadOnlyList<string>> FailedTests(Func<ISemdisStoreFactory> factory) => (await Run(factory)).Failed;
 
-    public static IReadOnlyList<string> SkippedTests(Func<ISemdisStoreFactory> factory) => Run(factory).Skipped;
+    public static async Task<IReadOnlyList<string>> SkippedTests(Func<ISemdisStoreFactory> factory) => (await Run(factory)).Skipped;
 
-    private static (List<string> Failed, List<string> Skipped) Run(Func<ISemdisStoreFactory> factory)
+    private static async Task<(List<string> Failed, List<string> Skipped)> Run(Func<ISemdisStoreFactory> factory)
     {
         var failed = new List<string>();
         var skipped = new List<string>();
@@ -23,23 +23,41 @@ internal static class ConformanceRunner
 
         foreach (MethodInfo fact in facts)
         {
-            // The runner cannot await: an async kit test would return a Task here and count as passed before it ran.
-            if (fact.ReturnType != typeof(void))
+            // The runner awaits a Task; any other awaitable would count as passed before it ran.
+            if (fact.ReturnType != typeof(void) && fact.ReturnType != typeof(Task))
             {
-                throw new NotSupportedException($"Kit test {fact.Name} returns {fact.ReturnType.Name}; ConformanceRunner only runs void tests.");
+                throw new NotSupportedException($"Kit test {fact.Name} returns {fact.ReturnType.Name}; ConformanceRunner only runs void and Task tests.");
             }
 
             var suite = new DelegateConformanceSuite(factory);
+            Exception? error = null;
             try
             {
-                fact.Invoke(suite, null);
+                if (fact.Invoke(suite, null) is Task running)
+                {
+                    await running;
+                }
             }
-            catch (TargetInvocationException ex) when (ex.InnerException?.Message.StartsWith(DynamicSkipPrefix, StringComparison.Ordinal) == true)
+            catch (TargetInvocationException ex)
+            {
+                error = ex.InnerException ?? ex;
+            }
+            catch (Exception ex)
+            {
+                error = ex; // an async test faults its task instead of throwing from Invoke
+            }
+
+            if (error is null)
+            {
+                continue;
+            }
+
+            if (error.Message.StartsWith(DynamicSkipPrefix, StringComparison.Ordinal))
             {
                 // Skipped because the factory does not report the capability: neither a pass nor a failure.
                 skipped.Add(fact.Name);
             }
-            catch (TargetInvocationException)
+            else
             {
                 failed.Add(fact.Name);
             }

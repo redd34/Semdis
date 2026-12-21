@@ -13,118 +13,118 @@ public abstract partial class SemdisStoreConformanceTests
 
     /// <summary>Removing by tag deletes every entry of the scope that carries it and keeps the rest.</summary>
     [Fact]
-    public void RemoveByTagRemovesTaggedEntries()
+    public async Task RemoveByTagRemovesTaggedEntries()
     {
         RequireCapability(StoreCapabilities.Tags, SemdisTestingConstants.Skips.NoTags);
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        Put(store, scope, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
-        Put(store, scope, SemdisTestingConstants.Texts.SecondQuestion, VectorAt(SemdisTestingConstants.Cosines.Close), Tagged(SemdisTestingConstants.Texts.TagRefunds, SemdisTestingConstants.Texts.TagShipping));
-        Put(store, scope, SemdisTestingConstants.Texts.ThirdQuestion, VectorAt(SemdisTestingConstants.Cosines.Closest));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.SecondQuestion, VectorAt(SemdisTestingConstants.Cosines.Close), Tagged(SemdisTestingConstants.Texts.TagRefunds, SemdisTestingConstants.Texts.TagShipping));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.ThirdQuestion, VectorAt(SemdisTestingConstants.Cosines.Closest));
 
-        Assert.Equal(2, store.RemoveByTag(scope, SemdisTestingConstants.Texts.TagRefunds));
+        Assert.Equal(2, await store.RemoveByTagAsync(scope, SemdisTestingConstants.Texts.TagRefunds, Token));
 
-        AssertMiss(store.FindExact(scope, SemdisTestingConstants.Texts.Question));
-        AssertMiss(store.FindExact(scope, SemdisTestingConstants.Texts.SecondQuestion));
-        Assert.True(store.FindExact(scope, SemdisTestingConstants.Texts.ThirdQuestion).IsHit);
-        Assert.Equal(SemdisTestingConstants.Texts.ThirdQuestion, store.FindSimilar(scope, Axis()).Entry?.Question);
+        AssertMiss(await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token));
+        AssertMiss(await store.FindExactAsync(scope, SemdisTestingConstants.Texts.SecondQuestion, Token));
+        Assert.True((await store.FindExactAsync(scope, SemdisTestingConstants.Texts.ThirdQuestion, Token)).IsHit);
+        Assert.Equal(SemdisTestingConstants.Texts.ThirdQuestion, (await store.FindSimilarAsync(scope, Axis(), cancellationToken: Token)).Entry?.Question);
     }
 
     /// <summary>Removing by tag only touches the named scope.</summary>
     [Fact]
-    public void RemoveByTagIsScopedToOneScope()
+    public async Task RemoveByTagIsScopedToOneScope()
     {
         RequireCapability(StoreCapabilities.Tags, SemdisTestingConstants.Skips.NoTags);
         ISemdisStore store = CreateStore();
         CacheScope a = ScopeFor();
         CacheScope b = ScopeFor(SemdisTestingConstants.Scopes.TenantB);
-        Put(store, a, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
-        Put(store, b, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
+        await PutAsync(store, a, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
+        await PutAsync(store, b, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
 
-        Assert.Equal(1, store.RemoveByTag(a, SemdisTestingConstants.Texts.TagRefunds));
+        Assert.Equal(1, await store.RemoveByTagAsync(a, SemdisTestingConstants.Texts.TagRefunds, Token));
 
-        AssertMiss(store.FindExact(a, SemdisTestingConstants.Texts.Question));
-        Assert.True(store.FindExact(b, SemdisTestingConstants.Texts.Question).IsHit);
+        AssertMiss(await store.FindExactAsync(a, SemdisTestingConstants.Texts.Question, Token));
+        Assert.True((await store.FindExactAsync(b, SemdisTestingConstants.Texts.Question, Token)).IsHit);
     }
 
     /// <summary>Tags are compared exactly: a tag with different letter case does not match.</summary>
     [Fact]
-    public void TagsAreCaseSensitive()
+    public async Task TagsAreCaseSensitive()
     {
         RequireCapability(StoreCapabilities.Tags, SemdisTestingConstants.Skips.NoTags);
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        Put(store, scope, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
 
-        Assert.Equal(0, store.RemoveByTag(scope, SemdisTestingConstants.Texts.TagRefundsUpper));
-        Assert.True(store.FindExact(scope, SemdisTestingConstants.Texts.Question).IsHit);
+        Assert.Equal(0, await store.RemoveByTagAsync(scope, SemdisTestingConstants.Texts.TagRefundsUpper, Token));
+        Assert.True((await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token)).IsHit);
     }
 
     /// <summary>A tag listed twice is stored once.</summary>
     [Fact]
-    public void DuplicateTagsAreCollapsed()
+    public async Task DuplicateTagsAreCollapsed()
     {
         RequireCapability(StoreCapabilities.Tags, SemdisTestingConstants.Skips.NoTags);
         ISemdisStore store = CreateStore();
 
-        CacheEntry entry = Put(store, ScopeFor(), SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds, SemdisTestingConstants.Texts.TagRefunds));
+        CacheEntry entry = await PutAsync(store, ScopeFor(), SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds, SemdisTestingConstants.Texts.TagRefunds));
 
         Assert.Equal([SemdisTestingConstants.Texts.TagRefunds], entry.Tags);
     }
 
     /// <summary>Removing by a tag that no entry has removes nothing, and still changes the scope version so a late write with that tag is caught.</summary>
     [Fact]
-    public void RemoveByUnknownTagRemovesNothing()
+    public async Task RemoveByUnknownTagRemovesNothing()
     {
         RequireCapability(StoreCapabilities.Tags, SemdisTestingConstants.Skips.NoTags);
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        Put(store, scope, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
-        long before = store.GetScopeVersion(scope);
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
+        long before = await store.GetScopeVersionAsync(scope, Token);
 
-        Assert.Equal(0, store.RemoveByTag(scope, SemdisTestingConstants.Texts.TagUnknown));
+        Assert.Equal(0, await store.RemoveByTagAsync(scope, SemdisTestingConstants.Texts.TagUnknown, Token));
 
-        Assert.True(store.FindExact(scope, SemdisTestingConstants.Texts.Question).IsHit);
-        Assert.NotEqual(before, store.GetScopeVersion(scope));
+        Assert.True((await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token)).IsHit);
+        Assert.NotEqual(before, await store.GetScopeVersionAsync(scope, Token));
     }
 
     /// <summary>Removing by tag changes the scope version, so a late write cannot bring the data back.</summary>
     [Fact]
-    public void RemoveByTagRejectsLateWrites()
+    public async Task RemoveByTagRejectsLateWrites()
     {
         RequireCapability(StoreCapabilities.Tags, SemdisTestingConstants.Skips.NoTags);
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        Put(store, scope, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
-        var late = new CacheEntryOptions { ExpectedScopeVersion = store.GetScopeVersion(scope) };
-        store.RemoveByTag(scope, SemdisTestingConstants.Texts.TagRefunds);
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
+        var late = new CacheEntryOptions { ExpectedScopeVersion = await store.GetScopeVersionAsync(scope, Token) };
+        await store.RemoveByTagAsync(scope, SemdisTestingConstants.Texts.TagRefunds, Token);
 
-        StoreResult result = store.TryStore(scope, SemdisTestingConstants.Texts.SecondQuestion, new CachedResponse(SemdisTestingConstants.Texts.Answer), Axis(), late);
+        StoreResult result = await store.TryStoreAsync(scope, SemdisTestingConstants.Texts.SecondQuestion, new CachedResponse(SemdisTestingConstants.Texts.Answer), Axis(), late, cancellationToken: Token);
 
         Assert.Equal(StoreStatus.RejectedStaleScope, result.Status);
     }
 
     /// <summary>Removing an entry by id succeeds once, then reports that it is gone, and lookups no longer find it.</summary>
     [Fact]
-    public void RemoveEntryByIdRemovesIt()
+    public async Task RemoveEntryByIdRemovesIt()
     {
         ISemdisStore store = CreateStore();
         CacheScope scope = ScopeFor();
-        CacheEntry entry = Put(store, scope, SemdisTestingConstants.Texts.Question, Axis());
+        CacheEntry entry = await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Axis());
 
-        Assert.True(store.Remove(entry.Id));
-        Assert.False(store.Remove(entry.Id));
+        Assert.True(await store.RemoveAsync(scope, entry.Id, Token));
+        Assert.False(await store.RemoveAsync(scope, entry.Id, Token));
 
-        AssertMiss(store.FindExact(scope, SemdisTestingConstants.Texts.Question));
-        AssertMiss(store.FindSimilar(scope, Axis()));
+        AssertMiss(await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token));
+        AssertMiss(await store.FindSimilarAsync(scope, Axis(), cancellationToken: Token));
     }
 
     /// <summary>Removing an id that was never stored returns false.</summary>
     [Fact]
-    public void RemoveUnknownIdReturnsFalse()
+    public async Task RemoveUnknownIdReturnsFalse()
     {
         ISemdisStore store = CreateStore();
 
-        Assert.False(store.Remove(Guid.NewGuid()));
+        Assert.False(await store.RemoveAsync(ScopeFor(), Guid.NewGuid(), Token));
     }
 }

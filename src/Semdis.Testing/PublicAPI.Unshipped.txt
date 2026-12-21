@@ -1,57 +1,57 @@
 #nullable enable
 Semdis.Testing.Conformance.SemdisStoreConformanceTests
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.Clock.get -> Microsoft.Extensions.Time.Testing.FakeTimeProvider!
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.CompactRemovesExpiredEntries() -> void
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.CompactRemovesExpiredEntries() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.CreateStore(Semdis.Abstractions.Stores.StoreSettings? settings = null) -> Semdis.Abstractions.Interfaces.ISemdisStore!
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.DuplicateTagsAreCollapsed() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.EmptyQuestionIsRejected() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.EntryExpiresAtItsDeadline() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.EntryLimitEvictsOlderEntries() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.EveryScopeFieldIsolatesEntries() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactLookupFindsStoredEntry() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactLookupIgnoresExtraWhiteSpace() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.OrdinalExactLookupIsLiteral() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactLookupHonoursLetterCaseMode() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactLookupMissesUnknownQuestion() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactLookupNeverCrossesScopes() -> void
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.DuplicateTagsAreCollapsed() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.EmptyQuestionIsRejected() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.EntryExpiresAtItsDeadline() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.EntryLimitEvictsOlderEntries() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.EveryScopeFieldIsolatesEntries() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactLookupFindsStoredEntry() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactLookupIgnoresExtraWhiteSpace() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.OrdinalExactLookupIsLiteral() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactLookupHonoursLetterCaseMode() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactLookupMissesUnknownQuestion() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactLookupNeverCrossesScopes() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.FactoryReportsBaselineCapabilities() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.InfiniteTimeToLiveNeverExpires() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.InvalidTagsAreRejected() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.InvalidVectorsAreRejected() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWriteIsRejectedAfterInvalidation() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.NullScopeAndResponseAreRejected() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.OversizedEntryIsRejected() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.PerEntryTimeToLiveReplacesDefault() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveByTagIsScopedToOneScope() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveByTagRejectsLateWrites() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveByTagRemovesTaggedEntries() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveByUnknownTagRemovesNothing() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveEntryByIdRemovesIt() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveEntryChangesScopeVersion() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveScopeChangesScopeVersion() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveScopeOnlyAffectsThatScope() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveUnknownIdReturnsFalse() -> void
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.InfiniteTimeToLiveNeverExpires() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.InvalidTagsAreRejected() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.InvalidVectorsAreRejected() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWriteIsRejectedAfterInvalidation() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.NullScopeAndResponseAreRejected() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.OversizedEntryIsRejected() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.PerEntryTimeToLiveReplacesDefault() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveByTagIsScopedToOneScope() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveByTagRejectsLateWrites() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveByTagRemovesTaggedEntries() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveByUnknownTagRemovesNothing() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveEntryByIdRemovesIt() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveEntryChangesScopeVersion() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveScopeChangesScopeVersion() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveScopeOnlyAffectsThatScope() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveUnknownIdReturnsFalse() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.RequireCapability(Semdis.Abstractions.Stores.StoreCapabilities capability, string! reason) -> void
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.RequireMissingCapability(Semdis.Abstractions.Stores.StoreCapabilities capability, string! reason) -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.ScopedRemoveNeverCrossesScopes() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.ScopedRemoveRemovesOwnEntryAndChangesVersion() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.ScopeVersionIsStableUntilInvalidated() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupFindsSimilarEntry() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupHonoursPerCallThreshold() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupMissesBelowThreshold() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupNeverCrossesScopes() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupRejectsInvalidThreshold() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupReturnsClosestEntry() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticThresholdIsInclusive() -> void
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ScopedRemoveNeverCrossesScopes() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ScopedRemoveRemovesOwnEntryAndChangesVersion() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ScopeVersionIsStableUntilInvalidated() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupFindsSimilarEntry() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupHonoursPerCallThreshold() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupMissesBelowThreshold() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupNeverCrossesScopes() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupRejectsInvalidThreshold() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticLookupReturnsClosestEntry() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemanticThresholdIsInclusive() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.SemdisStoreConformanceTests() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoreRefusesVersionToken() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoreWithoutTagsRefusesTags() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoreWithoutTimeToLiveRefusesTimeToLive() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoringSameQuestionReplacesEntry() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.TagsAreCaseSensitive() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.WriteWithCurrentVersionIsStored() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.WrongVectorLengthIsRejected() -> void
-Semdis.Testing.Conformance.SemdisStoreConformanceTests.ZeroTimeToLiveIsRejected() -> void
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoreRefusesVersionToken() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoreWithoutTagsRefusesTags() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoreWithoutTimeToLiveRefusesTimeToLive() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoringSameQuestionReplacesEntry() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.TagsAreCaseSensitive() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.WriteWithCurrentVersionIsStored() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.WrongVectorLengthIsRejected() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ZeroTimeToLiveIsRejected() -> System.Threading.Tasks.Task!
 Semdis.Testing.Interfaces.IStoreConformanceSuite
 Semdis.Testing.Interfaces.IStoreConformanceSuite.CreateFactory() -> Semdis.Abstractions.Interfaces.ISemdisStoreFactory!
 abstract Semdis.Testing.Conformance.SemdisStoreConformanceTests.CreateFactory() -> Semdis.Abstractions.Interfaces.ISemdisStoreFactory!
@@ -59,6 +59,7 @@ static Semdis.Testing.Conformance.SemdisStoreConformanceTests.AssertMiss(Semdis.
 static Semdis.Testing.Conformance.SemdisStoreConformanceTests.Axis() -> float[]!
 static Semdis.Testing.Conformance.SemdisStoreConformanceTests.BuildScope(string! tenant, string! authorization, string! revision, string! context, string! model) -> Semdis.Abstractions.Scoping.CacheScope!
 static Semdis.Testing.Conformance.SemdisStoreConformanceTests.DefaultSettings.get -> Semdis.Abstractions.Stores.StoreSettings!
-static Semdis.Testing.Conformance.SemdisStoreConformanceTests.Put(Semdis.Abstractions.Interfaces.ISemdisStore! store, Semdis.Abstractions.Scoping.CacheScope! scope, string! question, float[]! embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null) -> Semdis.Abstractions.Results.CacheEntry!
+static Semdis.Testing.Conformance.SemdisStoreConformanceTests.PutAsync(Semdis.Abstractions.Interfaces.ISemdisStore! store, Semdis.Abstractions.Scoping.CacheScope! scope, string! question, float[]! embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheEntry!>
 static Semdis.Testing.Conformance.SemdisStoreConformanceTests.ScopeFor(string! tenant = "contoso") -> Semdis.Abstractions.Scoping.CacheScope!
 static Semdis.Testing.Conformance.SemdisStoreConformanceTests.VectorAt(float cosine) -> float[]!
+static Semdis.Testing.Conformance.SemdisStoreConformanceTests.Token.get -> System.Threading.CancellationToken

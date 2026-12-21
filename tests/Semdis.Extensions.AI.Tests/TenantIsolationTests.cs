@@ -46,7 +46,7 @@ public sealed class TenantIsolationTests
         Assert.Equal(
             [ChatOutcomeKind.WouldMiss, ChatOutcomeKind.WouldMiss, ChatOutcomeKind.WouldHitSemantic, ChatOutcomeKind.WouldHitExact],
             rig.Observer.Outcomes.Select(o => o.Kind));
-        Assert.Equal(2, rig.Store.Count);
+        Assert.Equal(2, (await rig.Store.GetStatsAsync(TestContext.Current.CancellationToken)).EntryCount);
     }
 
     [Fact]
@@ -70,12 +70,12 @@ public sealed class TenantIsolationTests
         Assert.Equal(100, rig.Inner.Calls);
         for (int t = 0; t < 5; t++)
         {
-            CacheLookupResult found = rig.Store.Inner.FindExact(rig.ScopeFor(Q, tenant: "tenant-" + t), Q);
+            CacheLookupResult found = await rig.Store.Inner.FindExactAsync(rig.ScopeFor(Q, tenant: "tenant-" + t), Q, TestContext.Current.CancellationToken);
             Assert.True(found.IsHit);
             Assert.Equal("resp-tenant-" + t, found.Entry.Response.Text);
         }
 
-        Assert.Equal(5, rig.Store.Count);
+        Assert.Equal(5, (await rig.Store.GetStatsAsync(TestContext.Current.CancellationToken)).EntryCount);
     }
 
     [Theory]
@@ -103,7 +103,7 @@ public sealed class TenantIsolationTests
         await rig.SendAsync(Q, other);
 
         Assert.Equal(ChatOutcomeKind.WouldMiss, rig.Observer.Outcomes[1].Kind);
-        Assert.Equal(2, rig.Store.Count);
+        Assert.Equal(2, (await rig.Store.GetStatsAsync(TestContext.Current.CancellationToken)).EntryCount);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class TenantIsolationTests
     {
         using var rig = Rig.Create();
         await rig.SendAsync(Q);
-        Assert.Equal(1, rig.Store.Inner.RemoveScope(rig.ScopeFor(Q)));
+        Assert.Equal(1, await rig.Store.Inner.RemoveScopeAsync(rig.ScopeFor(Q), TestContext.Current.CancellationToken));
 
         await rig.SendAsync(Q);
 

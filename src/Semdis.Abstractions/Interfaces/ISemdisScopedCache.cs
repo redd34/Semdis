@@ -7,7 +7,9 @@ namespace Semdis.Abstractions.Interfaces;
 public interface ISemdisScopedCache
 {
     /// <summary>Gets the scope's invalidation token.</summary>
-    long ScopeVersion { get; }
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The version token.</returns>
+    ValueTask<long> GetScopeVersionAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Looks up a question: exact first, then one embedding and a semantic lookup.</summary>
     /// <param name="question">The question.</param>

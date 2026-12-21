@@ -23,7 +23,7 @@ internal sealed class HangingCache(ISemdisCache inner) : ISemdisCache
 
 internal sealed class HangingScoped(ISemdisScopedCache inner, HangingCache owner) : ISemdisScopedCache
 {
-    public long ScopeVersion => inner.ScopeVersion;
+    public ValueTask<long> GetScopeVersionAsync(CancellationToken cancellationToken = default) => inner.GetScopeVersionAsync(cancellationToken);
 
     public ValueTask<CacheLookupResult> GetAsync(string question, CancellationToken cancellationToken = default) => inner.GetAsync(question, cancellationToken);
 

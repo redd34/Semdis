@@ -106,6 +106,9 @@ public abstract partial class SemdisStoreConformanceTests : IStoreConformanceSui
         return vector;
     }
 
+    /// <summary>Gets the cancellation token of the running test, passed to every store call.</summary>
+    protected static CancellationToken Token => TestContext.Current.CancellationToken;
+
     /// <summary>Stores an answer and checks that the store accepted it.</summary>
     /// <param name="store">The store.</param>
     /// <param name="scope">The scope.</param>
@@ -113,10 +116,10 @@ public abstract partial class SemdisStoreConformanceTests : IStoreConformanceSui
     /// <param name="embedding">The embedding.</param>
     /// <param name="options">The per-entry options.</param>
     /// <returns>The stored entry.</returns>
-    protected static CacheEntry Put(ISemdisStore store, CacheScope scope, string question, float[] embedding, CacheEntryOptions? options = null)
+    protected static ValueTask<CacheEntry> PutAsync(ISemdisStore store, CacheScope scope, string question, float[] embedding, CacheEntryOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(store);
-        return store.Store(scope, question, new CachedResponse(SemdisTestingConstants.Texts.Answer), embedding, options);
+        return store.StoreAsync(scope, question, new CachedResponse(SemdisTestingConstants.Texts.Answer), embedding, options, Token);
     }
 
     /// <summary>Asserts that a lookup missed.</summary>

@@ -118,6 +118,12 @@ resharper_inconsistently_synchronized_field_highlighting = none
 [src/Semdis.Abstractions/Matching/QuestionKey.cs]
 resharper_redundant_argument_default_value_highlighting = none
 
+# The conformance kit is xUnit test code shipped as a package. Its test methods are named like tests (no Async suffix, as under tests/**),
+# and xUnit forbids ConfigureAwait(false) in test methods (xUnit1030), which CA2007 would otherwise demand.
+[src/Semdis.Testing/Conformance/*.cs]
+dotnet_diagnostic.VSTHRD200.severity = none
+dotnet_diagnostic.CA2007.severity = none
+
 # Tests
 [tests/**/*.cs]
 # Test names follow Method_Scenario_Expectation, so the Async suffix on awaitable methods does not apply.
