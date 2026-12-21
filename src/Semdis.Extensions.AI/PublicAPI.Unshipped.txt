@@ -360,6 +360,7 @@ Semdis.Extensions.AI.Options.SemdisChatOptionsConfigurer.Configure(string? name,
 Semdis.Extensions.AI.Options.SemdisChatOptionsConfigurer.SemdisChatOptionsConfigurer(string! cacheName, Microsoft.Extensions.Configuration.IConfiguration? section, Semdis.Extensions.AI.Interfaces.ISemdisChatRegistration! registration) -> void
 Semdis.Extensions.AI.Options.SemdisChatOptionsValidator
 Semdis.Extensions.AI.Options.SemdisChatOptionsValidator.SemdisChatOptionsValidator() -> void
+Semdis.Extensions.AI.Options.SemdisChatOptionsValidator.SemdisChatOptionsValidator(float cacheSimilarityThreshold) -> void
 Semdis.Extensions.AI.Options.SemdisChatOptionsValidator.Validate(string? name, Semdis.Extensions.AI.Options.SemdisChatOptions! options) -> Microsoft.Extensions.Options.ValidateOptionsResult!
 Semdis.Extensions.AI.Options.SemdisChatTimeouts
 Semdis.Extensions.AI.Options.SemdisChatTimeouts.Admission.get -> System.TimeSpan
@@ -750,6 +751,8 @@ Semdis.Extensions.AI.Observation.ChatOutcomeKind.ServedSemantic = 6 -> Semdis.Ex
 Semdis.Extensions.AI.Options.SemdisChatMode.Serve = 2 -> Semdis.Extensions.AI.Options.SemdisChatMode
 Semdis.Extensions.AI.Options.SemdisChatOptions.ReplayChunkChars.get -> int
 Semdis.Extensions.AI.Options.SemdisChatOptions.ReplayChunkChars.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.ServeSimilarityThreshold.get -> float?
+Semdis.Extensions.AI.Options.SemdisChatOptions.ServeSimilarityThreshold.set -> void
 Semdis.Extensions.AI.Options.SemdisChatTimeouts.Verifier.get -> System.TimeSpan
 Semdis.Extensions.AI.Options.SemdisChatTimeouts.Verifier.set -> void
 Semdis.Extensions.AI.Runtime.ChatProbe.Entry.get -> Semdis.Abstractions.Results.CacheEntry?

@@ -134,6 +134,7 @@ internal static class ChatConstants
             internal const string VerifierError = "verifier_error";
             internal const string BudgetExhausted = "budget_exhausted";
             internal const string ReplayError = "replay_error";
+            internal const string BelowServeThreshold = "below_serve_threshold";
         }
     }
 

@@ -191,6 +191,14 @@ If a streaming request is ineligible, the middleware returns the inner stream it
 
 ## Serve mode
 
+Before you enable Serve, check these. Semdis enforces the boundary you give it, but you choose the boundary.
+
+- **The authorization scope must separate every audience that may get a different answer.** Entries are keyed by tenant, authorization scope, knowledge revision and the request fingerprint. There is no user dimension. Data that differs per user needs a per-user `AuthorizationScope`, or those requests must bypass.
+- **Answers are cached per question text.** "What is my balance?" answered for one user is a hit for the next user in the same scope. Do not serve personal or stateful questions.
+- **Add a check before serving.** Register a [hit verifier](#the-hit-verifier), and set `ServeSimilarityThreshold` higher than the cache's `SimilarityThreshold`. That threshold was tuned to measure would-be hits in Observe, not to answer users.
+- **Refusals are cached too.** A refusal ("I can't help with that") that finishes with `Stop` is admitted and served like any other answer.
+- **Long questions can collide.** An embedding model reads a limited number of tokens. Two questions longer than that window that share their start can get the same vector and match.
+
 Serve mode is the step after Observe. **Opt in per cache** (`Mode = Serve`) only after you have read the Observe numbers and are happy with the hit rate and the match quality. A cached answer is now something your users read, so a wrong or stale entry is visible.
 
 ![The Serve request path: probe, hit check, optional verifier, replay or provider](../../assets/images/code-flow/chat-serve-request.svg)
@@ -201,7 +209,7 @@ What happens for one request (`src/Semdis.Extensions.AI/Runtime/ServeChatHandler
 
 1. **Prepare and probe**, exactly as in Observe. The probe always runs *before* the provider in Serve (the setting `ConcurrentProbe` is ignored), because the answer is needed first.
 2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms default) counted from the start of the request. The probe runs on the thread pool, so this holds even when a store, embedder or scope resolver blocks its thread. If it times out (or finishes after the budget), fails or the request is ineligible, go to step 6.
-3. **Hit check.** If the probe found an exact or semantic hit, take the cached answer from the matched entry. A miss goes to step 6.
+3. **Hit check.** If the probe found an exact or semantic hit, take the cached answer from the matched entry. A miss goes to step 6. A semantic hit below `ServeSimilarityThreshold` (when set) is not served: the outcome is `HitRejected` with code `below_serve_threshold`, the verifier is not called, and it goes to step 6. Exact hits are not affected.
 4. **Verify (optional).** If you registered a [hit verifier](#the-hit-verifier), it decides. Accept goes on. Reject, an exception or a timeout all mean "not served", go to step 6.
 5. **Serve.** Build a response from the cached text and return it. The provider is not called. Outcome: `ServedExact` or `ServedSemantic`.
 6. **Fall through to Observe.** Call the provider exactly once with your data and token, return its response unchanged, and admit the answer like Observe does (tag `semdis:serve`). Outcome: `WouldMiss` (a real miss; the `semdis.mode=serve` tag tells it apart from Observe's hypothetical one), `CacheUnavailable`, `Bypassed` or `HitRejected`.
@@ -235,6 +243,7 @@ It fails closed:
 | Throws | Provider called | `HitRejected`, `verifier_error`, fallback stage `verifier` |
 | Is slower than its deadline | Provider called | `HitRejected`, `verifier_timeout`, fallback stage `verifier` |
 | No budget is left when it would start | Verifier not called | `HitRejected`, `budget_exhausted` |
+| (The hit is semantic and below `ServeSimilarityThreshold`) | Verifier not called, provider called | `HitRejected`, `below_serve_threshold` |
 
 The verifier's deadline is the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. The call is raced against the clock, so a verifier that ignores its cancellation token still cannot hold the caller up. A rejected hit is **not** replaced by the fresh answer, so an entry that is always rejected costs one verifier call per request until it expires or the scope is invalidated. Rejection codes can be unbounded, so they appear in `ChatCacheOutcome.RejectionCode` and logs, never as a metric tag.
 

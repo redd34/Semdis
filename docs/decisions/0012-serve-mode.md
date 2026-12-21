@@ -27,6 +27,7 @@
 
 ## Consequences
 
+- **Serve is only as safe as the scope.** Entries are keyed by tenant, authorization scope, knowledge revision and the request fingerprint, with no user dimension, and the key is the question text. So before enabling Serve, the authorization scope must separate every audience that may get a different answer (per-user data needs a per-user scope or must bypass), and personal or stateful questions must not be served. A refusal that finishes with `Stop` is cached like an answer, and questions longer than the embedding model's input window can collide. We recommend a hit verifier and a stricter `ServeSimilarityThreshold`. That option was added after this decision: a semantic hit below it is not served (`HitRejected`, `below_serve_threshold`), exact hits are not affected, and it cannot be below the cache's threshold when the middleware can read that threshold. Over a cache without engine access a lower value simply has no effect.
 - Serving is a deliberate step: read the Observe numbers, then switch one cache to Serve. The docs say so on every page that mentions it.
 - The code that guards "provider exactly once" is shared, so Observe and Serve cannot drift apart. The price is that `ObserveSession` has a few Serve-aware members (`AwaitProbeAsync`, `MarkServed`, `MarkHitRejected`), and `ChatProbe` now carries the matched `CacheEntry`.
 - Served calls look like zero-token calls to OpenTelemetry middleware placed above Semdis. This is correct, and worth knowing when you read cost dashboards.

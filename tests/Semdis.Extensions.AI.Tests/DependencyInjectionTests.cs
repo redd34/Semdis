@@ -166,6 +166,23 @@ public sealed class DependencyInjectionTests
     }
 
     [Fact]
+    public async Task Serve_similarity_threshold_binds_from_configuration()
+    {
+        IConfigurationRoot config = Config(new Dictionary<string, string?>
+        {
+            ["Semdis:Defaults:Chat:ServeSimilarityThreshold"] = "0.95",
+            ["Semdis:Caches:faq:Chat:Mode"] = "Serve",
+        });
+        ServiceCollection services = Services(config, new CountingChatClient());
+        services.AddSemdisChat("faq", config.GetSection("Semdis"), chat => chat.UseSingleTenantScope("public", "kb-1"));
+        await using ServiceProvider sp = services.BuildServiceProvider();
+
+        SemdisChatOptions options = sp.GetRequiredService<IOptionsMonitor<SemdisChatOptions>>().Get("faq");
+
+        Assert.Equal(0.95f, options.ServeSimilarityThreshold);
+    }
+
+    [Fact]
     public async Task Hit_verifier_set_on_the_builder_wins_over_the_one_in_dependency_injection()
     {
         var inner = new CountingChatClient();

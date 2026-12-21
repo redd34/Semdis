@@ -289,6 +289,15 @@ replayed orchestrator code; agent threads carry a conversation id or history tod
 
 ### Serve mode
 
+> **Before you enable Serve.** A served answer goes to a user without the provider. Check these first:
+>
+> - The authorization scope must separate every audience that may get a different answer. Per-user data needs a per-user
+>   authorization scope, or those requests must bypass.
+> - Answers are cached per question text. Do not serve personal or stateful questions ("what is my balance?").
+> - Register a hit verifier, and set `ServeSimilarityThreshold` above the cache's own threshold, which was tuned for Observe.
+> - A refusal that finishes with `Stop` is cached like any other answer.
+> - Questions longer than the embedding model's input window can collide: the model cuts them, so their vectors can match.
+
 Set `Mode = Serve` on one cache (opt in; Observe stays the default) to return the cached answer on a hit **without calling the provider**. A miss, an
 ineligible request, a timeout or any cache failure calls the provider exactly once and admits the answer like Observe (tag `semdis:serve`). Entries written
 in Observe are served after you switch.
@@ -296,6 +305,9 @@ in Observe are served after you switch.
 - **One budget.** The probe runs before the provider (`ConcurrentProbe` is ignored), on the thread pool, and is awaited for at most `TotalPreProviderBudget`
   (400 ms) counted from the start of the request. That is the most a cache problem can delay the provider call, even when a store, embedder or scope
   resolver blocks its thread. A probe that finishes after the budget is not used. Storing a fresh answer after the provider adds at most `Timeouts.Admission` (100 ms).
+- **Stricter bar for semantic hits.** `ServeSimilarityThreshold` (off by default) serves a semantic hit only at or above that similarity.
+  Below it the provider is called once and the outcome is `HitRejected` (`below_serve_threshold`). Exact hits are not affected. It cannot be set below
+  the cache's own threshold.
 - **Optional hit verifier.** `UseHitVerifier(...)` registers an `IChatHitVerifier` (or derive from `ChatHitVerifierBase`) that checks every hit before it
   is served, within `Timeouts.Verifier` (100 ms) and the same budget. Reject, exception and timeout all fail closed: the provider is called and the outcome
   is `HitRejected`.

@@ -37,6 +37,14 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
         }
 
         float similarity = probe.Similarity ?? 0f;
+
+        // A stricter bar for serving than for finding: a semantic hit below it is a decision not to serve, so it is checked before the verifier.
+        if (match == CacheMatchKind.Semantic && prepared.Settings.Options.ServeSimilarityThreshold is { } floor && similarity < floor)
+        {
+            Reject(session, prepared, ChatConstants.Codes.Serve.BelowServeThreshold, null, null, TimeSpan.Zero);
+            return null;
+        }
+
         string text = entry.Response.Text;
         IChatHitVerifier? verifier = _rt.Dependencies.Verifier;
         if (verifier is not null && !await VerifyAsync(verifier, session, prepared, entry, match, similarity, cancellationToken).ConfigureAwait(false))
