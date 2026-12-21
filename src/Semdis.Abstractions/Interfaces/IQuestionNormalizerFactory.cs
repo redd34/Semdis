@@ -1,12 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
-using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Constants;
 using Semdis.Abstractions.Matching;
-using Semdis.InMemory.Constants;
 
-namespace Semdis.InMemory.Interfaces;
+namespace Semdis.Abstractions.Interfaces;
 
 /// <summary>Chooses the default question normalizer for an <see cref="ExactMatchMode"/>.</summary>
-[Experimental(InMemoryConstants.Diagnostics.ExperimentalId)]
+[Experimental(AbstractionsConstants.Diagnostics.ExperimentalId)]
 public interface IQuestionNormalizerFactory
 {
     /// <summary>Creates the normalizer for <paramref name="mode"/>.</summary>

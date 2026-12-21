@@ -1,7 +1,6 @@
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Stores;
 using Semdis.InMemory;
-using Semdis.InMemory.Interfaces;
 
 namespace Semdis.Stores;
 

@@ -1,6 +1,4 @@
-using Semdis.Abstractions.Matching;
-
-namespace Semdis.InMemory.Matching;
+namespace Semdis.Abstractions.Matching;
 
 /// <summary>Exact matching on the text as given (case-sensitive, no normalization).</summary>
 public class OrdinalQuestionNormalizer : QuestionNormalizerBase

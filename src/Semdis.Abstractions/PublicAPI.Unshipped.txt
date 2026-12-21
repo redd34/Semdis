@@ -276,3 +276,23 @@ static Semdis.Abstractions.Scoping.SemdisScope.operator ==(Semdis.Abstractions.S
 [SEMDIS001]virtual Semdis.Abstractions.Stores.StoreCreationContext.EqualityContract.get -> System.Type!
 [SEMDIS001]virtual Semdis.Abstractions.Stores.StoreCreationContext.Equals(Semdis.Abstractions.Stores.StoreCreationContext? other) -> bool
 [SEMDIS001]virtual Semdis.Abstractions.Stores.StoreCreationContext.PrintMembers(System.Text.StringBuilder! builder) -> bool
+Semdis.Abstractions.Matching.OrdinalQuestionNormalizer
+Semdis.Abstractions.Matching.OrdinalQuestionNormalizer.OrdinalQuestionNormalizer() -> void
+Semdis.Abstractions.Matching.QuestionNormalizerFactory
+Semdis.Abstractions.Matching.QuestionNormalizerFactory.QuestionNormalizerFactory() -> void
+Semdis.Abstractions.Matching.UnicodeQuestionNormalizer
+Semdis.Abstractions.Matching.UnicodeQuestionNormalizer.UnicodeQuestionNormalizer(bool ignoreCase) -> void
+[SEMDIS001]Semdis.Abstractions.Interfaces.IQuestionNormalizerFactory
+[SEMDIS001]Semdis.Abstractions.Interfaces.IQuestionNormalizerFactory.Create(Semdis.Abstractions.Matching.ExactMatchMode mode) -> Semdis.Abstractions.Interfaces.IQuestionNormalizer!
+override Semdis.Abstractions.Matching.OrdinalQuestionNormalizer.Canonicalize(string! text) -> string!
+override Semdis.Abstractions.Matching.OrdinalQuestionNormalizer.CanonicalizeInto(System.ReadOnlySpan<char> text, System.Span<char> destination) -> int
+override Semdis.Abstractions.Matching.OrdinalQuestionNormalizer.IsCanonical(System.ReadOnlySpan<char> text) -> bool
+override Semdis.Abstractions.Matching.OrdinalQuestionNormalizer.KeyComparer.get -> System.StringComparer!
+override Semdis.Abstractions.Matching.UnicodeQuestionNormalizer.Canonicalize(string! text) -> string!
+override Semdis.Abstractions.Matching.UnicodeQuestionNormalizer.CanonicalizeInto(System.ReadOnlySpan<char> text, System.Span<char> destination) -> int
+override Semdis.Abstractions.Matching.UnicodeQuestionNormalizer.IsCanonical(System.ReadOnlySpan<char> text) -> bool
+override Semdis.Abstractions.Matching.UnicodeQuestionNormalizer.KeyComparer.get -> System.StringComparer!
+virtual Semdis.Abstractions.Matching.QuestionNormalizerFactory.Create(Semdis.Abstractions.Matching.ExactMatchMode mode) -> Semdis.Abstractions.Interfaces.IQuestionNormalizer!
+Semdis.Abstractions.Embeddings.EmbeddingValidator
+static Semdis.Abstractions.Embeddings.EmbeddingValidator.CreateNormalizedCopy(System.ReadOnlySpan<float> embedding, int dimensions, string! paramName) -> float[]!
+static Semdis.Abstractions.Embeddings.EmbeddingValidator.GetValidatedNorm(System.ReadOnlySpan<float> embedding, int dimensions, string! paramName) -> float

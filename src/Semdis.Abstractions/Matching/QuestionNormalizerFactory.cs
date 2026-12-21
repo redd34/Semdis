@@ -1,8 +1,6 @@
 using Semdis.Abstractions.Interfaces;
-using Semdis.Abstractions.Matching;
-using Semdis.InMemory.Interfaces;
 
-namespace Semdis.InMemory.Matching;
+namespace Semdis.Abstractions.Matching;
 
 /// <summary>Chooses the default normalizer for an <see cref="ExactMatchMode"/>.</summary>
 public class QuestionNormalizerFactory : IQuestionNormalizerFactory

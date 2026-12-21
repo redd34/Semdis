@@ -115,7 +115,7 @@ dotnet_diagnostic.S1121.severity = none
 resharper_convert_type_check_pattern_to_null_check_highlighting = none
 resharper_inconsistently_synchronized_field_highlighting = none
 
-[src/Semdis.InMemory/Matching/QuestionKey.cs]
+[src/Semdis.Abstractions/Matching/QuestionKey.cs]
 resharper_redundant_argument_default_value_highlighting = none
 
 # Tests

@@ -63,6 +63,32 @@ internal static class AbstractionsConstants
 
         /// <summary>Message for a time to live that is neither positive nor infinite. Same text as the in-memory store's message.</summary>
         internal const string TimeToLiveInvalid = "The time to live must be positive or infinite.";
+
+        /// <summary>Message for an embedding with NaN, infinite or overflowing values.</summary>
+        internal const string EmbeddingNotFinite = "The embedding contains NaN or infinite values, or its magnitude is too large.";
+
+        /// <summary>Message for a zero or vanishingly small embedding.</summary>
+        internal const string EmbeddingZeroOrTooSmall = "The embedding is a zero vector or its magnitude is too small.";
+    }
+
+    /// <summary>Text characters used when canonicalizing questions.</summary>
+    internal static class Text
+    {
+        /// <summary>A single space.</summary>
+        internal const char Space = ' ';
+
+        /// <summary>Two consecutive spaces.</summary>
+        internal const string DoubleSpace = "  ";
+    }
+
+    /// <summary>Unicode ranges.</summary>
+    internal static class Unicode
+    {
+        /// <summary>The first character of the Hangul Jamo block.</summary>
+        internal const int HangulJamoStart = 0x1100;
+
+        /// <summary>The last character of the Hangul Jamo block.</summary>
+        internal const int HangulJamoEnd = 0x11FF;
     }
 
     /// <summary>Limits for the default canonicalization buffer growth.</summary>

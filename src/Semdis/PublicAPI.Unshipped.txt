@@ -220,7 +220,7 @@ virtual Semdis.DependencyInjection.SemdisCacheProvider.GetCache(string! name) ->
 virtual Semdis.DependencyInjection.SemdisCacheProvider.TryGetCache(string! name, out Semdis.Abstractions.Interfaces.ISemdisCache? cache) -> bool
 virtual Semdis.DependencyInjection.SemdisStartupValidator.Validate(string? name, Semdis.DependencyInjection.SemdisStartupCheck! options) -> Microsoft.Extensions.Options.ValidateOptionsResult!
 virtual Semdis.Embeddings.EmbedderResolver.Resolve(Semdis.Composition.CacheBuildContext! context, Semdis.Composition.ComponentContext! component) -> Semdis.Abstractions.Interfaces.IEmbedder!
-Semdis.Composition.CacheComposer.CacheComposer(Semdis.InMemory.Interfaces.IQuestionNormalizerFactory? normalizerFactory = null, Semdis.Interfaces.IEmbedderResolver? embedderResolver = null, Semdis.Abstractions.Interfaces.ISemdisStoreFactory? defaultStoreFactory = null, Semdis.Interfaces.IStoreCapabilityValidator? capabilityValidator = null) -> void
+Semdis.Composition.CacheComposer.CacheComposer(Semdis.Abstractions.Interfaces.IQuestionNormalizerFactory? normalizerFactory = null, Semdis.Interfaces.IEmbedderResolver? embedderResolver = null, Semdis.Abstractions.Interfaces.ISemdisStoreFactory? defaultStoreFactory = null, Semdis.Interfaces.IStoreCapabilityValidator? capabilityValidator = null) -> void
 Semdis.Composition.ComponentRegistry.StoreFactory.get -> System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.ISemdisStoreFactory!>?
 Semdis.Composition.ComponentRegistry.StoreFactory.set -> void
 Semdis.Interfaces.IComponentRegistry.StoreFactory.get -> System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.ISemdisStoreFactory!>?
@@ -238,7 +238,7 @@ Semdis.Stores.ComposedStoreCreationContext.ComposedStoreCreationContext(string! 
 Semdis.Stores.ComposedStoreCreationContext.Deconstruct(out string! CacheName, out Semdis.Abstractions.Stores.StoreSettings! Settings, out Semdis.Abstractions.Embeddings.EmbedderIdentity Embedder, out System.IServiceProvider? Services, out System.TimeProvider! TimeProvider, out Semdis.Composition.ComponentContext! Component) -> void
 Semdis.Stores.ComposedStoreCreationContext.Equals(Semdis.Stores.ComposedStoreCreationContext? other) -> bool
 Semdis.Stores.InMemoryStoreFactory
-Semdis.Stores.InMemoryStoreFactory.InMemoryStoreFactory(Semdis.InMemory.Interfaces.IQuestionNormalizerFactory? normalizerFactory = null) -> void
+Semdis.Stores.InMemoryStoreFactory.InMemoryStoreFactory(Semdis.Abstractions.Interfaces.IQuestionNormalizerFactory? normalizerFactory = null) -> void
 Semdis.Stores.StoreCapabilityValidator
 Semdis.Stores.StoreCapabilityValidator.StoreCapabilityValidator() -> void
 override Semdis.Stores.ComposedStoreCreationContext.<Clone>$() -> Semdis.Stores.ComposedStoreCreationContext!

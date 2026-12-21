@@ -1,9 +1,9 @@
 using System.Buffers;
 using System.Globalization;
 using System.Text;
-using Semdis.InMemory.Constants;
+using Semdis.Abstractions.Constants;
 
-namespace Semdis.InMemory.Matching;
+namespace Semdis.Abstractions.Matching;
 
 /// <summary>
 /// Builds the canonical form of question text used as the exact-match key: trimmed, runs of white
@@ -36,7 +36,7 @@ internal static class QuestionKey
 
             UnicodeCategory category = char.GetUnicodeCategory(c);
             if (category is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark
-                || i is >= InMemoryConstants.Unicode.HangulJamoStart and <= InMemoryConstants.Unicode.HangulJamoEnd)
+                || i is >= AbstractionsConstants.Unicode.HangulJamoStart and <= AbstractionsConstants.Unicode.HangulJamoEnd)
             {
                 include[i] = true;
             }
@@ -78,7 +78,7 @@ internal static class QuestionKey
         var builder = new StringBuilder();
         for (int c = 0; c <= char.MaxValue; c++)
         {
-            if (c != InMemoryConstants.Text.Space && char.IsWhiteSpace((char)c))
+            if (c != AbstractionsConstants.Text.Space && char.IsWhiteSpace((char)c))
             {
                 builder.Append((char)c);
             }
@@ -101,7 +101,7 @@ internal static class QuestionKey
             return true;
         }
 
-        if (text[0] == InMemoryConstants.Text.Space || text[^1] == InMemoryConstants.Text.Space)
+        if (text[0] == AbstractionsConstants.Text.Space || text[^1] == AbstractionsConstants.Text.Space)
         {
             return false;
         }
@@ -111,7 +111,7 @@ internal static class QuestionKey
             return false;
         }
 
-        if (text.Length > 1 && text.IndexOf(InMemoryConstants.Text.DoubleSpace.AsSpan()) >= 0)
+        if (text.Length > 1 && text.IndexOf(AbstractionsConstants.Text.DoubleSpace.AsSpan()) >= 0)
         {
             return false;
         }
@@ -201,7 +201,7 @@ internal static class QuestionKey
 
             if (pendingSpace)
             {
-                destination[written++] = InMemoryConstants.Text.Space;
+                destination[written++] = AbstractionsConstants.Text.Space;
                 pendingSpace = false;
             }
 
