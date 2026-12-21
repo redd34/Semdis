@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Semdis.Testing\Semdis.Testing.csproj" />
     <ProjectReference Include="..\..\src\Semdis\Semdis.csproj" />
+    <ProjectReference Include="..\Semdis.Testing.SampleProvider\Semdis.Testing.SampleProvider.csproj" />
   </ItemGroup>
 
 </Project>
