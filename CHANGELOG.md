@@ -4,6 +4,10 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.1.0-preview.2] - 2026-12-21
+
+A breaking preview for anyone who implements `ISemdisStore`, `ISemdisScopedCache` or `IQuestionNormalizer`: the store contract is asynchronous. Code that only calls the cache through `ISemdisCache` and `SemdisCache` is not affected. See [ADR 0014](docs/decisions/0014-async-store-contract.md).
+
 ### Added
 
 - `Semdis.Storage.PostgreSql`: a store on PostgreSQL with pgvector (`PgVectorStoreFactory`, `PgVectorStore`, `PgVectorStoreOptions`). Entries and scope versions are durable and shared by every process; it supports tags and time to live, checks its tables on first use and creates only what is missing, needs pgvector 0.8 or later, and passes the conformance kit against a real database. See [PostgreSQL with pgvector](docs/extending/storage-providers.md#postgresql-with-pgvector).
@@ -68,5 +72,6 @@ First preview. Nothing is guaranteed to stay the same; see [STABILITY.md](STABIL
 - `CONTRIBUTING.md`, `SECURITY.md`, `STABILITY.md`, issue forms and a pull request template.
 - Offline quickstart sample, a privacy and data isolation guide, a roadmap and a benchmark project.
 
-[Unreleased]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.1...HEAD
+[Unreleased]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.2...HEAD
+[0.1.0-preview.2]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.1...v0.1.0-preview.2
 [0.1.0-preview.1]: https://github.com/redd34/Semdis/releases/tag/v0.1.0-preview.1

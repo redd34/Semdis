@@ -6,8 +6,7 @@ inside an explicit scope (tenant, permissions, knowledge revision, request conte
 
 > **Status:** preview. The first preview on nuget.org was `0.1.0-preview.1`. Every version after it, and `main`, has an asynchronous store contract, which breaks anyone who implements `ISemdisStore` (see [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md) and [ADR 0014](https://github.com/redd34/Semdis/blob/main/docs/decisions/0014-async-store-contract.md)).
 >
-> What exists today: the in-memory store is complete, a PostgreSQL store with pgvector is in `Semdis.Storage.PostgreSql` (not yet
-> on nuget.org), and the `IChatClient` middleware is in `Semdis.Extensions.AI`, with passive Observe mode (the default) and opt-in
+> What exists today: the in-memory store is complete, a PostgreSQL store with pgvector is in `Semdis.Storage.PostgreSql`, and the `IChatClient` middleware is in `Semdis.Extensions.AI`, with passive Observe mode (the default) and opt-in
 > Serve mode; other database providers are planned (see the [roadmap](https://github.com/redd34/Semdis/blob/main/docs/roadmap.md)). Any public API may change before 1.0: read [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md).
 
 ```sh
