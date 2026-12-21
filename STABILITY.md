@@ -19,7 +19,7 @@ These are the promises the design is built on. If one must change, it is announc
 
 ## Experimental APIs
 
-Some types are marked `[Experimental("SEMDIS001")]`. They are the extension points for the engine: `IVectorIndex`, `IVectorIndexFactory`, `IQuestionNormalizer` (and `QuestionNormalizerBase`), `IQuestionNormalizerFactory` (in `Semdis.InMemory`), `IEvictionPolicy` (and `EvictionPolicyBase`), `ISizeEstimator` and `IMatchGuard`, and the store plug-in seam: `ISemdisStoreFactory` (and `SemdisStoreFactoryBase`), `StoreCapabilities`, `StoreCreationContext` and `StoreSettings`.
+Some types are marked `[Experimental("SEMDIS001")]`. They are the extension points for the engine: `IVectorIndex`, `IVectorIndexFactory`, `IQuestionNormalizer` (and `QuestionNormalizerBase`), `IQuestionNormalizerFactory`, `IEvictionPolicy` (and `EvictionPolicyBase`), `ISizeEstimator` and `IMatchGuard`, and the store plug-in seam: `ISemdisStoreFactory` (and `SemdisStoreFactoryBase`), `StoreCapabilities`, `StoreCreationContext` and `StoreSettings`.
 
 - They may **change or be removed in any release**, including a preview or patch.
 - Using the built-in components needs nothing. Implementing your own interface reports warning `SEMDIS001`. To opt in, add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to your project.

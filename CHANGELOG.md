@@ -7,6 +7,22 @@ All notable changes to this project are written here. The format follows [Keep a
 ### Added
 
 - `eval/Semdis.Eval`: a threshold evaluation harness that runs a real embedding model (all-MiniLM-L6-v2 or bge-small-en-v1.5, in process with ONNX Runtime) over Quora Question Pairs through the cache, and the [choosing a threshold](docs/guides/choosing-a-threshold.md) guide with its measured results. Not packed, never run in CI.
+- `StoreResult.Stored`, `StoreResult.Replaced`, `StoreResult.RejectedTooLarge` and `StoreResult.RejectedStaleScope`, so a store provider can report every outcome.
+- A public `CacheEntryTooLargeException(long estimatedBytes, long limitBytes)` constructor.
+- A provider constructor `CacheEntry(Guid, CacheScope, string, CachedResponse, IReadOnlyCollection<string>?, DateTimeOffset?)` that needs no in-memory bookkeeping.
+- `StoreStats` and `ISemdisStore.GetStatsAsync`.
+- `EmbeddingValidator` (`Semdis.Abstractions.Embeddings`): the embedding checks and unit normalization every store applies, with the in-memory store's messages.
+
+### Changed
+
+- **Breaking:** `ISemdisStore` is asynchronous ([ADR 0014](docs/decisions/0014-async-store-contract.md)). Every operation returns a `ValueTask`, takes embeddings as `ReadOnlyMemory<float>` and accepts a `CancellationToken`: `StoreAsync`, `TryStoreAsync`, `FindExactAsync`, `FindSimilarAsync` (one member with an optional threshold), `GetScopeVersionAsync`, `RemoveAsync(CacheScope, Guid)`, `RemoveScopeAsync`, `RemoveByTagAsync` and `CompactAsync`. `Count` and `EstimatedBytes` are replaced by `GetStatsAsync`, which returns `StoreStats`. The unscoped `Remove(Guid)` is no longer on the interface; `InMemoryStore` keeps it.
+- **Breaking:** `ISemdisScopedCache.ScopeVersion` is replaced by `GetScopeVersionAsync(CancellationToken)`.
+- **Breaking:** `UnicodeQuestionNormalizer`, `OrdinalQuestionNormalizer` and `QuestionNormalizerFactory` moved from `Semdis.InMemory.Matching` to `Semdis.Abstractions.Matching`, and `IQuestionNormalizerFactory` from `Semdis.InMemory.Interfaces` to `Semdis.Abstractions.Interfaces`. Their behaviour is unchanged.
+- **Breaking:** the `CacheEntry` constructor that takes the in-memory store's bookkeeping is now internal; stores use the new public constructor.
+- **Breaking:** the conformance kit (`Semdis.Testing`) is asynchronous: its tests return `Task` and its `Put` helper is now `PutAsync`.
+- `InMemoryStore` keeps its synchronous, span-based methods and also implements the async contract; its async members complete synchronously and allocate nothing extra.
+- The scope handle's `RemoveAsync`, `RemoveByTagAsync`, `InvalidateScopeAsync` and the cache's `CompactAsync` now pass their cancellation token to the store instead of ignoring it.
+- `default(StoreResult)` no longer reads as stored: its status is the new `StoreStatus.None`.
 
 ## [0.1.0-preview.1] - 2026-12-21
 

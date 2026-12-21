@@ -1,0 +1,54 @@
+# ADR 0014: The store contract is asynchronous
+
+**What this is:** the decision to make `ISemdisStore` asynchronous, to let a store provider build every result and entry it returns, and to share the exact-match normalizer and the embedding checks across stores. Read it before you build a storage provider or change how the facade or the chat middleware calls the store.
+
+- **Status:** Accepted. Ships in `0.1.0-preview.2` as a breaking change; `0.1.0-preview.1` has the synchronous contract.
+
+## Context
+
+`0.1.0-preview.1` shipped `ISemdisStore` as a synchronous contract shaped by the in-memory engine: every member returned its result directly, embeddings arrived as `ReadOnlySpan<float>`, and no member took a `CancellationToken`. A store backed by a network database (PostgreSQL with pgvector is next) could only implement it by blocking a thread on every call, and could not stop work when the caller gave up. The chat middleware worked around this with a `Sync(...)` helper that measured a lookup only after it returned, and ran `TryStore` on `Task.Run`.
+
+Three more gaps stopped a provider before it wrote any SQL ([storage providers](../extending/storage-providers.md#gaps-in-the-repo-today)):
+
+- `StoreResult` and `CacheEntryTooLargeException(long, long)` had only `internal` constructors, so a provider could not report a stored entry, a stale scope or an oversized entry.
+- `CacheEntry` had one public constructor, and it demanded the in-memory store's bookkeeping: a canonical key, a normalized `float[]`, a monotonic expiry timestamp and an estimated size.
+- The question normalizer that builds exact-match keys and the embedding validation lived in `Semdis.InMemory`, so a provider would have to copy them and could drift from the in-memory store.
+
+The engine in `src/Semdis.InMemory` is frozen ([ADR 0007](0007-core-engine-frozen-until-redesign.md)). The owner approved touching it for interface adaptation only.
+
+## Decision
+
+- **`ISemdisStore` is asynchronous.** Every operation returns a `ValueTask`, takes embeddings as `ReadOnlyMemory<float>` and ends with `CancellationToken cancellationToken = default`: `StoreAsync`, `TryStoreAsync`, `FindExactAsync`, `FindSimilarAsync` (one member; a `null` threshold means the store's default), `GetScopeVersionAsync`, `RemoveAsync(CacheScope, Guid)`, `RemoveScopeAsync`, `RemoveByTagAsync` and `CompactAsync`. `Count` and `EstimatedBytes` became `GetStatsAsync`, which returns a `StoreStats` (entry count and estimated bytes; a remote store may return approximations). `SimilarityThreshold` stays a synchronous property, because it is configuration, not data.
+- **The scoped remove is the only remove on the contract.** The unscoped `Remove(Guid)` was a store-wide admin call that a scope handle must never reach; `InMemoryStore` keeps it as its own method.
+- **`ValueTask`, not `Task`.** The in-memory store completes every call synchronously, and a completed `ValueTask` allocates nothing, so the hot paths stay allocation-free (checked by `ComponentAllocationTests` and the facade's exact-hit test).
+- **`InMemoryStore` keeps its synchronous, span-based methods** as its own concrete API (the benchmarks and the allocation guarantees use them) and implements the async contract in a separate file, `InMemoryStore.Async.cs`. Each async member checks its token, calls the synchronous method of the same name and returns a completed `ValueTask`. The engine logic did not change.
+- **A provider can build every outcome.** `StoreResult` has static factories `Stored`, `Replaced`, `RejectedTooLarge` and `RejectedStaleScope`. `StoreStatus` gained `None = -1`, the status of `default(StoreResult)`, so a default result never reads as a success. `CacheEntryTooLargeException(long, long)` is public.
+- **`CacheEntry` has a provider constructor** `(id, scope, question, response, tags, expiresAt)` that needs no in-memory bookkeeping. Such an entry has an empty `Embedding` and `EstimatedBytes` of `0`. The engine constructor with the bookkeeping is now `internal`.
+- **Shared helpers live in `Semdis.Abstractions`.** The normalizers (`UnicodeQuestionNormalizer`, `OrdinalQuestionNormalizer`), `QuestionNormalizerFactory`, `IQuestionNormalizerFactory` and the canonical-key code (`QuestionKey`, internal) moved unchanged from `Semdis.InMemory` to `Semdis.Abstractions.Matching` and `Semdis.Abstractions.Interfaces`. `EmbeddingValidator` moved to `Semdis.Abstractions.Embeddings` and is now public: `GetValidatedNorm` rejects a wrong length, NaN, infinity and a zero or subnormal norm with the same messages, and `CreateNormalizedCopy` returns the unit-length copy the in-memory store keeps.
+- **The facade passes the caller's token everywhere.** `ISemdisScopedCache.ScopeVersion` became `GetScopeVersionAsync(CancellationToken)`. `RemoveAsync`, `RemoveByTagAsync`, `InvalidateScopeAsync` and `CompactAsync` used to ignore their token; now they pass it to the store. `SetAsync` and `GetOrCreateAsync` still read the scope version before any other awaited work.
+- **The chat middleware only awaits.** It awaits the async members inside its existing stages. The lookup deadline is still detective (the elapsed time is compared after the call), and admission still runs the store on `Task.Run`. Pre-empting a slow store call is follow-up work.
+
+## Consequences
+
+- Every implementer of `ISemdisStore` or `ISemdisScopedCache` outside this repository must be rewritten. The package is a preview, and [STABILITY.md](../../STABILITY.md) allows this; the change is listed under **Changed** in the [changelog](../../CHANGELOG.md).
+- The conformance kit (`Semdis.Testing`) is asynchronous: its tests return `Task`, its helper is `PutAsync`, and every store call gets the test's cancellation token. A provider's kit class needs no change beyond the new contract.
+- Code that called `ISemdisStore` with a span now passes a `ReadOnlyMemory<float>` (an array converts implicitly). Code that holds an `InMemoryStore` can keep calling the synchronous methods.
+- Code that referenced `Semdis.InMemory.Matching` or `Semdis.InMemory.Interfaces.IQuestionNormalizerFactory` changes its `using` to `Semdis.Abstractions.Matching` or `Semdis.Abstractions.Interfaces`.
+- `Semdis.Abstractions` now depends on `System.Numerics.Tensors`, which the validator uses (it already came with `Semdis.InMemory`).
+- `CacheEntry` keeps its in-memory members (`IsReferenced`, `MarkReferenced`, `TryClearReferenced`, `IsRemoved`, `EstimatedBytes`). They are documented as in-memory only. Splitting them out would change the engine, so it waits for the redesign.
+- In the conformance kit, the editorconfig switches off `VSTHRD200` (no `Async` suffix on test names) and `CA2007` (xUnit forbids `ConfigureAwait(false)` in tests) for `src/Semdis.Testing/Conformance/*.cs` only.
+
+Not decided:
+
+- **Distributed scope versions.** Scope versions are still per process in the in-memory store. How a database store keeps a version that never goes backwards across processes is up to the provider and is not designed here.
+- **Choosing a store from configuration.** A store is still chosen in code (`UseStore`).
+- **The engine redesign** ([ADR 0007](0007-core-engine-frozen-until-redesign.md)), which may change `CacheEntry` and the in-memory members again.
+- **Pre-empting deadlines in the chat middleware**, now that a store call can be cancelled.
+
+## Related
+
+- [ADR 0007: the core engine is frozen](0007-core-engine-frozen-until-redesign.md)
+- [ADR 0011: store factory and capabilities](0011-store-factory-and-capabilities.md)
+- [Storage providers](../extending/storage-providers.md)
+- [Testing](../engineering/testing.md)
+- [Decisions index](README.md)

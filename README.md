@@ -82,7 +82,7 @@ with your own traffic:
 
 | Package | What it contains | Depends on |
 |---|---|---|
-| `Semdis.Abstractions` | Interfaces and contracts: `ISemdisCache`, `ISemdisStore`, scopes, entries, results, and the component interfaces for extending the engine | nothing |
+| `Semdis.Abstractions` | Interfaces and contracts: `ISemdisCache`, `ISemdisStore`, scopes, entries, results, and the component interfaces for extending the engine | System.Numerics.Tensors |
 | `Semdis.InMemory` | The in-memory store (`InMemoryStore`) and its default components | Abstractions, System.Numerics.Tensors |
 | `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings and embedding support | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
 | `Semdis.Extensions.AI` | The `IChatClient` middleware (`UseSemdis`): passive Observe mode, opt-in Serve mode, scope resolution, request fingerprint, bypass rules, telemetry | Semdis, Microsoft.Extensions.AI |
