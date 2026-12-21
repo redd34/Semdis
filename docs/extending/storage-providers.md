@@ -8,6 +8,8 @@
 
 *Figure 1. `SemdisCache` talks only to `ISemdisStore`. A provider implements that contract and may ignore the in-memory components. (The picture shows the store; the factory that creates it is described below.)*
 
+> **Opt in to the experimental seam.** `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreCreationContext`, `StoreSettings` and `IQuestionNormalizer` (with `IQuestionNormalizerFactory` and `QuestionNormalizerBase`) are `[Experimental("SEMDIS001")]`. A provider project that uses them does not build until it opts in: add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to the project. `ISemdisStore` itself is not experimental.
+
 ## Why a provider is a store, not a cache
 
 `SemdisCache` (`src/Semdis/SemdisCache.cs`) is the facade your code calls. It embeds the question, builds a `CacheScope`, and then asks an `ISemdisStore` to find or save entries. The store owns everything about data: where it lives, how exact and semantic lookup run, expiry, tags and versions. So adding a database means adding an `ISemdisStore` implementation. The facade, the chat middleware and the embedders keep working unchanged.
@@ -124,7 +126,7 @@ public async ValueTask<StoreResult> TryStoreAsync(
 }
 ```
 
-(Not compiled; it shows the shape.) The public `CacheEntry` constructor is `(id, scope, question, response, tags, expiresAt)`. An entry built this way has an empty `Embedding` and `EstimatedBytes` of `0`, so a provider can return a row without fabricating in-memory bookkeeping. `default(StoreResult)` has `StoreStatus.None` and is never a success. Pass `0` as the estimated size when the store does not estimate sizes.
+(Not compiled; it shows the shape.) The public `CacheEntry` constructor is `(id, scope, question, response, tags, expiresAt)`. An entry built this way has an empty `Embedding`, and its in-memory bookkeeping has default values: `EstimatedBytes` is `0`, `IsReferenced` and `IsRemoved` are `false`. So a provider can return a row without fabricating in-memory bookkeeping. `default(StoreResult)` has `StoreStatus.None` and is never a success. Pass `0` as the estimated size when the store does not estimate sizes.
 
 ## Capabilities
 
