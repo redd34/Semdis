@@ -44,7 +44,7 @@ public partial class ChatRuntime : IChatRuntime
 
         // The first snapshot must be valid: a bad configuration fails fast when the pipeline is built.
         SemdisChatOptions first = dependencies.Options.Get(dependencies.OptionsName);
-        ValidateOptionsResult result = new SemdisChatOptionsValidator().Validate(CacheName, first);
+        ValidateOptionsResult result = Validator().Validate(CacheName, first);
         if (result.Failed)
         {
             throw new OptionsValidationException(CacheName, typeof(SemdisChatOptions), result.Failures);
@@ -309,6 +309,9 @@ public partial class ChatRuntime : IChatRuntime
         return hasModel && hasProvider;
     }
 
+    // With engine access the cache's own threshold is known, so a serve threshold below it is refused at start and on reload.
+    private SemdisChatOptionsValidator Validator() => Engine is { } engine ? new SemdisChatOptionsValidator(engine.Store.SimilarityThreshold) : new SemdisChatOptionsValidator();
+
     private ChatRuntimeSettings BuildSettings(SemdisChatOptions options)
     {
         SemdisChatOptions copy = options.Clone();
@@ -325,7 +328,7 @@ public partial class ChatRuntime : IChatRuntime
         try
         {
             SemdisChatOptions candidate = Dependencies.Options.Get(Dependencies.OptionsName);
-            ValidateOptionsResult result = new SemdisChatOptionsValidator().Validate(CacheName, candidate);
+            ValidateOptionsResult result = Validator().Validate(CacheName, candidate);
             if (result.Failed)
             {
                 RejectReload();

@@ -234,11 +234,11 @@ Register it with `UseHitVerifier(new NoMoneyAnswersVerifier())` or `UseHitVerifi
 Rules your verifier lives by:
 
 - It fails closed. A rejection, an exception or a timeout all mean "do not serve": the provider is called once and the outcome is `HitRejected`.
-- It has a deadline: the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. Honor the `CancellationToken`, but even a verifier that ignores it cannot hold the caller up.
+- It has a deadline: the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. Honor the `CancellationToken`, but even a verifier that ignores it cannot hold the caller up. When the deadline passes or the caller cancels, the token is cancelled, so a verifier that honours it (an HTTP call to an LLM judge, say) stops instead of running on. The token stays valid until your verifier returns.
 - Keep codes short and from a small fixed set. They go to observers and logs (cut to 64 characters), never to metric tags.
 - Do not keep the `ChatRequestView` after the call returns.
 
-You can also replace how a served answer is rebuilt: register your own `IChatReplayFactory` as a service. Read [Serve mode](../components/chat-middleware/README.md#serve-mode) first, including what a served response contains and does not contain.
+You can also replace how a served answer is rebuilt: register your own `IChatReplayFactory` as a service. If it throws or returns nothing, the provider is called instead (`HitRejected`, code `replay_error`). For streaming, the middleware builds the whole list of updates before it sends the first one, so a failure part way also falls back and nothing is sent twice. Read [Serve mode](../components/chat-middleware/README.md#serve-mode) first, including what a served response contains and does not contain.
 
 > **PLANNED - not built yet:** a per-hit staleness policy, built-in verifiers (for example an LLM check), and re-admitting a fresh answer after a rejection.
 

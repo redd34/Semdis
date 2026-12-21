@@ -37,6 +37,15 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
         }
 
         float similarity = probe.Similarity ?? 0f;
+
+        // A stricter bar for serving than for finding: a semantic hit below it is a decision not to serve, so it is checked before the verifier.
+        // Written as "not at or above" so a NaN similarity from a broken store is never served.
+        if (match == CacheMatchKind.Semantic && prepared.Settings.Options.ServeSimilarityThreshold is { } floor && !(similarity >= floor))
+        {
+            Reject(session, prepared, ChatConstants.Codes.Serve.BelowServeThreshold, null, null, TimeSpan.Zero);
+            return null;
+        }
+
         string text = entry.Response.Text;
         IChatHitVerifier? verifier = _rt.Dependencies.Verifier;
         if (verifier is not null && !await VerifyAsync(verifier, session, prepared, entry, match, similarity, cancellationToken).ConfigureAwait(false))
@@ -59,13 +68,18 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
         }
 
         var candidate = new ChatHitCandidate(prepared.ResolverView ?? prepared.View, entry.Question, entry.Response.Text, match, similarity);
-        using Deadline deadline = Deadline.Start(_rt.TimeProvider, timeout, cancellationToken);
+        long started = _rt.TimeProvider.GetTimestamp();
+        Deadline deadline = Deadline.Start(_rt.TimeProvider, timeout, cancellationToken);
+        CancellationToken token = deadline.Token;
 
         // The token is only cooperative: run the verifier off the caller's stack and race it against the clock, so a verifier that blocks or ignores its token cannot hold the caller up.
-        Task<ChatHitVerdict> run = Task.Run(() => verifier.VerifyAsync(candidate, deadline.Token).AsTask(), CancellationToken.None);
+        // However the race ends, the verifier's token is cancelled and released only once the verifier itself ended (ReleaseAfter in the finally block).
+        Task<ChatHitVerdict> run = Task.Run(() => verifier.VerifyAsync(candidate, token).AsTask(), CancellationToken.None);
         try
         {
-            ChatHitVerdict verdict = await run.WaitAsync(timeout, _rt.TimeProvider, cancellationToken).ConfigureAwait(false);
+            // Counted from before the verifier started, so a wait that begins late still ends on time.
+            TimeSpan left = timeout - _rt.TimeProvider.GetElapsedTime(started);
+            ChatHitVerdict verdict = await run.WaitAsync(left > TimeSpan.Zero ? left : TimeSpan.Zero, _rt.TimeProvider, cancellationToken).ConfigureAwait(false);
             if (verdict.Accepted)
             {
                 return true;
@@ -77,13 +91,11 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
         }
         catch (TimeoutException)
         {
-            ObserveOrphan(run);
             Reject(session, prepared, ChatConstants.Codes.Serve.VerifierTimeout, ChatConstants.Reasons.Timeout, null, timeout);
             return false;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            ObserveOrphan(run);
             throw;
         }
         catch (OperationCanceledException ex)
@@ -96,6 +108,10 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
             Reject(session, prepared, ChatConstants.Codes.Serve.VerifierError, ChatConstants.Reasons.Error, ex, timeout);
             return false;
         }
+        finally
+        {
+            deadline.ReleaseAfter(run);
+        }
     }
 
     private void Reject(IObserveSession session, PreparedChatRequest prepared, string code, string? fallbackReason, Exception? exception, TimeSpan timeout)
@@ -106,7 +122,4 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
             _rt.RecordFallback(prepared, ChatConstants.Stages.Verifier, fallbackReason, exception, timeout);
         }
     }
-
-    // An abandoned verifier call keeps running on its own; its eventual failure is observed so it never surfaces as an unobserved task exception.
-    private static void ObserveOrphan(Task task) => _ = task.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 }

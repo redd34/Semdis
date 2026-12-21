@@ -40,6 +40,18 @@ The same thing happens if `AuthorizationScope` comes from something the caller c
 
 Fix it by deriving the scope from the authenticated identity, and by not caching personal answers at all (see below).
 
+## Before you turn on Serve mode
+
+In Observe the chat middleware never changes an answer. In Serve it returns a cached answer to a user without calling the provider, so a scope that is too wide now shows one user another user's answer. Check these first:
+
+1. **The authorization scope must separate every audience that may get a different answer.** Entries are keyed by tenant, authorization scope, knowledge revision and the request fingerprint. There is no user dimension. Per-user data needs a per-user `AuthorizationScope`, or those requests must bypass.
+2. **Answers are cached per question text.** The balance example above is exactly what Serve would do. Never serve personal or stateful questions.
+3. **Add a check.** Register a hit verifier, and set `ServeSimilarityThreshold` higher than the cache's own threshold, which was tuned for Observe.
+4. **Refusals are cached too.** A refusal that finishes with `Stop` is served like any other answer.
+5. **Long questions can collide.** Questions longer than the embedding model's input window are cut, so two of them with the same start can match.
+
+Details: [Serve mode](../components/chat-middleware/README.md#serve-mode).
+
 ## What is stored, and how
 
 Everything is held in memory in your process. Nothing is encrypted at rest, and nothing is written to disk or sent over a network by Semdis.

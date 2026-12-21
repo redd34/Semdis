@@ -116,7 +116,7 @@ The cache key for a chat request has two parts: the **question text** (what the 
 
 - Format: `chatctx-v1:` followed by 64 lowercase hex characters (SHA-256). Type: `ChatFingerprint(int Version, string Value)` (`src/Semdis.Extensions.AI/Fingerprinting/ChatFingerprint.cs`).
 - The default is `Sha256ChatRequestFingerprinter`, which writes fields to a length-prefixed canonical byte stream (`CanonicalWriter`) so no field can "shift" into its neighbour.
-- Hashed, in order: a domain tag and version; provider (name or override); endpoint (normalised, no query, fragment or credentials); model id; instructions; system and developer messages; the user message author name; response format (including JSON schema, canonicalised); temperature, topP, topK, max output tokens, penalties, seed; stop sequences (sorted); tools; conversation state; `FingerprintSalt`; history (tools, conversation state and history are only reachable when the matching toggle is off); trusted additional properties; then contributors in name order.
+- Hashed, in order: a domain tag and version; provider (name or override); endpoint (normalised, no query, fragment or credentials); model id; instructions; system and developer messages (with their position when one comes after another message, so `[system, user]` and `[user, system]` differ); the user message author name; response format (including JSON schema, canonicalised); temperature, topP, topK, max output tokens, penalties, seed; stop sequences (sorted); tools; conversation state; `FingerprintSalt`; history (tools, conversation state and history are only reachable when the matching toggle is off); trusted additional properties; then contributors in name order.
 - **Not** hashed, on purpose: the question (it is the key itself); tenant, authorization scope and knowledge revision (they are separate scope fields so a scope can be invalidated on its own); the embedding identity (already part of the bound cache scope).
 - If a value cannot be written in a stable way (an unknown content type, NaN, an unpaired surrogate), no fingerprint is produced and the request bypasses as `fingerprint_unavailable`. Safe by default.
 - The fingerprint is opaque and is never logged or used as a metric tag by default.
@@ -152,7 +152,7 @@ The *probe* is the cache-side work: scope, exact lookup, embedding, semantic loo
 *Figure 2. Steps 1 to 5 match the list below.*
 
 1. **Prepare** (synchronous, before any cache or provider work): build the request view, run eligibility, check provider identity, compute the fingerprint. A fault in any of these becomes a bypass.
-2. **Start the probe.** By default (`ConcurrentProbe = true`) it begins with `Task.Yield()`, so the provider call starts first and the probe runs beside it. That is why Observe adds almost no latency. In sequential mode the probe runs first, up to `TotalPreProviderBudget`.
+2. **Start the probe.** It always runs on the thread pool, never on your thread, so a store, embedder or scope resolver that blocks cannot hold your call. By default (`ConcurrentProbe = true`) the provider call starts at once and the probe runs beside it. That is why Observe adds almost no latency. In sequential mode the provider waits for the probe, up to `TotalPreProviderBudget` counted from the start of the request; a probe that finishes later is not used.
 3. **Call the provider once**, with your data and token.
 4. **Wait for the probe** (at most `MaxPostProviderWait` in concurrent mode), then run admission.
 5. **Publish** the outcome (metrics, activity, log, observers) exactly once, and return the response.
@@ -167,7 +167,7 @@ Probe stages and default deadlines (`src/Semdis.Extensions.AI/Options/SemdisChat
 | Semantic lookup | 50 ms | Detective deadline |
 | Admission | 100 ms | Detective, and the store call is raced against it |
 | `MaxPostProviderWait` | 100 ms | Concurrent mode only |
-| `TotalPreProviderBudget` | 400 ms | Sequential mode only |
+| `TotalPreProviderBudget` | 400 ms | Sequential and Serve modes. Counted from the start of the request, so it bounds every stage before the provider |
 
 The validator requires each lookup timeout to be above zero, at most 30 seconds, and at most the pre-provider budget. A timeout never reaches the provider: the deadline token is separate from the caller's token.
 
@@ -191,6 +191,14 @@ If a streaming request is ineligible, the middleware returns the inner stream it
 
 ## Serve mode
 
+Before you enable Serve, check these. Semdis enforces the boundary you give it, but you choose the boundary.
+
+- **The authorization scope must separate every audience that may get a different answer.** Entries are keyed by tenant, authorization scope, knowledge revision and the request fingerprint. There is no user dimension. Data that differs per user needs a per-user `AuthorizationScope`, or those requests must bypass.
+- **Answers are cached per question text.** "What is my balance?" answered for one user is a hit for the next user in the same scope. Do not serve personal or stateful questions.
+- **Add a check before serving.** Register a [hit verifier](#the-hit-verifier), and set `ServeSimilarityThreshold` higher than the cache's `SimilarityThreshold`. That threshold was tuned to measure would-be hits in Observe, not to answer users.
+- **Refusals are cached too.** A refusal ("I can't help with that") that finishes with `Stop` is admitted and served like any other answer.
+- **Long questions can collide.** An embedding model reads a limited number of tokens. Two questions longer than that window that share their start can get the same vector and match.
+
 Serve mode is the step after Observe. **Opt in per cache** (`Mode = Serve`) only after you have read the Observe numbers and are happy with the hit rate and the match quality. A cached answer is now something your users read, so a wrong or stale entry is visible.
 
 ![The Serve request path: probe, hit check, optional verifier, replay or provider](../../assets/images/code-flow/chat-serve-request.svg)
@@ -200,15 +208,15 @@ Serve mode is the step after Observe. **Opt in per cache** (`Mode = Serve`) only
 What happens for one request (`src/Semdis.Extensions.AI/Runtime/ServeChatHandler.cs`):
 
 1. **Prepare and probe**, exactly as in Observe. The probe always runs *before* the provider in Serve (the setting `ConcurrentProbe` is ignored), because the answer is needed first.
-2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms default). If it times out, fails or the request is ineligible, go to step 6.
-3. **Hit check.** If the probe found an exact or semantic hit, take the cached answer from the matched entry. A miss goes to step 6.
+2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms default) counted from the start of the request. The probe runs on the thread pool, so this holds even when a store, embedder or scope resolver blocks its thread. If it times out (or finishes after the budget), fails or the request is ineligible, go to step 6.
+3. **Hit check.** If the probe found an exact or semantic hit, take the cached answer from the matched entry. A miss goes to step 6. A semantic hit below `ServeSimilarityThreshold` (when set) is not served: the outcome is `HitRejected` with code `below_serve_threshold`, the verifier is not called, and it goes to step 6. Exact hits are not affected.
 4. **Verify (optional).** If you registered a [hit verifier](#the-hit-verifier), it decides. Accept goes on. Reject, an exception or a timeout all mean "not served", go to step 6.
 5. **Serve.** Build a response from the cached text and return it. The provider is not called. Outcome: `ServedExact` or `ServedSemantic`.
 6. **Fall through to Observe.** Call the provider exactly once with your data and token, return its response unchanged, and admit the answer like Observe does (tag `semdis:serve`). Outcome: `WouldMiss` (a real miss; the `semdis.mode=serve` tag tells it apart from Observe's hypothetical one), `CacheUnavailable`, `Bypassed` or `HitRejected`.
 
 `ServeChatHandler` derives from `ObserveChatHandler` and only adds step 2 to 5. The provider call, admission, stream capture and failure handling are inherited, so the tests that guard "the provider is called exactly once" in Observe guard Serve too.
 
-**Failure isolation.** The wait for the probe and the verifier share one budget, `TotalPreProviderBudget`. A cache problem therefore never delays the caller by more than that budget, and never fails the call. Only your own cancellation token still cancels the request, as in Observe.
+**Failure isolation.** The wait for the probe and the verifier share one budget, `TotalPreProviderBudget`. A cache problem therefore never delays the provider call by more than that budget, and never fails the call. Storing the fresh answer after a miss adds at most `Timeouts.Admission` (100 ms), as in Observe. A custom replay factory runs on your thread, and if it fails, its time before the provider fallback is not covered by the budget. Only your own cancellation token still cancels the request, as in Observe.
 
 ### What a served response contains
 
@@ -220,7 +228,7 @@ Observe stores only the answer text (`CachedResponse.Text`), and only from a sin
 
 Not kept by design: reasoning content, per-message author names and the raw provider representation. A custom admission policy that admits other shapes still serves text only, so keep the default admission policy when you serve.
 
-`IChatReplayFactory` builds the response and the stream updates. Its default is `ChatReplayFactory`; register your own in dependency injection to change the shape (for example to add your own marker).
+`IChatReplayFactory` builds the response and the stream updates. Its default is `ChatReplayFactory`; register your own in dependency injection to change the shape (for example to add your own marker). If a factory throws or returns nothing, the hit is not served: the provider is called once instead, and the outcome is `HitRejected` with code `replay_error` and fallback stage `replay`. For streaming, every update is built before the first one is sent, so a factory that fails part way also falls back to the provider. A served stream is never cut short and nothing is sent twice.
 
 ### The hit verifier
 
@@ -235,6 +243,7 @@ It fails closed:
 | Throws | Provider called | `HitRejected`, `verifier_error`, fallback stage `verifier` |
 | Is slower than its deadline | Provider called | `HitRejected`, `verifier_timeout`, fallback stage `verifier` |
 | No budget is left when it would start | Verifier not called | `HitRejected`, `budget_exhausted` |
+| (The hit is semantic and below `ServeSimilarityThreshold`) | Verifier not called, provider called | `HitRejected`, `below_serve_threshold` |
 
 The verifier's deadline is the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. The call is raced against the clock, so a verifier that ignores its cancellation token still cannot hold the caller up. A rejected hit is **not** replaced by the fresh answer, so an entry that is always rejected costs one verifier call per request until it expires or the scope is invalidated. Rejection codes can be unbounded, so they appear in `ChatCacheOutcome.RejectionCode` and logs, never as a metric tag.
 

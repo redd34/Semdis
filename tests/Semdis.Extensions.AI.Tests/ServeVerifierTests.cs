@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Semdis.Extensions.AI.Runtime;
 using Semdis.Extensions.AI.Verification;
 
 namespace Semdis.Extensions.AI.Tests;
@@ -105,7 +106,59 @@ public sealed class ServeVerifierTests
     }
 
     [Fact]
-    public async Task Exhausted_budget_skips_the_verifier_and_rejects_the_hit()
+    public async Task Verifier_token_is_cancelled_when_the_verifier_times_out_even_if_it_ignores_it()
+    {
+        var entered = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var verifier = new ScriptedVerifier
+        {
+            Script = (_, ct) =>
+            {
+                entered.TrySetResult(ct);
+                return new ValueTask<ChatHitVerdict>(new TaskCompletionSource<ChatHitVerdict>().Task); // never answers
+            },
+        };
+        using var rig = Rig.Serve(deps: d => d.Verifier = verifier);
+        await rig.SendAsync(Q);
+
+        Task<ChatResponse> request = rig.SendAsync(Q);
+        CancellationToken token = await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        rig.Time.Advance(TimeSpan.FromMilliseconds(101));
+        await request.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        // The orphaned verifier is told to stop: a verifier that honours its token (an HTTP judge, say) does not run on.
+        // The token stays usable while the verifier runs: its source is released only after the verifier ends.
+        Assert.True(token.IsCancellationRequested);
+        Assert.True(token.WaitHandle.WaitOne(0));
+        Assert.Equal("verifier_timeout", rig.Observer.Outcomes[1].RejectionCode);
+    }
+
+    [Fact]
+    public async Task Verifier_token_is_cancelled_when_the_caller_cancels()
+    {
+        using var cts = new CancellationTokenSource();
+        var entered = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var verifier = new ScriptedVerifier
+        {
+            Script = (_, ct) =>
+            {
+                entered.TrySetResult(ct);
+                return new ValueTask<ChatHitVerdict>(new TaskCompletionSource<ChatHitVerdict>().Task);
+            },
+        };
+        using var rig = Rig.Serve(deps: d => d.Verifier = verifier);
+        await rig.SendAsync(Q);
+
+        Task<ChatResponse> request = rig.SendAsync(Q, cancellationToken: cts.Token);
+        CancellationToken token = await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await cts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+
+        Assert.True(token.IsCancellationRequested);
+        Assert.True(token.WaitHandle.WaitOne(0));
+    }
+
+    [Fact]
+    public async Task Stages_that_use_up_the_budget_skip_the_verifier_and_serve_nothing()
     {
         ScriptedVerifier verifier = ScriptedVerifier.Accepting();
         using var rig = Rig.Serve(
@@ -131,9 +184,38 @@ public sealed class ServeVerifierTests
 
         Assert.Equal(0, verifier.Calls);
         Assert.Equal("answer 2", response.Text);
+
+        // The budget bounds the whole wait, stages included: a probe that finishes after it is discarded as a probe timeout, before any verifier runs.
         ChatCacheOutcome outcome = rig.Observer.Outcomes[1];
-        Assert.Equal(ChatOutcomeKind.HitRejected, outcome.Kind);
-        Assert.Equal("budget_exhausted", outcome.RejectionCode);
+        Assert.Equal(ChatOutcomeKind.CacheUnavailable, outcome.Kind);
+        Assert.Equal("probe", outcome.FallbackStage);
+        Assert.Equal("timeout", outcome.FallbackReason);
+    }
+
+    [Fact]
+    public async Task Exhausted_budget_skips_the_verifier_and_rejects_the_hit()
+    {
+        // A probe that finished in time, then a budget that ran out before the verifier could start (real clocks move between the two).
+        ScriptedVerifier verifier = ScriptedVerifier.Accepting();
+        using var rig = Rig.Serve(deps: d => d.Verifier = verifier);
+        await rig.SendAsync(Q);
+        var runtime = new ChatRuntime(rig.Inner, rig.Cache, new SemdisChatDependenciesBuilder(rig) { Verifier = verifier }.Create());
+        using (runtime)
+        {
+            PreparedChatRequest prepared = runtime.Prepare([.. Rig.Ask(Q)], Rig.Opts(), streaming: false, runtime.Settings);
+            var session = new ObserveSession(runtime, prepared, TestContext.Current.CancellationToken);
+            session.StartProbe();
+            Assert.NotNull(await session.AwaitProbeAsync());
+
+            ChatServedAnswer? served = await new ExposedServe(runtime).TryAsync(new NoBudgetLeft(session), prepared, TestContext.Current.CancellationToken);
+            session.Emit();
+
+            Assert.Null(served);
+            Assert.Equal(0, verifier.Calls);
+            ChatCacheOutcome outcome = rig.Observer.Outcomes[^1];
+            Assert.Equal(ChatOutcomeKind.HitRejected, outcome.Kind);
+            Assert.Equal("budget_exhausted", outcome.RejectionCode);
+        }
     }
 
     [Fact]
@@ -182,6 +264,63 @@ public sealed class ServeVerifierTests
         await Assert.ThrowsAsync<ArgumentException>(async () => await verifier.VerifyAsync(default, TestContext.Current.CancellationToken));
 
         Assert.Equal(0, verifier.Calls);
+    }
+
+    private sealed class ExposedServe(IChatRuntime rt) : ServeChatHandler(rt)
+    {
+        public ValueTask<ChatServedAnswer?> TryAsync(IObserveSession session, PreparedChatRequest prepared, CancellationToken cancellationToken) => TryServeAsync(session, prepared, cancellationToken);
+    }
+
+    /// <summary>A real session whose pre-provider budget is already used up.</summary>
+    private sealed class NoBudgetLeft(ObserveSession inner) : IObserveSession
+    {
+        public ChatProviderResult ProviderResult => inner.ProviderResult;
+
+        public Exception? ProviderError => inner.ProviderError;
+
+        public long? InputTokens { get => inner.InputTokens; set => inner.InputTokens = value; }
+
+        public long? OutputTokens { get => inner.OutputTokens; set => inner.OutputTokens = value; }
+
+        public string? ResponseModelId { get => inner.ResponseModelId; set => inner.ResponseModelId = value; }
+
+        public bool Eligible => inner.Eligible;
+
+        public bool Emitted => inner.Emitted;
+
+        public ChatProbe? Probe => inner.Probe;
+
+        public void StartProbe() => inner.StartProbe();
+
+        public ValueTask BeforeProviderAsync() => inner.BeforeProviderAsync();
+
+        public ValueTask<ChatProbe?> AwaitProbeAsync() => inner.AwaitProbeAsync();
+
+        public TimeSpan RemainingPreProviderBudget() => TimeSpan.Zero;
+
+        public void MarkServed() => inner.MarkServed();
+
+        public void MarkHitRejected(string code, string? fallbackReason, string? fallbackStage = null) => inner.MarkHitRejected(code, fallbackReason, fallbackStage);
+
+        public void AdmissionFailed(Exception exception) => inner.AdmissionFailed(exception);
+
+        public void ProviderStarting() => inner.ProviderStarting();
+
+        public void ProviderSucceeded() => inner.ProviderSucceeded();
+
+        public void ProviderFailed(Exception exception) => inner.ProviderFailed(exception);
+
+        public void ProviderAbandonedIfStarted() => inner.ProviderAbandonedIfStarted();
+
+        public ValueTask AfterProviderAsync() => inner.AfterProviderAsync();
+
+        public ValueTask AdmitAsync(ChatAdmissionCandidate candidate, Func<string> text) => inner.AdmitAsync(candidate, text);
+
+        public ValueTask AbandonAsync() => inner.AbandonAsync();
+
+        public ValueTask FailAsync(Exception exception) => inner.FailAsync(exception);
+
+        public void Emit() => inner.Emit();
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

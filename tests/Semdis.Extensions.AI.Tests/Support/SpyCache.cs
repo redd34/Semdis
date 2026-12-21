@@ -51,6 +51,9 @@ internal sealed class SpyStore(ISemdisStore inner) : ISemdisStore
 
     public Action? OnFindSimilar { get; set; }
 
+    /// <summary>Gets or sets a rewrite of every semantic lookup result, to play a store that returns odd similarities.</summary>
+    public Func<CacheLookupResult, CacheLookupResult>? MapSimilar { get; set; }
+
     public Action? OnTryStore { get; set; }
 
     public Func<StoreResult?>? TryStoreOverride { get; set; }
@@ -93,14 +96,16 @@ internal sealed class SpyStore(ISemdisStore inner) : ISemdisStore
     {
         Interlocked.Increment(ref _similar);
         OnFindSimilar?.Invoke();
-        return inner.FindSimilar(scope, embedding);
+        CacheLookupResult result = inner.FindSimilar(scope, embedding);
+        return MapSimilar is { } map ? map(result) : result;
     }
 
     public CacheLookupResult FindSimilar(CacheScope scope, ReadOnlySpan<float> embedding, float threshold)
     {
         Interlocked.Increment(ref _similar);
         OnFindSimilar?.Invoke();
-        return inner.FindSimilar(scope, embedding, threshold);
+        CacheLookupResult result = inner.FindSimilar(scope, embedding, threshold);
+        return MapSimilar is { } map ? map(result) : result;
     }
 
     public long GetScopeVersion(CacheScope scope)

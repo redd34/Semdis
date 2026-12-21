@@ -35,6 +35,24 @@ public sealed class ChatFingerprintTests
     }
 
     [Fact]
+    public void Message_position_of_a_system_message_changes_the_fingerprint()
+    {
+        Context first = Baseline();
+        first.Messages.Insert(0, new ChatMessage(ChatRole.System, "Be brief."));
+        Context last = Baseline();
+        last.Messages.Add(new ChatMessage(ChatRole.System, "Be brief."));
+        Context both = Baseline();
+        both.Messages.Insert(0, new ChatMessage(ChatRole.System, "Be brief."));
+        both.Messages.Insert(0, new ChatMessage(ChatRole.System, "Be kind."));
+        Context around = Baseline();
+        around.Messages.Insert(0, new ChatMessage(ChatRole.System, "Be kind."));
+        around.Messages.Add(new ChatMessage(ChatRole.System, "Be brief."));
+
+        Assert.NotEqual(Compute(first), Compute(last));
+        Assert.NotEqual(Compute(both), Compute(around));
+    }
+
+    [Fact]
     public void Value_is_prefixed_hex_and_deterministic()
     {
         string value = Compute(Baseline());

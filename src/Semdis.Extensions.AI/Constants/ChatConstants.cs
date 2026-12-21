@@ -133,6 +133,8 @@ internal static class ChatConstants
             internal const string VerifierTimeout = "verifier_timeout";
             internal const string VerifierError = "verifier_error";
             internal const string BudgetExhausted = "budget_exhausted";
+            internal const string ReplayError = "replay_error";
+            internal const string BelowServeThreshold = "below_serve_threshold";
         }
     }
 
@@ -162,6 +164,7 @@ internal static class ChatConstants
         internal const string Semantic = "semantic";
         internal const string Probe = "probe";
         internal const string Verifier = "verifier";
+        internal const string Replay = "replay";
         internal const string Admission = "admission";
         internal const string Eligibility = "eligibility";
         internal const string RequestFingerprint = "fingerprint";
@@ -432,6 +435,7 @@ internal static class ChatConstants
             internal const string SystemAuthor = "system.author";
             internal const string SystemText = "system.text";
             internal const string SystemContent = "system.content";
+            internal const string SystemIndex = "system.index";
             internal const string UserAuthor = "user.author";
             internal const string Format = "format";
             internal const string FormatName = "format.name";
@@ -627,5 +631,7 @@ internal static class ChatConstants
     {
         internal const string TagContainsNul = "A fingerprint tag cannot contain a NUL character.";
         internal const string EmbedderWrongDimension = "The embedder returned a vector of the wrong dimension.";
+        internal const string ProbeRunnerReturnedNull = "The probe runner returned no probe.";
+        internal const string ReplayReturnedNull = "The replay factory returned no response.";
     }
 }

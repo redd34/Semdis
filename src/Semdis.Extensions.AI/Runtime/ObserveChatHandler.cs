@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.AI;
 using Semdis.Extensions.AI.Admission;
+using Semdis.Extensions.AI.Constants;
 using Semdis.Extensions.AI.Interfaces;
 
 namespace Semdis.Extensions.AI.Runtime;
@@ -24,9 +25,8 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
         try
         {
             session.StartProbe();
-            if (await TryServeAsync(session, prepared, cancellationToken).ConfigureAwait(false) is { } served)
+            if (await TryServeAsync(session, prepared, cancellationToken).ConfigureAwait(false) is { } served && Replay(session, prepared, served) is { } replayed)
             {
-                ChatResponse replayed = rt.Dependencies.Replay.CreateResponse(served);
                 session.Emit();
                 return replayed;
             }
@@ -51,7 +51,10 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
             if (session.Eligible)
             {
                 await session.AfterProviderAsync().ConfigureAwait(false);
-                await session.AdmitAsync(CandidateOf(response, options), () => response.Text).ConfigureAwait(false);
+                if (TryCandidateOf(session, response, options) is { } candidate)
+                {
+                    await session.AdmitAsync(candidate, () => response.Text).ConfigureAwait(false);
+                }
             }
 
             session.Emit();
@@ -95,6 +98,56 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
 
     private static IReadOnlyList<ChatMessage> Materialize(IEnumerable<ChatMessage> messages) => messages as IReadOnlyList<ChatMessage> ?? [.. messages];
 
+    // A malformed provider response (a null message, say) only makes admission fail: the caller still gets the response exactly as the provider sent it.
+    private static ChatAdmissionCandidate? TryCandidateOf(ObserveSession session, ChatResponse response, ChatOptions? options)
+    {
+        try
+        {
+            return CandidateOf(response, options);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            session.AdmissionFailed(ex);
+            return null;
+        }
+    }
+
+    // A replay factory that fails turns the hit into a rejected one before anything was returned, so the provider is called exactly once instead.
+    private ChatResponse? Replay(IObserveSession session, PreparedChatRequest prepared, ChatServedAnswer served)
+    {
+        try
+        {
+            return rt.Dependencies.Replay.CreateResponse(served) ?? throw new InvalidOperationException(ChatConstants.Messages.ReplayReturnedNull);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            ReplayFailed(session, prepared, ex);
+            return null;
+        }
+    }
+
+    // Every update is built before the first one is yielded, so a factory (or a list) that fails part way is still a failure before any content,
+    // and falls back to the provider. A served stream is therefore never cut short and never delivered twice.
+    private ChatResponseUpdate[]? ReplayUpdates(IObserveSession session, PreparedChatRequest prepared, ChatServedAnswer served)
+    {
+        try
+        {
+            ChatResponseUpdate[] updates = [.. rt.Dependencies.Replay.CreateUpdates(served, prepared.Settings.Options.ReplayChunkChars)];
+            return updates.Length > 0 ? updates : throw new InvalidOperationException(ChatConstants.Messages.ReplayReturnedNull);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            ReplayFailed(session, prepared, ex);
+            return null;
+        }
+    }
+
+    private void ReplayFailed(IObserveSession session, PreparedChatRequest prepared, Exception exception)
+    {
+        session.MarkHitRejected(ChatConstants.Codes.Serve.ReplayError, ChatConstants.Reasons.Error, ChatConstants.Stages.Replay);
+        rt.RecordFallback(prepared, ChatConstants.Stages.Replay, ChatConstants.Reasons.Error, exception, TimeSpan.Zero);
+    }
+
     private static ChatAdmissionCandidate CandidateOf(ChatResponse response, ChatOptions? options)
     {
         bool nonText = response.Messages.Any(message => message.Contents.Any(content => content is not (TextContent or TextReasoningContent or UsageContent)));
@@ -125,11 +178,11 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
         try
         {
             session.StartProbe();
-            if (await TryServeAsync(session, prepared, cancellationToken).ConfigureAwait(false) is { } served)
+            if (await TryServeAsync(session, prepared, cancellationToken).ConfigureAwait(false) is { } served && ReplayUpdates(session, prepared, served) is { } replay)
             {
                 // The outcome is published before the first update, so the overhead it reports is the time to the first token.
                 session.Emit();
-                foreach (ChatResponseUpdate replayed in rt.Dependencies.Replay.CreateUpdates(served, prepared.Settings.Options.ReplayChunkChars))
+                foreach (ChatResponseUpdate replayed in replay)
                 {
                     yield return replayed;
                 }

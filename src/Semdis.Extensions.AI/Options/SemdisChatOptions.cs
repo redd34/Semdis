@@ -20,6 +20,14 @@ public class SemdisChatOptions
     /// <summary>Gets or sets how many characters each update carries when a cached answer is replayed as a stream in <see cref="SemdisChatMode.Serve"/>, in [1, 4096].</summary>
     public int ReplayChunkChars { get; set; } = ChatConstants.Defaults.Options.ReplayChunkChars;
 
+    /// <summary>
+    /// Gets or sets the lowest similarity at which <see cref="SemdisChatMode.Serve"/> returns a semantic hit, in (0, 1]. A semantic hit below it is not served:
+    /// the provider is called once and the outcome is <c>HitRejected</c> with code <c>below_serve_threshold</c>. Exact hits are not affected.
+    /// <see langword="null"/> (the default) serves every hit the cache finds, at the cache's own threshold. It cannot be below the cache's threshold.
+    /// Reloadable at run time: it applies to the next request.
+    /// </summary>
+    public float? ServeSimilarityThreshold { get; set; }
+
     /// <summary>Gets or sets the highest temperature that is still eligible, in [0, 2].</summary>
     public float MaxTemperature { get; set; } = ChatConstants.Defaults.Options.MaxTemperature;
 
@@ -85,6 +93,7 @@ public class SemdisChatOptions
             ConcurrentProbe = ConcurrentProbe,
             ObserveStreaming = ObserveStreaming,
             ReplayChunkChars = ReplayChunkChars,
+            ServeSimilarityThreshold = ServeSimilarityThreshold,
             MaxTemperature = MaxTemperature,
             UnsetTemperature = UnsetTemperature,
             MaxQuestionChars = MaxQuestionChars,

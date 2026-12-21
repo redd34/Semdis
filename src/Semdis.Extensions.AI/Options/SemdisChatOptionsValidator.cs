@@ -6,6 +6,17 @@ namespace Semdis.Extensions.AI.Options;
 /// <summary>Validates <see cref="SemdisChatOptions"/>.</summary>
 public class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
 {
+    private readonly float? _cacheSimilarityThreshold;
+
+    /// <summary>Initializes a new instance of the <see cref="SemdisChatOptionsValidator"/> class that does not know the cache.</summary>
+    public SemdisChatOptionsValidator()
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="SemdisChatOptionsValidator"/> class that also checks the options against their cache.</summary>
+    /// <param name="cacheSimilarityThreshold">The similarity threshold of the cache; <c>ServeSimilarityThreshold</c> cannot be below it.</param>
+    public SemdisChatOptionsValidator(float cacheSimilarityThreshold) => _cacheSimilarityThreshold = cacheSimilarityThreshold;
+
     /// <inheritdoc/>
     public ValidateOptionsResult Validate(string? name, SemdisChatOptions options)
     {
@@ -44,6 +55,19 @@ public class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
         if (options.ReplayChunkChars is < ChatConstants.Limits.MinReplayChunkChars or > ChatConstants.Limits.MaxReplayChunkChars)
         {
             failures.Add($"{prefix}: ReplayChunkChars must be in [{ChatConstants.Limits.MinReplayChunkChars}, {ChatConstants.Limits.MaxReplayChunkChars}].");
+        }
+
+        if (options.ServeSimilarityThreshold is { } serve)
+        {
+            if (serve is <= 0f or > 1f || float.IsNaN(serve))
+            {
+                failures.Add($"{prefix}: ServeSimilarityThreshold must be in (0, 1].");
+            }
+            else if (_cacheSimilarityThreshold is { } cache && serve < cache)
+            {
+                // The cache never returns a hit below its own threshold, so a lower value would silently do nothing.
+                failures.Add($"{prefix}: ServeSimilarityThreshold ({serve.ToString(System.Globalization.CultureInfo.InvariantCulture)}) cannot be below the cache's similarity threshold ({cache.ToString(System.Globalization.CultureInfo.InvariantCulture)}).");
+            }
         }
 
         if (options.LogThrottle < TimeSpan.Zero)

@@ -275,6 +275,94 @@ public sealed class FailureIsolationTests
         Assert.Empty(unobserved);
     }
 
+    [Fact]
+    public async Task Store_failure_after_the_caller_cancelled_admission_is_never_an_unobserved_task_exception()
+    {
+        using var rig = Rig.Create();
+        using var block = new SyncBlock();
+        using var cts = new CancellationTokenSource();
+        string marker = "orphan-" + Guid.NewGuid().ToString("N");
+        int thrown = 0;
+        rig.Store.OnTryStore = () =>
+        {
+            block.Hold();
+            Interlocked.Exchange(ref thrown, 1);
+            throw new InvalidOperationException(marker);
+        };
+
+        await AssertNoUnobservedAsync(marker, () => Volatile.Read(ref thrown) != 0, async () =>
+        {
+            Task<ChatResponse> call = rig.SendAsync(Q, cancellationToken: cts.Token);
+            await block.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            await cts.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+            block.Release(); // the orphaned store call now fails, after nobody waits for it
+        });
+    }
+
+    [Fact]
+    public async Task Scoped_SetAsync_failure_after_the_caller_cancelled_admission_is_never_an_unobserved_task_exception()
+    {
+        using var rig = Rig.Create();
+        using var cts = new CancellationTokenSource();
+        string marker = "orphan-" + Guid.NewGuid().ToString("N");
+        var set = new TaskCompletionSource<CacheEntry?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hanging = new HangingCache(rig.Cache) { SetResult = set.Task };
+        rig.Client.Dispose();
+        using var client = new SemdisChatClient(rig.Inner, hanging, new SemdisChatDependenciesBuilder(rig).Create());
+
+        await AssertNoUnobservedAsync(marker, () => set.Task.IsCompleted, async () =>
+        {
+            Task<ChatResponse> call = client.GetResponseAsync(Rig.Ask(Q), Rig.Opts(), cts.Token);
+            await hanging.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            await cts.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+            set.SetException(new InvalidOperationException(marker));
+        });
+    }
+
+    // Runs the scenario, waits until the orphan has failed, then lets the finalizer find any task whose fault nobody observed.
+    private static async Task AssertNoUnobservedAsync(string marker, Func<bool> orphanFailed, Func<Task> scenario)
+    {
+        var unobserved = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
+        void Handler(object? sender, UnobservedTaskExceptionEventArgs e)
+        {
+            if (e.Exception.ToString().Contains(marker, StringComparison.Ordinal))
+            {
+                unobserved.Enqueue(e.Exception);
+            }
+        }
+
+        TaskScheduler.UnobservedTaskException += Handler;
+        try
+        {
+            await scenario();
+            await WaitUntilAsync(orphanFailed);
+            for (int i = 0; i < 20 && unobserved.IsEmpty; i++)
+            {
+                await Task.Delay(10, TestContext.Current.CancellationToken); // lets the orphan's own completion finish before it is collected
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+
+            Assert.Empty(unobserved);
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= Handler;
+        }
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (int i = 0; i < 1000 && !condition(); i++)
+        {
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+
+        Assert.True(condition());
+    }
+
     private static (string Stage, string Reason, ChatOutcomeKind Kind) Setup(string row, out Rig rig, Exception boom)
     {
         switch (row)

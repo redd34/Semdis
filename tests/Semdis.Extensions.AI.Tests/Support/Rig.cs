@@ -126,6 +126,8 @@ internal sealed class SemdisChatDependenciesBuilder(Rig rig)
 
     public IChatReplayFactory? Replay { get; set; }
 
+    public IChatProbeRunner? ProbeRunner { get; set; }
+
     public List<ISemdisChatObserver> Observers { get; } = [rig.Observer];
 
     public SemdisChatDependencies Create()
@@ -145,6 +147,7 @@ internal sealed class SemdisChatDependenciesBuilder(Rig rig)
             TimeProvider = rig.Time,
             Verifier = Verifier ?? built.Verifier,
             Replay = Replay ?? built.Replay,
+            ProbeRunner = ProbeRunner ?? built.ProbeRunner,
         };
     }
 }
