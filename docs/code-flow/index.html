@@ -54,7 +54,7 @@
       <ul>
         <li>You get an <code>ISemdisCache</code> from DI, then call <code>ForScope(...)</code> to get an <code>ISemdisScopedCache</code>. All reads and writes happen on that scoped handle.</li>
         <li>The scoped handle (<code>src/Semdis/SemdisScopedCache.cs</code>) talks to two things: an <code>IEmbedder</code> (turns text into a vector) and an <code>ISemdisStore</code> (keeps entries and answers lookups).</li>
-        <li>Today the only store is <code>InMemoryStore</code>. Other stores are <strong>PLANNED</strong>; see <a href="../extending/storage-providers.md">storage providers</a>.</li>
+        <li>Two stores exist: <code>InMemoryStore</code>, which these flows describe, and the PostgreSQL store with pgvector (<code>PgVectorStore</code>). Other stores are <strong>PLANNED</strong>; see <a href="../extending/storage-providers.md">storage providers</a>.</li>
         <li><code>ISemdisStore</code> is asynchronous (<a href="../decisions/0014-async-store-contract.md">ADR 0014</a>). <code>InMemoryStore</code> implements each async member by calling its own synchronous method of the same name (<code>TryStore</code>, <code>FindExact</code> and so on). The engine steps below name those synchronous methods, because that is where the work happens.</li>
         <li>The chat middleware (<code>src/Semdis.Extensions.AI</code>) sits in an <code>IChatClient</code> pipeline and uses the cache without ever changing the caller's request or response.</li>
       </ul>
@@ -92,8 +92,8 @@
       </ul>
 
       <div class="callout planned">
-        <span class="callout-title">Database store providers are not built yet</span>
-        <p>Each cache can choose its store with <code>UseStore</code> (an <code>ISemdisStoreFactory</code> instance, a selector, or a factory type), and <code>CacheComposer</code> checks the factory's <code>StoreCapabilities</code> before creating the store. Only the in-memory store ships today; providers for PostgreSQL (pgvector), Azure Cosmos DB, MongoDB, Redis, Qdrant and others would plug in through this seam.</p>
+        <span class="callout-title">More database store providers are not built yet</span>
+        <p>Each cache can choose its store with <code>UseStore</code> (an <code>ISemdisStoreFactory</code> instance, a selector, or a factory type), and <code>CacheComposer</code> checks the factory's <code>StoreCapabilities</code> before creating the store. Two stores exist: the in-memory store and the PostgreSQL store with pgvector (<a href="../extending/storage-providers.md#postgresql-with-pgvector">PostgreSQL with pgvector</a>). Providers for Azure Cosmos DB, MongoDB, Redis, Qdrant and others would plug in through the same seam.</p>
       </div>
 
       <!-- ============================================================ 2 -->

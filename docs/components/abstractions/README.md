@@ -10,7 +10,7 @@ Everything else depends on this package, and this package depends on no other Se
 - The DI package, the chat middleware and the engine talk through the same interfaces, so each can be replaced alone.
 - Tests can fake any part.
 
-> **Status:** the seam for storage providers is built, and `ISemdisStore` is asynchronous ([ADR 0014](../../decisions/0014-async-store-contract.md), in `0.1.0-preview.2`): a provider implements `ISemdisStore`, wraps it in an `ISemdisStoreFactory` and registers it with `UseStore`. No database provider exists in the repo yet; the only store is `InMemoryStore`. See [storage providers](../../extending/storage-providers.md).
+> **Status:** the seam for storage providers is built, and `ISemdisStore` is asynchronous ([ADR 0014](../../decisions/0014-async-store-contract.md), in `0.1.0-preview.2`): a provider implements `ISemdisStore`, wraps it in an `ISemdisStoreFactory` and registers it with `UseStore`. Two stores implement it: `InMemoryStore` and the PostgreSQL store with pgvector (`Semdis.Storage.PostgreSql`). See [storage providers](../../extending/storage-providers.md).
 
 ![Map of the contracts in Semdis.Abstractions: app-facing cache, engine parts and experimental plug-ins](../../assets/images/components/abstractions-contracts-map.svg)
 
