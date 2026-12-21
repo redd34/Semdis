@@ -21,9 +21,17 @@ The in-memory store, the cache facade, dependency injection and the `IChatClient
 |---|---|---|
 | Pluggable storage | The cache works through the store contract, so another database can replace the in-memory store. See [ADR 0011](decisions/0011-store-factory-and-capabilities.md). | DONE |
 | Chat Serve mode | The chat middleware can return a cached answer (including replay for streaming), not only measure. Observe stays the default. See [ADR 0012](decisions/0012-serve-mode.md). | DONE |
-| Release readiness | Versions from tags, a release workflow with NuGet trusted publishing, SourceLink checks, project files (contributing, security, stability, changelog), an offline quickstart, a privacy guide, benchmarks and this roadmap. | IN PROGRESS |
+| Release readiness | Versions from tags, a release workflow with NuGet trusted publishing, SourceLink checks, project files (contributing, security, stability, changelog), an offline quickstart, a privacy guide, benchmarks and this roadmap. The first preview, `0.1.0-preview.1`, is released from this work. | DONE |
 
-## Next: database stores
+## Next: async store contract
+
+| Step | What it is | Status |
+|---|---|---|
+| Async store contract | `ISemdisStore` becomes asynchronous with cancellation, results that a provider outside the repo can construct, and shared normalization and embedding checks. The current synchronous contract cannot be implemented by a network database. See "Gaps in the repo today" in [storage providers](extending/storage-providers.md#gaps-in-the-repo-today). | PLANNED |
+
+This comes before any database store. pgvector follows it.
+
+## Then: database stores
 
 Each store is its own package that references only `Semdis.Abstractions`. See [storage providers](extending/storage-providers.md). The order:
 
@@ -49,6 +57,9 @@ pgvector, Cosmos DB and MongoDB come before Redis, Qdrant, SQL Server and SQLite
 | Durable agents guide and sample | How to use Semdis inside agent frameworks ([ADR 0008](decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md)). | PLANNED |
 | Background sweeper | Remove expired entries on a timer. Today they are cleaned up by later writes and `Compact()`. | PLANNED |
 | Circuit breaker | Stop calling a failing embedder for a while. | PLANNED |
+| Embedding model evaluation guide | How to choose similarity thresholds with a real embedding model, with a way to measure them. | PLANNED |
+| Single-flight misses | Concurrent identical misses share one model call instead of each making their own. | PLANNED |
+| Per-tenant eviction fairness | One busy tenant cannot evict the entries of other tenants. | PLANNED |
 | Serve mode follow-ups | A staleness policy for served hits and token-savings metrics for served chat hits ([ADR 0012](decisions/0012-serve-mode.md)). | PLANNED |
 
 ## Open decisions

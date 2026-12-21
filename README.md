@@ -4,7 +4,7 @@
 cache, first by matching the question text, then by the similarity of question embeddings, strictly
 inside an explicit scope (tenant, permissions, knowledge revision, request context, embedding model).
 
-> **Status:** preview. The first preview (`0.1.0-preview.1`) is about to be published and is not on nuget.org yet; the install lines below work once it is.
+> **Status:** preview. The current version is `0.1.0-preview.1`, the first preview, on nuget.org.
 >
 > What exists today: the in-memory store is complete and the `IChatClient` middleware is in
 > `Semdis.Extensions.AI`, with passive Observe mode (the default) and opt-in Serve mode; database providers are planned (see the
@@ -414,12 +414,17 @@ src/Semdis.Abstractions/       contracts and component interfaces
 src/Semdis.InMemory/           in-memory store and default components
 src/Semdis/                    cache facade, dependency injection, settings, embeddings
 src/Semdis.Extensions.AI/      IChatClient middleware (UseSemdis), Observe and Serve modes, telemetry
+src/Semdis.Testing/            conformance kit for checking a store implementation
 tests/Semdis.InMemory.Tests/   store tests
 tests/Semdis.Tests/            facade, DI and settings tests
 tests/Semdis.Extensions.AI.Tests/  middleware tests (fakes only, no network)
+tests/Semdis.Testing.Tests/    tests for the conformance kit
+tests/Semdis.Architecture.Tests/  rule checks for the repo (layout, docs links, public API)
 samples/Semdis.Quickstart/     offline quickstart (no API key)
 samples/Semdis.Sample/         runnable example with dependency injection
 benchmarks/Semdis.Benchmarks/  BenchmarkDotNet lookups (not run in CI)
+docs/                          documentation (start at docs/README.md)
+eng/                           lint and package check scripts (eng/lint.sh)
 ```
 
 ## License

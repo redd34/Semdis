@@ -4,7 +4,7 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
-## [0.1.0-preview.1]
+## [0.1.0-preview.1] - 2026-12-21
 
 First preview. Nothing is guaranteed to stay the same; see [STABILITY.md](STABILITY.md).
 
