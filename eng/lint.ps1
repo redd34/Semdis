@@ -1,13 +1,19 @@
 #!/usr/bin/env pwsh
 # Local quality gate. Mirrors CI and adds coverage, Roslynator, a pack-and-verify check and (optionally) deep inspections and mutation testing.
-# Usage: eng/lint.ps1 [-Deep] [-Mutation]
+# Usage: eng/lint.ps1 [-Deep] [-Mutation] [-DeepOnly] [-MutationOnly]
+# -DeepOnly and -MutationOnly skip the normal gate and run just that one extra check.
 [CmdletBinding()]
 param(
     [switch]$Deep,
-    [switch]$Mutation
+    [switch]$Mutation,
+    [switch]$DeepOnly,
+    [switch]$MutationOnly
 )
 
 $ErrorActionPreference = 'Stop'
+$Gate = -not ($DeepOnly -or $MutationOnly)
+if ($DeepOnly) { $Deep = $true }
+if ($MutationOnly) { $Mutation = $true }
 Set-Location (Join-Path $PSScriptRoot '..')
 $sln = 'Semdis.slnx'
 $artifacts = 'artifacts'
@@ -25,6 +31,14 @@ Invoke-Checked dotnet tool restore
 
 Step 'Restore packages'
 Invoke-Checked dotnet restore $sln
+
+if (-not $Gate) {
+    if ($Deep) {
+        # inspectcode runs with --no-build, so the solution must be built first.
+        Step 'Build'
+        Invoke-Checked dotnet build $sln -c Release --no-restore
+    }
+} else {
 
 Step 'Format (verify only)'
 Invoke-Checked dotnet format $sln --verify-no-changes --no-restore
@@ -55,6 +69,8 @@ Remove-Item -Recurse -Force "$artifacts/packages" -ErrorAction SilentlyContinue
 Invoke-Checked dotnet pack $sln -c Release --no-build --output "$artifacts/packages"
 # The package check is a bash script; on Windows it runs through bash from Git for Windows.
 Invoke-Checked bash eng/verify-packages.sh
+
+}
 
 if ($Deep) {
     Step 'ReSharper inspectcode'

@@ -36,7 +36,7 @@ public abstract partial class SemdisStoreConformanceTests
     {
         RequireCapability(StoreCapabilities.Tags, SemdisTestingConstants.Skips.NoTags);
         ISemdisStore store = CreateStore();
-        CacheScope a = ScopeFor(SemdisTestingConstants.Scopes.TenantA);
+        CacheScope a = ScopeFor();
         CacheScope b = ScopeFor(SemdisTestingConstants.Scopes.TenantB);
         Put(store, a, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
         Put(store, b, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));

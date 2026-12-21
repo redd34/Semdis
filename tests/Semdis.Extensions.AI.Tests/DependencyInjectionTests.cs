@@ -136,7 +136,7 @@ public sealed class DependencyInjectionTests
     public async Task Serve_mode_binds_from_configuration_and_a_verifier_from_dependency_injection_is_used()
     {
         var inner = new CountingChatClient();
-        var verifier = new ScriptedVerifier { Script = (_, _) => new ValueTask<Semdis.Extensions.AI.Verification.ChatHitVerdict>(Semdis.Extensions.AI.Verification.ChatHitVerdict.Reject("from_di")) };
+        var verifier = new ScriptedVerifier { Script = (_, _) => new ValueTask<Verification.ChatHitVerdict>(Verification.ChatHitVerdict.Reject("from_di")) };
         var observer = new RecordingObserver();
         IConfigurationRoot config = Config(new Dictionary<string, string?>
         {

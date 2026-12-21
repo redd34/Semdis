@@ -35,7 +35,7 @@ Every package gets the same version. Because MinVer reads git history, a **shall
    2. run the full gate, `eng/lint.sh` (restore, format, build with analyzers, tests, Roslynator, pack, package check);
    3. check that every package version equals the tag (`eng/verify-packages.sh --expect-version`);
    4. run `dotnet-validate` on each package (SourceLink and deterministic build);
-   5. publish the `.nupkg` and `.snupkg` files to NuGet with trusted publishing;
+   5. publish the `.nupkg` files to NuGet with trusted publishing (`dotnet nuget push` also pushes the matching `.snupkg` from the same folder, so there is no separate symbol push);
    6. create a GitHub release with generated notes and the packages attached (marked "pre-release" when the tag has a hyphen).
 
 If the gate fails, nothing is published. Fix it on `main`, delete the tag (`git push --delete origin <tag>` and `git tag -d <tag>`), and tag again.

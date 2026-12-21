@@ -1,0 +1,41 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # One pull request per kind of update instead of one per package.
+      analyzers:
+        patterns:
+          - "Roslynator.*"
+          - "SonarAnalyzer.CSharp"
+          - "Meziantou.Analyzer"
+          - "Microsoft.VisualStudio.Threading.Analyzers"
+          - "Microsoft.CodeAnalysis.*"
+      testing:
+        patterns:
+          - "xunit*"
+          - "Microsoft.Testing.*"
+          - "TngTech.*"
+          - "BenchmarkDotNet"
+          - "Microsoft.Extensions.Diagnostics.Testing"
+          - "Microsoft.Extensions.TimeProvider.Testing"
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Directory.Packages.props deliberately floors the packed libraries at 10.0.x (tests use 11.x through a
+      # Condition on IsPackable). Dependabot cannot see that condition, so it must not raise the 10.0.x floors.
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.Numerics.Tensors"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
