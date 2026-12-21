@@ -1,13 +1,15 @@
 #!/usr/bin/env pwsh
 # Local quality gate. Mirrors CI and adds coverage, Roslynator, a pack-and-verify check and (optionally) deep inspections and mutation testing.
-# Usage: eng/lint.ps1 [-Deep] [-Mutation] [-DeepOnly] [-MutationOnly]
+# Usage: eng/lint.ps1 [-Deep] [-Mutation] [-DeepOnly] [-MutationOnly] [-Project <ProjectName>]
 # -DeepOnly and -MutationOnly skip the normal gate and run just that one extra check.
+# -Project (or $env:STRYKER_PROJECT) limits mutation testing to one source project, for example Semdis.InMemory.
 [CmdletBinding()]
 param(
     [switch]$Deep,
     [switch]$Mutation,
     [switch]$DeepOnly,
-    [switch]$MutationOnly
+    [switch]$MutationOnly,
+    [string]$Project = $env:STRYKER_PROJECT
 )
 
 $ErrorActionPreference = 'Stop'
@@ -86,7 +88,9 @@ if ($Deep) {
 
 if ($Mutation) {
     Step 'Stryker mutation testing'
-    Invoke-Checked dotnet dotnet-stryker --config-file stryker-config.json --output artifacts/stryker
+    $strykerArgs = @('--config-file', 'stryker-config.json', '--output', 'artifacts/stryker')
+    if ($Project) { $strykerArgs += @('--project', "$Project.csproj") }
+    Invoke-Checked dotnet dotnet-stryker @strykerArgs
 }
 
 Step 'All checks passed'

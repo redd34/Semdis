@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
 # Local quality gate. Mirrors CI and adds coverage, Roslynator, a pack-and-verify check and (optionally) deep inspections and mutation testing.
-# Usage: eng/lint.sh [--deep] [--mutation] [--deep-only] [--mutation-only]
+# Usage: eng/lint.sh [--deep] [--mutation] [--deep-only] [--mutation-only] [--project <ProjectName>]
 # --deep-only and --mutation-only skip the normal gate and run just that one extra check (CI runs them as separate jobs).
+# --project (or STRYKER_PROJECT) limits mutation testing to one source project, for example Semdis.InMemory; CI runs one per matrix leg.
 set -euo pipefail
 
 deep=false
 mutation=false
 gate=true
-for arg in "$@"; do
+project="${STRYKER_PROJECT:-}"
+while [ $# -gt 0 ]; do
+  arg="$1"; shift
   case "$arg" in
     --deep) deep=true ;;
     --mutation) mutation=true ;;
     --deep-only) deep=true; gate=false ;;
     --mutation-only) mutation=true; gate=false ;;
-    -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
+    --project) project="${1:?--project needs a project name}"; shift ;;
+    -h|--help) sed -n '2,5p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -84,7 +88,9 @@ fi
 
 if $mutation; then
   step "Stryker mutation testing"
-  dotnet dotnet-stryker --config-file stryker-config.json --output artifacts/stryker
+  stryker_args=(--config-file stryker-config.json --output artifacts/stryker)
+  [ -n "$project" ] && stryker_args+=(--project "$project.csproj")
+  dotnet dotnet-stryker "${stryker_args[@]}"
 fi
 
 step "All checks passed"

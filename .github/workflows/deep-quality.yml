@@ -43,10 +43,23 @@ jobs:
           path: artifacts/inspectcode/**
           if-no-files-found: warn
 
+  # One leg per packable source project, so each gets its own time budget and score. Semdis.Testing (a test kit) is not mutated: see docs/engineering/quality-tools.md.
   mutation:
-    name: Stryker mutation testing
+    name: Stryker (${{ matrix.project }})
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - Semdis.Abstractions
+          - Semdis.InMemory
+          - Semdis
+          - Semdis.Extensions.AI
+          - Semdis.Storage.PostgreSql
+    env:
+      SEMDIS_REQUIRE_DOCKER: "true" # the PostgreSQL store tests must run (Docker is available on ubuntu-latest), not skip
+      STRYKER_PROJECT: ${{ matrix.project }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,6 +80,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: stryker-artifacts
+          name: stryker-${{ matrix.project }}
           path: artifacts/stryker/**
           if-no-files-found: warn

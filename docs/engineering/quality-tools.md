@@ -42,12 +42,13 @@ eng/lint.sh --deep          # adds ReSharper InspectCode
 eng/lint.sh --mutation      # adds Stryker mutation testing
 eng/lint.sh --deep --mutation
 eng/lint.sh --deep-only     # just InspectCode (restore, build, inspect); what CI runs
-eng/lint.sh --mutation-only # just Stryker; what CI runs
+eng/lint.sh --mutation-only # just Stryker over every source project
+eng/lint.sh --mutation-only --project Semdis.InMemory   # one project; what each CI matrix leg runs (STRYKER_PROJECT also works)
 ```
 
 ```powershell
 eng/lint.ps1 -Deep -Mutation
-eng/lint.ps1 -DeepOnly     # or -MutationOnly
+eng/lint.ps1 -DeepOnly     # or -MutationOnly [-Project Semdis.InMemory]
 ```
 
 | Step | Command (from `eng/lint.sh`) | Notes |
@@ -83,7 +84,7 @@ Source: `.config/dotnet-tools.json`. All have `rollForward: false`, so a new ver
 | `ci` | push to `main`, every pull request | On Ubuntu, Windows and macOS: restore tools, restore, format check, Release build, test with coverage. On Ubuntu only: coverage summary in the job summary and Roslynator, and `SEMDIS_REQUIRE_DOCKER=true`, so the PostgreSQL store tests must run in Docker there (they are skipped on Windows and macOS, whose runners cannot run Linux containers). Uploads test results. 30 minute limit. | `.github/workflows/ci.yml` |
 | `release` | push of a `v*` tag | Checks the tag is on `main`, runs `eng/lint.sh`, checks packages against the tag, runs `dotnet-validate`, publishes to NuGet with trusted publishing (no stored key), creates a GitHub release. See [releasing](releasing.md). | `.github/workflows/release.yml` |
 | `codeql` | push to `main`, pull requests, weekly (Monday 03:17 UTC) | Manual build with `TreatWarningsAsErrors=false` (CodeQL only needs the compiled output), then CodeQL analysis for C#. | `.github/workflows/codeql.yml` |
-| `deep-quality` | manual (`workflow_dispatch`), weekly (Sunday 04:43 UTC) | Two independent Ubuntu jobs, so one cannot mask the other: `inspectcode` (`eng/lint.sh --deep-only`, 45 minute limit, uploads `inspectcode-artifacts`) and `mutation` (`eng/lint.sh --mutation-only`, 120 minute limit, uploads `stryker-artifacts`). | `.github/workflows/deep-quality.yml` |
+| `deep-quality` | manual (`workflow_dispatch`), weekly (Sunday 04:43 UTC) | Two independent Ubuntu jobs, so one cannot mask the other: `inspectcode` (`eng/lint.sh --deep-only`, 45 minute limit, uploads `inspectcode-artifacts`) and `mutation` (a matrix with one leg per source project, `fail-fast: false`, `eng/lint.sh --mutation-only` with `STRYKER_PROJECT`, `SEMDIS_REQUIRE_DOCKER=true`, 300 minute limit per leg, uploads `stryker-<project>`). | `.github/workflows/deep-quality.yml` |
 
 Every action in the workflows is pinned by full commit SHA with a `# vX.Y.Z` comment, and `.github/dependabot.yml` proposes weekly, grouped updates for NuGet packages and actions. Dependabot is told not to raise the 10.0.x dependency floors (`Microsoft.Extensions.*`, `System.Numerics.Tensors`, and Npgsql, whose next major needs `Microsoft.Extensions.*` 11) to a new major, because `Directory.Packages.props` keeps them there on purpose.
 
@@ -161,6 +162,9 @@ These are summarised from the comments in `.globalconfig` and `.editorconfig`.
 | `mutate` | `!**/Constants/*.cs` | Constants files are skipped. Changing a value there is not interesting logic. |
 | thresholds | `high` 80, `low` 70, `break` 65 | Score 80 or more is green, below 70 is a warning, **below 65 fails the run**. |
 | reporters | html, progress, json | Reports land in `artifacts/stryker/reports/`. |
+| `coverage-analysis` | `perTest` (default) | Each mutant runs only the tests that cover it. |
+
+CI runs one matrix leg per project (`Semdis.Abstractions`, `Semdis.InMemory`, `Semdis`, `Semdis.Extensions.AI`, `Semdis.Storage.PostgreSql`) with `--project <name>.csproj`, which Stryker 5.2.0 accepts in solution mode. The first whole-solution run created 4305 mutants and hit the 120 minute limit with no score, because every project's mutants were tested one after another. `Semdis.Testing` is a test kit that the tests use as a tool; its behaviour is checked by `Semdis.Testing.Tests`, but a score for it would mostly measure test helpers, so it is not mutated. Each leg runs all test projects (about 1240 tests), because the solution mode cannot narrow `test-projects`.
 
 > **Note:** no mutation-score baseline is recorded in the repository. The only local report on file covers a small partial run and is not a meaningful baseline. The first full `--mutation` run should be written down here once it exists.
 
