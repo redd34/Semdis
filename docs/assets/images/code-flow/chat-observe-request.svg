@@ -58,11 +58,11 @@
   <text class="sub" x="643" y="424" text-anchor="middle">CacheScope, read scope version</text>
   <rect class="support" x="465" y="466" width="320" height="66" rx="10"/>
   <circle cx="487" cy="488" r="14" fill="#F7444E"/><text class="num" x="487" y="494" text-anchor="middle">6</text>
-  <text class="sub" x="643" y="492" text-anchor="middle">FindExact (25 ms); only on a</text>
+  <text class="sub" x="643" y="492" text-anchor="middle">FindExactAsync (25 ms); only on a</text>
   <text class="sub" x="643" y="512" text-anchor="middle">miss: EmbedAsync (300 ms)</text>
   <rect class="support" x="465" y="554" width="320" height="66" rx="10"/>
   <circle cx="487" cy="576" r="14" fill="#F7444E"/><text class="num" x="487" y="582" text-anchor="middle">7</text>
-  <text class="sub" x="643" y="580" text-anchor="middle">FindSimilar (50 ms): the result</text>
+  <text class="sub" x="643" y="580" text-anchor="middle">FindSimilarAsync (50 ms): the result</text>
   <text class="sub" x="643" y="600" text-anchor="middle">is would-hit or would-miss</text>
   <path class="darrow" d="M871,670 L381,670"/>
   <circle cx="849" cy="670" r="14" fill="#F7444E"/><text class="num" x="849" y="676" text-anchor="middle">8</text>
@@ -73,7 +73,7 @@
   <text class="sub halo" x="513" y="726" text-anchor="middle">await probe (max 100 ms)</text>
   <path class="arrow" d="M379,788 L619,788"/>
   <circle cx="401" cy="788" r="14" fill="#F7444E"/><text class="num" x="401" y="794" text-anchor="middle">10</text>
-  <text class="sub halo" x="513" y="778" text-anchor="middle">admit: TryStore (100 ms)</text>
+  <text class="sub halo" x="513" y="778" text-anchor="middle">admit: TryStoreAsync (100 ms)</text>
   <rect class="box" x="185" y="812" width="380" height="66" rx="10"/>
   <circle cx="207" cy="834" r="14" fill="#F7444E"/><text class="num" x="207" y="840" text-anchor="middle">11</text>
   <text class="sub" x="393" y="838" text-anchor="middle">Emit one outcome: metrics, activity,</text>

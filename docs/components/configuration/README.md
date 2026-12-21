@@ -112,7 +112,7 @@ Privacy note: `CaptureText` and `CaptureFailureDetail` are separate switches on 
 
 ### Timeouts (`SemdisChatTimeouts`)
 
-A stage that overruns is a **fallback, never an error for the caller**: the request goes to the provider as if there were no cache. The engine's `FindExact`, `FindSimilar` and `TryStore` are synchronous, so their deadlines are *detective*: the time is measured, a slow call is logged and counted as a timeout and its result is discarded, but it cannot be cut short.
+A stage that overruns is a **fallback, never an error for the caller**: the request goes to the provider as if there were no cache. The store's lookups and writes (`FindExactAsync`, `FindSimilarAsync` and `TryStoreAsync`) are awaited to the end and their deadlines are not yet used to cancel them, so these deadlines are *detective*: the time is measured, a slow call is logged and counted as a timeout and its result is discarded, but it cannot be cut short.
 
 Config path: `Chat:Timeouts:<name>`. Values are `TimeSpan` strings such as `00:00:00.050`.
 

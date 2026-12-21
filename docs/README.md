@@ -23,7 +23,7 @@ Component subfolders:
 
 | Folder | Package / topic |
 |---|---|
-| [`components/abstractions/`](components/abstractions/README.md) | `Semdis.Abstractions`: contracts, no dependencies |
+| [`components/abstractions/`](components/abstractions/README.md) | `Semdis.Abstractions`: contracts and shared store helpers, no other Semdis package |
 | [`components/cache-engine/`](components/cache-engine/README.md) | `Semdis.InMemory`: the in-memory engine |
 | [`components/hosting-and-di/`](components/hosting-and-di/README.md) | `Semdis`: dependency injection, builders, composition |
 | [`components/chat-middleware/`](components/chat-middleware/README.md) | `Semdis.Extensions.AI`: `IChatClient` middleware |

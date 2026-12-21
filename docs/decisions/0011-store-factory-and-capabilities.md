@@ -2,7 +2,7 @@
 
 **What this is:** the decision to choose a cache's store through an `ISemdisStoreFactory` that reports what the store can do, to fail at startup when a setting needs something the store cannot do, and to ship a shared test kit (`Semdis.Testing`) that any provider runs. Read it before you build a storage provider or change how a cache gets its store.
 
-- **Status:** Accepted. Built on the `a-stores` track after pull request #6.
+- **Status:** Accepted. Built on the `a-stores` track after pull request #6. Superseded in part by [ADR 0014](0014-async-store-contract.md): the synchronous `ISemdisStore` members it names are now asynchronous.
 
 ## Context
 

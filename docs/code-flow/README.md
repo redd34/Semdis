@@ -19,40 +19,40 @@ Source: `src/Semdis/DependencyInjection/`, `src/Semdis/Composition/CacheComposer
 
 ## 2. Write path (`SetAsync`)
 
-![Sequence diagram: caller, SemdisScopedCache, IEmbedder and InMemoryStore. SetAsync reads the scope version, embeds, then TryStore validates, inserts under a write lock and runs housekeeping.](../assets/images/code-flow/write-path.svg)
+![Sequence diagram: caller, SemdisScopedCache, IEmbedder and InMemoryStore. SetAsync reads the scope version, embeds, then TryStoreAsync validates, inserts under a write lock and runs housekeeping.](../assets/images/code-flow/write-path.svg)
 
-The scoped cache reads the scope version, embeds the question, then calls `TryStore` with the version as `ExpectedScopeVersion`. The store validates the vector and tags, builds a canonical key, estimates the size, then inserts or replaces under the partition write lock. It refuses only if the entry is too large or the version is stale. Afterwards it drains expired entries and evicts if over budget.
+The scoped cache reads the scope version (`GetScopeVersionAsync`), embeds the question, then calls `TryStoreAsync` with the version as `ExpectedScopeVersion`. Every store call is asynchronous and takes the caller's cancellation token ([ADR 0014](../decisions/0014-async-store-contract.md)); `InMemoryStore` implements each one by calling its own synchronous method of the same name (`TryStore`, `FindExact` and so on), which is what flows 2 to 7 describe. The store validates the vector and tags, builds a canonical key, estimates the size, then inserts or replaces under the partition write lock. It refuses only if the entry is too large or the version is stale. Afterwards it drains expired entries and evicts if over budget.
 Source: `src/Semdis/SemdisScopedCache.cs`, `src/Semdis.InMemory/InMemoryStore.cs`.
 
 ## 3. Read path: exact match
 
 ![Six numbered boxes: GetAsync, canonical form, find partition, key lookup, live check, result.](../assets/images/code-flow/read-exact.svg)
 
-`GetAsync` always tries `FindExact` first. The question is put in canonical form (no allocation when it already is), the scope's partition is found, the key is looked up under a read lock, and an expired entry counts as a miss. A hit has similarity 1.0 and never calls the embedding model. (The figure shows canonicalizing first. On the non-canonical path the code looks up the partition first, and an unknown scope returns a miss without canonicalizing; a white-space-only question still throws.)
+`GetAsync` always tries `FindExactAsync` first (`FindExact` in the engine). The question is put in canonical form (no allocation when it already is), the scope's partition is found, the key is looked up under a read lock, and an expired entry counts as a miss. A hit has similarity 1.0 and never calls the embedding model. (The figure shows canonicalizing first. On the non-canonical path the code looks up the partition first, and an unknown scope returns a miss without canonicalizing; a white-space-only question still throws.)
 Source: `src/Semdis.InMemory/InMemoryStore.cs` (`FindExact`).
 
 ## 4. Read path: semantic match
 
 ![Seven numbered boxes: embed, validate, partition, scan index, threshold, match guard, result.](../assets/images/code-flow/read-semantic.svg)
 
-After an exact miss the question is embedded and `FindSimilar` scans the partition with a SIMD dot product. The best live score must reach the threshold (inclusive); the store re-checks it, and an optional `IMatchGuard` can veto it. Only the top candidate is considered.
+After an exact miss the question is embedded and `FindSimilarAsync` (`FindSimilar` in the engine) scans the partition with a SIMD dot product. The best live score must reach the threshold (inclusive); the store re-checks it, and an optional `IMatchGuard` can veto it. Only the top candidate is considered.
 Source: `src/Semdis.InMemory/Indexing/FlatVectorIndex.cs`, `src/Semdis.InMemory/InMemoryStore.cs` (`FindSimilarCore`).
 
 ## 5. GetOrCreate
 
-![Sequence diagram: GetOrCreateAsync reads the scope version, tries FindExact, embeds once, tries FindSimilar, calls the caller's factory, stores with the expected version.](../assets/images/code-flow/get-or-create.svg)
+![Sequence diagram: GetOrCreateAsync reads the scope version, tries FindExactAsync, embeds once, tries FindSimilarAsync, calls the caller's factory, stores with the expected version.](../assets/images/code-flow/get-or-create.svg)
 
 Look up exactly, embed once, look up semantically, and only on a full miss call your factory and store the result. The vector from the lookup is reused for the store. You always get an answer, even if the store rejects the entry.
 Source: `src/Semdis/SemdisScopedCache.cs` (`GetOrCreateAsync`).
 
 ## 6. Invalidation and late-write protection
 
-![Three removal operations lead to one unlink-and-bump-version step; below, a late TryStore with an old version is rejected as stale.](../assets/images/code-flow/invalidation.svg)
+![Three removal operations lead to one unlink-and-bump-version step; below, a late TryStoreAsync with an old version is rejected as stale.](../assets/images/code-flow/invalidation.svg)
 
-`RemoveAsync`, `RemoveByTagAsync` and `InvalidateScopeAsync` unlink entries under the partition write lock. Explicit removals (`Remove` when it removes something, `RemoveByTag`, `RemoveScope`) bump the scope version. Eviction and expiry do not. A write that read an older version (because its slow work started before the invalidation) is rejected with `RejectedStaleScope`, so it cannot bring back removed data.
-`RemoveAsync(entryId)` is scope-checked: the handle calls `ISemdisStore.Remove(scope, entryId)`, which removes the entry only if it belongs to the handle's scope. A handle for tenant A that passes tenant B's entry id gets `false`, and tenant B's entry and scope version are untouched. The unscoped `ISemdisStore.Remove(entryId)` stays on the store as a store-wide admin operation.
+`RemoveAsync`, `RemoveByTagAsync` and `InvalidateScopeAsync` unlink entries under the partition write lock. Explicit removals (`RemoveAsync` when it removes something, `RemoveByTagAsync`, `RemoveScopeAsync`) bump the scope version. Eviction and expiry do not. A write that read an older version (because its slow work started before the invalidation) is rejected with `RejectedStaleScope`, so it cannot bring back removed data.
+`RemoveAsync(entryId)` is scope-checked: the handle calls `ISemdisStore.RemoveAsync(scope, entryId, ct)`, which removes the entry only if it belongs to the handle's scope. A handle for tenant A that passes tenant B's entry id gets `false`, and tenant B's entry and scope version are untouched. This is the only remove on the contract. The unscoped `InMemoryStore.Remove(entryId)` stays on the concrete store as a store-wide admin method.
 
-Source: `src/Semdis.InMemory/InMemoryStore.cs` (`Remove`, `RemoveByTag`, `RemoveScope`, `TryStore`).
+Source: `src/Semdis.InMemory/InMemoryStore.cs` (`Remove`, `RemoveByTag`, `RemoveScope`, `TryStore`) and `InMemoryStore.Async.cs`.
 
 ## 7. Eviction and expiry
 

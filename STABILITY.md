@@ -1,6 +1,6 @@
 # Stability
 
-Semdis is at version `0.1.0-preview.1`. This page says what you can rely on and how changes are announced.
+The latest published version is `0.1.0-preview.1`. The next preview, `0.1.0-preview.2`, is a **breaking change for anyone who implements `ISemdisStore` or `ISemdisScopedCache`**: the store contract is now asynchronous ([ADR 0014](docs/decisions/0014-async-store-contract.md)). Code that only calls the cache through `ISemdisCache` and `SemdisCache` is not affected. This page says what you can rely on and how changes are announced.
 
 ## While the version starts with 0
 
@@ -19,7 +19,7 @@ These are the promises the design is built on. If one must change, it is announc
 
 ## Experimental APIs
 
-Some types are marked `[Experimental("SEMDIS001")]`. They are the extension points for the engine: `IVectorIndex`, `IVectorIndexFactory`, `IQuestionNormalizer` (and `QuestionNormalizerBase`), `IQuestionNormalizerFactory`, `IEvictionPolicy` (and `EvictionPolicyBase`), `ISizeEstimator` and `IMatchGuard`, and the store plug-in seam: `ISemdisStoreFactory` (and `SemdisStoreFactoryBase`), `StoreCapabilities`, `StoreCreationContext` and `StoreSettings`.
+Some types are marked `[Experimental("SEMDIS001")]`. They are the extension points for the engine: `IVectorIndex`, `IVectorIndexFactory`, `IQuestionNormalizer` (and `QuestionNormalizerBase`), `IQuestionNormalizerFactory` (both now in `Semdis.Abstractions`), `IEvictionPolicy` (and `EvictionPolicyBase`), `ISizeEstimator` and `IMatchGuard`, and the store plug-in seam: `ISemdisStoreFactory` (and `SemdisStoreFactoryBase`), `StoreCapabilities`, `StoreCreationContext` and `StoreSettings`.
 
 - They may **change or be removed in any release**, including a preview or patch.
 - Using the built-in components needs nothing. Implementing your own interface reports warning `SEMDIS001`. To opt in, add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to your project.

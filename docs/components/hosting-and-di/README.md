@@ -38,7 +38,7 @@ It returns an `ISemdisBuilder`. It is safe to call more than once: later calls r
 | `IConfigureOptions<SemdisCacheOptions>` | singleton | `Add` (not replaceable); forwards to `ISemdisRegistrations` | `SemdisServiceCollectionExtensions.cs` |
 | `IValidateOptions<SemdisCacheOptions>` (`SemdisCacheOptionsValidator`) | singleton | `TryAddEnumerable`, so extra validators can be added | `SemdisCacheOptionsValidator.cs` |
 | `IValidateOptions<SemdisStartupCheck>` (`SemdisStartupValidator`) plus `ValidateOnStart` | singleton | `Add` (not replaceable) | `DependencyInjection/SemdisStartupValidator.cs` |
-| `IQuestionNormalizerFactory` (`QuestionNormalizerFactory`) | singleton | `TryAdd` | `src/Semdis.InMemory/Matching/QuestionNormalizerFactory.cs` |
+| `IQuestionNormalizerFactory` (`QuestionNormalizerFactory`) | singleton | `TryAdd` | `src/Semdis.Abstractions/Matching/QuestionNormalizerFactory.cs` |
 | `IEmbedderResolver` (`EmbedderResolver`) | singleton | `TryAdd` | `Embeddings/EmbedderResolver.cs` |
 | `ISemdisStoreFactory` (`InMemoryStoreFactory`) | singleton | `TryAdd`: the default store of every cache that does not choose one | `Stores/InMemoryStoreFactory.cs` |
 | `IStoreCapabilityValidator` (`StoreCapabilityValidator`) | singleton | `TryAdd` | `Stores/StoreCapabilityValidator.cs` |
@@ -192,7 +192,7 @@ Register your own implementation **before** `AddSemdis`. The default uses `TryAd
 |---|---|---|
 | `ISemdisStoreFactory` | `InMemoryStoreFactory` | `AddSingleton<ISemdisStoreFactory, Mine>()` before `AddSemdis`. It becomes the default store of every cache that does not call `UseStore` or `UseInMemory`. |
 | `IStoreCapabilityValidator` | `StoreCapabilityValidator` | `AddSingleton<IStoreCapabilityValidator, Mine>()`. |
-| `IQuestionNormalizerFactory` | `QuestionNormalizerFactory` | `services.AddSingleton<IQuestionNormalizerFactory, Mine>()` before `AddSemdis`. The interface is in `Semdis.InMemory.Interfaces` and is marked experimental. |
+| `IQuestionNormalizerFactory` | `QuestionNormalizerFactory` | `services.AddSingleton<IQuestionNormalizerFactory, Mine>()` before `AddSemdis`. The interface is in `Semdis.Abstractions.Interfaces` (it moved there from `Semdis.InMemory`) and is marked experimental. |
 | `IEmbedderResolver` | `EmbedderResolver` | `AddSingleton<IEmbedderResolver, Mine>()`, or subclass `EmbedderResolver` (its `Resolve` is virtual). |
 | `ICacheComposer` | `CacheComposer` | `AddSingleton<ICacheComposer, Mine>()`, or subclass `CacheComposer` and override `Compose`. |
 | `ISemdisCacheFactory` | `SemdisCacheFactory` | `AddSingleton<ISemdisCacheFactory, Mine>()`. `Create` and `ResolveUnkeyed` are virtual. |

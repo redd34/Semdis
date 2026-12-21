@@ -21,15 +21,15 @@ The in-memory store, the cache facade, dependency injection and the `IChatClient
 |---|---|---|
 | Pluggable storage | The cache works through the store contract, so another database can replace the in-memory store. See [ADR 0011](decisions/0011-store-factory-and-capabilities.md). | DONE |
 | Chat Serve mode | The chat middleware can return a cached answer (including replay for streaming), not only measure. Observe stays the default. See [ADR 0012](decisions/0012-serve-mode.md). | DONE |
-| Release readiness | Versions from tags, a release workflow with NuGet trusted publishing, SourceLink checks, project files (contributing, security, stability, changelog), an offline quickstart, a privacy guide, benchmarks and this roadmap. The first preview, `0.1.0-preview.1`, is released from this work. | DONE |
+| Release readiness | Versions from tags, a release workflow with NuGet trusted publishing, SourceLink checks, project files (contributing, security, stability, changelog), an offline quickstart, a privacy guide, benchmarks and this roadmap. The first preview, `0.1.0-preview.1`, is published on nuget.org (all five packages). | DONE |
 
-## Next: async store contract
+## Done: async store contract
 
 | Step | What it is | Status |
 |---|---|---|
-| Async store contract | `ISemdisStore` becomes asynchronous with cancellation, results that a provider outside the repo can construct, and shared normalization and embedding checks. The current synchronous contract cannot be implemented by a network database. See "Gaps in the repo today" in [storage providers](extending/storage-providers.md#gaps-in-the-repo-today). | PLANNED |
+| Async store contract | `ISemdisStore` is asynchronous with cancellation, results and entries that a provider outside the repo can construct, and shared normalization and embedding checks. It ships in `0.1.0-preview.2` as a breaking change for store implementers. See [ADR 0014](decisions/0014-async-store-contract.md). What is still open for a provider is listed in [storage providers](extending/storage-providers.md#gaps-in-the-repo-today). | DONE |
 
-This comes before any database store. pgvector follows it.
+This came before any database store. pgvector is next.
 
 ## Then: database stores
 
@@ -52,10 +52,10 @@ pgvector, Cosmos DB and MongoDB come before Redis, Qdrant, SQL Server and SQLite
 | Item | What it is | Status |
 |---|---|---|
 | Standalone server | A dockerized Semdis server other languages can call. See [servers and hosting](extending/servers-and-hosting.md). | PLANNED |
-| Engine redesign | The owner will redesign the core in-memory engine ([ADR 0007](decisions/0007-core-engine-frozen-until-redesign.md)). Nothing changes in it until then. | PLANNED |
+| Engine redesign | The owner will redesign the core in-memory engine ([ADR 0007](decisions/0007-core-engine-frozen-until-redesign.md)). Nothing changes in its logic until then. | PLANNED |
 | Lexical and sparse guards | Extra checks that can veto a match (for example, matching key words). They come after the engine redesign. See [indexes and algorithms](extending/indexes-and-algorithms.md). | PLANNED |
 | Durable agents guide and sample | How to use Semdis inside agent frameworks ([ADR 0008](decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md)). | PLANNED |
-| Background sweeper | Remove expired entries on a timer. Today they are cleaned up by later writes and `Compact()`. | PLANNED |
+| Background sweeper | Remove expired entries on a timer. Today they are cleaned up by later writes and `Compact()` (`CompactAsync`). | PLANNED |
 | Circuit breaker | Stop calling a failing embedder for a while. | PLANNED |
 | Embedding model evaluation guide | How to choose similarity thresholds with a real embedding model, with a way to measure them. See [choosing a threshold](guides/choosing-a-threshold.md) and `eval/Semdis.Eval`. | DONE |
 | Single-flight misses | Concurrent identical misses share one model call instead of each making their own. | PLANNED |
