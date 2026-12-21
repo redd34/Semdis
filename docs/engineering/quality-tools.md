@@ -160,7 +160,7 @@ These are summarised from the comments in `.globalconfig` and `.editorconfig`.
 |---|---|---|
 | `test-runner` | `mtp` | Microsoft Testing Platform. The commit message calls this runner preview. |
 | `mutate` | `!**/Constants/*.cs` | Constants files are skipped. Changing a value there is not interesting logic. |
-| thresholds | `high` 80, `low` 70, `break` 65 | Score 80 or more is green, below 70 is a warning, **below 65 fails the run**. CI overrides `break` per project with `--break-at` (from `STRYKER_BREAK`, set in the workflow matrix); the 65 applies to local whole-solution runs. |
+| thresholds | `high` 90, `low` 82, `break` 65 | Score 90 or more is green, below 82 is a warning, **below 65 fails the run**. Stryker requires `low` to be at least `break`, so `low` is the highest per-project `break` below. CI overrides `break` per project with `--break-at` (from `STRYKER_BREAK`, set in the workflow matrix); the 65 applies to local whole-solution runs. |
 | reporters | html, progress, json | Reports land in `artifacts/stryker/reports/`. |
 | `coverage-analysis` | `perTest` (default) | Each mutant runs only the tests that cover it. |
 
