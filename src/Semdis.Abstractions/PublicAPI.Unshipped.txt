@@ -7,6 +7,7 @@ Semdis.Abstractions.Caching.CacheEntryOptions.Tags.get -> System.Collections.Gen
 Semdis.Abstractions.Caching.CacheEntryOptions.Tags.init -> void
 Semdis.Abstractions.Caching.CacheEntryOptions.TimeToLive.get -> System.TimeSpan?
 Semdis.Abstractions.Caching.CacheEntryOptions.TimeToLive.init -> void
+Semdis.Abstractions.Caching.CacheEntryOptions.Validate(string? paramName = null) -> void
 Semdis.Abstractions.Caching.SemdisScopedCacheExtensions
 Semdis.Abstractions.Embeddings.EmbedderIdentity
 Semdis.Abstractions.Embeddings.EmbedderIdentity.Deconstruct(out string! ModelId, out int Dimensions) -> void

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Semdis.Abstractions.Constants;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Results;
@@ -38,4 +39,40 @@ public class CacheEntryOptions
     /// honours it; <see cref="ISemdisStore.Store"/> throws if it is set.
     /// </summary>
     public long? ExpectedScopeVersion { get; init; }
+
+    /// <summary>
+    /// Checks the tags and time to live against the rules every store applies, and throws the exception the in-memory
+    /// store throws from <see cref="ISemdisStore.Store"/> and <see cref="ISemdisStore.TryStore"/>. Call it before paid work
+    /// (embedding, a model call) so invalid options fail before that work instead of losing its result.
+    /// </summary>
+    /// <param name="paramName">The parameter name to report, usually the name of the options argument.</param>
+    /// <exception cref="ArgumentException">
+    /// A tag is <see langword="null"/>, empty, longer than <see cref="MaxTagLength"/>, or starts or ends with white space;
+    /// or there are more than <see cref="MaxTags"/> distinct tags.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="TimeToLive"/> is zero or negative and not <see cref="Timeout.InfiniteTimeSpan"/>.</exception>
+    public void Validate(string? paramName = null)
+    {
+        if (Tags is { Count: > 0 } tags)
+        {
+            foreach (string tag in tags)
+            {
+                if (string.IsNullOrEmpty(tag) || tag.Length > MaxTagLength || char.IsWhiteSpace(tag[0]) || char.IsWhiteSpace(tag[^1]))
+                {
+                    throw new ArgumentException(string.Format(CultureInfo.InvariantCulture, AbstractionsConstants.Messages.TagInvalid, MaxTagLength), paramName);
+                }
+            }
+
+            // Duplicates collapse, so only a list longer than the limit needs counting.
+            if (tags.Count > MaxTags && new HashSet<string>(tags, StringComparer.Ordinal).Count > MaxTags)
+            {
+                throw new ArgumentException(string.Format(CultureInfo.InvariantCulture, AbstractionsConstants.Messages.TooManyTags, MaxTags), paramName);
+            }
+        }
+
+        if (TimeToLive is { } ttl && ttl != Timeout.InfiniteTimeSpan && ttl <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(paramName, ttl, AbstractionsConstants.Messages.TimeToLiveInvalid);
+        }
+    }
 }

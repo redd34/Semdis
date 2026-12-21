@@ -168,6 +168,8 @@ Some members of `CacheEntry` are `internal` on purpose: `CanonicalKey`, `Expires
 | `Tags` | Labels for `RemoveByTag`. At most `CacheEntryOptions.MaxTags` (16) distinct tags, each 1 to `MaxTagLength` (128) chars. |
 | `ExpectedScopeVersion` | The version token described above. |
 
+`Validate(paramName)` checks the tags and time to live and throws the same `ArgumentException` or `ArgumentOutOfRangeException`, with the same message, that the in-memory store throws from `Store` and `TryStore`. The scope handle's `SetAsync` and `GetOrCreateAsync` call it first, so invalid options fail before the embedding and before the caller's factory (a paid model call) runs, instead of losing the answer when it is stored. The in-memory store keeps its own copy of the checks (the engine is frozen, see [ADR 0007](../../decisions/0007-core-engine-frozen-until-redesign.md)); a test in `tests/Semdis.Tests/OptionsValidationBeforeWorkTests.cs` keeps the two in step.
+
 ## CacheScope and its fingerprint
 
 A scope says whose data this is and which embedding space it lives in. Two questions only ever match each other if their scopes are equal.
