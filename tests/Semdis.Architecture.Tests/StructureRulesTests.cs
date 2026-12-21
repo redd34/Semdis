@@ -4,12 +4,13 @@ using Semdis.Abstractions.Interfaces;
 using Semdis.Extensions.AI;
 using Semdis.Extensions.AI.Interfaces;
 using Semdis.InMemory;
+using Semdis.Storage.PostgreSql;
 using Semdis.Testing.Interfaces;
 
 namespace Semdis.Architecture.Tests;
 
 /// <summary>
-/// Reflection checks that keep the five shipped assemblies on the agreed structure: interfaces in Interfaces namespaces,
+/// Reflection checks that keep the shipped assemblies on the agreed structure: interfaces in Interfaces namespaces,
 /// public classes behind interfaces or base classes, sealing only where justified, internals only where justified,
 /// namespaces that start with the assembly name, and the template base classes.
 /// </summary>
@@ -24,6 +25,7 @@ public sealed class StructureRulesTests
         typeof(SemdisCache).Assembly,    // Semdis
         typeof(SemdisChatClient).Assembly, // Semdis.Extensions.AI
         typeof(IStoreConformanceSuite).Assembly, // Semdis.Testing
+        typeof(PgVectorStore).Assembly,  // Semdis.Storage.PostgreSql
     ];
 
     // (b) Public concrete classes that are intentionally not behind an interface or a Base class.
@@ -40,6 +42,7 @@ public sealed class StructureRulesTests
         // Options POCOs and their nested option groups: pure data bound from configuration or set by callers.
         "Semdis.Abstractions.Caching.CacheEntryOptions",
         "Semdis.InMemory.InMemoryStoreOptions",
+        "Semdis.Storage.PostgreSql.PgVectorStoreOptions",
         "Semdis.SemdisCacheOptions",
         "Semdis.SemdisEmbeddingOptions",
         "Semdis.SemdisLimitsOptions",
@@ -89,6 +92,7 @@ public sealed class StructureRulesTests
         "Semdis.Constants.SemdisConstants",
         "Semdis.Extensions.AI.Constants.ChatConstants",
         "Semdis.Testing.Constants.SemdisTestingConstants",
+        "Semdis.Storage.PostgreSql.Constants.PostgreSqlConstants",
         // Source-generated [LoggerMessage] holders.
         "Semdis.Extensions.AI.Telemetry.SemdisChatLog",
     };
