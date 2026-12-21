@@ -29,7 +29,7 @@
   <rect class="box" x="40" y="50" width="200" height="120" rx="10"/>
   <circle cx="64" cy="74" r="14" fill="#F7444E"/><text class="num" x="64" y="80" text-anchor="middle">1</text>
   <text class="title" x="140" y="102" text-anchor="middle">Stamp TTL</text>
-  <text class="sub" x="140" y="128" text-anchor="middle">TryStore computes</text>
+  <text class="sub" x="140" y="128" text-anchor="middle">TryStoreAsync computes</text>
   <text class="sub" x="140" y="148" text-anchor="middle">expiresAtTimestamp</text>
   <rect class="box" x="280" y="50" width="200" height="120" rx="10"/>
   <circle cx="304" cy="74" r="14" fill="#F7444E"/><text class="num" x="304" y="80" text-anchor="middle">2</text>

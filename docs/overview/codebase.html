@@ -30,7 +30,7 @@
 
     <div class="content wide">
       <h2>1. The four packages and the test kit</h2>
-      <p>Semdis is split into four packages so that each one can be used, replaced or extended on its own. The lowest package, Abstractions, depends on nothing. Each higher package depends on the ones below it, never the other way. A test in <code>tests/Semdis.Architecture.Tests/ArchitectureRulesTests.cs</code> fails the test run (and so CI) if that direction is broken.</p>
+      <p>Semdis is split into four packages so that each one can be used, replaced or extended on its own. The lowest package, Abstractions, depends on no other Semdis package. Each higher package depends on the ones below it, never the other way. A test in <code>tests/Semdis.Architecture.Tests/ArchitectureRulesTests.cs</code> fails the test run (and so CI) if that direction is broken.</p>
       <figure class="diagram">
         <img src="../assets/images/overview/package-dependencies.svg" alt="Four Semdis packages stacked from Extensions.AI at the top to Abstractions at the bottom, with the NuGet packages each one uses and a dashed box for planned store providers">
         <figcaption><strong>Figure 1.</strong> Package dependencies. Arrows point at what a package depends on. The dashed box is planned and does not exist yet.</figcaption>
@@ -59,18 +59,18 @@
       <p>Folders group types by topic. Every package keeps its interfaces in <code>Interfaces/</code> and its constants in <code>Constants/</code>. Namespaces follow the folders, so <code>src/Semdis.Abstractions/Scoping/SemdisScope.cs</code> is in <code>Semdis.Abstractions.Scoping</code>.</p>
 
       <h3>Semdis.Abstractions</h3>
-      <p>The contracts. No dependencies. Path: <code>src/Semdis.Abstractions/</code>.</p>
+      <p>The contracts and the helpers every store shares. Depends only on <code>System.Numerics.Tensors</code>. Path: <code>src/Semdis.Abstractions/</code>.</p>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Folder</th><th>What is in it</th></tr></thead>
           <tbody>
-            <tr><td><code>Interfaces/</code></td><td>12 interfaces: <code>ISemdisCache</code>, <code>ISemdisScopedCache</code>, <code>ISemdisStore</code>, <code>ISemdisCacheEngine</code>, <code>ISemdisCacheProvider</code>, <code>IEmbedder</code>, <code>IQuestionNormalizer</code>, <code>IEvictionPolicy</code>, <code>ISizeEstimator</code>, <code>IVectorIndex</code>, <code>IVectorIndexFactory</code>, <code>IMatchGuard</code></td></tr>
+            <tr><td><code>Interfaces/</code></td><td>14 interfaces: <code>ISemdisCache</code>, <code>ISemdisScopedCache</code>, <code>ISemdisStore</code> (asynchronous), <code>ISemdisStoreFactory</code>, <code>ISemdisCacheEngine</code>, <code>ISemdisCacheProvider</code>, <code>IEmbedder</code>, <code>IQuestionNormalizer</code>, <code>IQuestionNormalizerFactory</code>, <code>IEvictionPolicy</code>, <code>ISizeEstimator</code>, <code>IVectorIndex</code>, <code>IVectorIndexFactory</code>, <code>IMatchGuard</code></td></tr>
             <tr><td><code>Scoping/</code></td><td><code>SemdisScope</code> (what you write) and <code>CacheScope</code> (what the engine keys on)</td></tr>
-            <tr><td><code>Results/</code></td><td><code>CacheEntry</code>, <code>CachedResponse</code>, <code>CacheLookupResult</code>, <code>CacheMatchKind</code>, <code>StoreResult</code>, <code>StoreStatus</code>, <code>CacheEntryTooLargeException</code></td></tr>
+            <tr><td><code>Results/</code></td><td><code>CacheEntry</code>, <code>CachedResponse</code>, <code>CacheLookupResult</code>, <code>CacheMatchKind</code>, <code>StoreResult</code>, <code>StoreStatus</code>, <code>StoreStats</code>, <code>CacheEntryTooLargeException</code></td></tr>
             <tr><td><code>Caching/</code></td><td><code>CacheEntryOptions</code> (TTL, tags, expected scope version), <code>SemdisScopedCacheExtensions</code></td></tr>
-            <tr><td><code>Matching/</code></td><td><code>ExactMatchMode</code>, <code>MatchCandidate</code>, <code>QuestionNormalizerBase</code></td></tr>
+            <tr><td><code>Matching/</code></td><td><code>ExactMatchMode</code>, <code>MatchCandidate</code>, <code>QuestionNormalizerBase</code>, <code>OrdinalQuestionNormalizer</code>, <code>UnicodeQuestionNormalizer</code>, <code>QuestionNormalizerFactory</code>, <code>QuestionKey</code> (internal)</td></tr>
             <tr><td><code>Eviction/</code></td><td><code>EvictionPolicyBase</code></td></tr>
-            <tr><td><code>Embeddings/</code></td><td><code>EmbedderIdentity</code></td></tr>
+            <tr><td><code>Embeddings/</code></td><td><code>EmbedderIdentity</code>, <code>EmbeddingValidator</code></td></tr>
             <tr><td><code>Indexing/</code></td><td><code>VectorMatch</code></td></tr>
             <tr><td><code>Constants/</code></td><td><code>AbstractionsConstants</code> (internal)</td></tr>
           </tbody>
@@ -83,15 +83,13 @@
         <table>
           <thead><tr><th>Folder</th><th>What is in it</th></tr></thead>
           <tbody>
-            <tr><td>(root)</td><td><code>InMemoryStore</code>, <code>InMemoryStoreOptions</code>, <code>InMemoryStoreComponents</code></td></tr>
-            <tr><td><code>Interfaces/</code></td><td><code>IQuestionNormalizerFactory</code>, <code>ISimilarityScorer</code></td></tr>
-            <tr><td><code>Matching/</code></td><td><code>OrdinalQuestionNormalizer</code>, <code>UnicodeQuestionNormalizer</code>, <code>QuestionNormalizerFactory</code>, <code>QuestionKey</code> (internal)</td></tr>
+            <tr><td>(root)</td><td><code>InMemoryStore</code> (<code>InMemoryStore.cs</code> and <code>InMemoryStore.Async.cs</code>), <code>InMemoryStoreOptions</code>, <code>InMemoryStoreComponents</code></td></tr>
+            <tr><td><code>Interfaces/</code></td><td><code>ISimilarityScorer</code></td></tr>
             <tr><td><code>Indexing/</code></td><td><code>FlatVectorIndex&lt;TScorer&gt;</code>, <code>FlatVectorIndexFactory</code>, <code>CosineUnitScorer</code></td></tr>
             <tr><td><code>Eviction/</code></td><td><code>ClockEvictionPolicy</code></td></tr>
             <tr><td><code>Sizing/</code></td><td><code>DefaultSizeEstimator</code></td></tr>
             <tr><td><code>Expiry/</code></td><td><code>ExpiryTracker</code> (internal)</td></tr>
             <tr><td><code>Partitioning/</code></td><td><code>Partition</code> (internal)</td></tr>
-            <tr><td><code>Validation/</code></td><td><code>EmbeddingValidator</code> (internal)</td></tr>
             <tr><td><code>Constants/</code></td><td><code>InMemoryConstants</code> (internal)</td></tr>
           </tbody>
         </table>
@@ -164,7 +162,7 @@
             <tr><td>The store contract</td><td><code>src/Semdis.Abstractions/Interfaces/ISemdisStore.cs</code></td></tr>
             <tr><td>The in-memory engine</td><td><code>src/Semdis.InMemory/InMemoryStore.cs</code></td></tr>
             <tr><td>Scopes and tenant isolation</td><td><code>src/Semdis.Abstractions/Scoping/</code></td></tr>
-            <tr><td>Exact-match text cleaning</td><td><code>src/Semdis.InMemory/Matching/</code></td></tr>
+            <tr><td>Exact-match text cleaning</td><td><code>src/Semdis.Abstractions/Matching/</code> and <code>src/Semdis.Abstractions/Embeddings/EmbeddingValidator.cs</code></td></tr>
             <tr><td>Vector search</td><td><code>src/Semdis.InMemory/Indexing/</code></td></tr>
             <tr><td>Eviction</td><td><code>src/Semdis.InMemory/Eviction/</code> and <code>src/Semdis.Abstractions/Eviction/EvictionPolicyBase.cs</code></td></tr>
             <tr><td>How parts are wired together</td><td><code>src/Semdis/Composition/CacheComposer.cs</code></td></tr>

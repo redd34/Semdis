@@ -128,7 +128,7 @@ These are summarised from the comments in `.globalconfig` and `.editorconfig`.
 | `MA0015`, `CA2208`, `S3236` | `InMemoryStoreOptions.cs`, `CacheScope.cs` | Init accessors report the property name as `ParamName` on purpose; tests pin that behaviour. |
 | `S2328` and a ReSharper twin | `CacheScope.cs` | `GetHashCode` only reads a lazily computed cache of immutable state. |
 | `S3267` | `Sha256ChatRequestFingerprinter.cs`, `BuiltInChatBypassRules.cs`, `InMemoryStore.cs` | Plain loops on purpose, to avoid closure and iterator allocations on the hot path. |
-| `S1121` and ReSharper inspections | `InMemoryStore.cs`, `QuestionKey.cs` | Core engine file: rewriting it would change engine logic, which is frozen ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)). |
+| `S1121` and ReSharper inspections | `InMemoryStore.cs`, `QuestionKey.cs` (now in `Semdis.Abstractions`) | Core engine file: rewriting it would change engine logic, which is frozen ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)). |
 | `S2094` | the two `*StartupCheck.cs` files | Marker options types resolved by `ValidateOnStart`; intentionally empty. |
 | `VSTHRD200`, `CA2007` | `src/Semdis.Testing/Conformance/*.cs` | The conformance kit is xUnit test code shipped as a package: test names take no `Async` suffix, and xUnit forbids `ConfigureAwait(false)` in test methods (`xUnit1030`). |
 | `VSTHRD200`, some ReSharper rules | `tests/**` | Test names follow `Method_Scenario_Expectation`, so the `Async` suffix does not apply. Concurrency tests capture disposables in tasks awaited before scope exit. |

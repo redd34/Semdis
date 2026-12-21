@@ -15,7 +15,7 @@ Semdis ships as four runtime NuGet packages, plus `Semdis.Testing`, a test kit f
 
 ### Abstractions
 
-The contracts. Interfaces such as `ISemdisCache`, `ISemdisScopedCache`, `ISemdisStore`, `IEmbedder`, `IEvictionPolicy` and `IVectorIndexFactory`, plus the shared value types (scopes, results, entries). It has no dependencies, so any storage provider or server can reference it without pulling in the engine. This is the part future database providers will implement against. See [abstractions](abstractions/README.md).
+The contracts. Interfaces such as `ISemdisCache`, `ISemdisScopedCache`, `ISemdisStore`, `IEmbedder`, `IEvictionPolicy` and `IVectorIndexFactory`, plus the shared value types (scopes, results, entries). It depends on no other Semdis package, so any storage provider or server can reference it without pulling in the engine. This is the part future database providers will implement against. See [abstractions](abstractions/README.md).
 
 ### Cache engine
 

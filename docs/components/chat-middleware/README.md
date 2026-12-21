@@ -162,7 +162,7 @@ Probe stages and default deadlines (`src/Semdis.Extensions.AI/Options/SemdisChat
 | Stage | Default | Notes |
 |---|---|---|
 | Scope resolution | 50 ms | Can be pre-empted |
-| Exact lookup | 25 ms | Synchronous in the engine, so a "detective" deadline: if it ran long the result is discarded |
+| Exact lookup | 25 ms | A "detective" deadline: the store call is awaited to the end and only then compared with the deadline. If it ran long the result is discarded. The store call takes the probe's token, but the deadline does not cancel it yet |
 | Embedding | 300 ms | Only after an exact miss, so exact repeats skip embedding |
 | Semantic lookup | 50 ms | Detective deadline |
 | Admission | 100 ms | Detective, and the store call is raced against it |
@@ -278,7 +278,7 @@ The rule is simple: **the cache is never the reason a request fails.**
 | Eligibility, fingerprint or resolver throws | Request bypasses; provider called normally |
 | Scope, lookup, embedding or admission is slow or throws | Stage is abandoned, counted in `semdis.chat.fallbacks`, provider still gets your data |
 | Probe is unfinished when the provider returns | Outcome is `CacheUnavailable`; nothing admitted |
-| Store call blocks | Raced against the admission deadline; the response is not held up |
+| Store call blocks | Admission runs on the thread pool and is raced against the admission deadline; the response is not held up |
 | (Serve) The probe or the hit check is slow or fails | The provider is called once with your data. The wait is capped by `TotalPreProviderBudget` |
 | (Serve) The hit verifier rejects, throws or times out | The hit is not served; the provider is called once; outcome `HitRejected` |
 | Provider throws | Exception propagates unchanged; counted in `semdis.chat.provider.errors` |

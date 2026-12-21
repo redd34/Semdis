@@ -10,7 +10,7 @@ These come from the repository owner's review of the first restructure (see [ADR
 
 | # | Rule | Why | How it is enforced |
 |---|---|---|---|
-| 1 | **Namespaces follow folders.** `src/Semdis.InMemory/Matching/` holds namespace `Semdis.InMemory.Matching`. | You can find a type from its namespace and the reverse. A flat "everything in `Semdis`" namespace hides structure. | `dotnet_style_namespace_match_folder = true` in `.editorconfig`; `IDE0130` is an **error** in `.globalconfig`; test `E_Namespaces_Start_With_The_Assembly_Name`. |
+| 1 | **Namespaces follow folders.** `src/Semdis.Abstractions/Matching/` holds namespace `Semdis.Abstractions.Matching`. | You can find a type from its namespace and the reverse. A flat "everything in `Semdis`" namespace hides structure. | `dotnet_style_namespace_match_folder = true` in `.editorconfig`; `IDE0130` is an **error** in `.globalconfig`; test `E_Namespaces_Start_With_The_Assembly_Name`. |
 | 2 | **One constants file per package.** Every constant, default value and fixed string lives in `Constants/<Package>Constants.cs`. | One place to look and to review defaults. No magic numbers scattered through logic. | Test `Constants_Namespaces_Hold_Only_Non_Public_Types`; mutation testing skips `Constants/*.cs` (see below). |
 | 3 | **Public types sit behind interfaces.** Interfaces live in each package's `Interfaces/` folder. | Callers depend on contracts, and tests and providers can replace implementations. | Tests `A_*` and `B_*` in `StructureRulesTests`; ArchUnit rule `Interfaces_Reside_In_Interfaces_Namespaces`. |
 | 4 | **Extension points get an abstract `<Concept>Base` class.** | A template class gives implementers the safe default behaviour and a stable place for later fixes. | Test `F_Base_Classes_Exist_Are_Abstract_And_Implement_Their_Interface`; ArchUnit rule `Base_Classes_Are_Abstract`. |
@@ -28,11 +28,11 @@ Sources: `.editorconfig`, `.globalconfig`, `tests/Semdis.Architecture.Tests/Stru
 |---|---|
 | Public classes without an interface or base class | Data types: `CacheEntry`, `CachedResponse`, `CacheScope`, the options classes, `ChatRequestView`, `ChatProbe`, `ChatRuntimeSettings`, `PreparedChatRequest`, `SemdisChatDependencies`, and the two startup-check marker types. |
 | Sealed classes | `CacheEntry`, `CachedResponse`, `CacheScope`, and the internal engine types `Partition` and `ExpiryTracker`. Exceptions and records are exempt by rule. |
-| Non-public top-level types | `QuestionKey`, `EmbeddingValidator`, `Partition`, `ExpiryTracker`, the five `*Constants` classes and `SemdisChatLog`. |
+| Non-public top-level types | `QuestionKey`, `Partition`, `ExpiryTracker`, the five `*Constants` classes and `SemdisChatLog`. |
 | Namespaces outside the assembly name | The three discoverability extensions (`AddSemdis`, `AddSemdisChat`, `UseSemdis`). |
 | Template base classes | `QuestionNormalizerBase`, `EvictionPolicyBase`, `SemdisStoreFactoryBase`, `ChatAdmissionPolicyBase`, `ChatEligibilityPolicyBase`, `ChatRequestFingerprinterBase`, `SemdisChatObserverBase`. |
 
-One more check: a public static class may only hold extension methods, constants, properties and fields. Real work belongs in an injectable service. The single exception is the telemetry tag holder `ChatTags`.
+One more check: a public static class may only hold extension methods, constants, properties and fields. Real work belongs in an injectable service. The two exceptions are the telemetry tag holder `ChatTags` and `EmbeddingValidator`, whose checks every store must apply identically (see [ADR 0014](../decisions/0014-async-store-contract.md)).
 
 > **Note:** the three extension files that keep a `Microsoft.Extensions.*` namespace use `#pragma warning disable IDE0130` with a comment. This is the usual .NET convention: `services.AddSemdis()` should be discoverable without an extra `using`. The files are `src/Semdis/DependencyInjection/SemdisServiceCollectionExtensions.cs`, `src/Semdis.Extensions.AI/SemdisChatServiceCollectionExtensions.cs` and `src/Semdis.Extensions.AI/SemdisChatClientBuilderExtensions.cs`.
 

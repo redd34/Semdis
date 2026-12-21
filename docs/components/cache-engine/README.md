@@ -6,13 +6,13 @@
 
 ## The one-minute version
 
-- `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`) implements `ISemdisStore`.
+- `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`) is the engine. It has its own synchronous, span-based methods and also implements the asynchronous `ISemdisStore` contract (`InMemoryStore.Async.cs`). See [two APIs, one engine](#two-apis-one-engine).
 - Entries live in **partitions**, one per `CacheScope`. A lookup picks the partition first, so one tenant's text and vectors are never compared with another's.
 - Exact lookup uses a dictionary of canonical question keys. It needs no embedding.
 - Semantic lookup scans the partition's vectors (a flat index) and returns the best live entry at or above the similarity threshold.
 - Entries can expire (time to live) and the cache can be bounded by entry count and estimated bytes. When full it evicts with a CLOCK (second chance) policy.
 - Everything is thread-safe. Lookups share a reader lock and allocate nothing on the normal path.
-- There is no background thread. Cleanup happens on writes, on eviction, and when you call `Compact()`.
+- There is no background thread. Cleanup happens on writes, on eviction, and when you call `Compact()` (or `CompactAsync`).
 - Each process owns its own cache. Nothing is shared between processes.
 
 ![Main data structures inside InMemoryStore](../../assets/images/components/engine-data-structures.svg)
@@ -25,7 +25,8 @@ All paths are under `src/Semdis.InMemory/`. Namespaces follow folders.
 
 | File | Type | Visibility | Role |
 |---|---|---|---|
-| `InMemoryStore.cs` | `InMemoryStore` | public, not sealed | The engine. About 1000 lines. |
+| `InMemoryStore.cs` | `InMemoryStore` | public, not sealed (partial) | The engine and its synchronous API. About 1000 lines. |
+| `InMemoryStore.Async.cs` | `InMemoryStore` (partial) | public | The `ISemdisStore` implementation: each async member checks its token, calls the synchronous method and returns a completed `ValueTask`. |
 | `InMemoryStoreOptions.cs` | `InMemoryStoreOptions` | public | Validated, init-only settings. |
 | `InMemoryStoreComponents.cs` | `InMemoryStoreComponents` | public sealed record | The five replaceable parts. (`sealed` is allowed for equality records and for the internal engine types on the architecture-test allowlist.) |
 | `Partitioning/Partition.cs` | `Partition` | internal sealed | Per-scope data and lock. |
@@ -33,18 +34,21 @@ All paths are under `src/Semdis.InMemory/`. Namespaces follow folders.
 | `Indexing/FlatVectorIndexFactory.cs` | `FlatVectorIndexFactory` | public | Creates `FlatVectorIndex<CosineUnitScorer>`. |
 | `Indexing/CosineUnitScorer.cs` | `CosineUnitScorer` | public readonly struct | Dot-product scorer. |
 | `Interfaces/ISimilarityScorer.cs` | `ISimilarityScorer` | public | Static-abstract `Score` and `Finish`. |
-| `Matching/QuestionKey.cs` | `QuestionKey` | internal static | Canonical form helper. |
-| `Matching/OrdinalQuestionNormalizer.cs` | `OrdinalQuestionNormalizer` | public | No canonicalization. |
-| `Matching/UnicodeQuestionNormalizer.cs` | `UnicodeQuestionNormalizer` | public | Trim, collapse white space, NFC. |
-| `Matching/QuestionNormalizerFactory.cs` | `QuestionNormalizerFactory` | public | Picks a normalizer for an `ExactMatchMode`. |
-| `Interfaces/IQuestionNormalizerFactory.cs` | `IQuestionNormalizerFactory` | public, experimental | Factory contract. |
 | `Eviction/ClockEvictionPolicy.cs` | `ClockEvictionPolicy` | public | CLOCK policy, derives from `EvictionPolicyBase`. |
 | `Expiry/ExpiryTracker.cs` | `ExpiryTracker` | internal sealed | Min-heap of expiry times. |
 | `Sizing/DefaultSizeEstimator.cs` | `DefaultSizeEstimator` | public | Byte estimate. |
-| `Validation/EmbeddingValidator.cs` | `EmbeddingValidator` | internal static | Embedding checks and unit copy. |
 | `Constants/InMemoryConstants.cs` | `InMemoryConstants` | internal static | All engine constants and messages. |
 
-The engine sees some internals of `Semdis.Abstractions` (for example `CacheEntry.CanonicalKey`) through `InternalsVisibleTo` in `src/Semdis.Abstractions/Semdis.Abstractions.csproj`. The engine's own internals are visible only to `Semdis.InMemory.Tests`.
+The question normalizers, `QuestionNormalizerFactory`, the internal `QuestionKey` and the public `EmbeddingValidator` used to live in this package. They moved to `Semdis.Abstractions` (`Matching/` and `Embeddings/`) so every store can share them ([ADR 0014](../../decisions/0014-async-store-contract.md)); the sections below still describe how they work. The engine sees some internals of `Semdis.Abstractions` (for example `CacheEntry.CanonicalKey` and `QuestionKey`) through `InternalsVisibleTo` in `src/Semdis.Abstractions/Semdis.Abstractions.csproj`. The engine's own internals are visible only to `Semdis.InMemory.Tests`.
+
+## Two APIs, one engine
+
+`InMemoryStore` is a `partial` class with two surfaces over the same engine logic:
+
+- **The synchronous, span-based methods** are its own API: `Store`, `TryStore`, `FindExact`, `FindSimilar` (two overloads), `GetScopeVersion`, `Remove(Guid)` (store-wide), `Remove(scope, Guid)`, `RemoveScope`, `RemoveByTag`, `Compact`, and the properties `Count` and `EstimatedBytes`. They take `ReadOnlySpan<float>` and no token. The benchmarks and the allocation tests use them, and the rest of this page names them.
+- **The asynchronous methods** implement `ISemdisStore` in `InMemoryStore.Async.cs`: `StoreAsync`, `TryStoreAsync`, `FindExactAsync`, `FindSimilarAsync(scope, embedding, threshold = null)`, `GetScopeVersionAsync`, `RemoveAsync(scope, entryId)`, `RemoveScopeAsync`, `RemoveByTagAsync`, `CompactAsync` and `GetStatsAsync`. Each one checks its `CancellationToken`, calls the synchronous method of the same name and returns a completed `ValueTask`, so the hot paths still allocate nothing. `GetStatsAsync` returns `Count` and `EstimatedBytes` as a `StoreStats`. The unscoped `Remove(Guid)` is not on the contract.
+
+The engine logic did not change for the async contract ([ADR 0014](../../decisions/0014-async-store-contract.md)); only the new file and the `partial` keyword were added.
 
 ## Options and defaults
 
@@ -142,7 +146,7 @@ Notes:
 
 ### How `QuestionKey` stays allocation-free
 
-`QuestionKey` (`Matching/QuestionKey.cs`) answers "is this text already canonical?" without allocating:
+`QuestionKey` (`src/Semdis.Abstractions/Matching/QuestionKey.cs`) answers "is this text already canonical?" without allocating:
 
 - It checks the ends, any white space other than a single space, and double spaces.
 - For NFC, it uses a `SearchValues<char>` built once over all 65,536 chars: surrogates, combining marks, Hangul Jamo, characters that are not NFC alone, and characters that follow in a decomposition. If the text has none of them it is already NFC and the allocating `IsNormalized` call is skipped. Ordinary text with curly quotes, dashes and Latin accents stays on the fast path.
@@ -154,7 +158,7 @@ Notes:
 
 *Figure 4. Exact path on the left, semantic path on the right. The numbers match the lists below.*
 
-### Exact: `FindExact(scope, question)`
+### Exact: `FindExact(scope, question)` (`FindExactAsync`)
 
 1. If `IsCanonical(question)`, use the text directly (fast path, no allocation). Otherwise canonicalize into a `stackalloc` buffer when the question is 512 chars or fewer, or into an `ArrayPool<char>` buffer when longer. A question that normalizes to nothing throws `ArgumentException`.
 2. Find the partition for the scope. No partition means miss. Note the order on the non-canonical path: `FindExactSlow` looks up the partition *first*, and an unknown scope returns a miss without canonicalizing (a white-space-only question still throws). The figure shows canonicalizing first for simplicity.
@@ -163,7 +167,7 @@ Notes:
 
 Why use this first: it needs no embedding, and computing an embedding is the expensive call. Callers should try `FindExact`, and embed only after a miss.
 
-### Semantic: `FindSimilar(scope, embedding)`
+### Semantic: `FindSimilar(scope, embedding)` (`FindSimilarAsync`)
 
 1. Validate the embedding: length must equal `scope.EmbeddingDimensions`, and the sum of squares must be a normal float (this rejects NaN, infinity, zero and tiny vectors). Invalid input throws `ArgumentException`, even when the scope is unknown. The overload with a `threshold` also checks it is in (0, 1].
 2. Find the partition. None means miss.
@@ -188,7 +192,7 @@ Only the single best candidate is considered. If it fails the guard or the thres
 
 *Figure 5. The write path. Steps 5 to 8 run while the write lock is held.*
 
-`Store(...)` calls `TryStore(...)` and throws `CacheEntryTooLargeException` if it was rejected for size. `Store` also throws `ArgumentException` when `ExpectedScopeVersion` is set, because it cannot report a stale scope.
+`Store(...)` (and `StoreAsync`) calls `TryStore(...)` and throws `CacheEntryTooLargeException` if it was rejected for size. `Store` also throws `ArgumentException` when `ExpectedScopeVersion` is set, because it cannot report a stale scope.
 
 A store is always admitted, with two exceptions: the estimated size is above the per-entry cap, or the scope version is stale. Total limits are enforced **after** the insert by eviction, so with concurrent writers the limits can briefly be exceeded by the entries in flight.
 
@@ -251,11 +255,11 @@ It assumes a 64-bit runtime. It is an **estimate**, not a measurement from the g
 | Tags | At most 16, each 1 to 128 chars, no outer white space. | `ArgumentException` |
 | Threshold per call | Greater than 0 and at most 1. | `ArgumentOutOfRangeException` |
 
-Why test the squared norm with `float.IsNormal`: a NaN component gives NaN, an overflow gives infinity, and a zero or tiny vector gives zero or a subnormal number. One check rejects all of them, and taking the square root first could hide a sum that had already lost precision. Source: `Validation/EmbeddingValidator.cs`.
+Why test the squared norm with `float.IsNormal`: a NaN component gives NaN, an overflow gives infinity, and a zero or tiny vector gives zero or a subnormal number. One check rejects all of them, and taking the square root first could hide a sum that had already lost precision. Source: `src/Semdis.Abstractions/Embeddings/EmbeddingValidator.cs`.
 
 ## Invalidation and late writes
 
-Every partition has a `Version`. `GetScopeVersion(scope)` returns it, or, for a scope with no partition, the larger of the cache-wide "version floor" and the version recorded for that scope. Operations that remove data bump the version: `Remove(entryId)` and `Remove(scope, entryId)` on success, `RemoveScope`, and `RemoveByTag`.
+Every partition has a `Version`. `GetScopeVersion(scope)` (`GetScopeVersionAsync` on the contract) returns it, or, for a scope with no partition, the larger of the cache-wide "version floor" and the version recorded for that scope. Operations that remove data bump the version: the scope-checked `Remove(scope, entryId)` on success (a miss, or an entry of another scope, changes nothing), the store-wide `Remove(entryId)` on success, `RemoveScope`, and `RemoveByTag`.
 
 - `RemoveByTag` bumps the version **even if nothing matched**, because a late store may carry that tag.
 - `RemoveScope` or `RemoveByTag` on a scope with no partition records a new version for that scope alone and creates no partition, so removals cannot leak empty partitions, and an in-flight write to another scope keeps its token.

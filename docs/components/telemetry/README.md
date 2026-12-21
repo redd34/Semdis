@@ -115,7 +115,7 @@ Category `Semdis.Chat`. Event ids 2001 to 2099 are reserved for the chat middlew
 | 2005 | `ScopeResolverFailed` | Warning | The scope resolver threw |
 | 2006 | `CacheStageTimedOut` | Warning | A cache stage passed its deadline |
 | 2007 | `CacheStageFailed` | Warning | A cache stage threw |
-| 2008 | `SlowSyncLookup` | Warning | A synchronous lookup exceeded its deadline (result discarded) |
+| 2008 | `SlowSyncLookup` | Warning | A lookup exceeded its detective deadline (result discarded) |
 | 2009 | `AdmissionSkipped` | Debug | Admission was skipped or rejected |
 | 2010 | `OptionsReloadRejected` | Warning | A reload failed validation |
 | 2011 | `ObserverFailed` | Warning | An observer threw |

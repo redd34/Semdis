@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" role="img" aria-labelledby="t d">
   <title id="t">Semdis package dependencies</title>
-  <desc id="d">Four Semdis runtime packages stacked top to bottom. Semdis.Extensions.AI depends on Semdis, which depends on Semdis.InMemory, which depends on Semdis.Abstractions. Abstractions has no dependencies. Teal boxes on the right show the NuGet packages each one uses. A dashed box shows planned store providers that would depend only on Abstractions.</desc>
+  <desc id="d">Four Semdis runtime packages stacked top to bottom. Semdis.Extensions.AI depends on Semdis, which depends on Semdis.InMemory, which depends on Semdis.Abstractions. Abstractions references no other Semdis package, only System.Numerics.Tensors. Teal boxes on the right show the NuGet packages each one uses. A dashed box shows planned store providers that would depend only on Abstractions.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
@@ -38,7 +38,7 @@
   <rect class="core" x="40" y="510" width="340" height="110" rx="10"/>
   <text class="label light" x="210" y="556" text-anchor="middle">Semdis.Abstractions</text>
   <text class="sub light" x="210" y="582" text-anchor="middle">contracts and interfaces</text>
-  <text class="sub light" x="210" y="602" text-anchor="middle">no dependencies</text>
+  <text class="sub light" x="210" y="602" text-anchor="middle">no other Semdis package</text>
 
   <path class="arrow" d="M210,142 L210,186"/>
   <path class="arrow" d="M210,302 L210,346"/>
@@ -63,6 +63,7 @@
   <text class="label" x="770" y="396" text-anchor="middle">System.Numerics.Tensors</text>
   <text class="sub" x="770" y="422" text-anchor="middle">fast vector math (SIMD)</text>
   <path class="arrow" d="M382,405 L576,405"/>
+  <path class="arrow" d="M382,565 L770,565 L770,464"/>
 
   <rect class="planned" x="580" y="510" width="380" height="110" rx="10"/>
   <text class="label" x="770" y="556" text-anchor="middle">Store providers</text>

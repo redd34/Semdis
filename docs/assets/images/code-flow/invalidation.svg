@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" role="img" aria-labelledby="t d">
   <title id="t">Invalidation and late-write protection</title>
-  <desc id="d">Top: three ways to invalidate (Remove, RemoveByTag, InvalidateScope) all unlink entries under the partition write lock and bump the scope version. Bottom: a sequence in which a slow answer reads version 7, the scope is invalidated to version 8, and the late TryStore is rejected as stale.</desc>
+  <desc id="d">Top: three ways to invalidate (RemoveAsync, RemoveByTagAsync, InvalidateScopeAsync) all unlink entries under the partition write lock and bump the scope version. Bottom: a sequence in which a slow answer reads version 7, the scope is invalidated to version 8, and the late TryStore is rejected as stale.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
@@ -67,7 +67,7 @@
   <text class="sub halo" x="263" y="446" text-anchor="middle">SetAsync(q, response)</text>
   <rect class="box" x="210" y="496" width="330" height="66" rx="10"/>
   <circle cx="232" cy="518" r="14" fill="#F7444E"/><text class="num" x="232" y="524" text-anchor="middle">6</text>
-  <text class="sub" x="393" y="522" text-anchor="middle">Reads ScopeVersion = 7</text>
+  <text class="sub" x="393" y="522" text-anchor="middle">Reads scope version = 7</text>
   <text class="sub" x="393" y="542" text-anchor="middle">(before the awaited work)</text>
   <rect class="box" x="20" y="566" width="330" height="66" rx="10"/>
   <circle cx="42" cy="588" r="14" fill="#F7444E"/><text class="num" x="42" y="594" text-anchor="middle">7</text>
@@ -78,7 +78,7 @@
   <text class="sub halo" x="737" y="638" text-anchor="middle">InvalidateScopeAsync()</text>
   <path class="arrow" d="M379,700 L619,700"/>
   <circle cx="401" cy="700" r="14" fill="#F7444E"/><text class="num" x="401" y="706" text-anchor="middle">9</text>
-  <text class="sub halo" x="513" y="690" text-anchor="middle">TryStore(Expected = 7)</text>
+  <text class="sub halo" x="513" y="690" text-anchor="middle">TryStoreAsync(Expected = 7)</text>
   <path class="darrow" d="M621,752 L381,752"/>
   <circle cx="599" cy="752" r="14" fill="#F7444E"/><text class="num" x="599" y="758" text-anchor="middle">10</text>
   <text class="sub halo" x="487" y="742" text-anchor="middle">RejectedStaleScope</text>

@@ -4,7 +4,7 @@
 cache, first by matching the question text, then by the similarity of question embeddings, strictly
 inside an explicit scope (tenant, permissions, knowledge revision, request context, embedding model).
 
-> **Status:** preview. The current version is `0.1.0-preview.1`, the first preview, on nuget.org.
+> **Status:** preview. The latest published version is `0.1.0-preview.1`, the first preview, on nuget.org. The next preview, `0.1.0-preview.2`, makes the store contract asynchronous, which breaks anyone who implements `ISemdisStore` (see [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md) and [ADR 0014](https://github.com/redd34/Semdis/blob/main/docs/decisions/0014-async-store-contract.md)).
 >
 > What exists today: the in-memory store is complete and the `IChatClient` middleware is in
 > `Semdis.Extensions.AI`, with passive Observe mode (the default) and opt-in Serve mode; database providers are planned (see the
@@ -82,7 +82,7 @@ with your own traffic:
 
 | Package | What it contains | Depends on |
 |---|---|---|
-| `Semdis.Abstractions` | Interfaces and contracts: `ISemdisCache`, `ISemdisStore`, scopes, entries, results, and the component interfaces for extending the engine | System.Numerics.Tensors |
+| `Semdis.Abstractions` | Interfaces and contracts: `ISemdisCache`, the asynchronous `ISemdisStore`, scopes, entries, results, the component interfaces for extending the engine, and the helpers every store shares (the question normalizer and `EmbeddingValidator`) | System.Numerics.Tensors |
 | `Semdis.InMemory` | The in-memory store (`InMemoryStore`) and its default components | Abstractions, System.Numerics.Tensors |
 | `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings and embedding support | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
 | `Semdis.Extensions.AI` | The `IChatClient` middleware (`UseSemdis`): passive Observe mode, opt-in Serve mode, scope resolution, request fingerprint, bypass rules, telemetry | Semdis, Microsoft.Extensions.AI |
@@ -171,10 +171,11 @@ Other namespaces you may need, by package:
 
 | Package | Namespace | Types you touch |
 |---|---|---|
-| `Semdis.Abstractions` | `Semdis.Abstractions.Interfaces` | `ISemdisCache`, `ISemdisScopedCache`, `ISemdisStore`, `ISemdisCacheProvider` and the component interfaces (`IVectorIndex`, `IVectorIndexFactory`, `IQuestionNormalizer`, `IEvictionPolicy`, `ISizeEstimator`, `IMatchGuard`) |
+| `Semdis.Abstractions` | `Semdis.Abstractions.Interfaces` | `ISemdisCache`, `ISemdisScopedCache`, `ISemdisStore`, `ISemdisCacheProvider` and the component interfaces (`IVectorIndex`, `IVectorIndexFactory`, `IQuestionNormalizer`, `IQuestionNormalizerFactory`, `IEvictionPolicy`, `ISizeEstimator`, `IMatchGuard`) |
 | | `Semdis.Abstractions.Caching` | `ForScope` and the other scope-handle extensions (`SemdisScopedCacheExtensions`), `CacheEntryOptions` |
 | | `Semdis.Abstractions.Results` / `.Scoping` | `CachedResponse`, `CacheLookupResult`, `StoreResult` / `SemdisScope`, `CacheScope` |
-| | `Semdis.Abstractions.Matching` / `.Eviction` | `QuestionNormalizerBase`, `ExactMatchMode` / `EvictionPolicyBase` |
+| | `Semdis.Abstractions.Matching` / `.Eviction` | `QuestionNormalizerBase`, `UnicodeQuestionNormalizer`, `OrdinalQuestionNormalizer`, `QuestionNormalizerFactory`, `ExactMatchMode` / `EvictionPolicyBase` |
+| | `Semdis.Abstractions.Embeddings` | `EmbeddingValidator`, `EmbedderIdentity` |
 | `Semdis.InMemory` | `Semdis.InMemory` | `InMemoryStore`, `InMemoryStoreOptions` |
 | | `Semdis.InMemory.Eviction` / `.Indexing` / `.Sizing` | `ClockEvictionPolicy` / `FlatVectorIndex`, `CosineUnitScorer` / `DefaultSizeEstimator` |
 | `Semdis` | `Semdis` | `SemdisCache`, `SemdisCacheOptions` |
@@ -270,7 +271,7 @@ stop sequences and trusted additional properties; the embedder identity is part 
 
 **Failure behaviour.** The cache is never the reason a request fails. Every stage has a deadline (`Timeouts`: scope 50 ms, exact 25 ms, embedding 300 ms,
 semantic 50 ms, admission 100 ms, post-provider wait 100 ms). Any cache or embedding failure or timeout proceeds to the provider with no cache work and is counted
-(`semdis.chat.fallbacks`). The synchronous engine calls cannot be pre-empted, so their deadlines are detective: a slow call is flagged and its result is discarded.
+(`semdis.chat.fallbacks`). Store calls take the caller's cancellation token, but a deadline does not cancel them yet, so lookup deadlines are detective: a slow call is flagged and its result is discarded.
 The provider is never retried; caller cancellation reaches it unchanged.
 
 **Options and live reload.** Bound from `Semdis:Defaults:Chat`, then `Semdis:Caches:{name}:Chat`, then code (`SemdisChatBuilder.Configure`):
@@ -356,8 +357,19 @@ a vector index returns, so a faulty index causes a miss, not a wrong or expired 
 
 ## The store directly
 
-`InMemoryStore` (`ISemdisStore`) is the synchronous, span-based engine underneath, for callers that
-manage embeddings themselves:
+`InMemoryStore` is the engine underneath, for callers that manage embeddings themselves. It has two APIs
+over the same engine:
+
+- **Its own synchronous, span-based methods** (`Store`, `TryStore`, `FindExact`, `FindSimilar`,
+  `GetScopeVersion`, `Remove`, `RemoveScope`, `RemoveByTag`, `Compact`, plus the `Count` and
+  `EstimatedBytes` properties). They allocate nothing on the hot paths.
+- **The asynchronous `ISemdisStore` contract** (`StoreAsync`, `TryStoreAsync`, `FindExactAsync`,
+  `FindSimilarAsync`, `GetScopeVersionAsync`, `RemoveAsync`, `RemoveScopeAsync`, `RemoveByTagAsync`,
+  `CompactAsync`, `GetStatsAsync`). It takes a `ReadOnlyMemory<float>` and a `CancellationToken`, and for
+  this store each call completes synchronously. Use it when your code works against `ISemdisStore`, for
+  example to swap in a database store later.
+
+The synchronous version:
 
 ```csharp
 using System;
@@ -387,6 +399,29 @@ StoreResult stored = store.TryStore(scope, question, answer, vector,
     new CacheEntryOptions { ExpectedScopeVersion = token });   // RejectedStaleScope if invalidated meanwhile
 ```
 
+The same calls through the asynchronous contract (`ISemdisStore store = new InMemoryStore(...)`):
+
+```csharp
+await store.StoreAsync(scope, "How do I return an item?", new CachedResponse("Use the Orders page."), vector,
+    new CacheEntryOptions { Tags = ["doc:42"] }, ct);
+
+CacheLookupResult result = await store.FindExactAsync(scope, question, ct);
+if (!result.IsHit)
+{
+    result = await store.FindSimilarAsync(scope, Embed(question), cancellationToken: ct);   // threshold: null uses the store's
+}
+
+long token = await store.GetScopeVersionAsync(scope, ct);
+StoreResult stored = await store.TryStoreAsync(scope, question, answer, vector,
+    new CacheEntryOptions { ExpectedScopeVersion = token }, ct);
+bool removed = await store.RemoveAsync(scope, entryId, ct);   // only if the entry belongs to `scope`
+StoreStats stats = await store.GetStatsAsync(ct);             // EntryCount and EstimatedBytes
+```
+
+Here `scope` is a `CacheScope`, `vector` is a `float[]` (or any `ReadOnlyMemory<float>`) and `Embed` is your
+own function. The only remove on `ISemdisStore` is the scope-checked one; `InMemoryStore` also keeps a
+store-wide `Remove(Guid)` as its own admin method.
+
 ## How it behaves
 
 - **Scopes are partitions.** All scope fields must match exactly. A lookup never compares text or
@@ -401,7 +436,7 @@ StoreResult stored = store.TryStore(scope, question, answer, vector,
 - **Expiry and limits.** Entries can expire (default and per-entry lifetimes). When full, the store
   evicts the oldest entries first, giving recently used entries a second chance. Oversized entries are
   rejected. There is no background thread: expired entries are cleaned up by later writes, eviction,
-  or `Compact()`.
+  or `Compact()` (`CompactAsync` on the contract).
 - **Invalidation.** Remove by entry id, by tag within a scope, or a whole scope. A scope version token
   stops late answers from bringing back invalidated data.
 - **Each process owns its cache.** Nothing is shared between processes, containers or replicas.

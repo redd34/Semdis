@@ -37,7 +37,7 @@
 
       <h2>How to read it</h2>
       <ul>
-        <li><strong>Arrows between groups</strong> point from a package to the package it depends on. <code>Semdis.Extensions.AI</code> uses <code>Semdis</code>; <code>Semdis</code> uses <code>Semdis.Abstractions</code> and <code>Semdis.InMemory</code>. <code>Semdis.Abstractions</code> depends on nothing.</li>
+        <li><strong>Arrows between groups</strong> point from a package to the package it depends on. <code>Semdis.Extensions.AI</code> uses <code>Semdis</code>; <code>Semdis</code> uses <code>Semdis.Abstractions</code> and <code>Semdis.InMemory</code>. <code>Semdis.Abstractions</code> depends on no other Semdis package.</li>
         <li><strong>Contracts live at the bottom.</strong> A new provider package only needs to reference <code>Semdis.Abstractions</code>.</li>
         <li><strong>Teal means experimental.</strong> These contracts can change before 1.0, and you need <code>&lt;NoWarn&gt;SEMDIS001&lt;/NoWarn&gt;</code> to use them.</li>
         <li><strong>Dashed coral means planned.</strong> The arrows from the planned row show which seam each future piece would plug into.</li>
@@ -48,8 +48,8 @@
         <table>
           <thead><tr><th>Package</th><th>Seams</th><th>Look at</th></tr></thead>
           <tbody>
-            <tr><td><code>Semdis.Abstractions</code></td><td>Embedder, store, vector index, eviction, match guard, normalizer, size estimator, plus the cache API interfaces and two template bases</td><td><code>src/Semdis.Abstractions/Interfaces/</code></td></tr>
-            <tr><td><code>Semdis.InMemory</code></td><td>Similarity scorer, normalizer factory, store components</td><td><code>src/Semdis.InMemory/Interfaces/</code></td></tr>
+            <tr><td><code>Semdis.Abstractions</code></td><td>Embedder, store, vector index, eviction, match guard, normalizer and its factory, size estimator, plus the cache API interfaces and two template bases</td><td><code>src/Semdis.Abstractions/Interfaces/</code></td></tr>
+            <tr><td><code>Semdis.InMemory</code></td><td>Similarity scorer, store components (the normalizer factory moved to Abstractions)</td><td><code>src/Semdis.InMemory/Interfaces/</code></td></tr>
             <tr><td><code>Semdis</code></td><td>Builder methods, composer, embedder resolver, component registry</td><td><code>src/Semdis/Interfaces/</code></td></tr>
             <tr><td><code>Semdis.Extensions.AI</code></td><td>Scope resolver, bypass rule, eligibility, provider adapter, fingerprinter and contributor, admission, observer, probe runner</td><td><code>src/Semdis.Extensions.AI/Interfaces/</code></td></tr>
           </tbody>
@@ -59,7 +59,7 @@
       <h2>Where a database store plugs in (planned)</h2>
       <div class="callout planned">
         <span class="callout-title">Not built yet</span>
-        <p>No database store exists. The picture shows the intended place: it implements <code>ISemdisStore</code>, the same contract <code>InMemoryStore</code> implements. Today the builder has no <code>UseStore</code> method, so the wiring is manual.</p>
+        <p>No database store exists. The picture shows the intended place: it implements <code>ISemdisStore</code>, the same contract <code>InMemoryStore</code> implements. The contract is asynchronous (<a href="../decisions/0014-async-store-contract.md">ADR 0014</a>) and the builder has <code>UseStore(...)</code>, so a provider plugs in without manual wiring.</p>
       </div>
       <figure class="diagram">
         <img src="../assets/images/extending/storage-provider-seam.svg" alt="SemdisCache calls the ISemdisStore contract. InMemoryStore implements it today. A planned database provider would implement it too and talk to an external database.">
