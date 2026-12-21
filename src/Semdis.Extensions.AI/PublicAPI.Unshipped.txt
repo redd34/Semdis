@@ -735,7 +735,8 @@ Semdis.Extensions.AI.Interfaces.IChatReplayFactory
 Semdis.Extensions.AI.Interfaces.IChatReplayFactory.CreateResponse(Semdis.Extensions.AI.Runtime.ChatServedAnswer answer) -> Microsoft.Extensions.AI.ChatResponse!
 Semdis.Extensions.AI.Interfaces.IChatReplayFactory.CreateUpdates(Semdis.Extensions.AI.Runtime.ChatServedAnswer answer, int chunkChars) -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatResponseUpdate!>!
 Semdis.Extensions.AI.Interfaces.IObserveSession.AwaitProbeAsync() -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Runtime.ChatProbe?>
-Semdis.Extensions.AI.Interfaces.IObserveSession.MarkHitRejected(string! code, string? fallbackReason) -> void
+Semdis.Extensions.AI.Interfaces.IObserveSession.MarkHitRejected(string! code, string? fallbackReason, string? fallbackStage = null) -> void
+Semdis.Extensions.AI.Interfaces.IObserveSession.AdmissionFailed(System.Exception! exception) -> void
 Semdis.Extensions.AI.Interfaces.IObserveSession.MarkServed() -> void
 Semdis.Extensions.AI.Interfaces.IObserveSession.Probe.get -> Semdis.Extensions.AI.Runtime.ChatProbe?
 Semdis.Extensions.AI.Interfaces.IObserveSession.RemainingPreProviderBudget() -> System.TimeSpan
@@ -769,7 +770,8 @@ Semdis.Extensions.AI.Runtime.ChatServedAnswer.Similarity.init -> void
 Semdis.Extensions.AI.Runtime.ChatServedAnswer.Text.get -> string!
 Semdis.Extensions.AI.Runtime.ChatServedAnswer.Text.init -> void
 Semdis.Extensions.AI.Runtime.ObserveSession.AwaitProbeAsync() -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Runtime.ChatProbe?>
-Semdis.Extensions.AI.Runtime.ObserveSession.MarkHitRejected(string! code, string? fallbackReason) -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.MarkHitRejected(string! code, string? fallbackReason, string? fallbackStage = null) -> void
+Semdis.Extensions.AI.Runtime.ObserveSession.AdmissionFailed(System.Exception! exception) -> void
 Semdis.Extensions.AI.Runtime.ObserveSession.MarkServed() -> void
 Semdis.Extensions.AI.Runtime.ObserveSession.Probe.get -> Semdis.Extensions.AI.Runtime.ChatProbe?
 Semdis.Extensions.AI.Runtime.ObserveSession.RemainingPreProviderBudget() -> System.TimeSpan

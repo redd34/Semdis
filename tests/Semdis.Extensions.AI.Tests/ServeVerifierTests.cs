@@ -300,7 +300,9 @@ public sealed class ServeVerifierTests
 
         public void MarkServed() => inner.MarkServed();
 
-        public void MarkHitRejected(string code, string? fallbackReason) => inner.MarkHitRejected(code, fallbackReason);
+        public void MarkHitRejected(string code, string? fallbackReason, string? fallbackStage = null) => inner.MarkHitRejected(code, fallbackReason, fallbackStage);
+
+        public void AdmissionFailed(Exception exception) => inner.AdmissionFailed(exception);
 
         public void ProviderStarting() => inner.ProviderStarting();
 

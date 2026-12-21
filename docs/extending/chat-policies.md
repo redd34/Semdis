@@ -238,7 +238,7 @@ Rules your verifier lives by:
 - Keep codes short and from a small fixed set. They go to observers and logs (cut to 64 characters), never to metric tags.
 - Do not keep the `ChatRequestView` after the call returns.
 
-You can also replace how a served answer is rebuilt: register your own `IChatReplayFactory` as a service. Read [Serve mode](../components/chat-middleware/README.md#serve-mode) first, including what a served response contains and does not contain.
+You can also replace how a served answer is rebuilt: register your own `IChatReplayFactory` as a service. If it throws or returns nothing, the provider is called instead (`HitRejected`, code `replay_error`). For streaming, the middleware builds the whole list of updates before it sends the first one, so a failure part way also falls back and nothing is sent twice. Read [Serve mode](../components/chat-middleware/README.md#serve-mode) first, including what a served response contains and does not contain.
 
 > **PLANNED - not built yet:** a per-hit staleness policy, built-in verifiers (for example an LLM check), and re-admitting a fresh answer after a rejection.
 

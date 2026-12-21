@@ -220,7 +220,7 @@ Observe stores only the answer text (`CachedResponse.Text`), and only from a sin
 
 Not kept by design: reasoning content, per-message author names and the raw provider representation. A custom admission policy that admits other shapes still serves text only, so keep the default admission policy when you serve.
 
-`IChatReplayFactory` builds the response and the stream updates. Its default is `ChatReplayFactory`; register your own in dependency injection to change the shape (for example to add your own marker).
+`IChatReplayFactory` builds the response and the stream updates. Its default is `ChatReplayFactory`; register your own in dependency injection to change the shape (for example to add your own marker). If a factory throws or returns nothing, the hit is not served: the provider is called once instead, and the outcome is `HitRejected` with code `replay_error` and fallback stage `replay`. For streaming, every update is built before the first one is sent, so a factory that fails part way also falls back to the provider. A served stream is never cut short and nothing is sent twice.
 
 ### The hit verifier
 

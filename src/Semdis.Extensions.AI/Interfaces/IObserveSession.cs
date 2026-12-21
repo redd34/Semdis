@@ -49,10 +49,14 @@ public interface IObserveSession
     /// <summary>Records that the cached answer was served, so the outcome is a served kind.</summary>
     void MarkServed();
 
-    /// <summary>Records that the hit verifier rejected the hit, so the outcome is <c>HitRejected</c> and the provider is called.</summary>
+    /// <summary>
+    /// Records that a hit was not served after all, so the outcome is <c>HitRejected</c> and the provider is called. It wins over an earlier
+    /// <see cref="MarkServed"/>, for a hit whose answer could not be rebuilt.
+    /// </summary>
     /// <param name="code">The rejection code, cut to the allowed length.</param>
-    /// <param name="fallbackReason">The fallback reason (timeout or error) when the verifier could not decide, otherwise <see langword="null"/>.</param>
-    void MarkHitRejected(string code, string? fallbackReason);
+    /// <param name="fallbackReason">The fallback reason (timeout or error) when the check could not decide, otherwise <see langword="null"/>.</param>
+    /// <param name="fallbackStage">The stage that fell back, or <see langword="null"/> for the verifier.</param>
+    void MarkHitRejected(string code, string? fallbackReason, string? fallbackStage = null);
 
     /// <summary>Records that the provider call is starting.</summary>
     void ProviderStarting();
@@ -76,6 +80,10 @@ public interface IObserveSession
     /// <param name="text">Reads the response text, called only when the response is stored.</param>
     /// <returns>A task that completes when admission is decided.</returns>
     ValueTask AdmitAsync(ChatAdmissionCandidate candidate, Func<string> text);
+
+    /// <summary>Records that admission could not even start, for example because the provider response was malformed. The response itself is never affected.</summary>
+    /// <param name="exception">The exception.</param>
+    void AdmissionFailed(Exception exception);
 
     /// <summary>Cancels an unfinished probe and, when it already finished, adopts its result. Never waits.</summary>
     /// <returns>A task that completes at once.</returns>

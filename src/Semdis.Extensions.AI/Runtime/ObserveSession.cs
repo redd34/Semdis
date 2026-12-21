@@ -34,6 +34,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
     private bool _served;
     private string? _rejectionCode;
     private string? _rejectionFallback;
+    private string? _rejectionStage;
 
     /// <inheritdoc/>
     public ChatProviderResult ProviderResult { get; private set; }
@@ -149,10 +150,19 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
     public void MarkServed() => _served = true;
 
     /// <inheritdoc/>
-    public void MarkHitRejected(string code, string? fallbackReason)
+    public void MarkHitRejected(string code, string? fallbackReason, string? fallbackStage = null)
     {
         _rejectionCode = code;
         _rejectionFallback = fallbackReason;
+        _rejectionStage = fallbackStage;
+    }
+
+    /// <inheritdoc/>
+    public void AdmissionFailed(Exception exception)
+    {
+        _admission = ChatAdmissionResult.Failed;
+        _admissionFallback = ChatConstants.Reasons.Error;
+        rt.RecordFallback(prepared, ChatConstants.Stages.Admission, ChatConstants.Reasons.Error, exception, TimeSpan.Zero);
     }
 
     /// <inheritdoc/>
@@ -244,15 +254,18 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
 
         SemdisChatOptions options = prepared.Settings.Options;
         ChatAdmissionDecision decision;
+        string? answer = null;
         try
         {
             decision = rt.Dependencies.Admission.Evaluate(candidate, options);
+            if (decision.Admit)
+            {
+                answer = text();
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            _admission = ChatAdmissionResult.Failed;
-            _admissionFallback = ChatConstants.Reasons.Error;
-            rt.RecordFallback(prepared, ChatConstants.Stages.Admission, ChatConstants.Reasons.Error, ex, TimeSpan.Zero);
+            AdmissionFailed(ex);
             return;
         }
 
@@ -263,7 +276,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             return;
         }
 
-        await StoreAsync(probe, text(), options).ConfigureAwait(false);
+        await StoreAsync(probe, answer!, options).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -516,18 +529,18 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             reason = _probeTimedOut ? ChatConstants.Reasons.Timeout : ChatConstants.Reasons.Abandoned;
         }
 
-        if (_served)
-        {
-            kind = kind == ChatOutcomeKind.WouldHitExact ? ChatOutcomeKind.ServedExact : ChatOutcomeKind.ServedSemantic;
-        }
-        else if (_rejectionCode is not null)
+        if (_rejectionCode is not null)
         {
             kind = ChatOutcomeKind.HitRejected;
             if (_rejectionFallback is not null && stage is null)
             {
-                stage = ChatConstants.Stages.Verifier;
+                stage = _rejectionStage ?? ChatConstants.Stages.Verifier;
                 reason = _rejectionFallback;
             }
+        }
+        else if (_served)
+        {
+            kind = kind == ChatOutcomeKind.WouldHitExact ? ChatOutcomeKind.ServedExact : ChatOutcomeKind.ServedSemantic;
         }
 
         if (_admissionFallback is not null && stage is null)
