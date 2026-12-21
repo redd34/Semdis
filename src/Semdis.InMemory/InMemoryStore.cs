@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using Semdis.Abstractions.Caching;
+using Semdis.Abstractions.Embeddings;
 using Semdis.Abstractions.Indexing;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Matching;
@@ -11,10 +12,8 @@ using Semdis.InMemory.Constants;
 using Semdis.InMemory.Eviction;
 using Semdis.InMemory.Expiry;
 using Semdis.InMemory.Indexing;
-using Semdis.InMemory.Matching;
 using Semdis.InMemory.Partitioning;
 using Semdis.InMemory.Sizing;
-using Semdis.InMemory.Validation;
 
 namespace Semdis.InMemory;
 
@@ -64,7 +63,7 @@ namespace Semdis.InMemory;
 /// }
 /// </code>
 /// </example>
-public class InMemoryStore : ISemdisStore
+public partial class InMemoryStore : ISemdisStore
 {
     // Concurrency model
     // -----------------

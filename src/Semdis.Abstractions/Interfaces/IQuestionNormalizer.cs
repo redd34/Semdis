@@ -26,4 +26,17 @@ public interface IQuestionNormalizer
     /// <param name="destination">A buffer at least as long as <paramref name="text"/>.</param>
     /// <returns>The number of characters written, or <c>-1</c> when the result does not fit and the caller must use <see cref="Canonicalize"/>.</returns>
     int CanonicalizeInto(ReadOnlySpan<char> text, Span<char> destination);
+
+    /// <summary>
+    /// Returns a key for a store that compares keys with plain ordinal equality, such as a database column compared with <c>=</c>.
+    /// Two questions get equal keys exactly when <see cref="KeyComparer"/> says their canonical forms are equal, so such a store
+    /// matches the same questions the in-memory store matches. For an ordinal comparer the key is the canonical form; for
+    /// <see cref="StringComparer.OrdinalIgnoreCase"/> it is the canonical form with every character replaced by the uppercase
+    /// form that ordinal ignore-case comparison treats as equal (not Unicode full case folding, so <c>ß</c> stays <c>ß</c> and
+    /// <c>ſ</c> stays <c>ſ</c>).
+    /// </summary>
+    /// <param name="question">The question text.</param>
+    /// <returns>The storage key; empty when the question has no content.</returns>
+    /// <exception cref="NotSupportedException">The comparer is neither ordinal nor ordinal ignore-case and the normalizer does not supply its own key.</exception>
+    string GetStorageKey(string question);
 }

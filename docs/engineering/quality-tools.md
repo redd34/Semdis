@@ -128,8 +128,9 @@ These are summarised from the comments in `.globalconfig` and `.editorconfig`.
 | `MA0015`, `CA2208`, `S3236` | `InMemoryStoreOptions.cs`, `CacheScope.cs` | Init accessors report the property name as `ParamName` on purpose; tests pin that behaviour. |
 | `S2328` and a ReSharper twin | `CacheScope.cs` | `GetHashCode` only reads a lazily computed cache of immutable state. |
 | `S3267` | `Sha256ChatRequestFingerprinter.cs`, `BuiltInChatBypassRules.cs`, `InMemoryStore.cs` | Plain loops on purpose, to avoid closure and iterator allocations on the hot path. |
-| `S1121` and ReSharper inspections | `InMemoryStore.cs`, `QuestionKey.cs` | Core engine file: rewriting it would change engine logic, which is frozen ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)). |
+| `S1121` and ReSharper inspections | `InMemoryStore.cs`, `QuestionKey.cs` (now in `Semdis.Abstractions`) | Core engine file: rewriting it would change engine logic, which is frozen ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)). |
 | `S2094` | the two `*StartupCheck.cs` files | Marker options types resolved by `ValidateOnStart`; intentionally empty. |
+| `VSTHRD200`, `CA2007` | `src/Semdis.Testing/Conformance/*.cs` | The conformance kit is xUnit test code shipped as a package: test names take no `Async` suffix, and xUnit forbids `ConfigureAwait(false)` in test methods (`xUnit1030`). |
 | `VSTHRD200`, some ReSharper rules | `tests/**` | Test names follow `Method_Scenario_Expectation`, so the `Async` suffix does not apply. Concurrency tests capture disposables in tasks awaited before scope exit. |
 | `S1215` | `FailureIsolationTests.cs` | That test forces `GC.Collect` to prove unobserved-exception isolation. |
 | Several ReSharper rules | repo-wide | `inconsistent_naming` and `check_namespace` duplicate `IDE1006`/`IDE0130`, which stay the single source of truth. Unused public properties exist for consumers. Defensive null handling for callers without nullable annotations stays. |
@@ -150,7 +151,7 @@ These are summarised from the comments in `.globalconfig` and `.editorconfig`.
 
 ## Coverage and mutation testing
 
-**Coverage** is collected with `Microsoft.Testing.Extensions.CodeCoverage` and summarised by ReportGenerator. There is **no enforced coverage threshold**. For orientation: the local run recorded when this page was written (`artifacts/coverage/Summary.txt`, 17 December 2026, four runtime assemblies, 107 classes) showed **92.2% line coverage** and **88.3% branch coverage**. That is a snapshot, not a contract; run the gate to get today's numbers.
+**Coverage** is collected with `Microsoft.Testing.Extensions.CodeCoverage` and summarised by ReportGenerator. There is **no enforced coverage threshold**. For orientation: the local run recorded on 21 December 2026 (`artifacts/coverage/Summary.txt`, six assemblies, 128 classes) showed **94.7% line coverage** and **89.2% branch coverage**. That is a snapshot, not a contract; run the gate to get today's numbers.
 
 **Mutation testing** (Stryker.NET 5.2.0) rewrites the code in small ways ("mutants", such as flipping `<` to `<=`) and checks that a test fails. A mutant that survives means a gap in the tests. Configuration is `stryker-config.json`:
 

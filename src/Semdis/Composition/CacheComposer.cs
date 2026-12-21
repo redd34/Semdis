@@ -3,7 +3,6 @@ using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Stores;
 using Semdis.Constants;
 using Semdis.Embeddings;
-using Semdis.InMemory.Interfaces;
 using Semdis.Interfaces;
 using Semdis.Stores;
 

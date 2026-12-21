@@ -111,7 +111,7 @@
   <text class="sub" x="830.0" y="572.0" text-anchor="middle">ISimilarityScorer</text>
   <rect class="exp" x="696" y="590" width="268" height="56" rx="10"/>
   <text class="label" x="830.0" y="615.0" text-anchor="middle">Normalizer factory</text>
-  <text class="sub" x="830.0" y="636.0" text-anchor="middle">IQuestionNormalizerFactory</text>
+  <text class="sub" x="830.0" y="636.0" text-anchor="middle">now lives in Abstractions</text>
   <rect class="box" x="696" y="654" width="268" height="56" rx="10"/>
   <text class="label" x="830.0" y="679.0" text-anchor="middle">Store components</text>
   <text class="sub" x="830.0" y="700.0" text-anchor="middle">InMemoryStoreComponents</text>

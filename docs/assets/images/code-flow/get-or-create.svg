@@ -41,11 +41,11 @@
   <text class="sub halo" x="263" y="124" text-anchor="middle">GetOrCreateAsync(...)</text>
   <rect class="box" x="210" y="158" width="330" height="66" rx="10"/>
   <circle cx="232" cy="180" r="14" fill="#F7444E"/><text class="num" x="232" y="186" text-anchor="middle">2</text>
-  <text class="sub" x="393" y="184" text-anchor="middle">Read ScopeVersion first,</text>
+  <text class="sub" x="393" y="184" text-anchor="middle">Read scope version first,</text>
   <text class="sub" x="393" y="204" text-anchor="middle">before any awaited work</text>
   <path class="arrow" d="M379,274 L619,274"/>
   <circle cx="401" cy="274" r="14" fill="#F7444E"/><text class="num" x="401" y="280" text-anchor="middle">3</text>
-  <text class="sub halo" x="513" y="264" text-anchor="middle">FindExact(scope, q)</text>
+  <text class="sub halo" x="513" y="264" text-anchor="middle">FindExactAsync(scope, q)</text>
   <rect class="support" x="445" y="298" width="360" height="66" rx="10"/>
   <text class="sub" x="625" y="324" text-anchor="middle">Exact hit: return the stored</text>
   <text class="sub" x="625" y="344" text-anchor="middle">response. Steps 4 to 9 are skipped.</text>
@@ -54,7 +54,7 @@
   <text class="sub halo" x="638" y="404" text-anchor="middle">EmbedAsync(q), once</text>
   <path class="arrow" d="M379,466 L619,466"/>
   <circle cx="401" cy="466" r="14" fill="#F7444E"/><text class="num" x="401" y="472" text-anchor="middle">5</text>
-  <text class="sub halo" x="513" y="456" text-anchor="middle">FindSimilar(vector)</text>
+  <text class="sub halo" x="513" y="456" text-anchor="middle">FindSimilarAsync(vector)</text>
   <rect class="support" x="445" y="490" width="360" height="66" rx="10"/>
   <text class="sub" x="625" y="516" text-anchor="middle">Semantic hit: return the stored</text>
   <text class="sub" x="625" y="536" text-anchor="middle">response. Steps 6 to 9 are skipped.</text>
@@ -66,7 +66,7 @@
   <text class="sub halo" x="263" y="648" text-anchor="middle">CachedResponse</text>
   <path class="arrow" d="M379,710 L619,710"/>
   <circle cx="401" cy="710" r="14" fill="#F7444E"/><text class="num" x="401" y="716" text-anchor="middle">8</text>
-  <text class="sub halo" x="513" y="700" text-anchor="middle">TryStore(expected = v)</text>
+  <text class="sub halo" x="513" y="700" text-anchor="middle">TryStoreAsync(expected = v)</text>
   <path class="darrow" d="M371,762 L131,762"/>
   <circle cx="349" cy="762" r="14" fill="#F7444E"/><text class="num" x="349" y="768" text-anchor="middle">9</text>
   <text class="sub halo" x="237" y="752" text-anchor="middle">the response</text>

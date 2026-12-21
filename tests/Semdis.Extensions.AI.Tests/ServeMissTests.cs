@@ -19,7 +19,7 @@ public sealed class ServeMissTests
         Assert.Equal(ChatOutcomeKind.WouldMiss, miss.Kind);
         Assert.Equal(SemdisChatMode.Serve, miss.Mode);
         Assert.Equal(ChatAdmissionResult.Stored, miss.Admission);
-        CacheEntry entry = rig.Store.Inner.FindExact(rig.ScopeFor(Q), Q).Entry!;
+        CacheEntry entry = (await rig.Store.Inner.FindExactAsync(rig.ScopeFor(Q), Q, TestContext.Current.CancellationToken)).Entry!;
         Assert.Contains("semdis:serve", entry.Tags);
 
         ChatResponse second = await rig.SendAsync(Q);

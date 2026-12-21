@@ -1,4 +1,3 @@
-using Semdis.Abstractions.Constants;
 using Semdis.Abstractions.Matching;
 
 namespace Semdis.InMemory.Constants;
@@ -11,13 +10,6 @@ internal static class InMemoryConstants
     {
         /// <summary>The default exact match mode. Mirrors the default of the Semdis package, which cannot see this class.</summary>
         internal const ExactMatchMode ExactMatch = ExactMatchMode.Normalized;
-    }
-
-    /// <summary>Diagnostic ids.</summary>
-    internal static class Diagnostics
-    {
-        /// <summary>The id of the experimental diagnostic, shared with the Abstractions package.</summary>
-        internal const string ExperimentalId = AbstractionsConstants.Diagnostics.ExperimentalId;
     }
 
     /// <summary>Tuning values of the store.</summary>
@@ -47,26 +39,6 @@ internal static class InMemoryConstants
     {
         /// <summary>Questions up to this length are canonicalized on the stack during lookups.</summary>
         internal const int StackBufferLength = 512;
-    }
-
-    /// <summary>Text characters used when canonicalizing questions.</summary>
-    internal static class Text
-    {
-        /// <summary>A single space.</summary>
-        internal const char Space = ' ';
-
-        /// <summary>Two consecutive spaces.</summary>
-        internal const string DoubleSpace = "  ";
-    }
-
-    /// <summary>Unicode ranges.</summary>
-    internal static class Unicode
-    {
-        /// <summary>The first character of the Hangul Jamo block.</summary>
-        internal const int HangulJamoStart = 0x1100;
-
-        /// <summary>The last character of the Hangul Jamo block.</summary>
-        internal const int HangulJamoEnd = 0x11FF;
     }
 
     /// <summary>Byte costs used by the default size estimator.</summary>
@@ -185,11 +157,5 @@ internal static class InMemoryConstants
 
         /// <summary>Message for expiry timestamps that do not line up with the entry list.</summary>
         internal const string ExpiryTimestampsNotAligned = "Expiry timestamps are not aligned with the entry list.";
-
-        /// <summary>Message for an embedding with NaN, infinite or overflowing values.</summary>
-        internal const string EmbeddingNotFinite = "The embedding contains NaN or infinite values, or its magnitude is too large.";
-
-        /// <summary>Message for a zero or vanishingly small embedding.</summary>
-        internal const string EmbeddingZeroOrTooSmall = "The embedding is a zero vector or its magnitude is too small.";
     }
 }

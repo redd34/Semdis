@@ -1,16 +1,16 @@
 # Components: Abstractions
 
-**What this is:** a tour of `Semdis.Abstractions`, the package that holds every contract in Semdis: the interfaces, the result types, the scope type, the store factory types and three base classes. It has no dependencies (see `src/Semdis.Abstractions/Semdis.Abstractions.csproj`). Read it when you want to know what a store, index, embedder or eviction policy must do, or before you write a new provider. The engine that implements most of these contracts is described in [the cache engine page](../cache-engine/README.md).
+**What this is:** a tour of `Semdis.Abstractions`, the package that holds every contract in Semdis: the interfaces, the result types, the scope type, the store factory types and three base classes. Its only dependency is `System.Numerics.Tensors`, which `EmbeddingValidator` uses (see `src/Semdis.Abstractions/Semdis.Abstractions.csproj`). Read it when you want to know what a store, index, embedder or eviction policy must do, or before you write a new provider. The engine that implements most of these contracts is described in [the cache engine page](../cache-engine/README.md).
 
 ## Why a contracts package
 
-Everything else depends on this package, and this package depends on nothing. That gives three benefits:
+Everything else depends on this package, and this package depends on no other Semdis package. That gives three benefits:
 
 - A new storage provider (for example a database-backed store) references only `Semdis.Abstractions`. It does not pull in the in-memory engine.
 - The DI package, the chat middleware and the engine talk through the same interfaces, so each can be replaced alone.
 - Tests can fake any part.
 
-> **Status:** the seam for storage providers is built: a provider implements `ISemdisStore`, wraps it in an `ISemdisStoreFactory` and registers it with `UseStore`. No database provider exists in the repo yet; the only store is `InMemoryStore`. See [storage providers](../../extending/storage-providers.md).
+> **Status:** the seam for storage providers is built, and `ISemdisStore` is asynchronous ([ADR 0014](../../decisions/0014-async-store-contract.md), in `0.1.0-preview.2`): a provider implements `ISemdisStore`, wraps it in an `ISemdisStoreFactory` and registers it with `UseStore`. No database provider exists in the repo yet; the only store is `InMemoryStore`. See [storage providers](../../extending/storage-providers.md).
 
 ![Map of the contracts in Semdis.Abstractions: app-facing cache, engine parts and experimental plug-ins](../../assets/images/components/abstractions-contracts-map.svg)
 
@@ -22,13 +22,13 @@ Each namespace follows its folder. Public types sit behind interfaces, and all i
 
 | Folder (under `src/Semdis.Abstractions/`) | Namespace | Holds |
 |---|---|---|
-| `Interfaces/` | `Semdis.Abstractions.Interfaces` | All 13 interfaces |
+| `Interfaces/` | `Semdis.Abstractions.Interfaces` | All 14 interfaces |
 | `Caching/` | `Semdis.Abstractions.Caching` | `CacheEntryOptions`, `SemdisScopedCacheExtensions` |
-| `Embeddings/` | `Semdis.Abstractions.Embeddings` | `EmbedderIdentity` |
+| `Embeddings/` | `Semdis.Abstractions.Embeddings` | `EmbedderIdentity`, `EmbeddingValidator` |
 | `Eviction/` | `Semdis.Abstractions.Eviction` | `EvictionPolicyBase` |
 | `Indexing/` | `Semdis.Abstractions.Indexing` | `VectorMatch` |
-| `Matching/` | `Semdis.Abstractions.Matching` | `ExactMatchMode`, `MatchCandidate`, `QuestionNormalizerBase` |
-| `Results/` | `Semdis.Abstractions.Results` | `CacheEntry`, `CachedResponse`, `CacheLookupResult`, `CacheMatchKind`, `StoreResult`, `StoreStatus`, `CacheEntryTooLargeException` |
+| `Matching/` | `Semdis.Abstractions.Matching` | `ExactMatchMode`, `MatchCandidate`, `QuestionNormalizerBase`, `UnicodeQuestionNormalizer`, `OrdinalQuestionNormalizer`, `QuestionNormalizerFactory` (and the internal `QuestionKey`) |
+| `Results/` | `Semdis.Abstractions.Results` | `CacheEntry`, `CachedResponse`, `CacheLookupResult`, `CacheMatchKind`, `StoreResult`, `StoreStatus`, `StoreStats`, `CacheEntryTooLargeException` |
 | `Scoping/` | `Semdis.Abstractions.Scoping` | `CacheScope`, `SemdisScope` |
 | `Stores/` | `Semdis.Abstractions.Stores` | `StoreCapabilities`, `StoreSettings`, `StoreCreationContext`, `SemdisStoreFactoryBase` |
 | `Constants/` | `Semdis.Abstractions.Constants` | `AbstractionsConstants` (internal) |
@@ -49,7 +49,7 @@ The interfaces fall into three groups: what the app calls, the engine parts (the
 |---|---|---|
 | App-facing cache | `ISemdisCacheProvider`, `ISemdisCache`, `ISemdisScopedCache` | Application code and the chat middleware |
 | Engine parts | `ISemdisCacheEngine`, `ISemdisStore`, `ISemdisStoreFactory`, `IEmbedder` | The hosting package that wires a named cache together |
-| Store plug-ins (experimental) | `IVectorIndexFactory`, `IVectorIndex`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer` | The in-memory engine |
+| Store plug-ins (experimental) | `IVectorIndexFactory`, `IVectorIndex`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `IQuestionNormalizerFactory` | The in-memory engine; a provider can reuse the normalizer |
 
 ### App-facing cache
 
@@ -57,9 +57,11 @@ The interfaces fall into three groups: what the app calls, the engine parts (the
 |---|---|
 | `ISemdisCacheProvider` | Finds a cache by name: `Names`, `GetCache(name)`, `TryGetCache(name, out cache)`. |
 | `ISemdisCache` | One named cache: `Name`, `ForScope(SemdisScope)` and `CompactAsync`. |
-| `ISemdisScopedCache` | The cache bound to one scope. `GetAsync`, `SetAsync`, `GetOrCreateAsync<TState>`, `RemoveAsync(entryId)` (removes the entry only if it belongs to the handle's scope; another scope's id returns `false` and changes nothing), `RemoveByTagAsync`, `InvalidateScopeAsync`, and the `ScopeVersion` property. |
+| `ISemdisScopedCache` | The cache bound to one scope. `GetAsync`, `SetAsync`, `GetOrCreateAsync<TState>`, `RemoveAsync(entryId)` (removes the entry only if it belongs to the handle's scope; another scope's id returns `false` and changes nothing), `RemoveByTagAsync`, `InvalidateScopeAsync`, and `GetScopeVersionAsync`. Every method takes a `CancellationToken`. |
 
 `SemdisScopedCacheExtensions.GetOrCreateAsync` (in `Caching/`) is a small overload for factories that need no state. It forwards to the stateful method with a static lambda so it does not allocate a closure.
+
+Once the factory of `GetOrCreateAsync` returns, its answer is always returned: the write ignores the caller's cancellation, and a store failure only means the answer is not cached. `SetAsync` still throws when the store fails, because storing is what its caller asked for. Both read the scope version before other store work, unless `CacheEntryOptions.ExpectedScopeVersion` is supplied; a supplied version is used as it is and not read again (`src/Semdis/SemdisScopedCache.cs`).
 
 ### Engine parts
 
@@ -70,14 +72,17 @@ The interfaces fall into three groups: what the app calls, the engine parts (the
 | `ISemdisStore` | See below | The seam a storage provider implements. |
 | `ISemdisStoreFactory` | `Capabilities` (`StoreCapabilities`), `Create(StoreCreationContext)` | Builds the store of one named cache and says what that store supports. Experimental. See below. |
 
-`ISemdisStore` members, all taking a `CacheScope`:
+`ISemdisStore` is fully asynchronous. Every operation returns a `ValueTask`, takes embeddings as `ReadOnlyMemory<float>` and ends with a `CancellationToken`. Members, all taking a `CacheScope` unless noted:
 
-- Properties: `SimilarityThreshold`, `Count`, `EstimatedBytes`.
-- Write: `Store(...)` (throws when the entry is too large), `TryStore(...)` (returns a `StoreResult` instead).
-- Read: `FindExact(scope, question)`, `FindSimilar(scope, embedding)` and `FindSimilar(scope, embedding, threshold)`.
-- Invalidate: `GetScopeVersion`, `Remove(entryId)` (store-wide), `Remove(scope, entryId)` (scope-checked), `RemoveScope`, `RemoveByTag`, `Compact`.
+- Property: `SimilarityThreshold` (configuration, so it stays synchronous).
+- Stats: `GetStatsAsync(ct)` returns a `StoreStats` (`EntryCount`, `EstimatedBytes`). It replaces the old `Count` and `EstimatedBytes` properties.
+- Write: `StoreAsync(...)` (throws when the entry is too large), `TryStoreAsync(...)` (returns a `StoreResult` instead).
+- Read: `FindExactAsync(scope, question)` and `FindSimilarAsync(scope, embedding, threshold = null)`. A `null` threshold means `SimilarityThreshold`.
+- Invalidate: `GetScopeVersionAsync`, `RemoveAsync(scope, entryId)` (the only remove: it removes the entry only if it belongs to `scope`), `RemoveScopeAsync`, `RemoveByTagAsync`, and `CompactAsync` (no scope).
 
-Embeddings pass in as `ReadOnlySpan<float>`, so the caller does not need to allocate an array.
+`InMemoryStore` implements this contract and also keeps its own synchronous, span-based methods (`Store`, `FindExact`, `Remove(Guid)` and so on) for callers that hold the concrete type. See the [cache engine page](../cache-engine/README.md).
+
+Use `EmbeddingValidator` (below) and `QuestionNormalizerFactory` so every store rejects the same vectors and matches the same questions.
 
 ### Store factory types (`Stores/`)
 
@@ -98,6 +103,7 @@ These are the replaceable parts inside the in-memory engine. They are marked `[E
 | Interface | Job | Members |
 |---|---|---|
 | `IQuestionNormalizer` | Turns a question into its canonical key, for exact matching | `KeyComparer`, `IsCanonical(span)`, `Canonicalize(string)`, `CanonicalizeInto(span, destination)` |
+| `IQuestionNormalizerFactory` | Creates the normalizer for an `ExactMatchMode` | `Create(mode)` |
 | `IVectorIndex` | Stores unit vectors by slot and finds the best match | `Dimensions`, `Count`, `Add`, `Replace`, `RemoveAt`, `Clear`, `TryFindBest` |
 | `IVectorIndexFactory` | Creates one index per scope | `Create(dimensions)` |
 | `IMatchGuard` | Last check on the single best candidate | `Accept(in MatchCandidate)` |
@@ -118,7 +124,7 @@ For the three extension points that have shared behaviour, the package ships an 
 | `SemdisStoreFactoryBase` | `Stores/SemdisStoreFactoryBase.cs` | Implement `Capabilities` and `CreateStore(context)`. The public `Create` checks that the context is not null and throws a plain `InvalidOperationException` that names the factory and the cache when `CreateStore` returns `null`. |
 | `EvictionPolicyBase` | `Eviction/EvictionPolicyBase.cs` | `ObservesAccess` is `false` by default and `OnAccessed` is a no-op. You implement `Length`, `OnAdded`, `TryTakeVictim` and `Compact`. |
 
-Both are `[Experimental("SEMDIS001")]`. The shipped subclasses are `OrdinalQuestionNormalizer`, `UnicodeQuestionNormalizer` and `ClockEvictionPolicy`, all in `Semdis.InMemory`. To add your own, see [the extending section](../../extending/README.md).
+`QuestionNormalizerBase`, `SemdisStoreFactoryBase` and `EvictionPolicyBase` are all `[Experimental("SEMDIS001")]`. The shipped subclasses are `OrdinalQuestionNormalizer` and `UnicodeQuestionNormalizer` (in `Semdis.Abstractions.Matching`, with `QuestionNormalizerFactory`) and `ClockEvictionPolicy` (in `Semdis.InMemory`). To add your own, see [the extending section](../../extending/README.md).
 
 Why `ObservesAccess` exists: calling a policy on every cache hit costs time. A policy like CLOCK only needs a flag on the entry, so it returns `false` and the engine skips the call.
 
@@ -128,17 +134,20 @@ Folder: `src/Semdis.Abstractions/Results/`.
 
 | Type | Kind | Meaning |
 |---|---|---|
-| `CacheEntry` | sealed class | One cached item. Public: `Id`, `Scope`, `Question` (exactly as supplied), `Response`, `Embedding` (a span over the stored unit-length copy), `Tags`, `ExpiresAt` (`DateTimeOffset?`, for display), `EstimatedBytes`, `IsReferenced`, `IsRemoved`, `MarkReferenced()`, `TryClearReferenced()`. |
+| `CacheEntry` | sealed class | One cached item. Public: `Id`, `Scope`, `Question` (exactly as supplied), `Response`, `Embedding` (a span over the stored unit-length copy; empty for an entry a provider built), `Tags`, `ExpiresAt` (`DateTimeOffset?`, for display), and the in-memory-only members `EstimatedBytes`, `IsReferenced`, `IsRemoved`, `MarkReferenced()`, `TryClearReferenced()`. A provider builds one with the public constructor `CacheEntry(id, scope, question, response, tags, expiresAt)`. |
 | `CachedResponse` | sealed class | Wraps the response `Text`. The constructor rejects `null`. |
 | `CacheLookupResult` | readonly struct | `Entry`, `MatchKind`, `Similarity`, `IsHit`. `CacheLookupResult.Miss` is `default`. Built with `ExactHit(entry)` (similarity 1) or `SemanticHit(entry, similarity)`. |
 | `CacheMatchKind` | enum | `None = 0`, `Exact = 1`, `Semantic = 2`. |
-| `StoreResult` | readonly struct | `Status`, `Entry`, `EstimatedBytes`, `IsStored` (true when `Entry` is not null). |
-| `StoreStatus` | enum | `Stored = 0`, `Replaced = 1`, `RejectedTooLarge = 2`, `RejectedStaleScope = 3`. |
-| `CacheEntryTooLargeException` | sealed exception | Thrown by `Store` (not `TryStore`) when the entry is over the per-entry cap. Has `EstimatedBytes` and `LimitBytes`. |
+| `StoreResult` | readonly struct | `Status`, `Entry`, `EstimatedBytes`, `IsStored` (true when `Entry` is not null). A store builds it with the factories `Stored(entry, bytes)`, `Replaced(entry, bytes)`, `RejectedTooLarge(bytes)` and `RejectedStaleScope(bytes)`. `default(StoreResult)` has status `None` and is not a success. |
+| `StoreStatus` | enum | `None = -1`, `Stored = 0`, `Replaced = 1`, `RejectedTooLarge = 2`, `RejectedStaleScope = 3`. |
+| `StoreStats` | readonly record struct | `EntryCount` and `EstimatedBytes`, returned by `GetStatsAsync`. A remote store may return approximations. |
+| `CacheEntryTooLargeException` | sealed exception | Thrown by `StoreAsync` (not `TryStoreAsync`) when the entry is over the per-entry cap. Has `EstimatedBytes` and `LimitBytes`. Its `(long, long)` constructor is public, so a provider can throw it. |
 
 Why these are `sealed` or structs: they are plain data. Nothing should subclass them, and structs for the lookup and store results mean a hit or a miss allocates nothing. Behaviour that people may want to change is behind an interface instead.
 
-Some members of `CacheEntry` are `internal` on purpose: `CanonicalKey`, `ExpiresAtTimestamp`, `Vector`, `TagArray`, `IsExpired(now)` and the `Removed` flag. They are engine bookkeeping, and only `Semdis.InMemory` can see them.
+Some members of `CacheEntry` are `internal` on purpose: the engine constructor with the canonical key and normalized vector, `CanonicalKey`, `ExpiresAtTimestamp`, `Vector`, `TagArray`, `IsExpired(now)` and the `Removed` flag. They are engine bookkeeping, and only `Semdis.InMemory` can see them.
+
+`EmbeddingValidator` (`Embeddings/`, static) is shared by every store: `GetValidatedNorm(embedding, dimensions, paramName)` rejects a wrong length, NaN, infinity and a zero or subnormal norm, and `CreateNormalizedCopy(...)` returns the unit-length copy the in-memory store keeps.
 
 ### What each store status means
 
@@ -149,13 +158,13 @@ Some members of `CacheEntry` are `internal` on purpose: `CanonicalKey`, `Expires
 | `RejectedTooLarge` | Estimated size is over the per-entry cap. The cache is unchanged. |
 | `RejectedStaleScope` | The `ExpectedScopeVersion` you passed no longer matches. The scope was invalidated while you were computing the answer. |
 
-`Store(...)` returns a `CacheEntry` and throws instead of returning a rejection. It also rejects `ExpectedScopeVersion` with an `ArgumentException`, because it cannot report staleness. Use `TryStore` for late-write protection (`src/Semdis.InMemory/InMemoryStore.cs`).
+`StoreAsync(...)` returns a `CacheEntry` and throws instead of returning a rejection. `InMemoryStore` also rejects `ExpectedScopeVersion` there with an `ArgumentException`, because it cannot report staleness. Use `TryStoreAsync` for late-write protection (`src/Semdis.InMemory/InMemoryStore.cs`).
 
 ### Late-write protection in practice
 
-1. Call `GetScopeVersion(scope)` (or read `ScopeVersion` on the scoped cache) before you call the LLM.
+1. Call `GetScopeVersionAsync(scope)` (or `GetScopeVersionAsync()` on the scoped cache) before you call the LLM.
 2. Call the LLM.
-3. Pass the number as `CacheEntryOptions.ExpectedScopeVersion` to `TryStore`.
+3. Pass the number as `CacheEntryOptions.ExpectedScopeVersion` to `TryStoreAsync`.
 4. If someone invalidated the scope in between, you get `RejectedStaleScope` and stale data is not put back.
 
 ## Options for one entry
@@ -165,7 +174,7 @@ Some members of `CacheEntry` are `internal` on purpose: `CanonicalKey`, `Expires
 | Property | Meaning |
 |---|---|
 | `TimeToLive` | Overrides the store's default lifetime. `null` uses the store default. `Timeout.InfiniteTimeSpan` means never expire. |
-| `Tags` | Labels for `RemoveByTag`. At most `CacheEntryOptions.MaxTags` (16) distinct tags, each 1 to `MaxTagLength` (128) chars. |
+| `Tags` | Labels for `RemoveByTagAsync`. At most `CacheEntryOptions.MaxTags` (16) distinct tags, each 1 to `MaxTagLength` (128) chars. |
 | `ExpectedScopeVersion` | The version token described above. |
 
 `Validate(paramName)` checks the tags and time to live and throws the same `ArgumentException` or `ArgumentOutOfRangeException`, with the same message, that the in-memory store throws from `Store` and `TryStore`. The scope handle's `SetAsync` and `GetOrCreateAsync` call it first, so invalid options fail before the embedding and before the caller's factory (a paid model call) runs, instead of losing the answer when it is stored. The in-memory store keeps its own copy of the checks (the engine is frozen, see [ADR 0007](../../decisions/0007-core-engine-frozen-until-redesign.md)); a test in `tests/Semdis.Tests/OptionsValidationBeforeWorkTests.cs` keeps the two in step.
@@ -203,7 +212,7 @@ Why it matters: object ids and version tokens only mean something inside one pro
 
 ## Experimental SEMDIS001
 
-Thirteen types are marked `[Experimental("SEMDIS001")]`: `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `QuestionNormalizerBase`, `EvictionPolicyBase`, `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreSettings` and `StoreCreationContext`. In `Semdis.InMemory`, `IQuestionNormalizerFactory` is marked too. The id string lives in `AbstractionsConstants.Diagnostics.ExperimentalId`.
+Fourteen types are marked `[Experimental("SEMDIS001")]`: `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `IQuestionNormalizerFactory`, `QuestionNormalizerBase`, `EvictionPolicyBase`, `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreSettings` and `StoreCreationContext`. The id string lives in `AbstractionsConstants.Diagnostics.ExperimentalId`.
 
 What it means for you:
 

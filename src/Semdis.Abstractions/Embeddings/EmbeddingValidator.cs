@@ -1,12 +1,13 @@
 using System.Numerics.Tensors;
-using Semdis.InMemory.Constants;
+using Semdis.Abstractions.Constants;
 
-namespace Semdis.InMemory.Validation;
+namespace Semdis.Abstractions.Embeddings;
 
 /// <summary>
-/// Validates and normalizes embedding vectors.
+/// Validates and normalizes embedding vectors. Every store uses these rules, so all stores reject the same vectors with the
+/// same messages and keep the same unit-length copy.
 /// </summary>
-internal static class EmbeddingValidator
+public static class EmbeddingValidator
 {
     /// <summary>
     /// Validates <paramref name="embedding"/> against the scope's dimensions and returns its
@@ -16,6 +17,10 @@ internal static class EmbeddingValidator
     /// The vector has the wrong number of dimensions, contains NaN or infinity, is zero, or its
     /// squared magnitude cannot be represented as a normal single-precision value.
     /// </exception>
+    /// <param name="embedding">The vector to check.</param>
+    /// <param name="dimensions">The number of components the scope requires (<c>CacheScope.EmbeddingDimensions</c>).</param>
+    /// <param name="paramName">The parameter name to report in the exception.</param>
+    /// <returns>The Euclidean norm, a positive normal value.</returns>
     public static float GetValidatedNorm(ReadOnlySpan<float> embedding, int dimensions, string paramName)
     {
         if (embedding.Length != dimensions)
@@ -34,8 +39,8 @@ internal static class EmbeddingValidator
         {
             throw new ArgumentException(
                 !float.IsFinite(squaredNorm)
-                    ? InMemoryConstants.Messages.EmbeddingNotFinite
-                    : InMemoryConstants.Messages.EmbeddingZeroOrTooSmall,
+                    ? AbstractionsConstants.Messages.EmbeddingNotFinite
+                    : AbstractionsConstants.Messages.EmbeddingZeroOrTooSmall,
                 paramName);
         }
 
@@ -46,6 +51,10 @@ internal static class EmbeddingValidator
     /// Validates <paramref name="embedding"/> and returns a new unit-length copy of it.
     /// </summary>
     /// <exception cref="ArgumentException">The vector is invalid; see <see cref="GetValidatedNorm"/>.</exception>
+    /// <param name="embedding">The vector to check and copy. It is not modified.</param>
+    /// <param name="dimensions">The number of components the scope requires (<c>CacheScope.EmbeddingDimensions</c>).</param>
+    /// <param name="paramName">The parameter name to report in the exception.</param>
+    /// <returns>A new array holding <paramref name="embedding"/> divided by its norm.</returns>
     public static float[] CreateNormalizedCopy(ReadOnlySpan<float> embedding, int dimensions, string paramName)
     {
         float norm = GetValidatedNorm(embedding, dimensions, paramName);

@@ -9,4 +9,8 @@
     <InternalsVisibleTo Include="Semdis.InMemory.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="System.Numerics.Tensors" />
+  </ItemGroup>
+
 </Project>

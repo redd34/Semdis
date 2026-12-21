@@ -20,7 +20,7 @@ public sealed class ReviewFollowUpTests
         var gate = new GatedVectorIndexFactory();
         InMemoryStore cache = TestData.Cache(components: new InMemoryStoreComponents { VectorIndexFactory = gate });
         CacheScope scope = TestData.Scope();
-        cache.Store(scope, TestData.ReturnQuestion, TestData.ReturnAnswer, TestData.ReturnVector);
+        await cache.StoreAsync(scope, TestData.ReturnQuestion, TestData.ReturnAnswer, TestData.ReturnVector, cancellationToken: TestContext.Current.CancellationToken);
 
         using var inScan = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
@@ -52,7 +52,7 @@ public sealed class ReviewFollowUpTests
         InMemoryStore cache = TestData.Cache(components: new InMemoryStoreComponents { VectorIndexFactory = gate });
         CacheScope scanned = TestData.Scope(tenant: "scanned");
         CacheScope other = TestData.Scope(tenant: "other");
-        cache.Store(scanned, TestData.ReturnQuestion, TestData.ReturnAnswer, TestData.ReturnVector);
+        await cache.StoreAsync(scanned, TestData.ReturnQuestion, TestData.ReturnAnswer, TestData.ReturnVector, cancellationToken: TestContext.Current.CancellationToken);
 
         using var inScan = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
@@ -64,7 +64,7 @@ public sealed class ReviewFollowUpTests
         {
             Assert.True(inScan.Wait(s_wait, ct));
             await Task.Run(() => cache.Store(other, TestData.ReturnQuestion, TestData.ReturnAnswer, TestData.ReturnVector), ct).WaitAsync(s_wait, ct);
-            Assert.True(cache.FindExact(other, TestData.ReturnQuestion).IsHit);
+            Assert.True((await cache.FindExactAsync(other, TestData.ReturnQuestion, TestContext.Current.CancellationToken)).IsHit);
         }
         finally
         {
@@ -81,7 +81,7 @@ public sealed class ReviewFollowUpTests
         var gate = new GatedVectorIndexFactory();
         InMemoryStore cache = TestData.Cache(components: new InMemoryStoreComponents { VectorIndexFactory = gate });
         CacheScope scope = TestData.Scope();
-        cache.Store(scope, TestData.ReturnQuestion, TestData.ReturnAnswer, TestData.ReturnVector);
+        await cache.StoreAsync(scope, TestData.ReturnQuestion, TestData.ReturnAnswer, TestData.ReturnVector, cancellationToken: TestContext.Current.CancellationToken);
 
         using var inScan = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();

@@ -1,6 +1,4 @@
-using Semdis.Abstractions.Matching;
-
-namespace Semdis.InMemory.Matching;
+namespace Semdis.Abstractions.Matching;
 
 /// <summary>Trims, collapses white space and applies Unicode NFC; optionally compares ignoring case.</summary>
 /// <param name="ignoreCase">Whether keys compare ignoring case.</param>

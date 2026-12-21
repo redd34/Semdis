@@ -23,23 +23,22 @@ public class ScopeIgnoringStore(ISemdisStore inner) : DelegatingStore(inner)
         };
     }
 
-    public override CacheEntry Store(CacheScope scope, string question, CachedResponse response, ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
-        => base.Store(Shared(scope), question, response, embedding, options);
+    public override ValueTask<CacheEntry> StoreAsync(CacheScope scope, string question, CachedResponse response, ReadOnlyMemory<float> embedding, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
+        => base.StoreAsync(Shared(scope), question, response, embedding, options, cancellationToken);
 
-    public override StoreResult TryStore(CacheScope scope, string question, CachedResponse response, ReadOnlySpan<float> embedding, CacheEntryOptions? options = null)
-        => base.TryStore(Shared(scope), question, response, embedding, options);
+    public override ValueTask<StoreResult> TryStoreAsync(CacheScope scope, string question, CachedResponse response, ReadOnlyMemory<float> embedding, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
+        => base.TryStoreAsync(Shared(scope), question, response, embedding, options, cancellationToken);
 
-    public override CacheLookupResult FindExact(CacheScope scope, string question) => base.FindExact(Shared(scope), question);
+    public override ValueTask<CacheLookupResult> FindExactAsync(CacheScope scope, string question, CancellationToken cancellationToken = default) => base.FindExactAsync(Shared(scope), question, cancellationToken);
 
-    public override CacheLookupResult FindSimilar(CacheScope scope, ReadOnlySpan<float> embedding) => base.FindSimilar(Shared(scope), embedding);
+    public override ValueTask<CacheLookupResult> FindSimilarAsync(CacheScope scope, ReadOnlyMemory<float> embedding, float? threshold = null, CancellationToken cancellationToken = default)
+        => base.FindSimilarAsync(Shared(scope), embedding, threshold, cancellationToken);
 
-    public override CacheLookupResult FindSimilar(CacheScope scope, ReadOnlySpan<float> embedding, float threshold) => base.FindSimilar(Shared(scope), embedding, threshold);
+    public override ValueTask<long> GetScopeVersionAsync(CacheScope scope, CancellationToken cancellationToken = default) => base.GetScopeVersionAsync(Shared(scope), cancellationToken);
 
-    public override long GetScopeVersion(CacheScope scope) => base.GetScopeVersion(Shared(scope));
+    public override ValueTask<bool> RemoveAsync(CacheScope scope, Guid entryId, CancellationToken cancellationToken = default) => base.RemoveAsync(Shared(scope), entryId, cancellationToken);
 
-    public override bool Remove(CacheScope scope, Guid entryId) => base.Remove(Shared(scope), entryId);
+    public override ValueTask<int> RemoveScopeAsync(CacheScope scope, CancellationToken cancellationToken = default) => base.RemoveScopeAsync(Shared(scope), cancellationToken);
 
-    public override int RemoveScope(CacheScope scope) => base.RemoveScope(Shared(scope));
-
-    public override int RemoveByTag(CacheScope scope, string tag) => base.RemoveByTag(Shared(scope), tag);
+    public override ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default) => base.RemoveByTagAsync(Shared(scope), tag, cancellationToken);
 }

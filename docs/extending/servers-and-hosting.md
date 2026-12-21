@@ -38,7 +38,7 @@ The public async API is `ISemdisCache` and `ISemdisScopedCache` (`src/Semdis.Abs
 | `ISemdisScopedCache.RemoveAsync(Guid)` | Delete one entry |
 | `ISemdisScopedCache.RemoveByTagAsync(tag)` | Delete by tag |
 | `ISemdisScopedCache.InvalidateScopeAsync()` | Delete a whole scope |
-| `ISemdisScopedCache.ScopeVersion` | Read the stale-write token |
+| `ISemdisScopedCache.GetScopeVersionAsync()` | Read the stale-write token |
 
 Types that would cross the wire: `SemdisScope` (four strings: tenant, authorization scope, knowledge revision, request context), `CachedResponse` (text only), `CacheEntryOptions` (`TimeToLive`, `Tags`, `ExpectedScopeVersion`), and the lookup result (`CacheLookupResult`: entry, `CacheMatchKind`, similarity).
 
@@ -82,7 +82,8 @@ public class RemoteSemdisCache(string name, HttpClient http) : ISemdisCache
 
 public class RemoteScopedCache(HttpClient http, SemdisScope scope) : ISemdisScopedCache
 {
-    public long ScopeVersion => 0; // would be fetched from the server
+    public ValueTask<long> GetScopeVersionAsync(CancellationToken cancellationToken = default)
+        => throw new NotImplementedException(); // would be fetched from the server
 
     public ValueTask<CacheLookupResult> GetAsync(string question, CancellationToken cancellationToken = default)
         => throw new NotImplementedException(); // POST the question and scope, map the reply to CacheLookupResult
@@ -107,7 +108,7 @@ public class RemoteScopedCache(HttpClient http, SemdisScope scope) : ISemdisScop
 
 Two things to note:
 
-- **`CacheEntry` is awkward to build on a client.** It is a sealed class whose public constructor needs an id, scope, canonical key, a normalized `float[]` embedding, timestamps and size (`src/Semdis.Abstractions/Results/CacheEntry.cs`). A client would have to invent most of that. A slimmer public result type (for example a record of id, text and tags) is needed, and `SetAsync` would then not return `CacheEntry?`. That is a contract change.
+- **`CacheEntry` can be built on a client, but it is a heavy type to ship.** Its public constructor is `(id, scope, question, response, tags, expiresAt)` (`src/Semdis.Abstractions/Results/CacheEntry.cs`), so a client no longer has to invent a canonical key or an embedding; such an entry has an empty `Embedding`. It still carries in-memory-only members (`IsReferenced`, `EstimatedBytes` and others). A slimmer public result type (for example a record of id, text and tags) would still be cleaner on the wire.
 - **No single-flight.** Even in-process, `GetOrCreateAsync` does no request coalescing, so ten simultaneous identical questions can all call the model. A server could add this protection one day. It does not exist anywhere now.
 
 ### The chat middleware with a remote cache
@@ -119,7 +120,7 @@ The chat middleware (`UseSemdis(cache, ...)`) works with any `ISemdisCache`. Whe
 This is the part that must not be wrong.
 
 - **Scope comes from credentials, not from the request body.** Today `SemdisScope` is trusted: whoever builds it chooses the tenant. A server must derive tenant (and usually authorization scope) from the authenticated identity and reject or overwrite whatever the client sent.
-- **`RemoveAsync(Guid)` is scope-checked.** `SemdisScopedCache.RemoveAsync` calls `_store.Remove(scope, entryId)` (`src/Semdis/SemdisScopedCache.cs`), so a handle built from the caller's scope cannot delete another tenant's entry. A server must still never expose the store-wide `ISemdisStore.Remove(entryId)` to clients.
+- **`RemoveAsync(Guid)` is scope-checked.** `SemdisScopedCache.RemoveAsync` calls `_store.RemoveAsync(scope, entryId, cancellationToken)` (`src/Semdis/SemdisScopedCache.cs`), so a handle built from the caller's scope cannot delete another tenant's entry. The only remove on `ISemdisStore` is this scope-checked one. A server must still never expose `InMemoryStore.Remove(Guid)`, the store-wide admin method, to clients.
 - **Options for authentication** (not decided): API keys per tenant, OAuth 2 or OpenID Connect tokens, mutual TLS between services. Keep the choice behind ASP.NET Core's standard auth so it can change.
 - **Per-tenant limits**: request rate, entry count and bytes. `SemdisLimitsOptions` are global in-memory budgets today, not per tenant.
 - **Auditing and privacy**: a shared cache stores questions and answers from many users. Decide retention (TTL), deletion on request (tags such as a user id) and what logs may contain. In the chat middleware, question text is captured into outcomes, activity tags and debug logs only when `SemdisChatOptions.CaptureText` is turned on (off by default, `src/Semdis.Extensions.AI/Options/SemdisChatOptions.cs`). A server needs its own rule.

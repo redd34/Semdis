@@ -13,6 +13,9 @@ internal sealed class HangingCache(ISemdisCache inner) : ISemdisCache
     /// <summary>Gets or sets the task <c>SetAsync</c> returns; by default one that never completes.</summary>
     public Task<CacheEntry?> SetResult { get; set; } = new TaskCompletionSource<CacheEntry?>().Task;
 
+    /// <summary>Gets or sets a step that runs before the scope version is read, with the token the read received; by default none.</summary>
+    public Func<CancellationToken, ValueTask>? BeforeVersion { get; set; }
+
     /// <summary>Gets the token the last <c>SetAsync</c> call received.</summary>
     public CancellationToken LastSetToken { get; set; }
 
@@ -23,7 +26,8 @@ internal sealed class HangingCache(ISemdisCache inner) : ISemdisCache
 
 internal sealed class HangingScoped(ISemdisScopedCache inner, HangingCache owner) : ISemdisScopedCache
 {
-    public long ScopeVersion => inner.ScopeVersion;
+    public ValueTask<long> GetScopeVersionAsync(CancellationToken cancellationToken = default) =>
+        owner.BeforeVersion is { } before ? AfterAsync(before(cancellationToken), cancellationToken) : inner.GetScopeVersionAsync(cancellationToken);
 
     public ValueTask<CacheLookupResult> GetAsync(string question, CancellationToken cancellationToken = default) => inner.GetAsync(question, cancellationToken);
 
@@ -43,4 +47,10 @@ internal sealed class HangingScoped(ISemdisScopedCache inner, HangingCache owner
     public ValueTask<int> RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) => inner.RemoveByTagAsync(tag, cancellationToken);
 
     public ValueTask<int> InvalidateScopeAsync(CancellationToken cancellationToken = default) => inner.InvalidateScopeAsync(cancellationToken);
+
+    private async ValueTask<long> AfterAsync(ValueTask step, CancellationToken cancellationToken)
+    {
+        await step.ConfigureAwait(false);
+        return await inner.GetScopeVersionAsync(cancellationToken).ConfigureAwait(false);
+    }
 }

@@ -48,23 +48,8 @@ Semdis.Abstractions.Interfaces.ISemdisScopedCache.GetOrCreateAsync<TState>(strin
 Semdis.Abstractions.Interfaces.ISemdisScopedCache.InvalidateScopeAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 Semdis.Abstractions.Interfaces.ISemdisScopedCache.RemoveAsync(System.Guid entryId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
 Semdis.Abstractions.Interfaces.ISemdisScopedCache.RemoveByTagAsync(string! tag, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
-Semdis.Abstractions.Interfaces.ISemdisScopedCache.ScopeVersion.get -> long
 Semdis.Abstractions.Interfaces.ISemdisScopedCache.SetAsync(string! question, Semdis.Abstractions.Results.CachedResponse! response, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheEntry?>
 Semdis.Abstractions.Interfaces.ISemdisStore
-Semdis.Abstractions.Interfaces.ISemdisStore.Compact() -> int
-Semdis.Abstractions.Interfaces.ISemdisStore.Count.get -> int
-Semdis.Abstractions.Interfaces.ISemdisStore.EstimatedBytes.get -> long
-Semdis.Abstractions.Interfaces.ISemdisStore.FindExact(Semdis.Abstractions.Scoping.CacheScope! scope, string! question) -> Semdis.Abstractions.Results.CacheLookupResult
-Semdis.Abstractions.Interfaces.ISemdisStore.FindSimilar(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlySpan<float> embedding) -> Semdis.Abstractions.Results.CacheLookupResult
-Semdis.Abstractions.Interfaces.ISemdisStore.FindSimilar(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlySpan<float> embedding, float threshold) -> Semdis.Abstractions.Results.CacheLookupResult
-Semdis.Abstractions.Interfaces.ISemdisStore.GetScopeVersion(Semdis.Abstractions.Scoping.CacheScope! scope) -> long
-Semdis.Abstractions.Interfaces.ISemdisStore.Remove(System.Guid entryId) -> bool
-Semdis.Abstractions.Interfaces.ISemdisStore.Remove(Semdis.Abstractions.Scoping.CacheScope! scope, System.Guid entryId) -> bool
-Semdis.Abstractions.Interfaces.ISemdisStore.RemoveByTag(Semdis.Abstractions.Scoping.CacheScope! scope, string! tag) -> int
-Semdis.Abstractions.Interfaces.ISemdisStore.RemoveScope(Semdis.Abstractions.Scoping.CacheScope! scope) -> int
-Semdis.Abstractions.Interfaces.ISemdisStore.SimilarityThreshold.get -> float
-Semdis.Abstractions.Interfaces.ISemdisStore.Store(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlySpan<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null) -> Semdis.Abstractions.Results.CacheEntry!
-Semdis.Abstractions.Interfaces.ISemdisStore.TryStore(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlySpan<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null) -> Semdis.Abstractions.Results.StoreResult
 Semdis.Abstractions.Matching.ExactMatchMode
 Semdis.Abstractions.Matching.ExactMatchMode.Normalized = 0 -> Semdis.Abstractions.Matching.ExactMatchMode
 Semdis.Abstractions.Matching.ExactMatchMode.NormalizedIgnoreCase = 1 -> Semdis.Abstractions.Matching.ExactMatchMode
@@ -76,7 +61,6 @@ Semdis.Abstractions.Matching.MatchCandidate.MatchCandidate(System.ReadOnlySpan<f
 Semdis.Abstractions.Matching.MatchCandidate.Query.get -> System.ReadOnlySpan<float>
 Semdis.Abstractions.Matching.MatchCandidate.Score.get -> float
 Semdis.Abstractions.Results.CacheEntry
-Semdis.Abstractions.Results.CacheEntry.CacheEntry(System.Guid id, Semdis.Abstractions.Scoping.CacheScope! scope, string! question, string! canonicalKey, Semdis.Abstractions.Results.CachedResponse! response, float[]! normalizedEmbedding, string![]! tags, long expiresAtTimestamp, System.DateTimeOffset? expiresAt, long estimatedBytes) -> void
 Semdis.Abstractions.Results.CacheEntry.Embedding.get -> System.ReadOnlySpan<float>
 Semdis.Abstractions.Results.CacheEntry.EstimatedBytes.get -> long
 Semdis.Abstractions.Results.CacheEntry.ExpiresAt.get -> System.DateTimeOffset?
@@ -276,3 +260,58 @@ static Semdis.Abstractions.Scoping.SemdisScope.operator ==(Semdis.Abstractions.S
 [SEMDIS001]virtual Semdis.Abstractions.Stores.StoreCreationContext.EqualityContract.get -> System.Type!
 [SEMDIS001]virtual Semdis.Abstractions.Stores.StoreCreationContext.Equals(Semdis.Abstractions.Stores.StoreCreationContext? other) -> bool
 [SEMDIS001]virtual Semdis.Abstractions.Stores.StoreCreationContext.PrintMembers(System.Text.StringBuilder! builder) -> bool
+Semdis.Abstractions.Matching.OrdinalQuestionNormalizer
+Semdis.Abstractions.Matching.OrdinalQuestionNormalizer.OrdinalQuestionNormalizer() -> void
+Semdis.Abstractions.Matching.QuestionNormalizerFactory
+Semdis.Abstractions.Matching.QuestionNormalizerFactory.QuestionNormalizerFactory() -> void
+Semdis.Abstractions.Matching.UnicodeQuestionNormalizer
+Semdis.Abstractions.Matching.UnicodeQuestionNormalizer.UnicodeQuestionNormalizer(bool ignoreCase) -> void
+[SEMDIS001]Semdis.Abstractions.Interfaces.IQuestionNormalizerFactory
+[SEMDIS001]Semdis.Abstractions.Interfaces.IQuestionNormalizerFactory.Create(Semdis.Abstractions.Matching.ExactMatchMode mode) -> Semdis.Abstractions.Interfaces.IQuestionNormalizer!
+override Semdis.Abstractions.Matching.OrdinalQuestionNormalizer.Canonicalize(string! text) -> string!
+override Semdis.Abstractions.Matching.OrdinalQuestionNormalizer.CanonicalizeInto(System.ReadOnlySpan<char> text, System.Span<char> destination) -> int
+override Semdis.Abstractions.Matching.OrdinalQuestionNormalizer.IsCanonical(System.ReadOnlySpan<char> text) -> bool
+override Semdis.Abstractions.Matching.OrdinalQuestionNormalizer.KeyComparer.get -> System.StringComparer!
+override Semdis.Abstractions.Matching.UnicodeQuestionNormalizer.Canonicalize(string! text) -> string!
+override Semdis.Abstractions.Matching.UnicodeQuestionNormalizer.CanonicalizeInto(System.ReadOnlySpan<char> text, System.Span<char> destination) -> int
+override Semdis.Abstractions.Matching.UnicodeQuestionNormalizer.IsCanonical(System.ReadOnlySpan<char> text) -> bool
+override Semdis.Abstractions.Matching.UnicodeQuestionNormalizer.KeyComparer.get -> System.StringComparer!
+virtual Semdis.Abstractions.Matching.QuestionNormalizerFactory.Create(Semdis.Abstractions.Matching.ExactMatchMode mode) -> Semdis.Abstractions.Interfaces.IQuestionNormalizer!
+Semdis.Abstractions.Embeddings.EmbeddingValidator
+static Semdis.Abstractions.Embeddings.EmbeddingValidator.CreateNormalizedCopy(System.ReadOnlySpan<float> embedding, int dimensions, string! paramName) -> float[]!
+static Semdis.Abstractions.Embeddings.EmbeddingValidator.GetValidatedNorm(System.ReadOnlySpan<float> embedding, int dimensions, string! paramName) -> float
+Semdis.Abstractions.Interfaces.ISemdisStore.CompactAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Abstractions.Interfaces.ISemdisStore.FindExactAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
+Semdis.Abstractions.Interfaces.ISemdisStore.FindSimilarAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlyMemory<float> embedding, float? threshold = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
+Semdis.Abstractions.Interfaces.ISemdisStore.GetScopeVersionAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<long>
+Semdis.Abstractions.Interfaces.ISemdisStore.GetStatsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreStats>
+Semdis.Abstractions.Interfaces.ISemdisStore.RemoveAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Guid entryId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+Semdis.Abstractions.Interfaces.ISemdisStore.RemoveByTagAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! tag, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Abstractions.Interfaces.ISemdisStore.RemoveScopeAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Abstractions.Interfaces.ISemdisStore.SimilarityThreshold.get -> float
+Semdis.Abstractions.Interfaces.ISemdisStore.StoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheEntry!>
+Semdis.Abstractions.Interfaces.ISemdisStore.TryStoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreResult>
+Semdis.Abstractions.Interfaces.ISemdisScopedCache.GetScopeVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<long>
+Semdis.Abstractions.Results.CacheEntry.CacheEntry(System.Guid id, Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.Collections.Generic.IReadOnlyCollection<string!>? tags = null, System.DateTimeOffset? expiresAt = null) -> void
+Semdis.Abstractions.Results.CacheEntryTooLargeException.CacheEntryTooLargeException(long estimatedBytes, long limitBytes) -> void
+Semdis.Abstractions.Results.StoreStatus.None = -1 -> Semdis.Abstractions.Results.StoreStatus
+static Semdis.Abstractions.Results.StoreResult.RejectedStaleScope(long estimatedBytes = 0) -> Semdis.Abstractions.Results.StoreResult
+static Semdis.Abstractions.Results.StoreResult.RejectedTooLarge(long estimatedBytes) -> Semdis.Abstractions.Results.StoreResult
+static Semdis.Abstractions.Results.StoreResult.Replaced(Semdis.Abstractions.Results.CacheEntry! entry, long estimatedBytes = 0) -> Semdis.Abstractions.Results.StoreResult
+static Semdis.Abstractions.Results.StoreResult.Stored(Semdis.Abstractions.Results.CacheEntry! entry, long estimatedBytes = 0) -> Semdis.Abstractions.Results.StoreResult
+Semdis.Abstractions.Results.StoreStats
+Semdis.Abstractions.Results.StoreStats.Deconstruct(out long EntryCount, out long EstimatedBytes) -> void
+Semdis.Abstractions.Results.StoreStats.EntryCount.get -> long
+Semdis.Abstractions.Results.StoreStats.EntryCount.init -> void
+Semdis.Abstractions.Results.StoreStats.Equals(Semdis.Abstractions.Results.StoreStats other) -> bool
+Semdis.Abstractions.Results.StoreStats.EstimatedBytes.get -> long
+Semdis.Abstractions.Results.StoreStats.EstimatedBytes.init -> void
+Semdis.Abstractions.Results.StoreStats.StoreStats() -> void
+Semdis.Abstractions.Results.StoreStats.StoreStats(long EntryCount, long EstimatedBytes) -> void
+override Semdis.Abstractions.Results.StoreStats.GetHashCode() -> int
+static Semdis.Abstractions.Results.StoreStats.operator !=(Semdis.Abstractions.Results.StoreStats left, Semdis.Abstractions.Results.StoreStats right) -> bool
+static Semdis.Abstractions.Results.StoreStats.operator ==(Semdis.Abstractions.Results.StoreStats left, Semdis.Abstractions.Results.StoreStats right) -> bool
+~override Semdis.Abstractions.Results.StoreStats.Equals(object obj) -> bool
+~override Semdis.Abstractions.Results.StoreStats.ToString() -> string
+[SEMDIS001]Semdis.Abstractions.Interfaces.IQuestionNormalizer.GetStorageKey(string! question) -> string!
+[SEMDIS001]virtual Semdis.Abstractions.Matching.QuestionNormalizerBase.GetStorageKey(string! question) -> string!

@@ -165,7 +165,7 @@ Rules: fast, thread-safe, no calls back into the store, and any lock you take mu
 
 ## Sparse and lexical retrieval (PLANNED)
 
-There is no seam for sparse retrieval (BM25, SPLADE and similar). `IEmbedder` returns only a dense `ReadOnlyMemory<float>`, `IVectorIndex.TryFindBest` takes only a dense span, and `ISemdisStore.FindSimilar` has no text or sparse input.
+There is no seam for sparse retrieval (BM25, SPLADE and similar). `IEmbedder` returns only a dense `ReadOnlyMemory<float>`, `IVectorIndex.TryFindBest` takes only a dense span, and `ISemdisStore.FindSimilarAsync` has no text or sparse input.
 
 A plan would need, in order:
 
@@ -231,7 +231,7 @@ public class PunctuationFreeNormalizer : QuestionNormalizerBase
 // .UseNormalizer(_ => new PunctuationFreeNormalizer())
 ```
 
-Built-ins for comparison: `UnicodeQuestionNormalizer` (trim, collapse whitespace, Unicode NFC, optional ignore-case) and `OrdinalQuestionNormalizer` (no change), both in `src/Semdis.InMemory/Matching/`. `ExactMatchMode` (`Normalized`, `NormalizedIgnoreCase`, `Ordinal`) picks between them through `IQuestionNormalizerFactory`.
+Built-ins for comparison: `UnicodeQuestionNormalizer` (trim, collapse whitespace, Unicode NFC, optional ignore-case) and `OrdinalQuestionNormalizer` (no change), both in `src/Semdis.Abstractions/Matching/`, so a store provider can reuse them. `ExactMatchMode` (`Normalized`, `NormalizedIgnoreCase`, `Ordinal`) picks between them through `IQuestionNormalizerFactory`.
 
 ## Eviction policies
 

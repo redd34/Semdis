@@ -1,5 +1,3 @@
-using Semdis.Abstractions.Scoping;
-
 namespace Semdis.Abstractions.Interfaces;
 
 /// <summary>
@@ -7,7 +5,7 @@ namespace Semdis.Abstractions.Interfaces;
 /// </summary>
 /// <remarks>
 /// <see cref="ISemdisCache"/> remains the primary entry point. An integration such as the chat middleware runs <see cref="IEmbedder.EmbedAsync"/>,
-/// then <see cref="ISemdisStore.FindExact"/> and <see cref="ISemdisStore.FindSimilar(CacheScope, ReadOnlySpan{float})"/> itself, so it can bound each stage separately.
+/// then <see cref="ISemdisStore.FindExactAsync"/> and <see cref="ISemdisStore.FindSimilarAsync"/> itself, so it can bound each stage separately.
 /// </remarks>
 public interface ISemdisCacheEngine
 {

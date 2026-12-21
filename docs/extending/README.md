@@ -22,12 +22,12 @@
 
 | Seam | Package | What it is for | Default | Plug in | Exp. |
 |---|---|---|---|---|---|
-| `ISemdisStore` | Abstractions | Where entries live and how lookups run: exact, semantic, TTL, tags, scope versions | `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`) | `new SemdisCache(name, store, embedder)` by hand. `UseStore(factory)` on the builder (wrap your store in an `ISemdisStoreFactory`). See [storage providers](storage-providers.md) | no |
+| `ISemdisStore` | Abstractions | Where entries live and how lookups run: exact, semantic, TTL, tags, scope versions. Fully asynchronous (`ValueTask`, `ReadOnlyMemory<float>`, a `CancellationToken` on every call) | `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`) | `new SemdisCache(name, store, embedder)` by hand. `UseStore(factory)` on the builder (wrap your store in an `ISemdisStoreFactory`). See [storage providers](storage-providers.md) | no |
 | `IVectorIndexFactory` / `IVectorIndex` | Abstractions | How the best semantic neighbour is found inside one scope | `FlatVectorIndexFactory` (exhaustive scan) | `UseVectorIndex(ctx => factory)` | yes |
 | `ISimilarityScorer` | InMemory (`Semdis.InMemory.Interfaces`) | The math inside `FlatVectorIndex<TScorer>` (a `struct` with static members) | `CosineUnitScorer` | Only by returning `new FlatVectorIndex<MyScorer>(dims)` from your own index factory | no |
 | `IMatchGuard` | Abstractions | A last yes/no check on the winning semantic candidate | none (accept everything) | `UseMatchGuard(ctx => guard)` | yes |
 | `IQuestionNormalizer` (+ `QuestionNormalizerBase`) | Abstractions | Turns a question into the canonical key used for exact matching | `UnicodeQuestionNormalizer` or `OrdinalQuestionNormalizer`, picked by `ExactMatchMode` | `UseNormalizer(ctx => normalizer)` | yes |
-| `IQuestionNormalizerFactory` | InMemory | Picks a normalizer for an `ExactMatchMode` | `QuestionNormalizerFactory` | Register your own in DI before `AddSemdis` | yes |
+| `IQuestionNormalizerFactory` | Abstractions | Picks a normalizer for an `ExactMatchMode` | `QuestionNormalizerFactory` | Register your own in DI before `AddSemdis` | yes |
 | `IEvictionPolicy` (+ `EvictionPolicyBase`) | Abstractions | Chooses which entry to drop when the cache is over its limits | `ClockEvictionPolicy` | `UseEvictionPolicy(ctx => policy)` | yes |
 | `ISizeEstimator` | Abstractions | Estimates an entry's bytes for the memory budget | `DefaultSizeEstimator` | `UseSizeEstimator(ctx => estimator)` | yes |
 
@@ -101,8 +101,9 @@ These come from the project's engineering rules and are checked by `tests/Semdis
 
 Stated plainly so you do not go looking:
 
-- `StoreResult` has an `internal` constructor, so a provider assembly outside Semdis cannot build one (`src/Semdis.Abstractions/Results/StoreResult.cs`).
-- No async store contract; `ISemdisStore` is synchronous and takes no `CancellationToken`.
+- No database store exists yet; `InMemoryStore` is the only store. The store contract itself is ready for one ([ADR 0014](../decisions/0014-async-store-contract.md)).
+- Scope versions are per process for the in-memory store; a database provider needs a durable counter ([storage providers](storage-providers.md#gaps-in-the-repo-today)).
+- A chat-middleware stage deadline cancels the store call's token and stops waiting for it, but cannot cut short a store call that blocks its thread. That is bounded only by the probe-level wait.
 - No sparse or lexical retrieval seam; `IMatchGuard` does not see the query text.
 - No staleness policy or built-in verifier for Serve mode; only the `IChatHitVerifier` hook exists.
 - No server project, Dockerfile or wire contract in the repo.

@@ -26,13 +26,13 @@ public sealed class ScopedRemoveTests
         ISemdisScopedCache b = cache.ForScope(s_tenantB);
         CacheEntry? entryB = await b.SetAsync("how do I return an item", new CachedResponse("portal"), cancellationToken: Ct);
         Assert.NotNull(entryB);
-        long versionB = b.ScopeVersion;
+        long versionB = await b.GetScopeVersionAsync(Ct);
 
         Assert.False(await a.RemoveAsync(entryB.Id, Ct));
 
         Assert.True((await b.GetAsync("how do I return an item", Ct)).IsHit);
-        Assert.Equal(versionB, b.ScopeVersion);
-        Assert.Equal(1, cache.Store.Count);
+        Assert.Equal(versionB, await b.GetScopeVersionAsync(Ct));
+        Assert.Equal(1, (await cache.Store.GetStatsAsync(Ct)).EntryCount);
     }
 
     [Fact]
@@ -42,12 +42,12 @@ public sealed class ScopedRemoveTests
         ISemdisScopedCache a = cache.ForScope(CoverageHelpers.Scope);
         CacheEntry? entry = await a.SetAsync("how do I return an item", new CachedResponse("portal"), cancellationToken: Ct);
         Assert.NotNull(entry);
-        long before = a.ScopeVersion;
+        long before = await a.GetScopeVersionAsync(Ct);
 
         Assert.True(await a.RemoveAsync(entry.Id, Ct));
         Assert.False(await a.RemoveAsync(entry.Id, Ct));
 
         Assert.False((await a.GetAsync("how do I return an item", Ct)).IsHit);
-        Assert.NotEqual(before, a.ScopeVersion);
+        Assert.NotEqual(before, await a.GetScopeVersionAsync(Ct));
     }
 }

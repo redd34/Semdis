@@ -187,7 +187,7 @@ public class ConsoleObserver : SemdisChatObserverBase
 
 ## The probe runner
 
-`IChatProbeRunner.RunAsync(...)` performs the cache lookup sequence for a prepared request: resolve the scope, bind it to the embedder identity, read the scope version before any await, try the exact lookup, embed only after an exact miss, then the semantic lookup. It **never throws**; faults become fields on the returned `ChatProbe`. The default is `ChatProbeRunner.Default`.
+`IChatProbeRunner.RunAsync(...)` performs the cache lookup sequence for a prepared request: resolve the scope, bind it to the embedder identity, then, inside the exact stage and under its deadline, read the scope version and try the exact lookup, embed only after an exact miss, then the semantic lookup. It **never throws**; faults become fields on the returned `ChatProbe`. The default is `ChatProbeRunner.Default`.
 
 Replace it (register `IChatProbeRunner` in DI) only for deep changes such as a different timing model for a remote store. When the cache does not implement `ISemdisCacheEngine` (a remote client), the runner takes a degraded path with one combined deadline instead of per-stage deadlines (`DegradedAsync` in `src/Semdis.Extensions.AI/Runtime/ChatProbeRunner.cs`).
 

@@ -7,6 +7,32 @@ All notable changes to this project are written here. The format follows [Keep a
 ### Added
 
 - `eval/Semdis.Eval`: a threshold evaluation harness that runs a real embedding model (all-MiniLM-L6-v2 or bge-small-en-v1.5, in process with ONNX Runtime) over Quora Question Pairs through the cache, and the [choosing a threshold](docs/guides/choosing-a-threshold.md) guide with its measured results. Not packed, never run in CI.
+- `StoreResult.Stored`, `StoreResult.Replaced`, `StoreResult.RejectedTooLarge` and `StoreResult.RejectedStaleScope`, so a store provider can report every outcome.
+- A public `CacheEntryTooLargeException(long estimatedBytes, long limitBytes)` constructor.
+- A provider constructor `CacheEntry(Guid, CacheScope, string, CachedResponse, IReadOnlyCollection<string>?, DateTimeOffset?)` that needs no in-memory bookkeeping.
+- `StoreStats` and `ISemdisStore.GetStatsAsync`.
+- `EmbeddingValidator` (`Semdis.Abstractions.Embeddings`): the embedding checks and unit normalization every store applies, with the in-memory store's messages.
+- `IQuestionNormalizer.GetStorageKey`: a key a store can compare with plain equality (for example a database column with `=`) that matches exactly the questions the in-memory store matches, including `NormalizedIgnoreCase`. Custom normalizers that implement the interface directly must add it; `QuestionNormalizerBase` supplies it for ordinal and ordinal ignore-case comparers.
+- Six conformance kit tests (53 in all): a cancelled token stops every call and changes nothing, `TryStore` results carry a status that matches their entry, stats move the right way, exact matching of non-ASCII text agrees with the shared normalizer in every mode, a hit returns the entry as stored, and a stress test that late writes never survive a concurrent invalidation.
+
+### Changed
+
+- **Breaking:** `ISemdisStore` is asynchronous ([ADR 0014](docs/decisions/0014-async-store-contract.md)). Every operation returns a `ValueTask`, takes embeddings as `ReadOnlyMemory<float>` and accepts a `CancellationToken`: `StoreAsync`, `TryStoreAsync`, `FindExactAsync`, `FindSimilarAsync` (one member with an optional threshold), `GetScopeVersionAsync`, `RemoveAsync(CacheScope, Guid)`, `RemoveScopeAsync`, `RemoveByTagAsync` and `CompactAsync`. `Count` and `EstimatedBytes` are replaced by `GetStatsAsync`, which returns `StoreStats`. The unscoped `Remove(Guid)` is no longer on the interface; `InMemoryStore` keeps it.
+- **Breaking:** `ISemdisScopedCache.ScopeVersion` is replaced by `GetScopeVersionAsync(CancellationToken)`.
+- **Breaking:** `UnicodeQuestionNormalizer`, `OrdinalQuestionNormalizer` and `QuestionNormalizerFactory` moved from `Semdis.InMemory.Matching` to `Semdis.Abstractions.Matching`, and `IQuestionNormalizerFactory` from `Semdis.InMemory.Interfaces` to `Semdis.Abstractions.Interfaces`. Their behaviour is unchanged.
+- **Breaking:** the `CacheEntry` constructor that takes the in-memory store's bookkeeping is now internal; stores use the new public constructor.
+- **Breaking:** the conformance kit (`Semdis.Testing`) is asynchronous: its tests return `Task` and its `Put` helper is now `PutAsync`.
+- `InMemoryStore` keeps its synchronous, span-based methods and also implements the async contract; its async members complete synchronously and allocate nothing extra.
+- The scope handle's `RemoveAsync`, `RemoveByTagAsync`, `InvalidateScopeAsync` and the cache's `CompactAsync` now pass their cancellation token to the store instead of ignoring it.
+- `default(StoreResult)` no longer reads as stored: its status is the new `StoreStatus.None`.
+- `GetOrCreateAsync` always returns the factory's answer once the factory has returned: storing it ignores cancellation, and a store failure leaves the answer uncached instead of failing the call. `SetAsync` still throws store failures.
+- `SetAsync` and `GetOrCreateAsync` no longer read the scope version when `CacheEntryOptions.ExpectedScopeVersion` is supplied.
+- The provider `CacheEntry` constructor checks tags and drops duplicates like the in-memory store.
+- The chat middleware's store stages are pre-emptive: the scope version read, the exact and semantic lookups and admission each give the store a token that is cancelled at the stage deadline, and stop waiting at the deadline even when the store ignores it. The scope version is now read inside the exact-lookup stage, under its deadline, so a slow or failing read is an `exact` timeout or error instead of an unbounded wait or a `scope_error` bypass.
+
+### Fixed
+
+- Chat middleware: a cache with no engine (the degraded path) whose lookup ignored its token held the probe, and its registration on the caller's token, until the call returned. The degraded lookup now stops waiting at its deadline. An admission write that never returned kept a registration on the caller's token for every request; the write now gets a token of its own, cancelled at the deadline or when the caller cancels. The message of event 2008 (`SlowSyncLookup`) now fits asynchronous stores.
 
 ## [0.1.0-preview.1] - 2026-12-21
 

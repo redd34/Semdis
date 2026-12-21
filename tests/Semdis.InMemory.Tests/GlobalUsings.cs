@@ -7,5 +7,4 @@ global using Semdis.Abstractions.Scoping;
 global using Semdis.InMemory.Constants;
 global using Semdis.InMemory.Eviction;
 global using Semdis.InMemory.Indexing;
-global using Semdis.InMemory.Matching;
 global using Semdis.InMemory.Sizing;

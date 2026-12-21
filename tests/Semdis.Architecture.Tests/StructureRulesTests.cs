@@ -59,6 +59,8 @@ public sealed class StructureRulesTests
     {
         // Telemetry name holder: the closed vocabulary of metric and trace tag values plus total enum-to-name mappings. Stateless, process-wide by design (like the Meter and ActivitySource), nothing to substitute.
         "Semdis.Extensions.AI.Telemetry.ChatTags",
+        // Pure checks over a span that every store must apply identically (same rejections, same messages, same unit-length copy). Stateless, nothing to substitute.
+        "Semdis.Abstractions.Embeddings.EmbeddingValidator",
     };
 
     // (c) Sealed classes that are allowed: value/result types, exceptions, equality records, and the internal engine types.
@@ -76,9 +78,9 @@ public sealed class StructureRulesTests
     // (d) Non-public top-level types that are allowed.
     private static readonly HashSet<string> s_internalAllowed = new(StringComparer.Ordinal)
     {
-        // The four internal InMemory engine types (QuestionKey, EmbeddingValidator, Partition, ExpiryTracker).
-        "Semdis.InMemory.Matching.QuestionKey",
-        "Semdis.InMemory.Validation.EmbeddingValidator",
+        // The canonical-key engine behind the public normalizers, shared by every store so they build the same exact-match keys.
+        "Semdis.Abstractions.Matching.QuestionKey",
+        // The internal InMemory engine types.
         "Semdis.InMemory.Partitioning.Partition",
         "Semdis.InMemory.Expiry.ExpiryTracker",
         // One internal constants class per package.

@@ -3,7 +3,7 @@ using Semdis.Abstractions.Interfaces;
 namespace Semdis.Abstractions.Matching;
 
 /// <summary>
-/// How <see cref="ISemdisStore.FindExact"/> compares question text.
+/// How <see cref="ISemdisStore.FindExactAsync"/> compares question text.
 /// </summary>
 public enum ExactMatchMode
 {

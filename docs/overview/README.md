@@ -47,7 +47,7 @@ A **scope** says who may see an entry. `SemdisScope` has four required strings: 
 
 | Package | Role | Depends on | Folder |
 |---|---|---|---|
-| `Semdis.Abstractions` | The contracts: interfaces, scopes, entries, results, base classes for extension points. | Nothing | `src/Semdis.Abstractions/` |
+| `Semdis.Abstractions` | The contracts: interfaces, scopes, entries, results, base classes for extension points, and the helpers every store shares (question normalizer, `EmbeddingValidator`). | `System.Numerics.Tensors` (no other Semdis package) | `src/Semdis.Abstractions/` |
 | `Semdis.InMemory` | The engine: `InMemoryStore` plus its default parts (normalizer, vector index, eviction, size estimator). | Abstractions, `System.Numerics.Tensors` | `src/Semdis.InMemory/` |
 | `Semdis` | The easy front door: `SemdisCache`, `AddSemdis`, builders, options, embedder lookup. Most apps reference this one. | Abstractions, InMemory, Microsoft.Extensions.* | `src/Semdis/` |
 | `Semdis.Extensions.AI` | Middleware for `IChatClient` from Microsoft.Extensions.AI: `UseSemdis`, request fingerprint, bypass rules, telemetry. | Semdis (and so the other two) | `src/Semdis.Extensions.AI/` |
@@ -66,20 +66,20 @@ These references come from the `.csproj` files in each folder. The direction is 
 
 *Figure 3. The layers. Everything depends downward on Abstractions.*
 
-- **Abstractions has no dependencies on purpose.** A future store provider (say, for PostgreSQL) should only need the contracts, not the in-memory engine. Keeping the contracts in their own package makes that possible.
-- **InMemory knows only the contracts.** It implements `ISemdisStore`. Nothing above it reaches into its internals.
-- **Semdis wires parts together.** It builds a `SemdisCache` from one store and one embedder. Today `CacheComposer` creates an `InMemoryStore` directly (`src/Semdis/Composition/CacheComposer.cs`), so there is no seam yet to pick another store.
+- **Abstractions depends on no other Semdis package, on purpose.** A future store provider (say, for PostgreSQL) should only need the contracts, not the in-memory engine. Keeping the contracts in their own package makes that possible.
+- **InMemory knows only the contracts.** It implements the asynchronous `ISemdisStore`. Nothing above it reaches into its internals.
+- **Semdis wires parts together.** It builds a `SemdisCache` from one store and one embedder. `CacheComposer` asks an `ISemdisStoreFactory` for the store, and the default factory builds an `InMemoryStore`, so another store plugs in with `UseStore(...)` (see [storage providers](../extending/storage-providers.md)). `Semdis` still references `Semdis.InMemory`.
 - **Extensions.AI sits on top.** The chat middleware only needs the cache, so it depends on Semdis and nothing depends on it.
 
 ## How a lookup works
 
 This follows `GetOrCreateAsync` in `src/Semdis/SemdisScopedCache.cs`. The numbers match Figure 1.
 
-1. **Question arrives** on a scope handle. The handle first reads the scope's version token, before any `await`. Why: if the scope is invalidated while the model is thinking, the late answer must not be stored.
-2. **Exact lookup** (`ISemdisStore.FindExact`). Text is compared after cleaning (trim, collapse whitespace, Unicode normalization). A hit returns at once with no embedding.
+1. **Question arrives** on a scope handle. The handle first reads the scope's version token, before any other store call (a version you pass in `CacheEntryOptions.ExpectedScopeVersion` is used as it is). Why: if the scope is invalidated while the model is thinking, the late answer must not be stored.
+2. **Exact lookup** (`ISemdisStore.FindExactAsync`). Text is compared after cleaning (trim, collapse whitespace, Unicode normalization). A hit returns at once with no embedding.
 3. **Embed** (`IEmbedder.EmbedAsync`). Only after an exact miss, and only once.
-4. **Similar lookup** (`ISemdisStore.FindSimilar`). Best cosine score in the same scope; a hit needs the score to be at or above the threshold.
-5. **On a miss**, your factory function produces the answer, and Semdis stores it with the same vector (no second embedding).
+4. **Similar lookup** (`ISemdisStore.FindSimilarAsync`). Best cosine score in the same scope; a hit needs the score to be at or above the threshold.
+5. **On a miss**, your factory function produces the answer, and Semdis stores it with the same vector (no second embedding). Once the factory returns, you always get its answer: a failed or cancelled write only means it is not cached.
 
 `GetAsync` runs steps 2 to 4 only; `SetAsync` embeds and stores. The deeper walk-through lives in the [code flow section](../code-flow/README.md).
 
@@ -216,7 +216,7 @@ var store = new InMemoryStore(new InMemoryStoreOptions
 });
 ```
 
-`InMemoryStore` implements `ISemdisStore` (synchronous, span-based; you supply the embedding). `SimilarityThreshold` has no default and must be above 0 and at most 1. See `src/Semdis.InMemory/InMemoryStoreOptions.cs`.
+`InMemoryStore` has its own synchronous, span-based methods and also implements the asynchronous `ISemdisStore` (`ReadOnlyMemory<float>`, a `CancellationToken` on every call; you supply the embedding). `SimilarityThreshold` has no default and must be above 0 and at most 1. See `src/Semdis.InMemory/InMemoryStoreOptions.cs`.
 
 ### 5. Chat middleware
 

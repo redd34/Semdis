@@ -46,5 +46,5 @@ public partial class SemdisCache : ISemdisCache, ISemdisCacheEngine
     }
 
     /// <inheritdoc/>
-    public ValueTask<int> CompactAsync(CancellationToken cancellationToken = default) => new(Store.Compact());
+    public ValueTask<int> CompactAsync(CancellationToken cancellationToken = default) => Store.CompactAsync(cancellationToken);
 }

@@ -7,7 +7,7 @@ using Semdis.Abstractions.Scoping;
 namespace Semdis.Abstractions.Caching;
 
 /// <summary>
-/// Per-entry settings for <see cref="ISemdisStore.Store"/> and <see cref="ISemdisStore.TryStore"/>.
+/// Per-entry settings for <see cref="ISemdisStore.StoreAsync"/> and <see cref="ISemdisStore.TryStoreAsync"/>.
 /// </summary>
 public class CacheEntryOptions
 {
@@ -25,7 +25,7 @@ public class CacheEntryOptions
     public TimeSpan? TimeToLive { get; init; }
 
     /// <summary>
-    /// Gets labels for removing groups of entries with <see cref="ISemdisStore.RemoveByTag"/>. Tags are
+    /// Gets labels for removing groups of entries with <see cref="ISemdisStore.RemoveByTagAsync"/>. Tags are
     /// scoped to the entry's <see cref="CacheScope"/>, compared ordinally, and de-duplicated. At most
     /// <see cref="MaxTags"/> tags of 1 to <see cref="MaxTagLength"/> characters, with no leading or
     /// trailing white space.
@@ -33,16 +33,16 @@ public class CacheEntryOptions
     public IReadOnlyCollection<string>? Tags { get; init; }
 
     /// <summary>
-    /// Gets the value <see cref="ISemdisStore.GetScopeVersion"/> returned before the answer was
-    /// computed. If the scope was invalidated since, <see cref="ISemdisStore.TryStore"/> stores nothing
-    /// and returns <see cref="StoreStatus.RejectedStaleScope"/>. Only <see cref="ISemdisStore.TryStore"/>
-    /// honours it; <see cref="ISemdisStore.Store"/> throws if it is set.
+    /// Gets the value <see cref="ISemdisStore.GetScopeVersionAsync"/> returned before the answer was
+    /// computed. If the scope was invalidated since, <see cref="ISemdisStore.TryStoreAsync"/> stores nothing
+    /// and returns <see cref="StoreStatus.RejectedStaleScope"/>. Only <see cref="ISemdisStore.TryStoreAsync"/>
+    /// honours it; <see cref="ISemdisStore.StoreAsync"/> throws if it is set.
     /// </summary>
     public long? ExpectedScopeVersion { get; init; }
 
     /// <summary>
     /// Checks the tags and time to live against the rules every store applies, and throws the exception the in-memory
-    /// store throws from <see cref="ISemdisStore.Store"/> and <see cref="ISemdisStore.TryStore"/>. Call it before paid work
+    /// store throws from <see cref="ISemdisStore.StoreAsync"/> and <see cref="ISemdisStore.TryStoreAsync"/>. Call it before paid work
     /// (embedding, a model call) so invalid options fail before that work instead of losing its result.
     /// </summary>
     /// <param name="paramName">The parameter name to report, usually the name of the options argument.</param>

@@ -6,7 +6,6 @@ using Microsoft.Extensions.Options;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Composition;
 using Semdis.Constants;
-using Semdis.InMemory.Interfaces;
 using Semdis.Interfaces;
 using Semdis.Stores;
 

@@ -53,7 +53,7 @@ public sealed class CoverageFacadeTests
         {
             TimeToLive = TimeSpan.FromSeconds(30),
             Tags = ["billing", "v1"],
-            ExpectedScopeVersion = handle.ScopeVersion,
+            ExpectedScopeVersion = await handle.GetScopeVersionAsync(Ct),
         }, Ct);
         Assert.NotNull(set);
         Assert.Equal(["billing", "v1"], set.Tags);
@@ -73,11 +73,11 @@ public sealed class CoverageFacadeTests
         Assert.False((await handle.GetAsync("question one", Ct)).IsHit);
 
         // A stale expected version is rejected by SetAsync.
-        long stale = handle.ScopeVersion;
+        long stale = await handle.GetScopeVersionAsync(Ct);
         await handle.InvalidateScopeAsync(Ct);
         Assert.Null(await handle.SetAsync("question three", new CachedResponse("a3"), new CacheEntryOptions { ExpectedScopeVersion = stale }, Ct));
         Assert.False((await handle.GetAsync("question three", Ct)).IsHit);
-        Assert.NotNull(await handle.SetAsync("question three", new CachedResponse("a3"), new CacheEntryOptions { ExpectedScopeVersion = handle.ScopeVersion }, Ct));
+        Assert.NotNull(await handle.SetAsync("question three", new CachedResponse("a3"), new CacheEntryOptions { ExpectedScopeVersion = await handle.GetScopeVersionAsync(Ct) }, Ct));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class CoverageFacadeTests
     {
         (ServiceProvider sp, _, _, ISemdisScopedCache handle) = Setup();
         using ServiceProvider owned = sp;
-        long stale = handle.ScopeVersion;
+        long stale = await handle.GetScopeVersionAsync(Ct);
         await handle.InvalidateScopeAsync(Ct);
 
         CachedResponse response = await handle.GetOrCreateAsync("late question", 0, (_, _) => new ValueTask<CachedResponse>(new CachedResponse("x")), new CacheEntryOptions { ExpectedScopeVersion = stale }, Ct);
@@ -135,11 +135,11 @@ public sealed class CoverageFacadeTests
         await handle.SetAsync("one", new CachedResponse("1"), cancellationToken: Ct);
         await handle.SetAsync("two words here", new CachedResponse("2"), cancellationToken: Ct);
         await other.SetAsync("one", new CachedResponse("o"), cancellationToken: Ct);
-        long before = handle.ScopeVersion;
+        long before = await handle.GetScopeVersionAsync(Ct);
 
         Assert.Equal(2, await handle.InvalidateScopeAsync(Ct));
 
-        Assert.True(handle.ScopeVersion > before);
+        Assert.True(await handle.GetScopeVersionAsync(Ct) > before);
         Assert.False((await handle.GetAsync("one", Ct)).IsHit);
         Assert.True((await other.GetAsync("one", Ct)).IsHit);
         Assert.Equal(0, await handle.InvalidateScopeAsync(Ct));
@@ -158,7 +158,7 @@ public sealed class CoverageFacadeTests
         Assert.Equal(0, await cache.CompactAsync(Ct));
         time.Advance(TimeSpan.FromSeconds(11));
         Assert.Equal(2, await cache.CompactAsync(Ct));
-        Assert.Equal(1, ((SemdisCache)cache).Store.Count);
+        Assert.Equal(1, (await ((SemdisCache)cache).Store.GetStatsAsync(Ct)).EntryCount);
         Assert.True((await handle.GetAsync("lasting entry", Ct)).IsHit);
     }
 
@@ -169,7 +169,7 @@ public sealed class CoverageFacadeTests
         using ServiceProvider owned = sp;
         await handle.SetAsync("seed", new CachedResponse("s"), cancellationToken: Ct);
         await handle.InvalidateScopeAsync(Ct);
-        Assert.True(handle.ScopeVersion > 0);
+        Assert.True(await handle.GetScopeVersionAsync(Ct) > 0);
 
         await handle.GetOrCreateAsync("after invalidation", 0, (_, _) => new ValueTask<CachedResponse>(new CachedResponse("fresh")), cancellationToken: Ct);
 
@@ -191,7 +191,7 @@ public sealed class CoverageFacadeTests
         Assert.Null(stored);
         embedder.OnEmbed = null;
         Assert.False((await handle.GetAsync("raced question", Ct)).IsHit);
-        Assert.Equal(0, ((SemdisCache)cache).Store.Count);
+        Assert.Equal(0, (await ((SemdisCache)cache).Store.GetStatsAsync(Ct)).EntryCount);
     }
 
     [Fact]
@@ -205,6 +205,6 @@ public sealed class CoverageFacadeTests
         CachedResponse response = await handle.GetOrCreateAsync("raced question", 0, (_, _) => new ValueTask<CachedResponse>(new CachedResponse("stale")), cancellationToken: Ct);
 
         Assert.Equal("stale", response.Text);
-        Assert.Equal(0, ((SemdisCache)cache).Store.Count);
+        Assert.Equal(0, (await ((SemdisCache)cache).Store.GetStatsAsync(Ct)).EntryCount);
     }
 }

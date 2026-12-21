@@ -5,8 +5,8 @@ using Semdis.Abstractions.Interfaces;
 namespace Semdis.Abstractions.Results;
 
 /// <summary>
-/// Thrown by <see cref="ISemdisStore.Store"/> when an entry is larger than the cache's per-entry or
-/// total byte limit. <see cref="ISemdisStore.TryStore"/> reports the same condition as
+/// Thrown by <see cref="ISemdisStore.StoreAsync"/> when an entry is larger than the cache's per-entry or
+/// total byte limit. <see cref="ISemdisStore.TryStoreAsync"/> reports the same condition as
 /// <see cref="StoreStatus.RejectedTooLarge"/> instead.
 /// </summary>
 public sealed class CacheEntryTooLargeException : InvalidOperationException
@@ -31,7 +31,10 @@ public sealed class CacheEntryTooLargeException : InvalidOperationException
     {
     }
 
-    internal CacheEntryTooLargeException(long estimatedBytes, long limitBytes)
+    /// <summary>Initializes a new instance of the <see cref="CacheEntryTooLargeException"/> class with the standard message.</summary>
+    /// <param name="estimatedBytes">The estimated size of the rejected entry, in bytes.</param>
+    /// <param name="limitBytes">The limit the entry exceeded, in bytes.</param>
+    public CacheEntryTooLargeException(long estimatedBytes, long limitBytes)
         : base(string.Format(CultureInfo.CurrentCulture, AbstractionsConstants.Messages.EntryTooLarge, estimatedBytes, limitBytes))
     {
         EstimatedBytes = estimatedBytes;

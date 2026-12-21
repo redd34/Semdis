@@ -1,0 +1,11 @@
+using Semdis.Abstractions.Interfaces;
+using Semdis.Testing.Conformance;
+using Semdis.Testing.SampleProvider;
+
+namespace Semdis.Testing.Tests;
+
+/// <summary>Runs the whole conformance kit against the asynchronous sample provider: every kit test passes or skips for a capability it does not report.</summary>
+public sealed class SampleStoreConformanceTests : SemdisStoreConformanceTests
+{
+    public override ISemdisStoreFactory CreateFactory() => new SampleStoreFactory();
+}

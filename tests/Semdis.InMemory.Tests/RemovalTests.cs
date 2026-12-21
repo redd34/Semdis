@@ -685,7 +685,7 @@ public sealed class RemovalTests
         cache.ValidateInvariants();
         foreach (CacheScope scope in scopes)
         {
-            cache.RemoveScope(scope);
+            await cache.RemoveScopeAsync(scope, TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(0, cache.Count);

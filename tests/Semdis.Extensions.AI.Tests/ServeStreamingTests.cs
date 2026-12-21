@@ -61,7 +61,7 @@ public sealed class ServeStreamingTests
         Assert.Equal(1, rig.Inner.Calls);
         Assert.Equal("answer 1", string.Concat(first.Select(u => u.Text)));
         Assert.Equal(ChatAdmissionResult.Stored, rig.Observer.Single.Admission);
-        Assert.Contains("semdis:serve", rig.Store.Inner.FindExact(rig.ScopeFor(Q), Q).Entry!.Tags);
+        Assert.Contains("semdis:serve", (await rig.Store.Inner.FindExactAsync(rig.ScopeFor(Q), Q, TestContext.Current.CancellationToken)).Entry!.Tags);
 
         List<ChatResponseUpdate> second = await rig.StreamAsync(Q);
         Assert.Equal(1, rig.Inner.Calls);

@@ -141,7 +141,7 @@ At pipeline build, the scope resolver is looked up in this order: an explicit bu
 - Single-tenant apps: `UseSingleTenantScope(authorizationScope, knowledgeRevision, tenantId = "default")` opts in explicitly (`SingleTenantScopeResolver`).
 - If the resolver returns unresolved or a blank part, the request bypasses as `scope_unresolved`. If it throws, `scope_error`. If it is slow, `scope_timeout` (50 ms default).
 - The probe also stamps the request fingerprint into the scope as `RequestContext`, then binds the scope to the embedder identity. Entries made with a different embedding model are therefore never matched.
-- The probe reads the scope's version before any `await`. If the scope is invalidated while the provider call is running, admission is rejected (`rejected_stale_scope`) so a stale answer is never stored.
+- The probe reads the scope's version inside the exact stage, before the exact lookup and under the same `ExactLookup` deadline. If the scope is invalidated after that read, while the provider call is running, admission is rejected (`rejected_stale_scope`) so a stale answer is never stored.
 
 ## The probe and deadlines
 
@@ -161,17 +161,19 @@ Probe stages and default deadlines (`src/Semdis.Extensions.AI/Options/SemdisChat
 
 | Stage | Default | Notes |
 |---|---|---|
-| Scope resolution | 50 ms | Can be pre-empted |
-| Exact lookup | 25 ms | Synchronous in the engine, so a "detective" deadline: if it ran long the result is discarded |
+| Scope resolution | 50 ms | The resolver gets a token that is cancelled at the deadline |
+| Exact lookup | 25 ms | Reads the scope version, then looks up the question, both under this one deadline. With a database store that is two round trips, so it usually needs raising |
 | Embedding | 300 ms | Only after an exact miss, so exact repeats skip embedding |
-| Semantic lookup | 50 ms | Detective deadline |
-| Admission | 100 ms | Detective, and the store call is raced against it |
+| Semantic lookup | 50 ms | Store stage, like the exact lookup |
+| Admission | 100 ms | Runs off your thread and is raced against the deadline. The write gets its own token, not linked to yours |
 | `MaxPostProviderWait` | 100 ms | Concurrent mode only |
 | `TotalPreProviderBudget` | 400 ms | Sequential and Serve modes. Counted from the start of the request, so it bounds every stage before the provider |
 
 The validator requires each lookup timeout to be above zero, at most 30 seconds, and at most the pre-provider budget. A timeout never reaches the provider: the deadline token is separate from the caller's token.
 
-A cache that does not implement the engine interface (`ISemdisCacheEngine`) runs in a degraded path: one combined deadline around a plain lookup, and admission embeds a second time. A warning (2015) is logged at startup.
+The store stages (exact lookup, semantic lookup, admission) give the store a token that is cancelled at the stage deadline. A store call that goes asynchronous is raced against the deadline, so the stage ends on time even if the store ignores the token; the token is released only when the call ends, and a late fault is observed. A store call that completes synchronously, like the in-memory store's, cannot be cut short: a store that blocks its thread is bounded by the probe-level wait (`TotalPreProviderBudget` or `MaxPostProviderWait`), not per stage. A lookup that completes after its deadline is counted as a timeout, logged (event 2008) and its result discarded. A failed scope version read is a cache failure of the exact stage (`CacheUnavailable`, stage `exact`, reason `error`), not a scope failure.
+
+A cache that does not implement the engine interface (`ISemdisCacheEngine`) runs in a degraded path: one combined deadline (the sum of the exact, embedding and semantic deadlines) around a plain lookup, raced like a store stage, and admission embeds a second time. A warning (2015) is logged at startup.
 
 ## Admission
 
@@ -278,7 +280,7 @@ The rule is simple: **the cache is never the reason a request fails.**
 | Eligibility, fingerprint or resolver throws | Request bypasses; provider called normally |
 | Scope, lookup, embedding or admission is slow or throws | Stage is abandoned, counted in `semdis.chat.fallbacks`, provider still gets your data |
 | Probe is unfinished when the provider returns | Outcome is `CacheUnavailable`; nothing admitted |
-| Store call blocks | Raced against the admission deadline; the response is not held up |
+| Store call blocks | Admission runs on the thread pool and is raced against the admission deadline; the response is not held up |
 | (Serve) The probe or the hit check is slow or fails | The provider is called once with your data. The wait is capped by `TotalPreProviderBudget` |
 | (Serve) The hit verifier rejects, throws or times out | The hit is not served; the provider is called once; outcome `HitRejected` |
 | Provider throws | Exception propagates unchanged; counted in `semdis.chat.provider.errors` |

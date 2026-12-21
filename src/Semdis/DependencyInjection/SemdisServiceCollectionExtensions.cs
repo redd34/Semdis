@@ -3,11 +3,10 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Semdis;
 using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Matching;
 using Semdis.Composition;
 using Semdis.DependencyInjection;
 using Semdis.Embeddings;
-using Semdis.InMemory.Interfaces;
-using Semdis.InMemory.Matching;
 using Semdis.Interfaces;
 using Semdis.Stores;
 
