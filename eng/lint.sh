@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # Local quality gate. Mirrors CI and adds coverage, Roslynator, a pack-and-verify check and (optionally) deep inspections and mutation testing.
-# Usage: eng/lint.sh [--deep] [--mutation]
+# Usage: eng/lint.sh [--deep] [--mutation] [--deep-only] [--mutation-only]
+# --deep-only and --mutation-only skip the normal gate and run just that one extra check (CI runs them as separate jobs).
 set -euo pipefail
 
 deep=false
 mutation=false
+gate=true
 for arg in "$@"; do
   case "$arg" in
     --deep) deep=true ;;
     --mutation) mutation=true ;;
-    -h|--help) sed -n '2,3p' "$0"; exit 0 ;;
+    --deep-only) deep=true; gate=false ;;
+    --mutation-only) mutation=true; gate=false ;;
+    -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -25,6 +29,14 @@ dotnet tool restore
 
 step "Restore packages"
 dotnet restore "$sln"
+
+if ! $gate; then
+  if $deep; then
+    # inspectcode runs with --no-build, so the solution must be built first.
+    step "Build"
+    dotnet build "$sln" -c Release --no-restore
+  fi
+else
 
 step "Format (verify only)"
 dotnet format "$sln" --verify-no-changes --no-restore
@@ -54,6 +66,8 @@ step "Pack and verify packages"
 rm -rf "$artifacts/packages"
 dotnet pack "$sln" -c Release --no-build --output "$artifacts/packages"
 bash eng/verify-packages.sh
+
+fi
 
 if $deep; then
   step "ReSharper inspectcode"

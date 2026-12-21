@@ -15,7 +15,7 @@ public abstract partial class SemdisStoreConformanceTests
         ISemdisStore store = CreateStore();
         Put(store, ScopeFor(SemdisTestingConstants.Scopes.TenantB), SemdisTestingConstants.Texts.Question, Axis());
 
-        AssertMiss(store.FindExact(ScopeFor(SemdisTestingConstants.Scopes.TenantA), SemdisTestingConstants.Texts.Question));
+        AssertMiss(store.FindExact(ScopeFor(), SemdisTestingConstants.Texts.Question));
     }
 
     /// <summary>A closer entry in another tenant is never returned: the lookup returns this tenant's own, farther entry.</summary>
@@ -23,7 +23,7 @@ public abstract partial class SemdisStoreConformanceTests
     public void SemanticLookupNeverCrossesScopes()
     {
         ISemdisStore store = CreateStore();
-        CacheScope mine = ScopeFor(SemdisTestingConstants.Scopes.TenantA);
+        CacheScope mine = ScopeFor();
         CacheEntry own = Put(store, mine, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
         Put(store, ScopeFor(SemdisTestingConstants.Scopes.TenantB), SemdisTestingConstants.Texts.SecondQuestion, Axis());
 
@@ -59,7 +59,7 @@ public abstract partial class SemdisStoreConformanceTests
     public void RemoveScopeOnlyAffectsThatScope()
     {
         ISemdisStore store = CreateStore();
-        CacheScope a = ScopeFor(SemdisTestingConstants.Scopes.TenantA);
+        CacheScope a = ScopeFor();
         CacheScope b = ScopeFor(SemdisTestingConstants.Scopes.TenantB);
         Put(store, a, SemdisTestingConstants.Texts.Question, Axis());
         Put(store, a, SemdisTestingConstants.Texts.SecondQuestion, VectorAt(SemdisTestingConstants.Cosines.Close));

@@ -14,16 +14,17 @@ env:
   CI: "true"
 
 jobs:
-  deep:
-    name: lint --deep --mutation
+  # Two independent jobs: a failure in one (for example inspectcode findings) must not stop or hide the other.
+  inspectcode:
+    name: ReSharper inspectcode
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # MinVer reads git tags and history to set the package version
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           cache: true
@@ -31,13 +32,41 @@ jobs:
             Directory.Packages.props
             **/*.csproj
 
-      - name: Deep lint and mutation testing
-        run: eng/lint.sh --deep --mutation
+      - name: ReSharper inspectcode
+        run: eng/lint.sh --deep-only
 
       - name: Upload artifacts
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: deep-quality-artifacts
-          path: artifacts/**
+          name: inspectcode-artifacts
+          path: artifacts/inspectcode/**
+          if-no-files-found: warn
+
+  mutation:
+    name: Stryker mutation testing
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # MinVer reads git tags and history to set the package version
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+
+      - name: Stryker mutation testing
+        run: eng/lint.sh --mutation-only
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stryker-artifacts
+          path: artifacts/stryker/**
           if-no-files-found: warn

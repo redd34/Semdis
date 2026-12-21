@@ -41,10 +41,13 @@ eng/lint.sh                 # steps 1 to 7
 eng/lint.sh --deep          # adds ReSharper InspectCode
 eng/lint.sh --mutation      # adds Stryker mutation testing
 eng/lint.sh --deep --mutation
+eng/lint.sh --deep-only     # just InspectCode (restore, build, inspect); what CI runs
+eng/lint.sh --mutation-only # just Stryker; what CI runs
 ```
 
 ```powershell
 eng/lint.ps1 -Deep -Mutation
+eng/lint.ps1 -DeepOnly     # or -MutationOnly
 ```
 
 | Step | Command (from `eng/lint.sh`) | Notes |
@@ -80,7 +83,11 @@ Source: `.config/dotnet-tools.json`. All have `rollForward: false`, so a new ver
 | `ci` | push to `main`, every pull request | On Ubuntu, Windows and macOS: restore tools, restore, format check, Release build, test with coverage. On Ubuntu only: coverage summary in the job summary and Roslynator. Uploads test results. 30 minute limit. | `.github/workflows/ci.yml` |
 | `release` | push of a `v*` tag | Checks the tag is on `main`, runs `eng/lint.sh`, checks packages against the tag, runs `dotnet-validate`, publishes to NuGet with trusted publishing (no stored key), creates a GitHub release. See [releasing](releasing.md). | `.github/workflows/release.yml` |
 | `codeql` | push to `main`, pull requests, weekly (Monday 03:17 UTC) | Manual build with `TreatWarningsAsErrors=false` (CodeQL only needs the compiled output), then CodeQL analysis for C#. | `.github/workflows/codeql.yml` |
-| `deep-quality` | manual (`workflow_dispatch`), weekly (Sunday 04:43 UTC) | Runs `eng/lint.sh --deep --mutation` on Ubuntu and uploads `artifacts/`. 120 minute limit. | `.github/workflows/deep-quality.yml` |
+| `deep-quality` | manual (`workflow_dispatch`), weekly (Sunday 04:43 UTC) | Two independent Ubuntu jobs, so one cannot mask the other: `inspectcode` (`eng/lint.sh --deep-only`, 45 minute limit, uploads `inspectcode-artifacts`) and `mutation` (`eng/lint.sh --mutation-only`, 120 minute limit, uploads `stryker-artifacts`). | `.github/workflows/deep-quality.yml` |
+
+Every action in the workflows is pinned by full commit SHA with a `# vX.Y.Z` comment, and `.github/dependabot.yml` proposes weekly, grouped updates for NuGet packages and actions. Dependabot is told not to raise the 10.0.x dependency floors (`Microsoft.Extensions.*`, `System.Numerics.Tensors`) to a new major, because `Directory.Packages.props` keeps them there on purpose.
+
+**Dependency floors.** `-p:SemdisFloorDependencies=true` makes test projects use the 10.0.x floors the packages declare. Today only `Semdis.InMemory.Tests`, `Semdis.Testing.Tests` and `Semdis.Architecture.Tests` compile and pass that way; `Semdis.Tests` and `Semdis.Extensions.AI.Tests` need 11.x (`IAsyncStartupValidator` from Options 11, and Microsoft.Extensions.AI members that are experimental `MEAI001` on 10.0.1). So there is no CI job for it yet.
 
 Mutation testing and InspectCode are slow, so they are not part of the pull request gate. Run them locally or wait for the weekly run.
 
