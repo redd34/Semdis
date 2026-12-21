@@ -273,7 +273,7 @@ The store compares `ExpectedScopeVersion` for equality under the write lock. See
 | 2 | Plug-in call first, then change state. | A plug-in may throw and the store must stay consistent. |
 | 3 | One thread unlinks an entry (sets the `Removed` flag under the write lock) and only it refunds bytes, count and the id map. | Counters stay exact while eviction, expiry and removal race. |
 | 4 | Lock order and leaf locks. User code never re-enters the store. | No deadlock. |
-| 5 | Per-scope absent versions and the version floor change only under the partition gate; a scope's version never goes back. | Tokens are never reused after an invalidation or drop, and invalidating one absent scope does not reject other scopes' writes. |
+| 5 | Per-scope absent versions and the version floor change only under the partition gate; a scope's version never goes back; the record holds at most `AbsentScopeVersionCap` scopes and never one with a published partition. | Tokens are never reused after an invalidation or drop. Invalidating one absent scope normally does not reject other scopes' writes; when more than the cap of absent-scope records accumulate, the store falls back to the old cache-wide floor, which is safe but can reject in-flight first writes in other scopes. |
 | 6 | Version bump on `RemoveByTag` with no match and on `RemoveScope` of an absent scope. | A late store might still arrive. |
 | 7 | Expired entries are never returned. | Correctness of the time to live. |
 | 8 | Lazy structures are bounded: heap and queue rebuilt above `2 * live + 1024`, empty partitions swept above `count + 1024`. | Memory does not grow without bound. |
