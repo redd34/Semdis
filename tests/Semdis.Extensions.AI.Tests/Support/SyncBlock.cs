@@ -6,6 +6,7 @@ internal sealed class SyncBlock : IDisposable
     private readonly ManualResetEventSlim _release = new();
     private int _holding;
     private int _returned;
+    private int _disposed;
 
     /// <summary>Gets a task that completes when a thread starts to block.</summary>
     public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -31,6 +32,11 @@ internal sealed class SyncBlock : IDisposable
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         _release.Set();
         SpinWait.SpinUntil(() => Volatile.Read(ref _holding) == 0, TimeSpan.FromSeconds(10));
         _release.Dispose();

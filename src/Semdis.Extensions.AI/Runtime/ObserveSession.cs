@@ -377,7 +377,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
         {
             if (probe.Scoped is { } scoped)
             {
-                using Deadline d = Deadline.Start(rt.TimeProvider, deadline, cancellationToken);
+                Deadline d = Deadline.Start(rt.TimeProvider, deadline, cancellationToken);
                 CancellationToken token = d.Token;
                 string question = prepared.Question;
 
@@ -391,8 +391,12 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
                 }
                 catch (TimeoutException)
                 {
-                    ObserveOrphan(set);
                     throw new OperationCanceledException();
+                }
+                finally
+                {
+                    // Cancels and releases the token only once the abandoned call can no longer see it, and observes its fault.
+                    d.ReleaseAfter(set);
                 }
 
                 _admission = entry is null ? ChatAdmissionResult.RejectedByPolicy : ChatAdmissionResult.Stored;

@@ -106,6 +106,58 @@ public sealed class ServeVerifierTests
     }
 
     [Fact]
+    public async Task Verifier_token_is_cancelled_when_the_verifier_times_out_even_if_it_ignores_it()
+    {
+        var entered = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var verifier = new ScriptedVerifier
+        {
+            Script = (_, ct) =>
+            {
+                entered.TrySetResult(ct);
+                return new ValueTask<ChatHitVerdict>(new TaskCompletionSource<ChatHitVerdict>().Task); // never answers
+            },
+        };
+        using var rig = Rig.Serve(deps: d => d.Verifier = verifier);
+        await rig.SendAsync(Q);
+
+        Task<ChatResponse> request = rig.SendAsync(Q);
+        CancellationToken token = await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        rig.Time.Advance(TimeSpan.FromMilliseconds(101));
+        await request.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        // The orphaned verifier is told to stop: a verifier that honours its token (an HTTP judge, say) does not run on.
+        // The token stays usable while the verifier runs: its source is released only after the verifier ends.
+        Assert.True(token.IsCancellationRequested);
+        Assert.True(token.WaitHandle.WaitOne(0));
+        Assert.Equal("verifier_timeout", rig.Observer.Outcomes[1].RejectionCode);
+    }
+
+    [Fact]
+    public async Task Verifier_token_is_cancelled_when_the_caller_cancels()
+    {
+        using var cts = new CancellationTokenSource();
+        var entered = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var verifier = new ScriptedVerifier
+        {
+            Script = (_, ct) =>
+            {
+                entered.TrySetResult(ct);
+                return new ValueTask<ChatHitVerdict>(new TaskCompletionSource<ChatHitVerdict>().Task);
+            },
+        };
+        using var rig = Rig.Serve(deps: d => d.Verifier = verifier);
+        await rig.SendAsync(Q);
+
+        Task<ChatResponse> request = rig.SendAsync(Q, cancellationToken: cts.Token);
+        CancellationToken token = await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await cts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+
+        Assert.True(token.IsCancellationRequested);
+        Assert.True(token.WaitHandle.WaitOne(0));
+    }
+
+    [Fact]
     public async Task Stages_that_use_up_the_budget_skip_the_verifier_and_serve_nothing()
     {
         ScriptedVerifier verifier = ScriptedVerifier.Accepting();

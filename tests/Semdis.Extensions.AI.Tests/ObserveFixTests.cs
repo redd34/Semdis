@@ -133,6 +133,25 @@ public sealed class ObserveFixTests
     }
 
     [Fact]
+    public async Task Admission_token_is_cancelled_when_a_scoped_SetAsync_times_out()
+    {
+        using var rig = Rig.Create();
+        var hanging = new HangingCache(rig.Cache);
+        rig.Client.Dispose();
+        using var client = new SemdisChatClient(rig.Inner, hanging, new SemdisChatDependenciesBuilder(rig).Create());
+
+        Task<ChatResponse> call = client.GetResponseAsync(Rig.Ask(Q), Rig.Opts(), TestContext.Current.CancellationToken);
+        await hanging.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        rig.Time.Advance(TimeSpan.FromMilliseconds(101));
+        await call.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        // The orphaned store call is told to stop, so a cache that honours its token does not keep working on a write nobody waits for.
+        Assert.True(hanging.LastSetToken.IsCancellationRequested);
+        Assert.True(hanging.LastSetToken.WaitHandle.WaitOne(0)); // still usable: released only after the store call ends
+        Assert.Equal(ChatAdmissionResult.TimedOut, Assert.Single(rig.Observer.Outcomes).Admission);
+    }
+
+    [Fact]
     public async Task Stream_outcome_is_emitted_even_when_the_inner_enumerator_dispose_throws()
     {
         using var rig = Rig.Create();
@@ -196,49 +215,5 @@ public sealed class ObserveFixTests
 
             public ValueTask DisposeAsync() => throw new InvalidOperationException("dispose failed");
         }
-    }
-
-    private sealed class HangingCache(ISemdisCache inner) : ISemdisCache
-    {
-        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public string Name => inner.Name;
-
-        /// <summary>Gets or sets work that runs synchronously inside <c>SetAsync</c>, on the caller's thread, before it returns its never-ending task.</summary>
-        public Action? BeforeSet { get; set; }
-
-        /// <summary>Gets or sets the task <c>SetAsync</c> returns; by default one that never completes.</summary>
-        public Task<CacheEntry?> SetResult { get; set; } = new TaskCompletionSource<CacheEntry?>().Task;
-
-        /// <summary>Gets the token the last <c>SetAsync</c> call received.</summary>
-        public CancellationToken LastSetToken { get; set; }
-
-        public ISemdisScopedCache ForScope(SemdisScope scope) => new HangingScoped(inner.ForScope(scope), this);
-
-        public ValueTask<int> CompactAsync(CancellationToken cancellationToken = default) => inner.CompactAsync(cancellationToken);
-    }
-
-    private sealed class HangingScoped(ISemdisScopedCache inner, HangingCache owner) : ISemdisScopedCache
-    {
-        public long ScopeVersion => inner.ScopeVersion;
-
-        public ValueTask<CacheLookupResult> GetAsync(string question, CancellationToken cancellationToken = default) => inner.GetAsync(question, cancellationToken);
-
-        public ValueTask<CacheEntry?> SetAsync(string question, CachedResponse response, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
-        {
-            owner.LastSetToken = cancellationToken;
-            owner.Entered.TrySetResult();
-            owner.BeforeSet?.Invoke();
-            return new ValueTask<CacheEntry?>(owner.SetResult); // ignores the token; by default never completes
-        }
-
-        public ValueTask<CachedResponse> GetOrCreateAsync<TState>(string question, TState state, Func<TState, CancellationToken, ValueTask<CachedResponse>> factory, CacheEntryOptions? options = null, CancellationToken cancellationToken = default) =>
-            inner.GetOrCreateAsync(question, state, factory, options, cancellationToken);
-
-        public ValueTask<bool> RemoveAsync(Guid entryId, CancellationToken cancellationToken = default) => inner.RemoveAsync(entryId, cancellationToken);
-
-        public ValueTask<int> RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) => inner.RemoveByTagAsync(tag, cancellationToken);
-
-        public ValueTask<int> InvalidateScopeAsync(CancellationToken cancellationToken = default) => inner.InvalidateScopeAsync(cancellationToken);
     }
 }

@@ -457,6 +457,7 @@ Semdis.Extensions.AI.Runtime.Deadline.Deadline() -> void
 Semdis.Extensions.AI.Runtime.Deadline.Dispose() -> void
 Semdis.Extensions.AI.Runtime.Deadline.Equals(Semdis.Extensions.AI.Runtime.Deadline other) -> bool
 Semdis.Extensions.AI.Runtime.Deadline.Expired.get -> bool
+Semdis.Extensions.AI.Runtime.Deadline.ReleaseAfter(System.Threading.Tasks.Task! task) -> void
 Semdis.Extensions.AI.Runtime.Deadline.Token.get -> System.Threading.CancellationToken
 Semdis.Extensions.AI.Runtime.ObserveChatHandler
 Semdis.Extensions.AI.Runtime.ObserveChatHandler.GetResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.Extensions.AI.ChatResponse!>!

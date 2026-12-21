@@ -48,6 +48,41 @@ public readonly struct Deadline : IDisposable, IEquatable<Deadline>
     /// <returns><see langword="true"/> when they are different.</returns>
     public static bool operator !=(Deadline left, Deadline right) => !left.Equals(right);
 
+    /// <summary>
+    /// Releases the deadline once <paramref name="task"/>, which was given <see cref="Token"/>, can no longer observe it.
+    /// When the task already ended the sources are released at once. Otherwise the token is cancelled now, so a task that honours it stops,
+    /// and the sources are released only when the task ends, so the task never sees a disposed token. A fault of that task is observed, so it never
+    /// surfaces as an unobserved task exception.
+    /// </summary>
+    /// <param name="task">The task that received the token.</param>
+    public void ReleaseAfter(Task task)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        if (task.IsCompleted)
+        {
+            Dispose();
+            return;
+        }
+
+        // Callbacks registered on the token run on the thread pool, never on the caller's thread, and their faults are observed below.
+        Task canceled = _linked?.CancelAsync() ?? Task.CompletedTask;
+        _ = Task.WhenAll(task, canceled).ContinueWith(
+            static (all, state) => Release(all, ((Task, Task, Deadline))state!),
+            (task, canceled, this),
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    // Reading Exception marks a fault as observed.
+    private static void Release(Task all, (Task Work, Task Cancel, Deadline Deadline) state)
+    {
+        GC.KeepAlive(all.Exception);
+        GC.KeepAlive(state.Work.Exception);
+        GC.KeepAlive(state.Cancel.Exception);
+        state.Deadline.Dispose();
+    }
+
     /// <inheritdoc/>
     public void Dispose()
     {
