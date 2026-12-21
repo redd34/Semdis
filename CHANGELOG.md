@@ -13,6 +13,7 @@ All notable changes to this project are written here. The format follows [Keep a
 - `StoreStats` and `ISemdisStore.GetStatsAsync`.
 - `EmbeddingValidator` (`Semdis.Abstractions.Embeddings`): the embedding checks and unit normalization every store applies, with the in-memory store's messages.
 - `IQuestionNormalizer.GetStorageKey`: a key a store can compare with plain equality (for example a database column with `=`) that matches exactly the questions the in-memory store matches, including `NormalizedIgnoreCase`. Custom normalizers that implement the interface directly must add it; `QuestionNormalizerBase` supplies it for ordinal and ordinal ignore-case comparers.
+- Six conformance kit tests (53 in all): a cancelled token stops every call and changes nothing, `TryStore` results carry a status that matches their entry, stats move the right way, exact matching of non-ASCII text agrees with the shared normalizer in every mode, a hit returns the entry as stored, and a stress test that late writes never survive a concurrent invalidation.
 
 ### Changed
 

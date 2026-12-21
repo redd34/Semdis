@@ -158,6 +158,31 @@ internal static class SemdisTestingConstants
 
         /// <summary>A tag longer than allowed.</summary>
         internal const int TooLongTag = 129;
+
+        /// <summary>The rounds of the late-write stress test.</summary>
+        internal const int StressRounds = 20;
+
+        /// <summary>The writes that start before or while one invalidation runs, in each round of the stress test; one more starts after it.</summary>
+        internal const int StressWriters = 8;
+    }
+
+    /// <summary>
+    /// Pairs of questions, stored then asked, where a store that builds its own exact-match key (with a database collation, <c>lower()</c>,
+    /// NFKC or its own white-space rule) can disagree with the shared normalizer.
+    /// </summary>
+    internal static class Unicode
+    {
+        /// <summary>The pairs: composed and decomposed accents, full-width letters, accented capitals, the long s, the Kelvin sign, the sharp s and non-ASCII spaces.</summary>
+        internal static readonly (string Stored, string Asked)[] Pairs =
+        [
+            ("Caf\u00E9 hours?", "Cafe\u0301 hours?"),
+            ("\uFF21\uFF22\uFF23 plan?", "ABC plan?"),
+            ("\u00C9t\u00E9 sale?", "\u00E9t\u00E9 sale?"),
+            ("\u017Fize chart?", "Size chart?"),
+            ("\u212A rating?", "k rating?"),
+            ("Stra\u00DFe address?", "STRASSE address?"),
+            ("Where\u00A0is\u3000it?", "Where is it?"),
+        ];
     }
 
     /// <summary>The vector axes the tests use.</summary>

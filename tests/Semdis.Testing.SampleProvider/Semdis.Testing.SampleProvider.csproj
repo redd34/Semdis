@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A reference storage provider built only on the public API of Semdis.Abstractions, the way a package outside this repository would be.
+       It is not shipped: the conformance kit tests and the facade tests use it as an asynchronous, database-shaped store. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Semdis.Abstractions\Semdis.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>
