@@ -12,6 +12,7 @@ All notable changes to this project are written here. The format follows [Keep a
 - A provider constructor `CacheEntry(Guid, CacheScope, string, CachedResponse, IReadOnlyCollection<string>?, DateTimeOffset?)` that needs no in-memory bookkeeping.
 - `StoreStats` and `ISemdisStore.GetStatsAsync`.
 - `EmbeddingValidator` (`Semdis.Abstractions.Embeddings`): the embedding checks and unit normalization every store applies, with the in-memory store's messages.
+- `IQuestionNormalizer.GetStorageKey`: a key a store can compare with plain equality (for example a database column with `=`) that matches exactly the questions the in-memory store matches, including `NormalizedIgnoreCase`. Custom normalizers that implement the interface directly must add it; `QuestionNormalizerBase` supplies it for ordinal and ordinal ignore-case comparers.
 
 ### Changed
 
@@ -23,6 +24,9 @@ All notable changes to this project are written here. The format follows [Keep a
 - `InMemoryStore` keeps its synchronous, span-based methods and also implements the async contract; its async members complete synchronously and allocate nothing extra.
 - The scope handle's `RemoveAsync`, `RemoveByTagAsync`, `InvalidateScopeAsync` and the cache's `CompactAsync` now pass their cancellation token to the store instead of ignoring it.
 - `default(StoreResult)` no longer reads as stored: its status is the new `StoreStatus.None`.
+- `GetOrCreateAsync` always returns the factory's answer once the factory has returned: storing it ignores cancellation, and a store failure leaves the answer uncached instead of failing the call. `SetAsync` still throws store failures.
+- `SetAsync` and `GetOrCreateAsync` no longer read the scope version when `CacheEntryOptions.ExpectedScopeVersion` is supplied.
+- The provider `CacheEntry` constructor checks tags and drops duplicates like the in-memory store.
 
 ## [0.1.0-preview.1] - 2026-12-21
 
