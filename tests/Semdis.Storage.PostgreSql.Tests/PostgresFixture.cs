@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -26,6 +27,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     private NpgsqlDataSource? _dataSource;
     private string? _connectionString;
     private string? _skipReason;
+    private readonly ConcurrentBag<string> _schemas = [];
 
     /// <summary>Gets the shared data source. Call <see cref="RequireDatabase"/> first.</summary>
     public NpgsqlDataSource DataSource => _dataSource ?? throw new InvalidOperationException(_skipReason);
@@ -33,9 +35,15 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// <summary>Gets the connection string of the container.</summary>
     public string ConnectionString => _connectionString ?? throw new InvalidOperationException(_skipReason);
 
-    /// <summary>Returns a new schema name that no other test uses.</summary>
+    /// <summary>Returns a new schema name that no other test uses. With <see cref="ConnectionVariable"/> the schema is dropped after the run.</summary>
+    /// <param name="prefix">The start of the name.</param>
     /// <returns>The schema name.</returns>
-    public static string NewSchema() => "t" + Guid.NewGuid().ToString("N");
+    public string NewSchema(string prefix = "t")
+    {
+        string schema = prefix + Guid.NewGuid().ToString("N");
+        _schemas.Add(schema);
+        return schema;
+    }
 
     /// <summary>Skips the calling test when there is no database.</summary>
     public void RequireDatabase() => Assert.SkipWhen(_skipReason is not null, _skipReason ?? string.Empty);
@@ -65,6 +73,16 @@ public sealed class PostgresFixture : IAsyncLifetime
     {
         if (_dataSource is not null)
         {
+            // A container is thrown away whole; a database of your own keeps nothing from the run.
+            if (_container is null)
+            {
+                foreach (string schema in _schemas)
+                {
+                    await using NpgsqlCommand drop = _dataSource.CreateCommand($"DROP SCHEMA IF EXISTS \"{schema}\" CASCADE");
+                    await drop.ExecuteNonQueryAsync();
+                }
+            }
+
             await _dataSource.DisposeAsync();
         }
 

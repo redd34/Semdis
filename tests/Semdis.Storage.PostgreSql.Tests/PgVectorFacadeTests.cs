@@ -23,7 +23,7 @@ public sealed class PgVectorFacadeTests(PostgresFixture database)
     public async Task WithoutContainer_GetOrCreate_SemanticHit_And_LateWrite_Work()
     {
         database.RequireDatabase();
-        var factory = new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = PostgresFixture.NewSchema() });
+        var factory = new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = database.NewSchema() });
         ISemdisCache cache = SemdisCache.Create("faq", b => b.Configure(o => o.SimilarityThreshold = 0.9f).UseEmbedder(_ => new WordEmbedder()).UseStore(factory));
         ISemdisScopedCache handle = cache.ForScope(s_scope);
         int calls = 0;
@@ -63,7 +63,7 @@ public sealed class PgVectorFacadeTests(PostgresFixture database)
         database.RequireDatabase();
         var services = new ServiceCollection();
         services.AddSingleton(database.DataSource);
-        services.AddSingleton(new PgVectorStoreOptions { Schema = PostgresFixture.NewSchema() });
+        services.AddSingleton(new PgVectorStoreOptions { Schema = database.NewSchema() });
         services.AddSemdis().AddCache("orders", c => c.Configure(o => o.SimilarityThreshold = 0.9f).UseEmbedder(_ => new WordEmbedder()).UseStore<PgVectorStoreFactory>());
         await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
         ISemdisScopedCache handle = provider.GetRequiredService<ISemdisCacheProvider>().GetCache("orders").ForScope(s_scope);

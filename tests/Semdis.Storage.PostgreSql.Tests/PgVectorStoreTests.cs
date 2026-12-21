@@ -29,7 +29,7 @@ public sealed class PgVectorStoreTests(PostgresFixture database)
     public async Task NewDataSourceAndFactory_SeeTheSameEntriesAndVersions_AndTheVersionNeverGoesBack()
     {
         database.RequireDatabase();
-        var options = new PgVectorStoreOptions { Schema = PostgresFixture.NewSchema() };
+        var options = new PgVectorStoreOptions { Schema = database.NewSchema() };
         ISemdisStore before = Create(new PgVectorStoreFactory(database.DataSource, options));
         CacheEntry entry = await before.StoreAsync(s_scope, Question, s_answer, Axis(), cancellationToken: Ct);
         await before.RemoveByTagAsync(s_scope, "nothing", Ct);
@@ -52,7 +52,7 @@ public sealed class PgVectorStoreTests(PostgresFixture database)
     public async Task TwoCacheNames_DoNotShareRowsOrVersions()
     {
         database.RequireDatabase();
-        var factory = new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = PostgresFixture.NewSchema() });
+        var factory = new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = database.NewSchema() });
         ISemdisStore orders = Create(factory, "orders");
         ISemdisStore faq = Create(factory, "faq");
 
@@ -67,10 +67,152 @@ public sealed class PgVectorStoreTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task CacheNamesThatLookLikeDerivedNames_CoexistWithEveryTableAndIndex()
+    {
+        database.RequireDatabase();
+        string schema = database.NewSchema();
+        var factory = new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = schema });
+        string[] names = ["foo", "foo_hnsw", "x", "x_versions", "bar", "bar_pkey", "baz_tags", "baz", "q_expiry", "q", "k", "k_key"];
+
+        foreach (string name in names)
+        {
+            ISemdisStore store = Create(factory, name);
+            await store.StoreAsync(s_scope, name, s_answer, Axis(), cancellationToken: Ct);
+        }
+
+        foreach (string name in names)
+        {
+            ISemdisStore store = Create(factory, name);
+            Assert.Equal(name, (await store.FindExactAsync(s_scope, name, Ct)).Entry?.Question);
+            Assert.Equal(1, (await store.GetStatsAsync(Ct)).EntryCount);
+        }
+
+        // Every cache has its two tables, the entries table with its five valid indexes and the versions table with its key.
+        await using NpgsqlCommand count = database.DataSource.CreateCommand(
+            "SELECT c.relname, count(i.indexrelid) FILTER (WHERE i.indisvalid) FROM pg_class c LEFT JOIN pg_index i ON i.indrelid = c.oid "
+            + "WHERE c.relnamespace = to_regnamespace($1) AND c.relkind = 'r' GROUP BY c.relname");
+        count.Parameters.Add(new NpgsqlParameter<string> { TypedValue = '"' + schema + '"' });
+        var indexes = new Dictionary<string, long>(StringComparer.Ordinal);
+        await using (NpgsqlDataReader reader = await count.ExecuteReaderAsync(Ct))
+        {
+            while (await reader.ReadAsync(Ct))
+            {
+                indexes.Add(reader.GetString(0), reader.GetInt64(1));
+            }
+        }
+
+        Assert.Equal(names.Length * 2, indexes.Count);
+        Assert.All(names, name => Assert.Equal(5, indexes["semdis_" + name]));
+        Assert.All(names, name => Assert.Equal(1, indexes["semdis_" + name + "$versions"]));
+    }
+
+    [Fact]
+    public async Task RoleWithOnlyRowRights_WorksWithTheDefaultOptions_OnceTheSchemaExists()
+    {
+        database.RequireDatabase();
+        string schema = database.NewSchema();
+        string role = "r" + Guid.NewGuid().ToString("N");
+        var options = new PgVectorStoreOptions { Schema = schema };
+        await Create(new PgVectorStoreFactory(database.DataSource, options)).GetStatsAsync(Ct); // the owner creates the schema
+        await using (NpgsqlCommand grant = database.DataSource.CreateCommand(
+            $"CREATE ROLE \"{role}\" LOGIN PASSWORD 'row-rights'; GRANT USAGE ON SCHEMA \"{schema}\" TO \"{role}\"; "
+            + $"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA \"{schema}\" TO \"{role}\""))
+        {
+            await grant.ExecuteNonQueryAsync(Ct);
+        }
+
+        try
+        {
+            var limited = new NpgsqlConnectionStringBuilder(database.ConnectionString) { Username = role, Password = "row-rights", Pooling = false };
+            await using NpgsqlDataSource rowRights = NpgsqlDataSource.Create(limited.ConnectionString);
+            ISemdisStore store = Create(new PgVectorStoreFactory(rowRights, options)); // CreateSchema is true by default
+
+            CacheEntry entry = await store.StoreAsync(s_scope, Question, s_answer, Axis(), new CacheEntryOptions { Tags = ["refunds"], TimeToLive = TimeSpan.FromMinutes(1) }, Ct);
+            Assert.Equal(entry.Id, (await store.FindSimilarAsync(s_scope, Axis(), cancellationToken: Ct)).Entry?.Id);
+            Assert.Equal(1, await store.RemoveByTagAsync(s_scope, "refunds", Ct));
+            Assert.Equal(0, await store.CompactAsync(Ct));
+            Assert.Equal(0, (await store.GetStatsAsync(Ct)).EntryCount);
+        }
+        finally
+        {
+            await using NpgsqlCommand drop = database.DataSource.CreateCommand($"DROP OWNED BY \"{role}\"; DROP ROLE \"{role}\"");
+            await drop.ExecuteNonQueryAsync(Ct);
+        }
+    }
+
+    [Fact]
+    public async Task Compaction_InBatches_RacingOtherCompactionsAndInvalidations_DeletesEachRowOnce()
+    {
+        database.RequireDatabase();
+        var factory = new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = database.NewSchema() });
+        ISemdisStore store = Create(factory);
+        CacheScope[] scopes = [ScopeFor("a"), ScopeFor("b"), ScopeFor("c")];
+        const int perScope = 900; // 2,700 expired rows: more than two compaction batches
+        var ttl = new CacheEntryOptions { TimeToLive = TimeSpan.FromMinutes(1) };
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, perScope * scopes.Length),
+            new ParallelOptions { MaxDegreeOfParallelism = 16, CancellationToken = Ct },
+            async (i, ct) => await store.StoreAsync(scopes[i % scopes.Length], Question + i, s_answer, Axis(), ttl, ct));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        Task<int>[] work =
+        [
+            .. Enumerable.Range(0, 4).Select(_ => Task.Run(async () => await Create(factory).CompactAsync(Ct), Ct)),
+            .. scopes.Select(scope => Task.Run(async () => await store.RemoveScopeAsync(scope, Ct), Ct)),
+        ];
+        int[] deleted = await Task.WhenAll(work);
+
+        Assert.Equal(perScope * scopes.Length, deleted.Sum());
+        Assert.Equal(0, (await store.GetStatsAsync(Ct)).EntryCount);
+    }
+
+    [Fact]
+    public async Task ProcessesStartingTogether_CreateTheSchemaOnce_AndAllWork()
+    {
+        database.RequireDatabase();
+        var options = new PgVectorStoreOptions { Schema = database.NewSchema() };
+
+        // Eight "processes": each has its own data source and factory, and all make their first call at once.
+        NpgsqlDataSource[] sources = [.. Enumerable.Range(0, 8).Select(_ => NpgsqlDataSource.Create(database.ConnectionString))];
+        try
+        {
+            await Task.WhenAll(sources.Select(source => Task.Run(async () => await Create(new PgVectorStoreFactory(source, options)).StoreAsync(s_scope, Question, s_answer, Axis(), cancellationToken: Ct), Ct)));
+        }
+        finally
+        {
+            foreach (NpgsqlDataSource source in sources)
+            {
+                await source.DisposeAsync();
+            }
+        }
+
+        Assert.Equal(1, (await Create(new PgVectorStoreFactory(database.DataSource, options)).GetStatsAsync(Ct)).EntryCount);
+    }
+
+    [Fact]
+    public async Task MissingIndex_FailsClearlyWithoutCreateSchema_AndIsRecreatedWithIt()
+    {
+        database.RequireDatabase();
+        string schema = database.NewSchema();
+        var managed = new PgVectorStoreOptions { Schema = schema };
+        await Create(new PgVectorStoreFactory(database.DataSource, managed)).GetStatsAsync(Ct);
+        await using (NpgsqlCommand drop = database.DataSource.CreateCommand($"DROP INDEX \"{schema}\".\"semdis_test$hnsw\""))
+        {
+            await drop.ExecuteNonQueryAsync(Ct);
+        }
+
+        ISemdisStore unmanaged = Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = schema, CreateSchema = false }));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await unmanaged.GetStatsAsync(Ct));
+
+        await Create(new PgVectorStoreFactory(database.DataSource, managed)).GetStatsAsync(Ct);
+        Assert.Equal(0, (await unmanaged.GetStatsAsync(Ct)).EntryCount);
+    }
+
+    [Fact]
     public async Task ExistingTableWithOtherDimensions_FailsClearlyAndIsNotChanged()
     {
         database.RequireDatabase();
-        var factory = new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = PostgresFixture.NewSchema() });
+        var factory = new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = database.NewSchema() });
         ISemdisStore eight = Create(factory);
         await eight.StoreAsync(s_scope, Question, s_answer, Axis(), cancellationToken: Ct);
         ISemdisStore sixteen = Create(factory, dimensions: 16);
@@ -86,7 +228,7 @@ public sealed class PgVectorStoreTests(PostgresFixture database)
     public async Task WithoutCreateSchema_MissingTablesFailClearly_AndTablesMadeElsewhereWork()
     {
         database.RequireDatabase();
-        string schema = PostgresFixture.NewSchema();
+        string schema = database.NewSchema();
         ISemdisStore unmanaged = Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = schema, CreateSchema = false }));
 
         InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(async () => await unmanaged.GetScopeVersionAsync(s_scope, Ct));
@@ -103,7 +245,7 @@ public sealed class PgVectorStoreTests(PostgresFixture database)
     {
         database.RequireDatabase();
         const int writers = 24;
-        ISemdisStore store = Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = PostgresFixture.NewSchema() }));
+        ISemdisStore store = Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = database.NewSchema() }));
         await store.GetStatsAsync(Ct); // create the tables before the race
         for (int round = 0; round < 30; round++)
         {
@@ -139,7 +281,7 @@ public sealed class PgVectorStoreTests(PostgresFixture database)
     public async Task Cancellation_StopsAnInFlightCommand_AndChangesNothing()
     {
         database.RequireDatabase();
-        string schema = PostgresFixture.NewSchema();
+        string schema = database.NewSchema();
         ISemdisStore store = Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = schema }));
         await store.StoreAsync(s_scope, Question, s_answer, Axis(), cancellationToken: Ct);
         await store.RemoveByTagAsync(s_scope, "nothing", Ct);
@@ -147,7 +289,7 @@ public sealed class PgVectorStoreTests(PostgresFixture database)
         // Another session holds the scope's version row, so the invalidation waits on the database until it is cancelled.
         await using NpgsqlConnection holder = await database.DataSource.OpenConnectionAsync(Ct);
         await using NpgsqlTransaction transaction = await holder.BeginTransactionAsync(Ct);
-        await using (var hold = new NpgsqlCommand($"SELECT version FROM \"{schema}\".\"semdis_test_versions\" FOR UPDATE", holder, transaction))
+        await using (var hold = new NpgsqlCommand($"SELECT version FROM \"{schema}\".\"semdis_test$versions\" FOR UPDATE", holder, transaction))
         {
             await hold.ExecuteNonQueryAsync(Ct);
         }
@@ -188,7 +330,7 @@ public sealed class PgVectorStoreTests(PostgresFixture database)
     public async Task OddButValidNames_LongQuestions_HugeTimeToLive_AndWideVectors_Work()
     {
         database.RequireDatabase();
-        var factory = new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = "Odd-Schema_" + Guid.NewGuid().ToString("N")[..8] });
+        var factory = new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = database.NewSchema("Odd-Schema_") });
         ISemdisStore store = Create(factory, "Chat-Answers_2");
         string longQuestion = string.Concat(Enumerable.Repeat("Where is my order? ", 1000)); // far above the 2.7 kB btree row limit
 
@@ -218,7 +360,7 @@ public sealed class PgVectorStoreTests(PostgresFixture database)
     public async Task TextPostgreSqlCannotHold_FailsWithTheDriverException_AndNothingIsStored(string text)
     {
         database.RequireDatabase();
-        ISemdisStore store = Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = PostgresFixture.NewSchema() }));
+        ISemdisStore store = Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = database.NewSchema() }));
 
         // PostgreSQL refuses U+0000; Npgsql's strict UTF-8 encoder refuses an unpaired surrogate. Neither is changed and stored.
         Exception error = await Assert.ThrowsAnyAsync<Exception>(async () => await store.StoreAsync(s_scope, Question, new CachedResponse(text), Axis(), cancellationToken: Ct));
@@ -231,7 +373,7 @@ public sealed class PgVectorStoreTests(PostgresFixture database)
     public async Task NonAsciiText_RoundTripsUnchanged()
     {
         database.RequireDatabase();
-        ISemdisStore store = Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = PostgresFixture.NewSchema() }));
+        ISemdisStore store = Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = database.NewSchema() }));
         const string text = "Caf\u00E9 \uD83D\uDE00 \u0130stanbul \uFFFD";
 
         await store.StoreAsync(s_scope, text, new CachedResponse(text), Axis(), new CacheEntryOptions { Tags = [text] }, Ct);

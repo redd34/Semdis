@@ -26,19 +26,43 @@ internal static class PostgreSqlConstants
 
         /// <summary>Semantic scores this close to 1 are reported as exactly 1, as <c>CacheLookupResult.Similarity</c> promises.</summary>
         internal const float RoundsToOne = 1f - 1e-5f;
+
+        /// <summary>The oldest pgvector with iterative index scans, without which a filtered HNSW search can run out of candidates.</summary>
+        internal const string MinimumPgVector = "0.8.0";
+
+        /// <summary>The most expired rows one compaction statement deletes.</summary>
+        internal const int CompactionBatch = 1000;
     }
 
-    /// <summary>Table and index names. The cache name is put between the prefix and a suffix.</summary>
+    /// <summary>
+    /// Table, constraint and index names: the prefix, the cache name, then for every name but the entries table a suffix that starts with
+    /// <c>$</c>, a character a cache name cannot contain, so the names of two caches never meet.
+    /// </summary>
     internal static class Names
     {
-        /// <summary>The prefix of every table and index name.</summary>
+        /// <summary>The prefix of every table, constraint and index name.</summary>
         internal const string TablePrefix = "semdis_";
 
-        /// <summary>The suffix of the scope versions table.</summary>
-        internal const string VersionsSuffix = "_versions";
+        /// <summary>The scope versions table.</summary>
+        internal const string VersionsSuffix = "$versions";
 
-        /// <summary>The longest suffix added to the entries table name; it decides the longest cache name.</summary>
-        internal const int LongestSuffixLength = 9;
+        /// <summary>The entries table's primary key.</summary>
+        internal const string PrimaryKeySuffix = "$pkey";
+
+        /// <summary>The entries table's unique (scope, key_hash) constraint.</summary>
+        internal const string UniqueKeySuffix = "$key";
+
+        /// <summary>The HNSW index.</summary>
+        internal const string VectorIndexSuffix = "$hnsw";
+
+        /// <summary>The tag index.</summary>
+        internal const string TagIndexSuffix = "$tags";
+
+        /// <summary>The expiry index.</summary>
+        internal const string ExpiryIndexSuffix = "$expiry";
+
+        /// <summary>The versions table's primary key, the longest suffix: it decides the longest cache name.</summary>
+        internal const string VersionsKeySuffix = "$versions_pkey";
 
         /// <summary>The character that quotes an identifier.</summary>
         internal const char Quote = '"';
@@ -68,24 +92,35 @@ internal static class PostgreSqlConstants
 
         /// <summary>Creates the entries table. <c>key_hash</c> is the SHA-256 of the exact-match mode and storage key, so long questions fit a btree.</summary>
         internal const string CreateEntries =
-            "CREATE TABLE IF NOT EXISTS {1} (id uuid PRIMARY KEY, scope text NOT NULL, key_hash bytea NOT NULL, question text NOT NULL, response text NOT NULL, "
-            + "embedding vector({4}) NOT NULL, tags text[] NOT NULL, expires_at timestamptz, created_at timestamptz NOT NULL, UNIQUE (scope, key_hash))";
+            "CREATE TABLE IF NOT EXISTS {1} (id uuid NOT NULL, scope text NOT NULL, key_hash bytea NOT NULL, question text NOT NULL, response text NOT NULL, "
+            + "embedding vector({4}) NOT NULL, tags text[] NOT NULL, expires_at timestamptz, created_at timestamptz NOT NULL, "
+            + "CONSTRAINT \"{3}" + Names.PrimaryKeySuffix + "\" PRIMARY KEY (id), CONSTRAINT \"{3}" + Names.UniqueKeySuffix + "\" UNIQUE (scope, key_hash))";
 
         /// <summary>Creates the HNSW index. Embeddings are stored at unit length, so inner product orders like cosine.</summary>
-        internal const string CreateVectorIndex = "CREATE INDEX IF NOT EXISTS \"{3}_hnsw\" ON {1} USING hnsw (embedding vector_ip_ops)";
+        internal const string CreateVectorIndex = "CREATE INDEX IF NOT EXISTS \"{3}" + Names.VectorIndexSuffix + "\" ON {1} USING hnsw (embedding vector_ip_ops)";
 
         /// <summary>Creates the index used by the delete by tag.</summary>
-        internal const string CreateTagIndex = "CREATE INDEX IF NOT EXISTS \"{3}_tags\" ON {1} USING gin (tags)";
+        internal const string CreateTagIndex = "CREATE INDEX IF NOT EXISTS \"{3}" + Names.TagIndexSuffix + "\" ON {1} USING gin (tags)";
 
         /// <summary>Creates the index used by compaction.</summary>
-        internal const string CreateExpiryIndex = "CREATE INDEX IF NOT EXISTS \"{3}_expiry\" ON {1} (expires_at) WHERE expires_at IS NOT NULL";
+        internal const string CreateExpiryIndex = "CREATE INDEX IF NOT EXISTS \"{3}" + Names.ExpiryIndexSuffix + "\" ON {1} (expires_at) WHERE expires_at IS NOT NULL";
 
         /// <summary>Creates the scope versions table. Its rows are never deleted, so a version never goes backwards.</summary>
-        internal const string CreateVersions = "CREATE TABLE IF NOT EXISTS {2} (scope text PRIMARY KEY, version bigint NOT NULL)";
+        internal const string CreateVersions =
+            "CREATE TABLE IF NOT EXISTS {2} (scope text NOT NULL, version bigint NOT NULL, CONSTRAINT \"{3}" + Names.VersionsKeySuffix + "\" PRIMARY KEY (scope))";
 
-        /// <summary>Reads the vector length of the entries table ($1) and whether the versions table ($2) exists; nulls when missing.</summary>
+        /// <summary>
+        /// Reads, without taking any lock: the vector length of the entries table $1 (null unless it is a table), whether the versions table
+        /// $2 is a table, how many of the indexes named in $3 exist and are valid, and the pgvector version (null when it is not installed).
+        /// </summary>
         internal const string ReadSchema =
-            "SELECT (SELECT atttypmod FROM pg_attribute WHERE attrelid = to_regclass($1) AND attname = 'embedding' AND NOT attisdropped), to_regclass($2) IS NOT NULL";
+            "SELECT (SELECT a.atttypmod FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid WHERE c.oid = to_regclass($1) AND c.relkind = 'r' AND a.attname = 'embedding' AND NOT a.attisdropped), "
+            + "EXISTS (SELECT 1 FROM pg_class WHERE oid = to_regclass($2) AND relkind = 'r'), "
+            + "(SELECT count(*) FROM pg_index WHERE indisvalid AND indexrelid IN (SELECT to_regclass(name) FROM unnest($3::text[]) AS name)), "
+            + "(SELECT extversion FROM pg_extension WHERE extname = 'vector')";
+
+        /// <summary>Turns on pgvector's iterative index scans, in exact distance order, for this transaction only, so a scope filter cannot starve the HNSW search.</summary>
+        internal const string IterativeScan = "SELECT set_config('hnsw.iterative_scan', 'strict_order', true)";
 
         /// <summary>Finds a live entry by scope ($1) and key hash ($2) at time $3.</summary>
         internal const string FindExact =
@@ -135,8 +170,12 @@ internal static class PostgreSqlConstants
         /// <summary>Deletes the entries of scope $1 that carry tag $2.</summary>
         internal const string RemoveByTag = "DELETE FROM {1} WHERE scope = $1 AND tags @> ARRAY[$2::text]";
 
-        /// <summary>Deletes the entries expired at time $1.</summary>
-        internal const string Compact = "DELETE FROM {1} WHERE expires_at <= $1";
+        /// <summary>
+        /// Deletes at most $2 entries expired at time $1, in id order, skipping rows another session has locked, so compactions and
+        /// invalidations running together never wait for each other in a cycle.
+        /// </summary>
+        internal const string Compact =
+            "DELETE FROM {1} WHERE id IN (SELECT id FROM {1} WHERE expires_at <= $1 ORDER BY id LIMIT $2 FOR UPDATE SKIP LOCKED)";
 
         /// <summary>Counts the rows and reads the disk size of the entries table $1 with its indexes and TOAST data.</summary>
         internal const string Stats = "SELECT count(*), pg_total_relation_size(to_regclass($1)) FROM {1}";
@@ -164,12 +203,18 @@ internal static class PostgreSqlConstants
         /// <summary>The parsed form of <see cref="DimensionMismatchFormat"/>.</summary>
         internal static readonly CompositeFormat DimensionMismatch = CompositeFormat.Parse(DimensionMismatchFormat);
 
-        /// <summary>Composite format for missing tables: entries table, versions table.</summary>
+        /// <summary>Composite format for missing tables or indexes: entries table, versions table.</summary>
         internal const string TablesMissingFormat =
-            "Table {0} or {1} does not exist. Create them with the DDL in docs/extending/storage-providers.md, or set PgVectorStoreOptions.CreateSchema.";
+            "Table {0}, table {1}, one of their indexes or the vector extension does not exist or is not valid. Create them with the DDL in docs/extending/storage-providers.md, or set PgVectorStoreOptions.CreateSchema.";
 
         /// <summary>The parsed form of <see cref="TablesMissingFormat"/>.</summary>
         internal static readonly CompositeFormat TablesMissing = CompositeFormat.Parse(TablesMissingFormat);
+
+        /// <summary>Composite format for a pgvector that is too old: its version, the minimum.</summary>
+        internal const string PgVectorTooOldFormat = "The vector extension is version {0}; the PostgreSQL store needs pgvector {1} or later for iterative index scans. Run ALTER EXTENSION vector UPDATE.";
+
+        /// <summary>The parsed form of <see cref="PgVectorTooOldFormat"/>.</summary>
+        internal static readonly CompositeFormat PgVectorTooOld = CompositeFormat.Parse(PgVectorTooOldFormat);
 
         /// <summary>Message for a store call that passes a version token.</summary>
         internal const string StoreCannotReportStaleScope = "StoreAsync cannot report a stale scope. Use TryStoreAsync with ExpectedScopeVersion.";

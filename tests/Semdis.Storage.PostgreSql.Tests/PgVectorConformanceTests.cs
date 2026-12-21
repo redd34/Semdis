@@ -12,6 +12,6 @@ public sealed class PgVectorConformanceTests(PostgresFixture database) : SemdisS
     public override ISemdisStoreFactory CreateFactory()
     {
         database.RequireDatabase();
-        return new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = PostgresFixture.NewSchema() });
+        return new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = database.NewSchema() });
     }
 }

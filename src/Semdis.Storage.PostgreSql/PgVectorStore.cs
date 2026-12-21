@@ -37,6 +37,7 @@ public class PgVectorStore : ISemdisStore
     private readonly string _entriesTable;
     private readonly string _versionsTable;
     private readonly object[] _names;
+    private readonly string[] _indexes;
     private volatile bool _schemaReady;
 
     /// <summary>Initializes a new instance of the <see cref="PgVectorStore"/> class for one named cache.</summary>
@@ -50,7 +51,7 @@ public class PgVectorStore : ISemdisStore
         ArgumentNullException.ThrowIfNull(context);
         options ??= new PgVectorStoreOptions();
         string table = PostgreSqlConstants.Names.TablePrefix
-            + RequireIdentifier(context.CacheName, PostgreSqlConstants.Messages.CacheNameSubject, PostgreSqlConstants.Limits.MaxIdentifierLength - PostgreSqlConstants.Names.TablePrefix.Length - PostgreSqlConstants.Names.LongestSuffixLength);
+            + RequireIdentifier(context.CacheName, PostgreSqlConstants.Messages.CacheNameSubject, PostgreSqlConstants.Limits.MaxIdentifierLength - PostgreSqlConstants.Names.TablePrefix.Length - PostgreSqlConstants.Names.VersionsKeySuffix.Length);
         string schema = Quote(RequireIdentifier(options.Schema, PostgreSqlConstants.Messages.SchemaSubject, PostgreSqlConstants.Limits.MaxIdentifierLength));
 
         _dataSource = dataSource;
@@ -63,6 +64,18 @@ public class PgVectorStore : ISemdisStore
         _versionsTable = schema + PostgreSqlConstants.Names.Dot + Quote(table + PostgreSqlConstants.Names.VersionsSuffix);
 
         _names = [schema, _entriesTable, _versionsTable, table, _dimensions];
+        _indexes =
+        [
+            .. new[]
+            {
+                PostgreSqlConstants.Names.PrimaryKeySuffix,
+                PostgreSqlConstants.Names.UniqueKeySuffix,
+                PostgreSqlConstants.Names.TagIndexSuffix,
+                PostgreSqlConstants.Names.ExpiryIndexSuffix,
+                PostgreSqlConstants.Names.VersionsKeySuffix,
+            }.Select(suffix => schema + PostgreSqlConstants.Names.Dot + Quote(table + suffix)),
+            .. HasVectorIndex ? [schema + PostgreSqlConstants.Names.Dot + Quote(table + PostgreSqlConstants.Names.VectorIndexSuffix)] : Array.Empty<string>(),
+        ];
     }
 
     /// <inheritdoc/>
@@ -75,7 +88,7 @@ public class PgVectorStore : ISemdisStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
-        return await QueryAsync(Format(Sql.Stats), [Parameter(_entriesTable)], row => new StoreStats(row.GetInt64(0), row.GetInt64(1)), default, cancellationToken).ConfigureAwait(false);
+        return await QueryAsync([(Format(Sql.Stats), [Parameter(_entriesTable)])], row => new StoreStats(row.GetInt64(0), row.GetInt64(1)), default, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -122,8 +135,7 @@ public class PgVectorStore : ISemdisStore
 
         // The statement returns whether the row is new; no row means the version check failed and nothing was written.
         return await QueryAsync(
-            expected is null ? Format(Sql.Store) : Format(Sql.StoreIfVersion),
-            parameters,
+            [(expected is null ? Format(Sql.Store) : Format(Sql.StoreIfVersion), parameters)],
             row => row.GetBoolean(0) ? StoreResult.Stored(entry) : StoreResult.Replaced(entry),
             StoreResult.RejectedStaleScope(),
             cancellationToken).ConfigureAwait(false);
@@ -137,8 +149,7 @@ public class PgVectorStore : ISemdisStore
         byte[] key = KeyOf(question);
         await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
         return await QueryAsync(
-            Format(Sql.FindExact),
-            [Parameter(scope.Fingerprint), Parameter(key), Parameter(Microseconds(_time.GetUtcNow()))],
+            [(Format(Sql.FindExact), [Parameter(scope.Fingerprint), Parameter(key), Parameter(Microseconds(_time.GetUtcNow()))])],
             row => CacheLookupResult.ExactHit(ReadEntry(row, scope)),
             CacheLookupResult.Miss,
             cancellationToken).ConfigureAwait(false);
@@ -158,8 +169,7 @@ public class PgVectorStore : ISemdisStore
         float[] query = EmbeddingValidator.CreateNormalizedCopy(embedding.Span, scope.EmbeddingDimensions, nameof(embedding));
         await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
         return await QueryAsync(
-            Format(Sql.FindSimilar),
-            [Parameter(scope.Fingerprint), Parameter(query), Parameter(Microseconds(_time.GetUtcNow()))],
+            [(Sql.IterativeScan, []), (Format(Sql.FindSimilar), [Parameter(scope.Fingerprint), Parameter(query), Parameter(Microseconds(_time.GetUtcNow()))])],
             row =>
             {
                 // HNSW is approximate: it may miss the best row, but the threshold is always checked on the score of the row it returns.
@@ -178,7 +188,7 @@ public class PgVectorStore : ISemdisStore
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(scope);
         await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
-        return await QueryAsync(Format(Sql.ReadVersion), [Parameter(scope.Fingerprint)], row => row.GetInt64(0), 0L, cancellationToken).ConfigureAwait(false);
+        return await QueryAsync([(Format(Sql.ReadVersion), [Parameter(scope.Fingerprint)])], row => row.GetInt64(0), 0L, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -211,12 +221,24 @@ public class PgVectorStore : ISemdisStore
     }
 
     /// <inheritdoc/>
-    /// <remarks>Expired rows are never returned, but they stay on disk until this runs, so call it on a schedule.</remarks>
+    /// <remarks>Expired rows are never returned, but they stay on disk until this runs, so call it on a schedule. It deletes in batches
+    /// of 1,000 rows and skips rows another session holds, so it never waits on an invalidation or another compaction.</remarks>
     public async ValueTask<int> CompactAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
-        return await ExecuteAsync([(Format(Sql.Compact), [Parameter(Microseconds(_time.GetUtcNow()))])], cancellationToken).ConfigureAwait(false);
+        DateTimeOffset now = Microseconds(_time.GetUtcNow());
+        int total = 0;
+        int deleted;
+        do
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            deleted = await ExecuteAsync([(Format(Sql.Compact), [Parameter(now), Parameter(PostgreSqlConstants.Limits.CompactionBatch)])], cancellationToken).ConfigureAwait(false);
+            total += deleted;
+        }
+        while (deleted == PostgreSqlConstants.Limits.CompactionBatch);
+
+        return total;
     }
 
     // Puts the validated, quoted names and the vector length into a SQL template.
@@ -257,8 +279,8 @@ public class PgVectorStore : ISemdisStore
         row.GetFieldValue<string[]>(3),
         row.IsDBNull(4) ? null : row.GetFieldValue<DateTimeOffset>(4));
 
-    // The exact-match key is hashed, so a question of any length fits the unique btree index. The mode is part of it, so stores of
-    // one cache with different exact-match modes never read each other's keys. The UTF-16 code units are hashed as they are.
+    // The exact-match key is hashed, so a question of any length fits the unique btree index. The mode is part of it, so after a change
+    // of ExactMatch an old row never gives a false exact hit. The UTF-16 code units are hashed as they are.
     private byte[] KeyOf(string question)
     {
         ArgumentException.ThrowIfNullOrEmpty(question);
@@ -280,16 +302,21 @@ public class PgVectorStore : ISemdisStore
         return await ExecuteAsync([(versionSql, [Parameter(scope.Fingerprint)]), (deleteSql, deleteParameters)], cancellationToken).ConfigureAwait(false);
     }
 
-    // Runs one statement and maps its first row, or returns empty when there is none. The connection goes back to the pool at the end.
-    private async ValueTask<T> QueryAsync<T>(string sql, NpgsqlParameter[] parameters, Func<NpgsqlDataReader, T> read, T empty, CancellationToken cancellationToken)
+    // Runs the statements as one batch and maps the first row of the last one, or returns empty when it has none. Every statement before the
+    // last returns one result, which is skipped. The connection goes back to the pool at the end.
+    private async ValueTask<T> QueryAsync<T>((string Sql, NpgsqlParameter[] Parameters)[] statements, Func<NpgsqlDataReader, T> read, T empty, CancellationToken cancellationToken)
     {
-        NpgsqlCommand command = _dataSource.CreateCommand(sql);
-        await using (command.ConfigureAwait(false))
+        NpgsqlBatch batch = Batch(statements);
+        await using (batch.ConfigureAwait(false))
         {
-            command.Parameters.AddRange(parameters);
-            NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            NpgsqlDataReader reader = await batch.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
+                for (int skip = 1; skip < statements.Length; skip++)
+                {
+                    await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
+                }
+
                 return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? read(reader) : empty;
             }
         }
@@ -298,24 +325,30 @@ public class PgVectorStore : ISemdisStore
     // Runs the statements as one batch: one round trip, in one implicit transaction. Returns the rows affected by the last statement.
     private async ValueTask<int> ExecuteAsync((string Sql, NpgsqlParameter[] Parameters)[] statements, CancellationToken cancellationToken)
     {
-        NpgsqlBatch batch = _dataSource.CreateBatch();
+        NpgsqlBatch batch = Batch(statements);
         await using (batch.ConfigureAwait(false))
         {
-            foreach ((string sql, NpgsqlParameter[] parameters) in statements)
-            {
-                var statement = new NpgsqlBatchCommand(sql);
-                statement.Parameters.AddRange(parameters);
-                batch.BatchCommands.Add(statement);
-            }
-
             await batch.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             return batch.BatchCommands[^1].RecordsAffected;
         }
     }
 
-    // Creates the tables on first use when enabled (under an advisory lock, so processes starting together do not race), then checks that
-    // they exist and that the vector length matches the embedder. Concurrent first calls may each run it; it is idempotent. A failure is
-    // not remembered, so the next call tries again.
+    private NpgsqlBatch Batch((string Sql, NpgsqlParameter[] Parameters)[] statements)
+    {
+        NpgsqlBatch batch = _dataSource.CreateBatch();
+        foreach ((string sql, NpgsqlParameter[] parameters) in statements)
+        {
+            var statement = new NpgsqlBatchCommand(sql);
+            statement.Parameters.AddRange(parameters);
+            batch.BatchCommands.Add(statement);
+        }
+
+        return batch;
+    }
+
+    // Reads the schema without locks. Only when something is missing, and CreateSchema allows it, runs the DDL (under an advisory lock, so
+    // processes starting together do not race) and reads again: a role with only row rights works once the schema exists, and a deploy
+    // never queues DDL behind live writes. Concurrent first calls may each do this; it is idempotent. A failure is not remembered.
     private async ValueTask EnsureSchemaAsync(CancellationToken cancellationToken)
     {
         if (_schemaReady)
@@ -323,38 +356,69 @@ public class PgVectorStore : ISemdisStore
             return;
         }
 
-        if (_createSchema)
+        SchemaState state = await ReadSchemaAsync(cancellationToken).ConfigureAwait(false);
+        if (!IsComplete(state) && _createSchema)
         {
+            RequireIterativeScans(state);
             string[] ddl =
             [
                 Sql.LockSchema,
                 Sql.CreateExtension,
                 Format(Sql.CreateSchema),
                 Format(Sql.CreateEntries),
-                .. _dimensions <= PostgreSqlConstants.Limits.MaxHnswDimensions ? [Format(Sql.CreateVectorIndex)] : Array.Empty<string>(),
+                .. HasVectorIndex ? [Format(Sql.CreateVectorIndex)] : Array.Empty<string>(),
                 Format(Sql.CreateTagIndex),
                 Format(Sql.CreateExpiryIndex),
                 Format(Sql.CreateVersions),
             ];
-            await ExecuteAsync([.. ddl.Select(sql => (sql, Array.Empty<NpgsqlParameter>()))], cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await ExecuteAsync([.. ddl.Select(sql => (sql, Array.Empty<NpgsqlParameter>()))], cancellationToken).ConfigureAwait(false);
+            }
+            catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.DuplicateObject or PostgresErrorCodes.DuplicateTable or PostgresErrorCodes.DuplicateSchema)
+            {
+                // Another process created the objects first. The advisory lock made this batch wait for it, but a lock that is not on a
+                // relation does not refresh this transaction's view of the catalog, so IF NOT EXISTS missed them. The read below sees them.
+            }
+
+            state = await ReadSchemaAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        (int? stored, bool versionsExist) = await QueryAsync(
-            Sql.ReadSchema,
-            [Parameter(_entriesTable), Parameter(_versionsTable)],
-            row => (row.IsDBNull(0) ? (int?)null : row.GetInt32(0), row.GetBoolean(1)),
-            default,
-            cancellationToken).ConfigureAwait(false);
-        if (stored is null || !versionsExist)
+        RequireIterativeScans(state);
+        if (!IsComplete(state))
         {
             throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, PostgreSqlConstants.Messages.TablesMissing, _entriesTable, _versionsTable));
         }
 
-        if (stored != _dimensions)
+        if (state.Dimensions != _dimensions)
         {
-            throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, PostgreSqlConstants.Messages.DimensionMismatch, _entriesTable, stored, _dimensions));
+            throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, PostgreSqlConstants.Messages.DimensionMismatch, _entriesTable, state.Dimensions, _dimensions));
         }
 
         _schemaReady = true;
     }
+
+    private ValueTask<SchemaState> ReadSchemaAsync(CancellationToken cancellationToken) => QueryAsync(
+        [(Sql.ReadSchema, [Parameter(_entriesTable), Parameter(_versionsTable), Parameter(_indexes)])],
+        row => new SchemaState(row.IsDBNull(0) ? null : row.GetInt32(0), row.GetBoolean(1), row.GetInt64(2), row.IsDBNull(3) ? null : row.GetString(3)),
+        default,
+        cancellationToken);
+
+    private bool IsComplete(SchemaState state) => state.Dimensions is not null && state.HasVersions && state.ValidIndexes == _indexes.Length && state.PgVector is not null;
+
+    // pgvector before 0.8 has no iterative index scans, so a search filtered to a small scope of a large table can come back empty.
+    private static void RequireIterativeScans(SchemaState state)
+    {
+        if (state.PgVector is { } version && Version.TryParse(version, out Version? installed) && installed < Version.Parse(PostgreSqlConstants.Limits.MinimumPgVector))
+        {
+            throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, PostgreSqlConstants.Messages.PgVectorTooOld, version, PostgreSqlConstants.Limits.MinimumPgVector));
+        }
+    }
+
+    // pgvector builds HNSW indexes on vector columns of at most 2,000 dimensions; wider tables have none, and search scans the scope.
+    private bool HasVectorIndex => _dimensions <= PostgreSqlConstants.Limits.MaxHnswDimensions;
+
+    // What the catalog says about the cache's schema: the entries table's vector length (null unless it is a table), whether the versions
+    // table exists, how many of the expected indexes are valid, and the pgvector version (null when the extension is missing).
+    private readonly record struct SchemaState(int? Dimensions, bool HasVersions, long ValidIndexes, string? PgVector);
 }
