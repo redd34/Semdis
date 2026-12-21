@@ -113,7 +113,7 @@ public class PgVectorStore : ISemdisStore
             Parameter(response.Text),
             Parameter(vector),
             Parameter(entry.Tags.ToArray()),
-            new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = expiresAt is { } at ? (object)at : DBNull.Value },
+            new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = expiresAt is { } at ? at : DBNull.Value },
             Parameter(now),
             .. expected is { } version ? [Parameter(version)] : Array.Empty<NpgsqlParameter>(),
         ];
@@ -340,7 +340,7 @@ public class PgVectorStore : ISemdisStore
         }
 
         (int? stored, bool versionsExist) = await QueryAsync(
-            PostgreSqlConstants.Sql.ReadSchema,
+            Sql.ReadSchema,
             [Parameter(_entriesTable), Parameter(_versionsTable)],
             row => (row.IsDBNull(0) ? (int?)null : row.GetInt32(0), row.GetBoolean(1)),
             default,

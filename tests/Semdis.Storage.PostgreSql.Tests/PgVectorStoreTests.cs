@@ -108,6 +108,7 @@ public sealed class PgVectorStoreTests(PostgresFixture database)
         for (int round = 0; round < 30; round++)
         {
             var stale = new CacheEntryOptions { ExpectedScopeVersion = await store.GetScopeVersionAsync(s_scope, Ct), Tags = ["refunds"] };
+            bool wholeScope = round % 2 == 0;
             using var start = new SemaphoreSlim(0);
             Task<StoreResult>[] writes = [.. Enumerable.Range(0, writers).Select(writer => Task.Run(
                 async () =>
@@ -120,7 +121,7 @@ public sealed class PgVectorStoreTests(PostgresFixture database)
                 async () =>
                 {
                     await start.WaitAsync(Ct);
-                    return round % 2 == 0 ? await store.RemoveScopeAsync(s_scope, Ct) : await store.RemoveByTagAsync(s_scope, "refunds", Ct);
+                    return wholeScope ? await store.RemoveScopeAsync(s_scope, Ct) : await store.RemoveByTagAsync(s_scope, "refunds", Ct);
                 },
                 Ct);
 
