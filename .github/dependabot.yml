@@ -19,6 +19,7 @@ updates:
           - "xunit*"
           - "Microsoft.Testing.*"
           - "TngTech.*"
+          - "Testcontainers*"
           - "BenchmarkDotNet"
           - "Microsoft.Extensions.Diagnostics.Testing"
           - "Microsoft.Extensions.TimeProvider.Testing"
@@ -30,6 +31,9 @@ updates:
       - dependency-name: "Microsoft.Extensions.*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "System.Numerics.Tensors"
+        update-types: ["version-update:semver-major"]
+      # Npgsql 11 depends on Microsoft.Extensions.* 11.x, which would raise the same floors for the PostgreSQL store.
+      - dependency-name: "Npgsql"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
