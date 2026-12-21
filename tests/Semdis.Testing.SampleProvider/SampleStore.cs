@@ -24,7 +24,7 @@ public class SampleStore(StoreSettings settings, TimeProvider time) : ISemdisSto
     private readonly Lock _transaction = new();
     private readonly IQuestionNormalizer _normalizer = new QuestionNormalizerFactory().Create(settings.ExactMatch);
 
-    // entries: scope fingerprint -> exact-match key -> row. The inner comparer plays the part of a unique index on (scope, key).
+    // entries: scope fingerprint -> storage key -> row, as a unique index on (scope, key) compared with plain equality.
     private readonly Dictionary<string, Dictionary<string, Row>> _entries = new(StringComparer.Ordinal);
 
     // scope_versions: scope fingerprint -> counter. A counter is never deleted, so a scope's version never goes backwards.
@@ -64,10 +64,9 @@ public class SampleStore(StoreSettings settings, TimeProvider time) : ISemdisSto
         ArgumentNullException.ThrowIfNull(response);
         options?.Validate(nameof(options));
         float[] vector = EmbeddingValidator.CreateNormalizedCopy(embedding.Span, scope.EmbeddingDimensions, nameof(embedding));
-        string[] tags = [.. (options?.Tags ?? []).Distinct(StringComparer.Ordinal)];
         DateTimeOffset now = time.GetUtcNow();
         DateTimeOffset? expiresAt = (options?.TimeToLive ?? settings.TimeToLive) is { } ttl && ttl != Timeout.InfiniteTimeSpan ? now + ttl : null;
-        var entry = new CacheEntry(Guid.CreateVersion7(now), scope, question, response, tags, expiresAt);
+        var entry = new CacheEntry(Guid.CreateVersion7(now), scope, question, response, options?.Tags, expiresAt); // the constructor drops duplicate tags
 
         lock (_transaction)
         {
@@ -79,7 +78,7 @@ public class SampleStore(StoreSettings settings, TimeProvider time) : ISemdisSto
 
             if (!_entries.TryGetValue(scope.Fingerprint, out Dictionary<string, Row>? rows))
             {
-                rows = new Dictionary<string, Row>(_normalizer.KeyComparer);
+                rows = new Dictionary<string, Row>(StringComparer.Ordinal);
                 _entries.Add(scope.Fingerprint, rows);
             }
 
@@ -230,7 +229,7 @@ public class SampleStore(StoreSettings settings, TimeProvider time) : ISemdisSto
     private string KeyOf(string question)
     {
         ArgumentException.ThrowIfNullOrEmpty(question);
-        string key = _normalizer.Canonicalize(question);
+        string key = _normalizer.GetStorageKey(question);
         return key.Length > 0 ? key : throw new ArgumentException("The question is only white space.", nameof(question));
     }
 
