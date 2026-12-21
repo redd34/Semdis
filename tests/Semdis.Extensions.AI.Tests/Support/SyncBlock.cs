@@ -30,6 +30,9 @@ internal sealed class SyncBlock : IDisposable
         }
     }
 
+    /// <summary>Lets every blocked thread go.</summary>
+    public void Release() => _release.Set();
+
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)

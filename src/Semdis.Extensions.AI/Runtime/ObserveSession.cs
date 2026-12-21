@@ -417,8 +417,15 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
                 }
                 catch (TimeoutException)
                 {
-                    ObserveOrphan(run);
                     throw new OperationCanceledException();
+                }
+                finally
+                {
+                    // On a timeout or a caller cancellation alike, the abandoned call's later fault must be observed.
+                    if (!run.IsCompleted)
+                    {
+                        ObserveOrphan(run);
+                    }
                 }
 
                 _admission = result.Status switch
