@@ -152,6 +152,29 @@ public sealed class ProviderContractTests
     }
 
     [Fact]
+    public void Provider_CacheEntry_Collapses_Duplicate_Tags_Like_The_Engine()
+    {
+        string[] tags = ["refunds", "shipping", "refunds", "Refunds", "shipping"];
+        CacheEntry stored = TestData.Cache().Store(TestData.Scope(), TestData.ReturnQuestion, TestData.ReturnAnswer, TestData.ReturnVector, new CacheEntryOptions { Tags = tags });
+
+        var entry = new CacheEntry(Guid.NewGuid(), TestData.Scope(), TestData.ReturnQuestion, TestData.ReturnAnswer, tags);
+
+        Assert.Equal(["refunds", "shipping", "Refunds"], entry.Tags);
+        Assert.Equal(stored.Tags, entry.Tags);
+    }
+
+    [Fact]
+    public void Provider_CacheEntry_Rejects_Tags_The_Engine_Rejects()
+    {
+        string[] tooMany = [.. Enumerable.Range(0, CacheEntryOptions.MaxTags + 1).Select(i => "tag" + i.ToString(System.Globalization.CultureInfo.InvariantCulture))];
+
+        Assert.Throws<ArgumentException>(() => new CacheEntry(Guid.NewGuid(), TestData.Scope(), TestData.ReturnQuestion, TestData.ReturnAnswer, [" padded"]));
+        Assert.Throws<ArgumentException>(() => new CacheEntry(Guid.NewGuid(), TestData.Scope(), TestData.ReturnQuestion, TestData.ReturnAnswer, [string.Empty]));
+        Assert.Throws<ArgumentException>(() => new CacheEntry(Guid.NewGuid(), TestData.Scope(), TestData.ReturnQuestion, TestData.ReturnAnswer, tooMany));
+        Assert.Equal(CacheEntryOptions.MaxTags, new CacheEntry(Guid.NewGuid(), TestData.Scope(), TestData.ReturnQuestion, TestData.ReturnAnswer, [.. tooMany.Take(CacheEntryOptions.MaxTags), "tag0"]).Tags.Count);
+    }
+
+    [Fact]
     public void Provider_CacheEntry_Rejects_Null_Arguments()
     {
         Assert.Throws<ArgumentNullException>(() => new CacheEntry(Guid.NewGuid(), null!, TestData.ReturnQuestion, TestData.ReturnAnswer));

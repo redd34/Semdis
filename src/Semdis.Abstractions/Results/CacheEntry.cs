@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Semdis.Abstractions.Caching;
 using Semdis.Abstractions.Scoping;
 
 namespace Semdis.Abstractions.Results;
@@ -7,10 +8,17 @@ namespace Semdis.Abstractions.Results;
 /// An immutable question, answer and embedding stored in one cache scope.
 /// </summary>
 /// <remarks>
-/// Entries are created by the store that holds them. A store other than the in-memory one uses the public
-/// constructor, which needs no in-memory bookkeeping. In an entry of the in-memory store the embedding is a private,
+/// <para>
+/// Entries are created by the store that holds them. In an entry of the in-memory store the embedding is a private,
 /// unit-length copy of the vector supplied when the entry was stored, so later changes to the
 /// caller's buffer cannot affect the cache.
+/// </para>
+/// <para>
+/// A store other than the in-memory one uses the public constructor, which needs no in-memory bookkeeping. Such an entry
+/// has an empty <see cref="Embedding"/>, an <see cref="EstimatedBytes"/> of <c>0</c>, and the default in-memory
+/// bookkeeping (<see cref="IsReferenced"/> and <see cref="IsRemoved"/> are <see langword="false"/>). Its tags are checked
+/// and de-duplicated like the in-memory store's.
+/// </para>
 /// </remarks>
 public sealed class CacheEntry
 {
@@ -31,9 +39,13 @@ public sealed class CacheEntry
     /// <param name="scope">The scope the entry belongs to.</param>
     /// <param name="question">The question, exactly as it was stored.</param>
     /// <param name="response">The answer.</param>
-    /// <param name="tags">The entry's tags, or <see langword="null"/> for none. The list is copied.</param>
+    /// <param name="tags">
+    /// The entry's tags, or <see langword="null"/> for none. The list is copied, checked by the rules of
+    /// <see cref="CacheEntryOptions.Validate"/>, and duplicates (compared ordinally) are dropped, keeping the first.
+    /// </param>
     /// <param name="expiresAt">When the entry expires, or <see langword="null"/> if it never does.</param>
     /// <exception cref="ArgumentNullException"><paramref name="scope"/>, <paramref name="question"/> or <paramref name="response"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">A tag is invalid, or there are more than <see cref="CacheEntryOptions.MaxTags"/> distinct tags.</exception>
     public CacheEntry(Guid id, CacheScope scope, string question, CachedResponse response, IReadOnlyCollection<string>? tags = null, DateTimeOffset? expiresAt = null)
         : this(
             id,
@@ -42,7 +54,7 @@ public sealed class CacheEntry
             question,
             response ?? throw new ArgumentNullException(nameof(response)),
             [],
-            tags is null || tags.Count == 0 ? [] : [.. tags],
+            DistinctValidTags(tags),
             long.MaxValue,
             expiresAt,
             0)
@@ -83,6 +95,18 @@ public sealed class CacheEntry
         ExpiresAtTimestamp = expiresAtTimestamp;
         ExpiresAt = expiresAt;
         EstimatedBytes = estimatedBytes;
+    }
+
+    // The engine's tag rules: CacheEntryOptions.Validate, then ordinal de-duplication that keeps the first occurrence.
+    private static string[] DistinctValidTags(IReadOnlyCollection<string>? tags)
+    {
+        if (tags is null || tags.Count == 0)
+        {
+            return [];
+        }
+
+        new CacheEntryOptions { Tags = tags }.Validate(nameof(tags));
+        return [.. tags.Distinct(StringComparer.Ordinal)]; // Distinct yields each value at its first occurrence
     }
 
     /// <summary>Gets a value indicating whether a hit has marked this entry since the eviction policy last cleared the hint. Used by the in-memory store's eviction policy only.</summary>
