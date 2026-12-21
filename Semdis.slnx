@@ -3,6 +3,7 @@
     <Project Path="src/Semdis.Abstractions/Semdis.Abstractions.csproj" />
     <Project Path="src/Semdis.Extensions.AI/Semdis.Extensions.AI.csproj" />
     <Project Path="src/Semdis.InMemory/Semdis.InMemory.csproj" />
+    <Project Path="src/Semdis.Storage.PostgreSql/Semdis.Storage.PostgreSql.csproj" />
     <Project Path="src/Semdis.Testing/Semdis.Testing.csproj" />
     <Project Path="src/Semdis/Semdis.csproj" />
   </Folder>
