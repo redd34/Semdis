@@ -28,15 +28,9 @@ public class ChatProbeRunner : IChatProbeRunner
     public static ChatProbeRunner Default { get; } = new();
 
     /// <inheritdoc/>
-    public virtual async Task<ChatProbe> RunAsync(IChatRuntime rt, PreparedChatRequest p, CancellationToken probeToken, CancellationToken callerToken, bool yieldFirst = false)
+    public virtual async Task<ChatProbe> RunAsync(IChatRuntime rt, PreparedChatRequest p, CancellationToken probeToken, CancellationToken callerToken)
     {
         var probe = new ChatProbe();
-        if (yieldFirst)
-        {
-            // Hand the thread back to a direct caller at once, before any synchronous resolver, store or embedder work. The middleware runs the probe on the thread pool instead.
-            await Task.Yield();
-        }
-
         long start = rt.TimeProvider.GetTimestamp();
         try
         {
@@ -64,6 +58,9 @@ public class ChatProbeRunner : IChatProbeRunner
         SemdisChatOptions options = p.Settings.Options;
         SemdisChatTimeouts timeouts = options.Timeouts;
 
+        // An abandoned or cancelled probe stops before every synchronous store call: the throw becomes the abandoned or cancelled result in RunAsync.
+        probeToken.ThrowIfCancellationRequested();
+
         // P1: the scope is resolved per request and never captured at registration.
         (StageStatus status, ChatScopeResolution resolution, Exception? error) = await StageAsync(
             rt, p, ChatConstants.Stages.Scope, timeouts.ScopeResolution, ChatConstants.Telemetry.Activities.ScopeResolve,
@@ -73,6 +70,8 @@ public class ChatProbeRunner : IChatProbeRunner
             ScopeFailure(rt, p, probe, status, error, timeouts.ScopeResolution);
             return;
         }
+
+        probeToken.ThrowIfCancellationRequested();
 
         if (!resolution.IsResolved
             || string.IsNullOrWhiteSpace(resolution.TenantId)
@@ -115,6 +114,7 @@ public class ChatProbeRunner : IChatProbeRunner
         }
 
         string question = p.Question;
+        probeToken.ThrowIfCancellationRequested();
 
         // P3: exact lookup. A hit means no embedding at all.
         (StageStatus exactStatus, CacheLookupResult exact, Exception? exactError) = Sync(rt, p, ChatConstants.Stages.Exact, timeouts.ExactLookup, () => store.FindExact(cacheScope, question));
@@ -148,6 +148,7 @@ public class ChatProbeRunner : IChatProbeRunner
         }
 
         // P5: semantic lookup.
+        probeToken.ThrowIfCancellationRequested();
         (StageStatus similarStatus, CacheLookupResult similar, Exception? similarError) = Sync(rt, p, ChatConstants.Stages.Semantic, timeouts.SemanticLookup, () => store.FindSimilar(cacheScope, vector.Span));
         if (similarStatus != StageStatus.Ok)
         {
@@ -187,6 +188,7 @@ public class ChatProbeRunner : IChatProbeRunner
 
         probe.Scoped = scoped;
         string question = p.Question;
+        probeToken.ThrowIfCancellationRequested();
         (StageStatus status, CacheLookupResult result, Exception? error) = await StageAsync(
             rt, p, ChatConstants.Stages.Exact, combined, ChatConstants.Telemetry.Activities.CacheLookup,
             ct => scoped.GetAsync(question, ct), probeToken, callerToken).ConfigureAwait(false);

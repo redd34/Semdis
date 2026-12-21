@@ -89,6 +89,7 @@ Config path: `Semdis:Defaults:Chat:<name>` (all caches) then `Semdis:Caches:{cac
 | `ConcurrentProbe` | `bool` | `true` | Run the cache probe at the same time as the provider call (adds about zero latency) instead of before it. | |
 | `ObserveStreaming` | `bool` | `true` | Observe streaming calls (pass through, then admit on clean completion); in Serve mode it also governs serving: a hit is replayed as a stream. When false, streaming calls bypass in every mode. The name is kept so existing configuration keeps working. | |
 | `ReplayChunkChars` | `int` | `32` | In Serve mode, how many characters each update carries when a cached answer is replayed as a stream. | 1 to 4096 |
+| `ServeSimilarityThreshold` | `float?` | none | In Serve mode, the lowest similarity at which a semantic hit is served. Below it the provider is called once and the outcome is `HitRejected` (`below_serve_threshold`). Exact hits are not affected. Live reloadable. When the middleware can read the cache's own similarity threshold, a lower value is refused; otherwise a lower value has no effect. | above 0, at most 1 |
 | `MaxTemperature` | `float` | `0.2` | Highest request temperature that is still eligible. | 0 to 2 |
 | `UnsetTemperature` | `UnsetTemperaturePolicy` | `Bypass` | What to do with requests that set no temperature. `Allow` treats them as eligible (the fingerprint still separates "unset" from explicit values). | `Bypass`, `Allow` |
 | `MaxQuestionChars` | `int` | `4096` | Longest eligible question, in characters. | greater than 0 |
@@ -143,7 +144,7 @@ Config path: `Chat:Bypass:<name>`. `true` means the rule is **active** (the requ
 | `UnknownAdditionalProperties` | it has additional properties that are not trusted |
 | `BackgroundResponses` | it uses background responses or continuation tokens |
 
-Serve mode is configured with `Mode = Serve` (live reloadable), `Timeouts:Verifier` and `ReplayChunkChars`. The hit verifier itself is code, not configuration: register it with `UseHitVerifier` on the chat builder or as an `IChatHitVerifier` service. See the [chat middleware](../chat-middleware/README.md#serve-mode) page before you turn it on.
+Serve mode is configured with `Mode = Serve` (live reloadable), `ServeSimilarityThreshold`, `Timeouts:Verifier` and `ReplayChunkChars`. The hit verifier itself is code, not configuration: register it with `UseHitVerifier` on the chat builder or as an `IChatHitVerifier` service. See the [chat middleware](../chat-middleware/README.md#serve-mode) page before you turn it on.
 
 > **PLANNED - not built yet:** a configurable staleness policy for served hits and built-in verifiers. Only the verifier hook exists.
 
@@ -181,6 +182,7 @@ Pass `builder.Configuration.GetSection("Semdis")` to `AddSemdis` (and to `AddSem
         "Chat": {
           "Mode": "Serve",
           "ReplayChunkChars": 32,
+          "ServeSimilarityThreshold": 0.95,
           "FingerprintSalt": "faq-prompt-v3",
           "Timeouts": {
             "Embedding": "00:00:00.500",
@@ -252,7 +254,7 @@ When the same value is set in several places, the later layer wins: config `Defa
 |---|---|---|
 | `SemdisCacheOptions` DataAnnotations | `SimilarityThreshold` outside 0 to 1 | `OptionsValidationException` at startup (or first resolve without a host) |
 | `SemdisCacheOptionsValidator` | missing threshold, undefined `ExactMatch`, bad TTL, non-positive limits, `MaxEntryBytes` above `MaxBytes` | all failures listed together, each naming the cache |
-| `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, `ReplayChunkChars` outside 1 to 4096, negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
+| `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, `ReplayChunkChars` outside 1 to 4096, `ServeSimilarityThreshold` outside (0, 1] or below the cache's threshold (only when the middleware can read it), negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
 | `InMemoryStoreOptions` setters and `InMemoryStore` constructor | a bad value, or `MaxEntryBytes` above `MaxBytes` | `ArgumentOutOfRangeException` / `ArgumentException` at construction |
 | Embedder resolution | blank model id, missing dimensions, config versus metadata conflict | `InvalidOperationException` when the cache is first composed |
 

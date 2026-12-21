@@ -305,9 +305,10 @@ in Observe are served after you switch.
 - **One budget.** The probe runs before the provider (`ConcurrentProbe` is ignored), on the thread pool, and is awaited for at most `TotalPreProviderBudget`
   (400 ms) counted from the start of the request. That is the most a cache problem can delay the provider call, even when a store, embedder or scope
   resolver blocks its thread. A probe that finishes after the budget is not used. Storing a fresh answer after the provider adds at most `Timeouts.Admission` (100 ms).
+  A custom `IChatReplayFactory` runs on your thread, and if it fails, its time before the provider fallback is not covered by the budget.
 - **Stricter bar for semantic hits.** `ServeSimilarityThreshold` (off by default) serves a semantic hit only at or above that similarity.
   Below it the provider is called once and the outcome is `HitRejected` (`below_serve_threshold`). Exact hits are not affected. It cannot be set below
-  the cache's own threshold.
+  the cache's own threshold when the middleware can read that threshold (a cache with engine access).
 - **Optional hit verifier.** `UseHitVerifier(...)` registers an `IChatHitVerifier` (or derive from `ChatHitVerifierBase`) that checks every hit before it
   is served, within `Timeouts.Verifier` (100 ms) and the same budget. Reject, exception and timeout all fail closed: the provider is called and the outcome
   is `HitRejected`.

@@ -106,10 +106,10 @@ public sealed class ReplacementTests
 
         public int Calls => Volatile.Read(ref _calls);
 
-        public Task<ChatProbe> RunAsync(IChatRuntime rt, PreparedChatRequest p, CancellationToken probeToken, CancellationToken callerToken, bool yieldFirst = false)
+        public Task<ChatProbe> RunAsync(IChatRuntime rt, PreparedChatRequest p, CancellationToken probeToken, CancellationToken callerToken)
         {
             Interlocked.Increment(ref _calls);
-            return ChatProbeRunner.Default.RunAsync(rt, p, probeToken, callerToken, yieldFirst);
+            return ChatProbeRunner.Default.RunAsync(rt, p, probeToken, callerToken);
         }
     }
 }

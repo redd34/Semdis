@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Semdis.Extensions.AI.Runtime;
 
 namespace Semdis.Extensions.AI.Tests;
 
@@ -77,6 +78,52 @@ public sealed class ServeBudgetTests
             Assert.Equal("answer ", stream.Current.Text);
             Assert.Equal(2, rig.Inner.Calls);
         }
+    }
+
+    [Fact]
+    public async Task Abandoned_probe_does_no_store_work_after_a_late_scope_resolver_returns()
+    {
+        var runner = new SignallingRunner();
+        using var rig = Rig.Serve(deps: d => d.ProbeRunner = runner);
+        using var block = new SyncBlock();
+        rig.Resolver.Resolve = (_, _) =>
+        {
+            block.Hold();
+            return new ValueTask<ChatScopeResolution>(ChatScopeResolution.Resolved("tenant-A", "auth-1", "rev-1"));
+        };
+        await AssertBoundedAsync(rig, block, "answer 1", providerCalls: 1);
+
+        block.Release();
+        ChatProbe probe = await runner.Finished.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, rig.Store.TotalCalls); // no scope version read, no lookup
+        Assert.Equal(0, rig.Embedder.Calls);
+        Assert.Equal("abandoned", probe.FallbackReason);
+    }
+
+    [Fact]
+    public async Task Probe_of_a_cancelled_caller_does_no_store_work_after_the_scope_resolver_returns()
+    {
+        var runner = new SignallingRunner();
+        using var rig = Rig.Serve(deps: d => d.ProbeRunner = runner);
+        using var block = new SyncBlock();
+        using var cts = new CancellationTokenSource();
+        rig.Resolver.Resolve = (_, _) =>
+        {
+            block.Hold();
+            return new ValueTask<ChatScopeResolution>(ChatScopeResolution.Resolved("tenant-A", "auth-1", "rev-1"));
+        };
+
+        Task<ChatResponse> request = rig.SendAsync(Q, cancellationToken: cts.Token);
+        await block.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await cts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+        block.Release();
+        ChatProbe probe = await runner.Finished.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, rig.Store.TotalCalls);
+        Assert.True(probe.CallerCanceled);
+        Assert.Equal(0, rig.Inner.Calls);
     }
 
     private static async Task AssertBoundedAsync(Rig rig, SyncBlock block, string expected, int providerCalls)

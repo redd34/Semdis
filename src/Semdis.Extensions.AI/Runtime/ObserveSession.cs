@@ -282,7 +282,8 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
     /// <inheritdoc/>
     public async ValueTask AbandonAsync()
     {
-        if (_probeTask is null)
+        // A probe that timed out (or finished after the budget) was discarded and its fallback recorded: it is never adopted later.
+        if (_probeTask is null || _probeTimedOut)
         {
             return;
         }
@@ -434,11 +435,8 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
                 }
                 finally
                 {
-                    // On a timeout or a caller cancellation alike, the abandoned call's later fault must be observed.
-                    if (!run.IsCompleted)
-                    {
-                        ObserveOrphan(run);
-                    }
+                    // On a timeout or a caller cancellation alike, the abandoned call's fault must be observed, even one that landed just now.
+                    ObserveOrphan(run);
                 }
 
                 _admission = result.Status switch

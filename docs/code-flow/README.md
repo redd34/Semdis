@@ -88,8 +88,8 @@ Source: `src/Semdis.Extensions.AI/Runtime/BypassChatHandler.cs`, `src/Semdis.Ext
 
 Serve mode is Observe plus one step, and you opt in with `Mode = Serve`. The numbers match the diagram.
 
-1. **Prepare and start the probe**, as in flow 8. In Serve the probe starts at once (no `Task.Yield()`), because the answer is needed first. Source: `ObserveChatHandler.cs`, `ObserveSession.StartProbe`.
-2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms). A timeout or fault falls through to step 6. Source: `ServeChatHandler.TryServeAsync`, `ObserveSession.AwaitProbeAsync`.
+1. **Prepare and start the probe**, as in flow 8. In Serve the provider waits for the probe, because the answer is needed first. The probe runs on the thread pool, as in every mode. Source: `ObserveChatHandler.cs`, `ObserveSession.StartProbe`.
+2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms) counted from the start of the request; a probe that finishes later is not used. A timeout or fault falls through to step 6. Source: `ServeChatHandler.TryServeAsync`, `ObserveSession.AwaitProbeAsync`.
 3. **Hit check.** The probe must report an exact or semantic hit and carry the matched entry (`ChatProbe.Entry`). A miss, an ineligible request or a failed probe goes to step 6.
 4. **Verify (optional).** A registered `IChatHitVerifier` runs under the smaller of `Timeouts.Verifier` (100 ms) and the budget that is left. Reject, exception or timeout means not served: outcome `HitRejected`, then step 6.
 5. **Serve.** `IChatReplayFactory` rebuilds the response (one assistant message with the cached text, finish reason Stop, `semdis.served` markers) or, for a stream, the chunked updates. The provider is not called. Outcome `ServedExact` or `ServedSemantic`.

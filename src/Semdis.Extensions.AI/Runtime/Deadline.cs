@@ -51,15 +51,20 @@ public readonly struct Deadline : IDisposable, IEquatable<Deadline>
     /// <summary>
     /// Releases the deadline once <paramref name="task"/>, which was given <see cref="Token"/>, can no longer observe it.
     /// When the task already ended the sources are released at once. Otherwise the token is cancelled now, so a task that honours it stops,
-    /// and the sources are released only when the task ends, so the task never sees a disposed token. A fault of that task is observed, so it never
-    /// surfaces as an unobserved task exception.
+    /// and the sources are released only when the task ends, so the task never sees a disposed token. A fault of the task is always observed,
+    /// so it never surfaces as an unobserved task exception.
     /// </summary>
+    /// <remarks>
+    /// Contract: call it exactly once, instead of <see cref="Dispose"/>, never together with a <c>using</c> declaration, because it takes over the
+    /// release. It is internal so only the middleware, which follows that contract, can call it.
+    /// </remarks>
     /// <param name="task">The task that received the token.</param>
-    public void ReleaseAfter(Task task)
+    internal void ReleaseAfter(Task task)
     {
         ArgumentNullException.ThrowIfNull(task);
         if (task.IsCompleted)
         {
+            GC.KeepAlive(task.Exception); // reading it marks a fault as observed
             Dispose();
             return;
         }

@@ -116,7 +116,7 @@ Semdis.Extensions.AI.Interfaces.IChatOptionsPropertyCatalog
 Semdis.Extensions.AI.Interfaces.IChatOptionsPropertyCatalog.Known.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Semdis.Extensions.AI.Interfaces.IChatOptionsPropertyCatalog.UnknownOf(System.Type! optionsType) -> System.Reflection.PropertyInfo![]!
 Semdis.Extensions.AI.Interfaces.IChatProbeRunner
-Semdis.Extensions.AI.Interfaces.IChatProbeRunner.RunAsync(Semdis.Extensions.AI.Interfaces.IChatRuntime! rt, Semdis.Extensions.AI.Runtime.PreparedChatRequest! p, System.Threading.CancellationToken probeToken, System.Threading.CancellationToken callerToken, bool yieldFirst = false) -> System.Threading.Tasks.Task<Semdis.Extensions.AI.Runtime.ChatProbe!>!
+Semdis.Extensions.AI.Interfaces.IChatProbeRunner.RunAsync(Semdis.Extensions.AI.Interfaces.IChatRuntime! rt, Semdis.Extensions.AI.Runtime.PreparedChatRequest! p, System.Threading.CancellationToken probeToken, System.Threading.CancellationToken callerToken) -> System.Threading.Tasks.Task<Semdis.Extensions.AI.Runtime.ChatProbe!>!
 Semdis.Extensions.AI.Interfaces.IChatProviderAdapter
 Semdis.Extensions.AI.Interfaces.IChatProviderAdapter.AppliesTo(Microsoft.Extensions.AI.ChatClientMetadata? metadata) -> bool
 Semdis.Extensions.AI.Interfaces.IChatProviderAdapter.TrustsAdditionalProperty(string! key) -> bool
@@ -458,7 +458,6 @@ Semdis.Extensions.AI.Runtime.Deadline.Deadline() -> void
 Semdis.Extensions.AI.Runtime.Deadline.Dispose() -> void
 Semdis.Extensions.AI.Runtime.Deadline.Equals(Semdis.Extensions.AI.Runtime.Deadline other) -> bool
 Semdis.Extensions.AI.Runtime.Deadline.Expired.get -> bool
-Semdis.Extensions.AI.Runtime.Deadline.ReleaseAfter(System.Threading.Tasks.Task! task) -> void
 Semdis.Extensions.AI.Runtime.Deadline.Token.get -> System.Threading.CancellationToken
 Semdis.Extensions.AI.Runtime.ObserveChatHandler
 Semdis.Extensions.AI.Runtime.ObserveChatHandler.GetResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.Extensions.AI.ChatResponse!>!
@@ -707,7 +706,7 @@ virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnOther(in Semdi
 virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnOutcome(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
 virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnWouldHit(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
 virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnWouldMiss(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
-virtual Semdis.Extensions.AI.Runtime.ChatProbeRunner.RunAsync(Semdis.Extensions.AI.Interfaces.IChatRuntime! rt, Semdis.Extensions.AI.Runtime.PreparedChatRequest! p, System.Threading.CancellationToken probeToken, System.Threading.CancellationToken callerToken, bool yieldFirst = false) -> System.Threading.Tasks.Task<Semdis.Extensions.AI.Runtime.ChatProbe!>!
+virtual Semdis.Extensions.AI.Runtime.ChatProbeRunner.RunAsync(Semdis.Extensions.AI.Interfaces.IChatRuntime! rt, Semdis.Extensions.AI.Runtime.PreparedChatRequest! p, System.Threading.CancellationToken probeToken, System.Threading.CancellationToken callerToken) -> System.Threading.Tasks.Task<Semdis.Extensions.AI.Runtime.ChatProbe!>!
 virtual Semdis.Extensions.AI.Runtime.ChatRuntime.Dispose(bool disposing) -> void
 ~override Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.Equals(object obj) -> bool
 ~override Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.ToString() -> string

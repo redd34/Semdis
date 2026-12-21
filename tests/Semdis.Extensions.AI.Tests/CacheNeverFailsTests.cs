@@ -167,7 +167,7 @@ public sealed class CacheNeverFailsTests
 
     private sealed class BrokenRunner(string how) : IChatProbeRunner
     {
-        public Task<ChatProbe> RunAsync(IChatRuntime rt, PreparedChatRequest p, CancellationToken probeToken, CancellationToken callerToken, bool yieldFirst = false) => how switch
+        public Task<ChatProbe> RunAsync(IChatRuntime rt, PreparedChatRequest p, CancellationToken probeToken, CancellationToken callerToken) => how switch
         {
             "throws" => throw new InvalidOperationException("runner bug"),
             "faulted" => Task.FromException<ChatProbe>(new InvalidOperationException("runner bug")),

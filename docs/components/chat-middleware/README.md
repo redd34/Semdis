@@ -216,7 +216,7 @@ What happens for one request (`src/Semdis.Extensions.AI/Runtime/ServeChatHandler
 
 `ServeChatHandler` derives from `ObserveChatHandler` and only adds step 2 to 5. The provider call, admission, stream capture and failure handling are inherited, so the tests that guard "the provider is called exactly once" in Observe guard Serve too.
 
-**Failure isolation.** The wait for the probe and the verifier share one budget, `TotalPreProviderBudget`. A cache problem therefore never delays the provider call by more than that budget, and never fails the call. Storing the fresh answer after a miss adds at most `Timeouts.Admission` (100 ms), as in Observe. Only your own cancellation token still cancels the request, as in Observe.
+**Failure isolation.** The wait for the probe and the verifier share one budget, `TotalPreProviderBudget`. A cache problem therefore never delays the provider call by more than that budget, and never fails the call. Storing the fresh answer after a miss adds at most `Timeouts.Admission` (100 ms), as in Observe. A custom replay factory runs on your thread, and if it fails, its time before the provider fallback is not covered by the budget. Only your own cancellation token still cancels the request, as in Observe.
 
 ### What a served response contains
 

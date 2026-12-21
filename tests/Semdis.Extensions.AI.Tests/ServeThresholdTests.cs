@@ -48,6 +48,19 @@ public sealed class ServeThresholdTests
     }
 
     [Fact]
+    public async Task Semantic_hit_with_a_NaN_similarity_is_never_served_under_a_serve_threshold()
+    {
+        using var rig = Rig.Serve(o => o.ServeSimilarityThreshold = 0.95f);
+        await WarmAsync(rig);
+        rig.Store.MapSimilar = r => r.IsHit ? CacheLookupResult.SemanticHit(r.Entry, float.NaN) : r;
+
+        ChatResponse response = await AskSimilarAsync(rig);
+
+        Assert.Equal("answer 2", response.Text);
+        Assert.Equal("below_serve_threshold", rig.Observer.Outcomes[1].RejectionCode);
+    }
+
+    [Fact]
     public async Task Without_a_serve_threshold_the_cache_threshold_decides()
     {
         using var rig = Rig.Serve();
