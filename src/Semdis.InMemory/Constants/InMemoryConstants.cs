@@ -89,6 +89,49 @@ internal static class InMemoryConstants
         internal const int InitialCapacity = 4;
     }
 
+    /// <summary>Values of the two-step vector index.</summary>
+    internal static class TwoStepIndex
+    {
+        /// <summary>The default scope size at which compressed copies start.</summary>
+        internal const int DefaultMinEntries = 256;
+
+        /// <summary>The smallest scope size at which compressed copies may start. Two blocks, so a scope that has copies always fills at least one.</summary>
+        internal const int LowestMinEntries = 2 * RowsPerBlock;
+
+        /// <summary>Vectors shorter than this stay on the flat scan.</summary>
+        internal const int MinDimensions = 192;
+
+        /// <summary>The slice is the vector length divided by this, rounded to <see cref="CodeAlignment"/>.</summary>
+        internal const int SliceDivisor = 3;
+
+        /// <summary>Compressed rows are a multiple of this many bytes, so the byte comparison needs no tail loop.</summary>
+        internal const int CodeAlignment = 64;
+
+        /// <summary>
+        /// The vectors in one block of compressed copies: one bit each in a 64-bit mask. Small, because a scope can leave most of one block unused and keep a spare,
+        /// which the size estimate does not see, and a cache can hold thousands of scopes.
+        /// </summary>
+        internal const int RowsPerBlock = 64;
+
+        /// <summary>The measurements kept for each vector: step, error and length, as floats, for the slice and the rest.</summary>
+        internal const long MeasurementBytes = 24;
+
+        /// <summary>The objects around one block: the block itself 88, eight array headers 192, its slot in the list 8 (up to 16 after growth), rounded up.</summary>
+        internal const long BlockOverheadBytes = 320;
+
+        /// <summary>The largest code. Never 128, whose absolute value does not fit a signed byte.</summary>
+        internal const float MaxCode = 127f;
+
+        /// <summary>A part whose largest value is below this share of the vector's length is treated as zero; the margin is far larger.</summary>
+        internal const float NegligiblePeak = 1e-10f;
+
+        /// <summary>The rounding margin for each dimension: four times the unit roundoff of a float (2^-24).</summary>
+        internal const float MarginPerDimension = 4f / (1 << 24);
+
+        /// <summary>Compressed queries up to this many bytes live on the stack during lookups; longer ones use a pooled array.</summary>
+        internal const int StackCodeLength = 4096;
+    }
+
     /// <summary>Values of partition storage.</summary>
     internal static class PartitionStorage
     {
@@ -133,6 +176,12 @@ internal static class InMemoryConstants
 
         /// <summary>Message for a single-entry limit above the total limit.</summary>
         internal const string MaxEntryBytesExceedsMaxBytes = "MaxEntryBytes must not exceed MaxBytes.";
+
+        /// <summary>Message for a two-step index that starts at too small a scope.</summary>
+        internal const string TwoStepMinEntries = "MinEntries of the two-step index must be at least 128.";
+
+        /// <summary>Message for a two-step index with an unusable slice.</summary>
+        internal const string TwoStepSliceDimensions = "SliceDimensions of the two-step index must be a positive multiple of 64, or unset.";
 
         /// <summary>Message for a stale scope reported to a plain store call.</summary>
         internal const string StoreCannotReportStaleScope = "Store cannot report a stale scope. Use TryStore with ExpectedScopeVersion.";

@@ -393,4 +393,57 @@ public sealed class ConcurrencyTests
         Assert.Equal(0, cache.Count);
         Assert.Equal(0L, cache.EstimatedBytes);
     }
+
+    /// <summary>Every round takes the scope past the minimum size of the two-step index and back, so rows move between blocks and blocks come and go.</summary>
+    [Fact]
+    public void Two_Step_Lookups_Find_Every_Stable_Entry_While_A_Writer_Changes_The_Scope()
+    {
+        const int dimensions = 256;
+        const int stable = 200;
+        InMemoryStore cache = new(
+            new InMemoryStoreOptions { SimilarityThreshold = 0.999f },
+            new InMemoryStoreComponents { VectorIndexFactory = new TwoStepVectorIndexFactory() });
+        CacheScope scope = TestData.Scope(dimensions: dimensions);
+        var random = new Random(17);
+        float[][] vectors = [.. Enumerable.Range(0, 700).Select(_ => Enumerable.Range(0, dimensions).Select(_ => random.NextSingle() - 0.5f).ToArray())];
+        for (int i = 0; i < stable; i++)
+        {
+            cache.Store(scope, "stable " + i, TestData.Answer("stable " + i), vectors[i]);
+        }
+
+        bool done = false;
+        RunParallel(4, worker =>
+        {
+            if (worker != 0)
+            {
+                for (int i = 0; i < stable || !Volatile.Read(ref done); i++)
+                {
+                    CacheLookupResult result = cache.FindSimilar(scope, vectors[i % stable]);
+                    Assert.Equal("stable " + (i % stable), result.Entry?.Response.Text);
+                }
+
+                return;
+            }
+
+            try
+            {
+                for (int round = 0; round < 20; round++)
+                {
+                    for (int i = stable; i < vectors.Length; i++)
+                    {
+                        cache.Store(scope, "churn " + i, TestData.Answer("churn"), vectors[i], new CacheEntryOptions { Tags = ["churn"] });
+                    }
+
+                    Assert.Equal(vectors.Length - stable, cache.RemoveByTag(scope, "churn"));
+                }
+            }
+            finally
+            {
+                Volatile.Write(ref done, true);
+            }
+        });
+
+        Assert.Equal(stable, cache.Count);
+        cache.ValidateInvariants();
+    }
 }
