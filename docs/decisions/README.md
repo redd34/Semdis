@@ -27,7 +27,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 | [0017](0017-dashboard-safety-defaults.md) | The dashboard is local, read-only and for Development by default | Accepted |
 | [0018](0018-two-step-index-is-opt-in-and-exact.md) | The two-step index is opt-in and exact | Accepted |
 | [0019](0019-multi-line-text-keeps-its-layout.md) | Exact matching keeps the layout of text on several lines | Accepted |
-| [0020](0020-the-application-selects-the-question.md) | The application selects the question in a user message | Proposed |
+| [0020](0020-the-application-selects-the-question.md) | The application selects the question in a user message | Accepted |
 
 ## Statuses
 

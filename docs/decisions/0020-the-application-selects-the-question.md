@@ -2,7 +2,7 @@
 
 **What this is:** the decision that the application, not Semdis, says which part of a user message is the question, and that all other text separates entries. Read it before you change `UseQuestionSelector` or add automatic detection of context.
 
-- **Status:** Proposed in the pull request that adds this record.
+- **Status:** Accepted (2026-12-23).
 
 ## Context
 
