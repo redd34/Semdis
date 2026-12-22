@@ -32,6 +32,11 @@ internal static class BenchmarkConstants
         internal const string QuestionNeedingNormalization = "  How do I fix   problem number 4242 in the billing portal?  ";
     }
 
+    internal static class Metrics
+    {
+        internal const string CacheName = "benchmark";
+    }
+
     internal static class Messages
     {
         internal const string UnexpectedResult = "The benchmark would time the wrong path.";

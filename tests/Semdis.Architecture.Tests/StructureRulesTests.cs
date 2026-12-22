@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Semdis.Abstractions.Interfaces;
+using Semdis.Dashboard;
 using Semdis.Extensions.AI;
 using Semdis.Extensions.AI.Interfaces;
 using Semdis.InMemory;
@@ -26,6 +27,7 @@ public sealed class StructureRulesTests
         typeof(SemdisChatClient).Assembly, // Semdis.Extensions.AI
         typeof(IStoreConformanceSuite).Assembly, // Semdis.Testing
         typeof(PgVectorStore).Assembly,  // Semdis.Storage.PostgreSql
+        typeof(SemdisDashboardOptions).Assembly, // Semdis.Dashboard
     ];
 
     // (b) Public concrete classes that are intentionally not behind an interface or a Base class.
@@ -46,6 +48,7 @@ public sealed class StructureRulesTests
         "Semdis.SemdisCacheOptions",
         "Semdis.SemdisEmbeddingOptions",
         "Semdis.SemdisLimitsOptions",
+        "Semdis.Dashboard.SemdisDashboardOptions",
         "Semdis.Extensions.AI.Options.SemdisChatOptions",
         "Semdis.Extensions.AI.Options.SemdisChatBypassToggles",
         "Semdis.Extensions.AI.Options.SemdisChatTimeouts",
@@ -76,6 +79,10 @@ public sealed class StructureRulesTests
         // Internal engine types (exceptions and equality records are exempt by rule and need no entry).
         "Semdis.InMemory.Partitioning.Partition",
         "Semdis.InMemory.Expiry.ExpiryTracker",
+        // Internal bookkeeping of the dashboard's metrics collector, on the path of every measurement.
+        "Semdis.Dashboard.Collection.InstrumentSeries",
+        "Semdis.Dashboard.Collection.MetricSeries",
+        "Semdis.Dashboard.Collection.SeriesBudget",
     };
 
     // (d) Non-public top-level types that are allowed.
@@ -86,6 +93,10 @@ public sealed class StructureRulesTests
         // The internal InMemory engine types.
         "Semdis.InMemory.Partitioning.Partition",
         "Semdis.InMemory.Expiry.ExpiryTracker",
+        // Internal bookkeeping of the dashboard's metrics collector.
+        "Semdis.Dashboard.Collection.InstrumentSeries",
+        "Semdis.Dashboard.Collection.MetricSeries",
+        "Semdis.Dashboard.Collection.SeriesBudget",
         // One internal constants class per package.
         "Semdis.Abstractions.Constants.AbstractionsConstants",
         "Semdis.InMemory.Constants.InMemoryConstants",
@@ -93,17 +104,21 @@ public sealed class StructureRulesTests
         "Semdis.Extensions.AI.Constants.ChatConstants",
         "Semdis.Testing.Constants.SemdisTestingConstants",
         "Semdis.Storage.PostgreSql.Constants.PostgreSqlConstants",
+        "Semdis.Dashboard.Constants.DashboardConstants",
         // Source-generated [LoggerMessage] holders.
         "Semdis.Extensions.AI.Telemetry.SemdisChatLog",
+        "Semdis.Dashboard.Hosting.DashboardLog",
     };
 
-    // (e) Types allowed outside the assembly namespace: AddX/UseX extension discoverability convention.
+    // (e) Types allowed outside the assembly namespace: AddX/UseX/MapX extension discoverability convention.
     private static readonly HashSet<string> s_foreignNamespaceAllowed = new(StringComparer.Ordinal)
     {
         "Microsoft.Extensions.DependencyInjection.SemdisServiceCollectionExtensions",
         "Microsoft.Extensions.DependencyInjection.SemdisChatServiceCollectionExtensions",
         "Microsoft.Extensions.AI.SemdisChatClientBuilderExtensions",
         "Microsoft.Extensions.DependencyInjection.SemdisMetricsBuilderExtensions",
+        "Microsoft.Extensions.DependencyInjection.SemdisDashboardServiceCollectionExtensions",
+        "Microsoft.AspNetCore.Builder.SemdisDashboardEndpointRouteBuilderExtensions",
     };
 
     // (f) The template base classes and the interface each must implement.
