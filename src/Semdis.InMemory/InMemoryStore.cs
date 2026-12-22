@@ -958,6 +958,7 @@ public partial class InMemoryStore : ISemdisStore
     private void MarkUnlinked(CacheEntry entry)
     {
         Volatile.Write(ref entry.Removed, 1);
+        entry.ReleaseTracking();
         _byId.TryRemove(new KeyValuePair<Guid, CacheEntry>(entry.Id, entry));
         Interlocked.Add(ref _bytes, -entry.EstimatedBytes);
         Interlocked.Decrement(ref _count);
@@ -985,7 +986,7 @@ public partial class InMemoryStore : ISemdisStore
                 break;
             }
 
-            if (victim!.IsRemoved || !_partitions.TryGetValue(victim.Scope, out Partition? partition))
+            if (victim is null || victim.IsRemoved || !_partitions.TryGetValue(victim.Scope, out Partition? partition))
             {
                 continue;
             }
