@@ -7,10 +7,11 @@
     "mutate": [
       "!**/Constants/*.cs"
     ],
+    "ignore-methods": ["ConfigureAwait"],
     "reporters": ["html", "progress", "json"],
     "thresholds": {
       "high": 90,
-      "low": 82,
+      "low": 83,
       "break": 65
     }
   }

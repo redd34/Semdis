@@ -12,7 +12,7 @@ using Semdis.Abstractions.Stores;
 namespace Semdis.Storage.PostgreSql.Tests;
 
 /// <summary>What the conformance kit cannot see: durability, table isolation, schema checks, real concurrency, cancellation and identifiers.</summary>
-public sealed class PgVectorStoreTests(PostgresFixture database)
+public sealed partial class PgVectorStoreTests(PostgresFixture database)
 {
     private const int Dimensions = 8;
     private const string Question = "How do I return an item?";
