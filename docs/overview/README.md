@@ -97,7 +97,7 @@ BannedSymbols*.txt              APIs the build forbids (DateTime.Now, Thread.Sle
 stryker-config.json             mutation testing settings
 .config/dotnet-tools.json       local dotnet tools (roslynator, stryker, jb, reportgenerator)
 eng/lint.sh, eng/lint.ps1       one-command lint and quality scripts
-.github/workflows/              ci.yml, codeql.yml, deep-quality.yml
+.github/workflows/              ci.yml, codeql.yml, deep-quality.yml, pages.yml, release.yml
 src/
   Semdis.Abstractions/          contracts
   Semdis.InMemory/              in-memory engine
@@ -117,6 +117,7 @@ tests/
 samples/Semdis.Sample/          runnable example
 samples/Semdis.DashboardSample/  web app with made-up traffic that shows the dashboard
 docs/                           this documentation
+site/                           the project page
 ```
 
 Each package has the same set of folders where it applies:
