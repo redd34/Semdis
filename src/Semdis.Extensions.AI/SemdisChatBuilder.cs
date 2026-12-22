@@ -8,6 +8,7 @@ using Semdis.Extensions.AI.Interfaces;
 using Semdis.Extensions.AI.Options;
 using Semdis.Extensions.AI.Runtime;
 using Semdis.Extensions.AI.Scoping;
+using Semdis.Extensions.AI.Verification;
 
 namespace Semdis.Extensions.AI;
 
@@ -23,6 +24,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     private readonly List<IFingerprintContributor> _contributors = [];
     private readonly List<ISemdisChatObserver> _observers = [];
     private Func<IServiceProvider, ISemdisChatScopeResolver>? _resolver;
+    private Func<string, Range?>? _questionSelector;
     private IChatEligibilityPolicy? _eligibility;
     private IChatRequestFingerprinter? _fingerprinter;
     private IChatAdmissionPolicy? _admission;
@@ -109,6 +111,14 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     {
         ArgumentNullException.ThrowIfNull(policy);
         _eligibility = policy;
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public ISemdisChatBuilder UseQuestionSelector(Func<string, Range?> selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        _questionSelector = selector;
         return this;
     }
 
@@ -200,6 +210,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
         merged._observers.AddRange(_observers);
         merged._observers.AddRange(other._observers);
         merged._resolver = other._resolver ?? _resolver;
+        merged._questionSelector = other._questionSelector ?? _questionSelector;
         merged._eligibility = other._eligibility ?? _eligibility;
         merged._fingerprinter = other._fingerprinter ?? _fingerprinter;
         merged._admission = other._admission ?? _admission;
@@ -225,6 +236,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
             Options = effective,
             OptionsName = OptionsName,
             ScopeResolver = resolver,
+            QuestionSelector = _questionSelector,
             Eligibility = _eligibility ?? services?.GetService<IChatEligibilityPolicy>() ?? new DefaultChatEligibilityPolicy(rules, adapters, builtInRules),
             Fingerprinter = _fingerprinter ?? services?.GetService<IChatRequestFingerprinter>() ?? new Sha256ChatRequestFingerprinter(contributors, builtInRules),
             Admission = _admission ?? services?.GetService<IChatAdmissionPolicy>() ?? DefaultChatAdmissionPolicy.Instance,
@@ -232,28 +244,61 @@ public class SemdisChatBuilder : ISemdisChatBuilder
             LoggerFactory = services?.GetService<Microsoft.Extensions.Logging.ILoggerFactory>(),
             TimeProvider = _timeProvider ?? services?.GetService<TimeProvider>() ?? TimeProvider.System,
             ProbeRunner = services?.GetService<IChatProbeRunner>() ?? ChatProbeRunner.Default,
-            Verifier = _verifier?.Invoke(services ?? EmptyServices.Instance)
-                ?? (services as IKeyedServiceProvider)?.GetKeyedService<IChatHitVerifier>(CacheName)
-                ?? services?.GetService<IChatHitVerifier>(),
+            Verifier = CreateVerifier(services ?? EmptyServices.Instance),
             Replay = services?.GetService<IChatReplayFactory>() ?? ChatReplayFactory.Instance,
         };
     }
 
-    // A client built from the root provider outlives every request, so a resolver taken once would keep the first request's tenant: it is taken from a new service scope for each request.
-    // A client built inside a scope keeps that scope, where the application may already have filled in the tenant.
+    // A client built from the root provider outlives every request, so a resolver or verifier taken once would keep the first request's tenant or user: it is taken from a new service scope
+    // for each request. A client built inside a scope keeps that scope, where the application may already have filled in the tenant.
     // In Microsoft's container the scope factory is the root provider itself; any other provider counts as a scope.
+    private static IServiceScopeFactory? RootScopes(IServiceProvider services) =>
+        services.GetService<IServiceScopeFactory>() is { } scopes && ReferenceEquals(scopes, services.GetService<IServiceProvider>()) ? scopes : null;
+
     private ISemdisChatScopeResolver CreateScopeResolver(IServiceProvider services)
     {
-        if (services.GetService<IServiceScopeFactory>() is not { } scopes || !ReferenceEquals(scopes, services.GetService<IServiceProvider>()))
+        if (RootScopes(services) is not { } scopes)
         {
             return ResolveScopeResolver(services);
         }
 
         // Taken once now, so a missing or broken registration fails when the client is built and not on the first request.
-        using IServiceScope scope = scopes.CreateScope();
-        _ = ResolveScopeResolver(scope.ServiceProvider);
+        _ = InNewScope(scopes, ResolveScopeResolver);
         return new PerRequestScopeResolver(scopes, ResolveScopeResolver);
     }
+
+    // Building is synchronous, but a service in the scope may implement only IAsyncDisposable, which a synchronous release refuses.
+    // So the release is started and not waited for; for a service that is released synchronously it is done on return.
+    private static T InNewScope<T>(IServiceScopeFactory scopes, Func<IServiceProvider, T> resolve)
+    {
+        AsyncServiceScope scope = scopes.CreateAsyncScope();
+        try
+        {
+            return resolve(scope.ServiceProvider);
+        }
+        finally
+        {
+            _ = ReleaseAsync(scope);
+        }
+    }
+
+    private static async Task ReleaseAsync(AsyncServiceScope scope) => await scope.DisposeAsync().ConfigureAwait(false);
+
+    private IChatHitVerifier? CreateVerifier(IServiceProvider services)
+    {
+        if (RootScopes(services) is not { } scopes)
+        {
+            return ResolveVerifier(services);
+        }
+
+        // Taken once now, to learn whether there is one and so that a broken registration fails when the client is built.
+        return InNewScope(scopes, ResolveVerifier) is null ? null : new PerRequestVerifier(scopes, ResolveVerifier);
+    }
+
+    private IChatHitVerifier? ResolveVerifier(IServiceProvider services) =>
+        _verifier?.Invoke(services)
+        ?? (services as IKeyedServiceProvider)?.GetKeyedService<IChatHitVerifier>(CacheName)
+        ?? services.GetService<IChatHitVerifier>();
 
     private ISemdisChatScopeResolver ResolveScopeResolver(IServiceProvider services) =>
         _resolver?.Invoke(services)
@@ -282,6 +327,19 @@ public class SemdisChatBuilder : ISemdisChatBuilder
             await using (scope.ConfigureAwait(false))
             {
                 return await resolve(scope.ServiceProvider).ResolveAsync(request, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    // Fails closed like any verifier: a verifier that can no longer be created throws, and the hit is not served.
+    private sealed class PerRequestVerifier(IServiceScopeFactory scopes, Func<IServiceProvider, IChatHitVerifier?> resolve) : IChatHitVerifier
+    {
+        public async ValueTask<ChatHitVerdict> VerifyAsync(ChatHitCandidate candidate, CancellationToken cancellationToken)
+        {
+            AsyncServiceScope scope = scopes.CreateAsyncScope();
+            await using (scope.ConfigureAwait(false))
+            {
+                return await resolve(scope.ServiceProvider)!.VerifyAsync(candidate, cancellationToken).ConfigureAwait(false);
             }
         }
     }

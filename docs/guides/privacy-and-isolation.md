@@ -48,7 +48,7 @@ In Observe the chat middleware never changes an answer. In Serve it returns a ca
 2. **Answers are cached per question text.** The balance example above is exactly what Serve would do. Never serve personal or stateful questions.
 3. **Add a check.** Register a hit verifier, and set `ServeSimilarityThreshold` higher than the cache's own threshold, which was tuned for Observe.
 4. **Refusals are cached too.** A refusal that finishes with `Stop` is served like any other answer.
-5. **Long questions can collide.** Shared text, such as a pasted document, outweighs the question in the vector. Questions over `MaxSemanticQuestionChars` (512) hit only on an exact match; still, put shared context in a system message or in the instructions.
+5. **Long questions can collide.** Shared text, such as a pasted document, outweighs the question in the vector. Questions over `MaxSemanticQuestionChars` (512) hit only on an exact match; still, put shared context in a system message or in the instructions, or [select the question](../components/chat-middleware/README.md#context-in-the-user-message-select-the-question).
 6. **Anyone who can ask can write.** The first answer in a scope is served to everyone in that scope. A user who gets the model to say something false with an innocent-looking question plants that answer for the others. Keep scopes narrow, set a time to live, and use a verifier where that matters.
 
 Details: [Serve mode](../components/chat-middleware/README.md#serve-mode).

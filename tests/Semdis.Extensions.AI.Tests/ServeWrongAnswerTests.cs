@@ -1,5 +1,6 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Semdis.Extensions.AI.Verification;
 
 namespace Semdis.Extensions.AI.Tests;
 
@@ -194,6 +195,98 @@ public sealed class ServeWrongAnswerTests
         Assert.Equal(2, inner.Calls); // one per tenant; the third request is Alice's own answer
     }
 
+    // ---------------------------------------------------------------- Verifier lifetime
+
+    // A verifier that checks the user's permissions would otherwise check those of whoever asked first.
+    [Theory]
+    [InlineData(ServiceLifetime.Scoped, false)]
+    [InlineData(ServiceLifetime.Transient, false)]
+    [InlineData(ServiceLifetime.Scoped, true)]
+    public async Task Verifier_that_reads_the_user_when_constructed_checks_every_request(ServiceLifetime lifetime, bool byType)
+    {
+        var inner = new CountingChatClient();
+        ServiceCollection services = Services();
+        ((ICollection<ServiceDescriptor>)services).Add(byType
+            ? new ServiceDescriptor(typeof(AliceOnlyVerifier), typeof(AliceOnlyVerifier), lifetime)
+            : new ServiceDescriptor(typeof(IChatHitVerifier), typeof(AliceOnlyVerifier), lifetime));
+        services.AddSemdisChat("faq", configure: chat =>
+        {
+            chat.UseSingleTenantScope("staff", "kb-1");
+            if (byType)
+            {
+                chat.UseHitVerifier<AliceOnlyVerifier>();
+            }
+        });
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: false);
+        s_currentTenant.Value = "alice-corp"; // the client is built while Alice's request is running
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(provider);
+
+        ChatResponse first = await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        ChatResponse served = await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        s_currentTenant.Value = "bob-corp";
+        ChatResponse bob = await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(("answer 1", "answer 1", "answer 2"), (first.Text, served.Text, bob.Text));
+    }
+
+    [Fact]
+    public async Task Scoped_verifier_is_released_after_its_check_and_not_before()
+    {
+        var inner = new CountingChatClient();
+        var log = new List<string>();
+        ServiceCollection services = Services();
+        services.AddScoped<IChatHitVerifier>(_ => new DisposableVerifier(log));
+        services.AddSemdisChat("faq", configure: chat => chat.UseSingleTenantScope("staff", "kb-1"));
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(provider);
+        log.Clear(); // building takes one to check the registration
+
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, inner.Calls);
+        Assert.Equal(["checked", "disposed"], log);
+    }
+
+    [Fact]
+    public async Task Client_built_in_a_scope_uses_the_verifier_of_that_scope()
+    {
+        ServiceCollection services = Services();
+        services.AddScoped<IChatHitVerifier, AliceOnlyVerifier>();
+        services.AddSemdisChat("faq", configure: chat => chat.UseSingleTenantScope("staff", "kb-1"));
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        await using AsyncServiceScope scope = provider.CreateAsyncScope();
+
+        SemdisChatDependencies built = new SemdisChatBuilder("faq").UseSingleTenantScope("staff", "kb-1").Build(scope.ServiceProvider, null, []);
+
+        Assert.Same(scope.ServiceProvider.GetRequiredService<IChatHitVerifier>(), built.Verifier);
+    }
+
+    // Building a client is synchronous, but a scoped service may be able to release itself only asynchronously.
+    [Fact]
+    public async Task Resolver_and_verifier_that_are_only_async_disposable_can_be_used()
+    {
+        var inner = new CountingChatClient();
+        ServiceCollection services = Services();
+        services.AddScoped<IChatHitVerifier, AsyncDisposableVerifier>();
+        services.AddScoped<ISemdisChatScopeResolver, AsyncDisposableResolver>();
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(provider);
+
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, inner.Calls);
+    }
+
+    [Fact]
+    public async Task No_registered_verifier_means_none()
+    {
+        await using ServiceProvider provider = Services().BuildServiceProvider(validateScopes: true);
+
+        Assert.Null(new SemdisChatBuilder("faq").UseSingleTenantScope("staff", "kb-1").Build(provider, null, []).Verifier);
+    }
+
     private static async Task AssertTenantsAreIsolated(IChatClient client, CountingChatClient inner)
     {
         s_currentTenant.Value = "alice-corp";
@@ -234,6 +327,40 @@ public sealed class ServeWrongAnswerTests
         private readonly string? _tenant = s_currentTenant.Value;
 
         public ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken) => Resolve(_tenant);
+    }
+
+    public sealed class AliceOnlyVerifier : ChatHitVerifierBase
+    {
+        private readonly string? _user = s_currentTenant.Value;
+
+        protected override ValueTask<ChatHitVerdict> VerifyCoreAsync(ChatHitCandidate candidate, CancellationToken cancellationToken) =>
+            new(string.Equals(_user, "alice-corp", StringComparison.Ordinal) ? Accept() : Reject("not_alice"));
+    }
+
+    public sealed class AsyncDisposableVerifier : ChatHitVerifierBase, IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        protected override ValueTask<ChatHitVerdict> VerifyCoreAsync(ChatHitCandidate candidate, CancellationToken cancellationToken) => new(Accept());
+    }
+
+    public sealed class AsyncDisposableResolver : ISemdisChatScopeResolver, IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        public ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken) => Resolve("tenant");
+    }
+
+    private sealed class DisposableVerifier(List<string> log) : ChatHitVerifierBase, IDisposable
+    {
+        public void Dispose() => log.Add("disposed");
+
+        protected override async ValueTask<ChatHitVerdict> VerifyCoreAsync(ChatHitCandidate candidate, CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            log.Add("checked");
+            return Accept();
+        }
     }
 
     public sealed class TenantContext

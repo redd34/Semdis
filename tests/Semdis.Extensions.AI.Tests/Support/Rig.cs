@@ -146,6 +146,7 @@ internal sealed class SemdisChatDependenciesBuilder(Rig rig)
             LoggerFactory = new FakeLoggerFactory(rig.Logs),
             TimeProvider = rig.Time,
             Verifier = Verifier ?? built.Verifier,
+            QuestionSelector = built.QuestionSelector,
             Replay = Replay ?? built.Replay,
             ProbeRunner = ProbeRunner ?? built.ProbeRunner,
         };

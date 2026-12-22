@@ -21,6 +21,12 @@ public class SemdisChatDependencies
     /// <summary>Gets the per-request scope resolver.</summary>
     public required ISemdisChatScopeResolver ScopeResolver { get; init; }
 
+    /// <summary>
+    /// Gets the function that finds the question in the text of the user message, or <see langword="null"/> when the whole text is the question.
+    /// See <see cref="ISemdisChatBuilder.UseQuestionSelector"/>.
+    /// </summary>
+    public Func<string, Range?>? QuestionSelector { get; init; }
+
     /// <summary>Gets the eligibility policy.</summary>
     public required IChatEligibilityPolicy Eligibility { get; init; }
 

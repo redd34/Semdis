@@ -58,6 +58,20 @@ public interface ISemdisChatBuilder
     /// <returns>This builder.</returns>
     ISemdisChatBuilder ReplaceEligibilityPolicy(IChatEligibilityPolicy policy);
 
+    /// <summary>
+    /// Tells the middleware which part of the user message is the question, for an application that puts retrieved context or other text into the same message.
+    /// Only that part is matched. All text before and after it separates entries like the rest of the request does, so an answer is never served for another context.
+    /// By default the whole text is the question, and shared text makes different questions look alike.
+    /// </summary>
+    /// <remarks>
+    /// The function gets the text of the last user message and returns where the question is. <see cref="Range.All"/> means all of it; <see langword="null"/> means
+    /// it cannot tell, and the request bypasses the cache as <c>question_not_selected</c>. A function that throws or returns a range outside the text bypasses as <c>eligibility_error</c>.
+    /// It runs on the caller's thread for every request, so it must be fast and safe to call from many threads. The provider always gets the whole message.
+    /// </remarks>
+    /// <param name="selector">The function.</param>
+    /// <returns>This builder.</returns>
+    ISemdisChatBuilder UseQuestionSelector(Func<string, Range?> selector);
+
     /// <summary>Adds a trusted provider adapter.</summary>
     /// <param name="adapter">The adapter.</param>
     /// <returns>This builder.</returns>
@@ -83,7 +97,10 @@ public interface ISemdisChatBuilder
     /// <returns>This builder.</returns>
     ISemdisChatBuilder UseHitVerifier(IChatHitVerifier verifier);
 
-    /// <summary>Uses a hit verifier created by dependency injection (or activated) when the pipeline is built.</summary>
+    /// <summary>
+    /// Uses a hit verifier created by dependency injection (or activated). A client built from the root provider takes it from a new service scope for every check,
+    /// so register a verifier that keeps state, owns resources or is slow to create as a singleton.
+    /// </summary>
     /// <typeparam name="T">The verifier type.</typeparam>
     /// <returns>This builder.</returns>
     ISemdisChatBuilder UseHitVerifier<T>()

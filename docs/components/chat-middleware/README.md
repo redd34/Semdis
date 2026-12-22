@@ -100,7 +100,7 @@ Rules run in a fixed order, cheapest first, and the **first match wins** (`src/S
 | 14 | `unknown_properties` | An `AdditionalProperties` key that is not trusted | Unknown data might change the answer | `Bypass.UnknownAdditionalProperties` |
 | 15 | `unknown_options` | A `ChatOptions` property this version does not know, with a non-default value, unless an adapter vouches for it | Forward safety: a newer Microsoft.Extensions.AI may add options that change the answer | none |
 
-Other reason codes come from outside the rule list (`src/Semdis.Extensions.AI/Eligibility/BypassReason.cs`): `mode_bypass`, `provider_unknown`, `fingerprint_unavailable`, `scope_unresolved`, `scope_error`, `scope_timeout`, `eligibility_error`. A `BypassReason` is an open set (a record struct holding a code), but keep custom codes few: they become metric tag values.
+Other reason codes come from outside the rule list (`src/Semdis.Extensions.AI/Eligibility/BypassReason.cs`): `mode_bypass`, `question_not_selected`, `provider_unknown`, `fingerprint_unavailable`, `scope_unresolved`, `scope_error`, `scope_timeout`, `eligibility_error`. A `BypassReason` is an open set (a record struct holding a code), but keep custom codes few: they become metric tag values.
 
 Notes:
 
@@ -110,7 +110,42 @@ Notes:
 - To add your own rule, implement `IChatBypassRule` (`src/Semdis.Extensions.AI/Interfaces/IChatBypassRule.cs`) and register it with `AddBypassRule`. It must be synchronous and do no I/O. See [extending](../../extending/README.md).
 - `ReplaceEligibilityPolicy` replaces the whole policy **including the safety rules**. It is for advanced use only. The abstract `ChatEligibilityPolicyBase` is the template to derive from.
 
-A question longer than `MaxSemanticQuestionChars` (512) is not bypassed, but it only hits on an exact match. In a long prompt the shared text outweighs the question in the vector: with 1,000 characters of the same context in front, all pairs of ten different questions scored 0.90 or more with both all-MiniLM-L6-v2 and bge-small-en-v1.5. **Put retrieved context in a system message or in the instructions, not in the user message**: there it is part of the fingerprint, so only the question is compared. The limit is a safety net, not a cure: with bge-small, 100 characters of shared context were enough to push 58% of the pairs to 0.90.
+With a [question selector](#context-in-the-user-message-select-the-question), rules 9 and 10 and the limit below look at the selected question only.
+
+A question longer than `MaxSemanticQuestionChars` (512) is not bypassed, but it only hits on an exact match. In a long prompt the shared text outweighs the question in the vector: with 1,000 characters of the same context in front, all pairs of ten different questions scored 0.90 or more with both all-MiniLM-L6-v2 and bge-small-en-v1.5. **Put retrieved context in a system message or in the instructions, not in the user message**: there it is part of the fingerprint, so only the question is compared. If it must stay in the user message, [select the question](#context-in-the-user-message-select-the-question). The limit is a safety net, not a cure: with bge-small, 100 characters of shared context were enough to push 58% of the pairs to 0.90.
+
+## Context in the user message: select the question
+
+Many prompt templates put retrieved text and the question into one user message. Tell the middleware where the question is:
+
+```csharp
+const string Marker = "Question: ";
+
+chat.UseQuestionSelector(text =>
+{
+    int at = text.LastIndexOf(Marker, StringComparison.Ordinal);
+    return at < 0 ? null : (at + Marker.Length)..;
+});
+```
+
+Only that part is embedded, compared and stored as the question. **All text before and after it becomes part of the scope**, so an answer is never served for another context, not even one that differs by a space. The provider still gets the whole message.
+
+| The function returns | What happens |
+|---|---|
+| A range | That part is the question |
+| `Range.All` | The whole message is the question. Use it for messages your application sends without context |
+| `null` | It found no question: the request bypasses as `question_not_selected`, and warning 2017 says so once |
+| A range outside the text, or it throws | The request bypasses as `eligibility_error` |
+| An empty or blank part | The request bypasses as `empty_question` |
+
+- The function gets the text of the last user message, joined when it has several text parts. It runs on your thread for every request, so keep it fast and thread-safe.
+- A wrong place costs hits, not correctness, as long as the shared text stays outside the question: everything is either compared or part of the scope. If a user can type your marker, search for the last one, as above.
+- **Expect hits only when the same context comes back.** If a reworded question makes your retriever return other passages, it is a miss.
+- Each distinct context is its own scope. Set a time to live, above all with PostgreSQL, which keeps a version row for every scope.
+- The resolver, bypass rules, contributors, verifier and `CaptureText` see the selected part as `Question`. `ChatRequestView.Messages` still holds the whole text.
+- Setting a selector for the first time starts the cache cold: older entries hold whole prompts and are never matched again.
+
+Without a selector the middleware cannot know that a message holds more than a question, so shared text under 512 characters can still cause wrong matches. See [ADR 0020](../../decisions/0020-the-application-selects-the-question.md).
 
 ## An adapter for Semantic Kernel
 
@@ -183,6 +218,7 @@ The cache key for a chat request has two parts: the **question text** (what the 
 - Format: `chatctx-v2:` followed by 64 lowercase hex characters (SHA-256). Type: `ChatFingerprint(int Version, string Value)` (`src/Semdis.Extensions.AI/Fingerprinting/ChatFingerprint.cs`).
 - The default is `Sha256ChatRequestFingerprinter`, which writes fields to a length-prefixed canonical byte stream (`CanonicalWriter`) so no field can "shift" into its neighbour.
 - Hashed, in order: a domain tag and version; provider (name or override); endpoint (normalised, no query, fragment or credentials); model id; instructions; system and developer messages (with their position when one comes after another message, so `[system, user]` and `[user, system]` differ); the user message author name; response format (including JSON schema, canonicalised); temperature, topP, topK, max output tokens, penalties, seed; stop sequences (sorted); tools; conversation state; `FingerprintSalt`; history (tools, conversation state and history are only reachable when the matching toggle is off); trusted additional properties; then contributors in name order.
+- With a [question selector](#context-in-the-user-message-select-the-question), `:around:` and a second SHA-256 follow, over the text before and after the question. The middleware adds it itself, so it also holds with your own fingerprinter.
 - **Not** hashed, on purpose: the question (it is the key itself); tenant, authorization scope and knowledge revision (they are separate scope fields); the embedding identity (already part of the bound cache scope).
 - If a value cannot be written in a stable way (an unknown content type, a hosted tool such as web search or an MCP server when `Bypass.Tools` is off, NaN, an unpaired surrogate), no fingerprint is produced and the request bypasses as `fingerprint_unavailable`. Safe by default.
 - The fingerprint is opaque and is never logged or used as a metric tag by default.
@@ -205,6 +241,8 @@ The middleware cannot guess these, so **there is no default resolver**. `ISemdis
 At pipeline build, the scope resolver is looked up in this order: an explicit builder call, a DI service keyed by cache name, an unkeyed DI service, and otherwise an `InvalidOperationException` that tells you to call `UseScopeResolver` or `UseSingleTenantScope`. Why fail instead of defaulting: a wrong guess would put one tenant's answers in front of another. Isolation is never silent.
 
 **Resolver lifetime.** A client built from the root provider (a singleton, which is what `AddChatClient` registers by default) takes the resolver from a new service scope for every request, so a scoped or transient resolver never keeps an earlier request's tenant. That new scope is not the web request's own scope: read the tenant from `IHttpContextAccessor` or another ambient source inside `ResolveAsync`, not from a scoped object your middleware filled in. A client built inside a service scope uses that scope's resolver. This detection works with Microsoft's container; with another container, register the resolver as a singleton. A resolver that keeps state (a cache, say) must be registered as a singleton too, or passed as an instance.
+
+The [hit verifier](#the-hit-verifier) follows the same rules. Every other part (bypass rules, contributors, adapters, policies, observers) is taken **once**, when the client is built: register those as singletons, and read the current user or tenant inside the call, never in the constructor.
 
 - Multi-tenant apps: implement a resolver that reads tenant and permissions from your request context. It receives a `ChatRequestView` (a snapshot copy, so it cannot race with caller mutation).
 - Single-tenant apps: `UseSingleTenantScope(authorizationScope, knowledgeRevision, tenantId = "default")` opts in explicitly (`SingleTenantScopeResolver`).
@@ -268,6 +306,7 @@ Before you enable Serve, check these. Semdis enforces the boundary you give it, 
 - **Answers are cached per question text.** "What is my balance?" answered for one user is a hit for the next user in the same scope. Do not serve personal or stateful questions.
 - **Add a check before serving.** Register a [hit verifier](#the-hit-verifier), and set `ServeSimilarityThreshold` higher than the cache's `SimilarityThreshold`. That threshold was tuned to measure would-be hits in Observe, not to answer users.
 - **Refusals are cached too.** A refusal ("I can't help with that") that finishes with `Stop` is admitted and served like any other answer.
+- **Context in the user message makes different questions match.** Put it in a system message, or [select the question](#context-in-the-user-message-select-the-question).
 - **Long questions can collide.** An embedding model reads a limited number of tokens. Two questions longer than that window that share their start can get the same vector and match.
 
 Serve mode is the step after Observe. **Opt in per cache** (`Mode = Serve`) only after you have read the Observe numbers and are happy with the hit rate and the match quality. A cached answer is now something your users read, so a wrong or stale entry is visible.
@@ -304,6 +343,8 @@ Not kept by design: reasoning content, per-message author names and the raw prov
 ### The hit verifier
 
 `IChatHitVerifier` (`src/Semdis.Extensions.AI/Interfaces/IChatHitVerifier.cs`) is an optional last check on a hit. It receives a `ChatHitCandidate` (the request, the cached question, the cached answer, the match kind and the similarity) and returns a `ChatHitVerdict` (accept, or reject with a short code). Derive from `ChatHitVerifierBase` and write `VerifyCoreAsync`. Register with `UseHitVerifier(...)` on the chat builder, or as a service (`IChatHitVerifier`, keyed by cache name or unkeyed). There is **no verifier by default**.
+
+A singleton client takes a verifier that comes from dependency injection from a new service scope for every check, like the [scope resolver](#scope-resolution-and-multi-tenant-isolation), so it never keeps an earlier request's user. Register one that keeps state, owns resources or is slow to create as a singleton, or pass an instance: its creation counts against the deadline, and `UseHitVerifier<T>()` with an unregistered type creates a new one per check that nothing disposes.
 
 It fails closed:
 

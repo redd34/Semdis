@@ -43,6 +43,9 @@ public readonly record struct BypassReason(string Code)
     /// <summary>Gets the reason for a question that is too long.</summary>
     public static BypassReason QuestionTooLong { get; } = new(ChatConstants.Codes.Bypass.QuestionTooLong);
 
+    /// <summary>Gets the reason for a user message in which the question selector found no question.</summary>
+    public static BypassReason QuestionNotSelected { get; } = new(ChatConstants.Codes.Bypass.QuestionNotSelected);
+
     /// <summary>Gets the reason for a temperature above the maximum.</summary>
     public static BypassReason Temperature { get; } = new(ChatConstants.Codes.Bypass.Temperature);
 

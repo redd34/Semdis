@@ -182,6 +182,7 @@ public partial class ChatRuntime
         {
             ChatConstants.Codes.Bypass.TemperatureUnset => ChatConstants.Logging.Remedies.TemperatureUnset,
             ChatConstants.Codes.Bypass.ScopeUnresolved => ChatConstants.Logging.Remedies.ScopeUnresolved,
+            ChatConstants.Codes.Bypass.QuestionNotSelected => ChatConstants.Logging.Remedies.QuestionNotSelected,
             ChatConstants.Codes.Bypass.UnknownOptions or ChatConstants.Codes.Bypass.UnknownProperties => ChatConstants.Logging.Remedies.UnknownFields,
             null when string.Equals(admission, ChatConstants.Codes.Admission.ConversationId, StringComparison.Ordinal) => ChatConstants.Logging.Remedies.ConversationId,
             _ => null,

@@ -4,12 +4,17 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
-Fixes for defects found by trying Semdis the way a new user would. Two can change behaviour after an upgrade: exact matching of text on several lines, and a stricter store conformance kit.
+Fixes for defects found by trying Semdis the way a new user would, and for two ways Serve mode could return a wrong answer. Three can change behaviour after an upgrade: exact matching of text on several lines, a stricter store conformance kit, and the lifetime of a hit verifier.
+
+### Security
+
+- Chat: a scoped or transient `IChatHitVerifier` behind a singleton client is taken from a new service scope for every check. Before, the first instance was kept, so a verifier that read the user when constructed checked every later request as the first user. A verifier that keeps state, owns resources or is slow to create must now be a singleton or be passed as an instance.
 
 ### Added
 
 - `ChatCacheOutcome.MatchedEntry` and `StoredEntry`: handles (`IChatEntryHandle`) that remove one cached chat answer without showing its scope. A handle works only in the process that created it, and there is still no tenant-wide erase. See [removing a cached answer](docs/components/chat-middleware/README.md#removing-a-cached-answer).
 - `ChatCacheOutcome.MatchedQuestion`: with `CaptureText` on, the cached question a hit matched, cut to `MaxCapturedChars`, so you can review matches in Observe mode. It comes from an earlier request in the same scope, so it may be another user's text. It is never added to metrics, traces or logs.
+- `UseQuestionSelector` on the chat builder: marks the question inside a user message that also holds other text, such as retrieved context. Only the question is matched, and the text around it separates entries. Without it, shared context makes different questions look alike. A message in which it finds no question bypasses as `question_not_selected`. See [select the question](docs/components/chat-middleware/README.md#context-in-the-user-message-select-the-question).
 - `IChatProviderAdapter.TrustsOptionsProperty`: an adapter can vouch for a property of a derived `ChatOptions` type that it covers in the fingerprint. The default is `false`. The chat middleware guide has [an adapter for Semantic Kernel](docs/components/chat-middleware/README.md#an-adapter-for-semantic-kernel), so calls that carry a `Kernel` can use the cache.
 
 ### Changed
@@ -21,6 +26,7 @@ Fixes for defects found by trying Semdis the way a new user would. Two can chang
 
 ### Fixed
 
+- Building a chat client from the root provider failed when the scope resolver was scoped or transient and implemented only `IAsyncDisposable`.
 - Two texts that differ only in line breaks or indentation, such as two Python programs, were an exact hit, so one got the other's answer.
 - The privacy guide said that `RemoveByTagAsync` and `InvalidateScopeAsync` remove chat entries. They do not reach them; the guide now gives steps that work and their limits.
 - The README quickstart did not compile as written. It is now one complete `Program.cs`, and a test keeps it identical to `samples/Semdis.Quickstart`.

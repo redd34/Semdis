@@ -136,7 +136,7 @@ Config path: `Semdis:Defaults:Chat:<name>` (all caches) then `Semdis:Caches:{cac
 | `MaxTemperature` | `float` | `0.2` | Highest request temperature that is still eligible. | 0 to 2 |
 | `UnsetTemperature` | `UnsetTemperaturePolicy` | `Bypass` | What to do with requests that set no temperature. `Allow` treats them as eligible (the fingerprint still separates "unset" from explicit values). | `Bypass`, `Allow` |
 | `MaxQuestionChars` | `int` | `4096` | Longest eligible question, in characters. | greater than 0 |
-| `MaxSemanticQuestionChars` | `int` | `512` | Longest question matched by meaning, in characters. A longer one hits only on an exact match ([why](../chat-middleware/README.md)). | greater than 0 |
+| `MaxSemanticQuestionChars` | `int` | `512` | Longest question matched by meaning, in characters. A longer one hits only on an exact match ([why](../chat-middleware/README.md)). With a [question selector](../chat-middleware/README.md#context-in-the-user-message-select-the-question), both limits are about the selected part. | greater than 0 |
 | `MaxAdmitChars` | `int` | `16384` | Longest response that may be admitted. | greater than 0 |
 | `MaxStreamBufferChars` | `int` | `16384` | Stream accumulation cap. Past it the stream still passes through but nothing is admitted. | greater than 0 |
 | `RequireFinishReasonStop` | `bool` | `true` | Admit only responses that finished with `Stop`. | |

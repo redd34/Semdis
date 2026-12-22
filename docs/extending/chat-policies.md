@@ -57,6 +57,10 @@ Builder shortcuts: `UseScopeResolver(instance)`, `UseScopeResolver<T>()`, `UseSc
 
 The knowledge revision is your "version of the world". Change it when your documents change, and old answers stop matching.
 
+## Question selector
+
+`UseQuestionSelector(Func<string, Range?>)` says which part of the user message is the question, for prompts that also carry retrieved context. Only that part is matched; the text around it becomes part of the scope. Return `null` when you cannot tell: the request then bypasses. See [select the question](../components/chat-middleware/README.md#context-in-the-user-message-select-the-question).
+
 ## Eligibility: bypass rules and the policy
 
 `IChatEligibilityPolicy.Evaluate(ChatRequestView, SemdisChatOptions)` returns a `BypassReason?`; null means "allowed". The default, `DefaultChatEligibilityPolicy` (`src/Semdis.Extensions.AI/Eligibility/DefaultChatEligibilityPolicy.cs`), derives from `ChatEligibilityPolicyBase` and runs **built-in rules first, then your custom rules; the first reason wins.** So a custom rule can only **add** bypasses. It can never re-allow something a built-in rule blocked. That is deliberate.
@@ -230,6 +234,8 @@ public class NoMoneyAnswersVerifier : ChatHitVerifierBase
 ```
 
 Register it with `UseHitVerifier(new NoMoneyAnswersVerifier())` or `UseHitVerifier<NoMoneyAnswersVerifier>()` on the chat builder, or as an `IChatHitVerifier` service (keyed by cache name, or unkeyed). By default there is **no verifier**.
+
+A singleton client takes a verifier from dependency injection from a new service scope for every check. Register one that keeps state, owns resources or is slow to create as a singleton.
 
 Rules your verifier lives by:
 
