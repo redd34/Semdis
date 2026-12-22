@@ -190,7 +190,7 @@ CI runs one matrix leg per project (`Semdis.Abstractions`, `Semdis.InMemory`, `S
 | Semdis.Abstractions | 199 | 3 | 24 | 5 | 87.45% | 33 min | 82 |
 | Semdis.InMemory | 377 | 11 | 76 | 13 | 81.34% | 33 min | 76 |
 | Semdis | 191 | 0 | 75 | 17 | 67.49% | 10 min | 63 |
-| Semdis.Extensions.AI | 1090 | 7 | 346 | 109 | 70.68% | 67 min | 66 |
+| Semdis.Extensions.AI | 1090 | 7 | 346 | 109 | 70.68% | 67 min (74 min on the confirming run) | 66 |
 | Semdis.Storage.PostgreSql | 94 | 2 | 62 | 4 | 59.26% | 8 min | 55 |
 
-Each `break` sits about 4 to 5 points under the measured score. Three projects are below the old global 65 or close to it; the thresholds record that rather than hide it. Weakest files (survived plus no-coverage mutants): `Sha256ChatRequestFingerprinter.cs` (77), `InMemoryStore.cs` (63), `PgVectorStore.cs` (66), `ObserveSession.cs` (51), `ChatProbeRunner.cs` (48), `SemdisChatBuilder.cs` (42), `SemdisCacheOptionsValidator.cs` (20), `SemdisScopedCache.cs` (20). Raise each `break` as these are fixed.
+Run [50790459706](https://github.com/redd34/Semdis/actions/runs/50790459706) with these thresholds passed in every leg (26, 33, 9, 74 and 8 minutes). Each `break` sits about 4 to 5 points under the measured score. Three projects are below the old global 65 or close to it; the thresholds record that rather than hide it. Weakest files (survived plus no-coverage mutants): `Sha256ChatRequestFingerprinter.cs` (77), `InMemoryStore.cs` (63), `PgVectorStore.cs` (66), `ObserveSession.cs` (51), `ChatProbeRunner.cs` (48), `SemdisChatBuilder.cs` (42), `SemdisCacheOptionsValidator.cs` (20), `SemdisScopedCache.cs` (20). Raise each `break` as these are fixed.
