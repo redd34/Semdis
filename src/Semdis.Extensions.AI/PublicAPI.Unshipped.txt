@@ -846,3 +846,4 @@ Semdis.Extensions.AI.Observation.ChatEntryHandle.ChatEntryHandle(System.Guid ent
 Semdis.Extensions.AI.Observation.ChatEntryHandle.EntryId.get -> System.Guid
 override Semdis.Extensions.AI.Observation.ChatEntryHandle.ToString() -> string!
 virtual Semdis.Extensions.AI.Observation.ChatEntryHandle.RemoveAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+Semdis.Extensions.AI.Interfaces.IChatProviderAdapter.TrustsOptionsProperty(Microsoft.Extensions.AI.ChatOptions! options, string! propertyName) -> bool

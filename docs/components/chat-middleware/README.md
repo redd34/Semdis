@@ -98,19 +98,83 @@ Rules run in a fixed order, cheapest first, and the **first match wins** (`src/S
 | 12 | `temperature_unset` | Temperature is null and `UnsetTemperature` is `Bypass` (default) | The provider default may be high; see [open decision](#open-decision-unset-temperature) | `UnsetTemperature` option |
 | 13 | `raw_representation` | `RawRepresentationFactory` or a raw representation is present, unless an adapter trusts it | Provider-specific data the fingerprint cannot see | `Bypass.RawRepresentation` |
 | 14 | `unknown_properties` | An `AdditionalProperties` key that is not trusted | Unknown data might change the answer | `Bypass.UnknownAdditionalProperties` |
-| 15 | `unknown_options` | A `ChatOptions` property this version does not know, with a non-default value | Forward safety: a newer Microsoft.Extensions.AI may add options that change the answer | none |
+| 15 | `unknown_options` | A `ChatOptions` property this version does not know, with a non-default value, unless an adapter vouches for it | Forward safety: a newer Microsoft.Extensions.AI may add options that change the answer | none |
 
 Other reason codes come from outside the rule list (`src/Semdis.Extensions.AI/Eligibility/BypassReason.cs`): `mode_bypass`, `provider_unknown`, `fingerprint_unavailable`, `scope_unresolved`, `scope_error`, `scope_timeout`, `eligibility_error`. A `BypassReason` is an open set (a record struct holding a code), but keep custom codes few: they become metric tag values.
 
 Notes:
 
-- Rule 15 uses reflection over `ChatOptions` and a fixed list of known names (`src/Semdis.Extensions.AI/Eligibility/ChatOptionsProperties.cs`).
+- Rule 15 uses reflection over `ChatOptions` and a fixed list of known names (`src/Semdis.Extensions.AI/Eligibility/ChatOptionsProperties.cs`). An `IChatProviderAdapter` can vouch for a property by name with `TrustsOptionsProperty` (default `false`). It must then write into the fingerprint everything about the value that can change the answer. When the rule first matches, warning `NothingCached` (2017) names the options type and the properties, never their values.
 - **Provider identity** is checked after the rules: the model id must be known, and the provider must be identifiable (from `ChatClientMetadata` or `ProviderIdentityOverride`), unless `AllowUnknownProvider` is true. Otherwise the request bypasses as `provider_unknown`. Why: two different providers must never share cache entries by accident.
 - Turning a toggle off is allowed but logs warning `BypassToggleDisabled` (2003). The fingerprint then also covers the data the rule used to guard (tools, history, conversation state), so entries stay separate.
 - To add your own rule, implement `IChatBypassRule` (`src/Semdis.Extensions.AI/Interfaces/IChatBypassRule.cs`) and register it with `AddBypassRule`. It must be synchronous and do no I/O. See [extending](../../extending/README.md).
 - `ReplaceEligibilityPolicy` replaces the whole policy **including the safety rules**. It is for advanced use only. The abstract `ChatEligibilityPolicyBase` is the template to derive from.
 
 A question longer than `MaxSemanticQuestionChars` (512) is not bypassed, but it only hits on an exact match. In a long prompt the shared text outweighs the question in the vector: with 1,000 characters of the same context in front, all pairs of ten different questions scored 0.90 or more with both all-MiniLM-L6-v2 and bge-small-en-v1.5. **Put retrieved context in a system message or in the instructions, not in the user message**: there it is part of the fingerprint, so only the question is compared. The limit is a safety net, not a cure: with bge-small, 100 characters of shared context were enough to push 58% of the pairs to 0.90.
+
+## An adapter for Semantic Kernel
+
+When a Semantic Kernel call carries a `Kernel` (`InvokePromptAsync`, `ChatCompletionAgent`, `GetChatMessageContentAsync(history, settings, kernel)`), Semantic Kernel passes `KernelChatOptions`, a subclass of `ChatOptions` with properties Semdis does not know. So those calls bypass as `unknown_options`. The subclass is internal to Semantic Kernel, so the adapter finds it by name and reads it with reflection; if a later version renames something, the calls bypass again. An adapter in your application can vouch for them. Semdis has no Semantic Kernel dependency and ships no such adapter, so copy this one and check it against your version (it was run with Semantic Kernel 1.83.0):
+
+```csharp
+using System.Text.Json;
+using Microsoft.Extensions.AI;
+using Microsoft.SemanticKernel;
+using Semdis.Extensions.AI.Eligibility;
+using Semdis.Extensions.AI.Interfaces;
+
+public sealed class SemanticKernelAdapter : IChatProviderAdapter
+{
+    public string Name => "semantic-kernel";
+
+    public bool AppliesTo(ChatClientMetadata? metadata) => true;
+
+    public bool TrustsAdditionalProperty(string key) => false;
+
+    public bool TrustsRawRepresentationFactory(ChatOptions options) => false;
+
+    // Everything not named here, ChatMessageContent included, still bypasses.
+    public bool TrustsOptionsProperty(ChatOptions options, string propertyName) =>
+        IsKernelOptions(options) && propertyName switch
+        {
+            // The kernel reaches the model only through function calling, which CanWrite refuses.
+            "Kernel" => true,
+            "ExecutionSettings" => CanWrite(SettingsOf(options)),
+            _ => false,
+        };
+
+    public void Contribute(ChatRequestView request, IFingerprintWriter writer)
+    {
+        if (request.Options is { } options && IsKernelOptions(options) && SettingsOf(options) is { } settings && CanWrite(settings))
+        {
+            var data = settings.ExtensionData?.OrderBy(pair => pair.Key, StringComparer.Ordinal).ToArray();
+            writer.WriteString("execution_settings", JsonSerializer.Serialize(new object?[] { settings.ServiceId, settings.ModelId, data }));
+        }
+    }
+
+    private static bool IsKernelOptions(ChatOptions options) =>
+        options.GetType().FullName == "Microsoft.Extensions.AI.KernelChatOptions";
+
+    private static PromptExecutionSettings? SettingsOf(ChatOptions options) =>
+        options.GetType().GetProperty("ExecutionSettings")?.GetValue(options) as PromptExecutionSettings;
+
+    // Only settings that can be written in full: the base type, no function calling, and plain values.
+    // Semantic Kernel passes the base type here, with a subclass's members as extension data.
+    private static bool CanWrite(PromptExecutionSettings? settings) =>
+        settings is not null
+        && settings.GetType() == typeof(PromptExecutionSettings)
+        && settings.FunctionChoiceBehavior is null
+        && (settings.ExtensionData?.Values.All(value => value is null or string or bool or int or long or float or double or decimal or JsonElement or IEnumerable<string>) ?? true);
+}
+```
+
+```csharp
+services.AddChatClient(innerClient).UseSemdis("faq", chat => chat.AddProviderAdapter(new SemanticKernelAdapter()));
+```
+
+What still bypasses with it: function calling, a set `ChatMessageContent`, setting values that are not plain, and any setting that Semantic Kernel passes on as an additional property (`unknown_properties`), which includes the extra members of a connector's own settings class. Options Semdis itself does not know, such as `Reasoning`, bypass too. Set a temperature in the execution settings, or the request bypasses as `temperature_unset`.
+
+The adapter assumes that nothing between Semdis and the model reads the `Kernel` to change the request. If your own `IChatClient` middleware does (for example it adds tenant data from `Kernel.Data` to the messages), do not vouch for `Kernel`, or move that middleware above Semdis.
 
 ## Fingerprinting (chatctx-v2)
 
@@ -124,7 +188,7 @@ The cache key for a chat request has two parts: the **question text** (what the 
 - The fingerprint is opaque and is never logged or used as a metric tag by default.
 - Your application cannot rebuild the scope of a chat entry, because it does not know the fingerprint. So `RemoveByTagAsync` and `InvalidateScopeAsync` do not reach chat entries. See [removing a cached answer](#removing-a-cached-answer).
 
-Use `FingerprintSalt` to separate entries when something outside the request changes the answer, such as a prompt-template version. To add data to the fingerprint, implement `IFingerprintContributor`. A provider adapter (`IChatProviderAdapter`) is a contributor that also tells the rules which provider-specific properties it trusts; the package ships no built-in adapters. The base class is `ChatRequestFingerprinterBase`. See [extending](../../extending/README.md).
+Use `FingerprintSalt` to separate entries when something outside the request changes the answer, such as a prompt-template version. To add data to the fingerprint, implement `IFingerprintContributor`. A provider adapter (`IChatProviderAdapter`) is a contributor that also tells the rules which provider-specific properties it trusts; the package ships no built-in adapters (see [an adapter for Semantic Kernel](#an-adapter-for-semantic-kernel)). The base class is `ChatRequestFingerprinterBase`. See [extending](../../extending/README.md).
 
 ## Scope resolution and multi-tenant isolation
 
@@ -357,6 +421,7 @@ The rule is simple: **the cache is never the reason a request fails.**
 ## Durable and agent frameworks
 
 - Keep `UseSemdis` **inside** an activity or LLM-call step, never in replayed orchestrator code. Replay would re-run the cache side effects.
+- Single-turn Semantic Kernel agent steps need [an adapter](#an-adapter-for-semantic-kernel), or they bypass as `unknown_options`.
 - Agent threads carry a conversation id or message history, so today they **bypass** (`conversation_id`, `multi_turn`, `tools`). Expect low hit rates for agent traffic until that changes.
 - Observe writes real entries tagged `semdis:observe` (Serve writes `semdis:serve`), so use a dedicated cache name for experiments.
 - A retried step that sends the same prompt again is an exact hit in Serve mode, so a retry costs one provider call in total. This is covered by a test (`ServeRetryTests`).

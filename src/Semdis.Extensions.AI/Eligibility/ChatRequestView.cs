@@ -84,6 +84,9 @@ public class ChatRequestView
 
     internal int QuestionMessageIndex { get; }
 
+    // Set by the unknown options rule, for the setup warning: property names only, never values.
+    internal IReadOnlyList<string>? RefusedOptions { get; set; }
+
     /// <summary>Determines whether a role is a system or developer role.</summary>
     /// <param name="role">The role.</param>
     /// <returns><see langword="true"/> for system and developer.</returns>
