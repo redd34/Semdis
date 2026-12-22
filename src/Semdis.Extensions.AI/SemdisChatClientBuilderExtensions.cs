@@ -71,11 +71,18 @@ public static class SemdisChatClientBuilderExtensions
             ISemdisCache cache = provider.GetCache(cacheName);
             var local = new SemdisChatBuilder(cacheName);
             configure?.Invoke(local);
-            ISemdisChatBuilder effective = (services as IKeyedServiceProvider)?.GetKeyedService<ISemdisChatRegistration>(cacheName)?.Builder.Merge(local) ?? local;
+            ISemdisChatBuilder effective = Recorded(services, cacheName)?.Builder.Merge(local) ?? local;
             SemdisChatDependencies dependencies = effective.Build(services, services.GetService<IOptionsMonitor<SemdisChatOptions>>(), local.OptionsActions);
             return new SemdisChatClient(inner, cache, dependencies);
         });
     }
+
+    // A provider that wraps the container may not give keyed services. The options would still apply, Serve mode included, so the rest of the setup must not get lost:
+    // the object that sets the options holds the same registration.
+    private static ISemdisChatRegistration? Recorded(IServiceProvider services, string cacheName) =>
+        (services as IKeyedServiceProvider)?.GetKeyedService<ISemdisChatRegistration>(cacheName)
+        ?? services.GetService<IEnumerable<IConfigureOptions<SemdisChatOptions>>>()?.OfType<SemdisChatOptionsConfigurer>()
+            .FirstOrDefault(c => string.Equals(c.CacheName, cacheName, StringComparison.Ordinal))?.Registration;
 
     private static string ResolveDefaultName(ISemdisCacheProvider provider)
     {

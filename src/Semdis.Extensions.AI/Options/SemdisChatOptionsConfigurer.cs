@@ -14,6 +14,8 @@ public class SemdisChatOptionsConfigurer(string cacheName, IConfiguration? secti
     /// <summary>Gets the cache the options belong to.</summary>
     public string CacheName { get; } = cacheName;
 
+    internal ISemdisChatRegistration Registration => registration;
+
     /// <inheritdoc/>
     public void Configure(SemdisChatOptions options) => Configure(Microsoft.Extensions.Options.Options.DefaultName, options);
 

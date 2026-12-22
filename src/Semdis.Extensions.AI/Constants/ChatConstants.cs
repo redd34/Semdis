@@ -14,6 +14,9 @@ internal static class ChatConstants
         /// <summary>The tenant id of a single-tenant scope resolver when none is given.</summary>
         internal const string TenantId = "default";
 
+        /// <summary>The assembly of Microsoft's service provider.</summary>
+        internal const string ContainerAssembly = "Microsoft.Extensions.DependencyInjection";
+
         /// <summary>Defaults of <see cref="SemdisChatOptions"/>.</summary>
         internal static class Options
         {

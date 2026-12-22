@@ -434,13 +434,68 @@ public sealed class ServeWrongAnswerTests
         IServiceProvider container = scoped ? scope.ServiceProvider : provider;
         IServiceProvider wrapper = replaces ? new WrappingProvider(container, rejecting) : new DelegateProvider(container.GetService);
         using IChatClient client = new ChatClientBuilder(inner)
-            .UseSemdis("faq", chat => chat.UseSingleTenantScope("staff", "kb-1").Configure(o => o.Mode = SemdisChatMode.Serve)) // these providers give no keyed services, so not the setup of AddSemdisChat either
+            .UseSemdis("faq", chat => chat.UseSingleTenantScope("staff", "kb-1"))
             .Build(wrapper);
 
         await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
         await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
 
         Assert.Equal((2, 1), (inner.Calls, rejecting.Calls));
+    }
+
+    // It looks like a root provider: it gives itself as the provider and as the scope factory.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Verifier_of_a_wrapping_provider_that_also_creates_scopes_is_used(bool byType)
+    {
+        var inner = new CountingChatClient();
+        var log = new List<string>();
+        ServiceCollection services = Services();
+        services.AddSingleton<IChatHitVerifier, AsyncDisposableVerifier>();
+        services.AddSingleton(_ => new DisposableVerifier(log));
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        ScriptedVerifier rejecting = ScriptedVerifier.Rejecting("no");
+        var replacement = new DisposableVerifier(log, accept: false);
+        using IChatClient client = new ChatClientBuilder(inner)
+            .UseSemdis("faq", chat => _ = byType
+                ? chat.UseSingleTenantScope("staff", "kb-1").UseHitVerifier<DisposableVerifier>()
+                : chat.UseSingleTenantScope("staff", "kb-1"))
+            .Build(new WrappingRoot(provider, byType ? replacement : rejecting));
+
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, inner.Calls);
+    }
+
+    // Such a provider cannot give the keyed setup of AddSemdisChat. Serve mode comes from the same setup, so it must not apply without the rest.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Setup_of_AddSemdisChat_applies_with_a_provider_without_keyed_services(bool streaming)
+    {
+        var inner = new CountingChatClient();
+        var observer = new RecordingObserver();
+        ScriptedVerifier rejecting = ScriptedVerifier.Rejecting("no");
+        ServiceCollection services = Services();
+        services.AddSemdisChat("faq", configure: chat => chat
+            .UseQuestionSelector(_ => 2..)
+            .UseHitVerifier(rejecting)
+            .AddObserver(observer)
+            .Configure(o => o.CaptureText = true));
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(new WrappingProvider(provider, new LoggingResolver([])));
+
+        foreach (string text in new[] { "a:q", "i:q", "i:q" })
+        {
+            _ = streaming
+                ? await client.GetStreamingResponseAsync(text, Rig.Opts(), TestContext.Current.CancellationToken).ToChatResponseAsync(TestContext.Current.CancellationToken)
+                : await client.GetResponseAsync(text, Rig.Opts(), TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal((3, 1), (inner.Calls, rejecting.Calls)); // two contexts, then a rejected hit
+        Assert.All(observer.Outcomes, o => Assert.Equal("q", o.Question));
     }
 
     [Theory]
@@ -557,6 +612,14 @@ public sealed class ServeWrongAnswerTests
         public object? GetService(Type serviceType) => get(serviceType);
     }
 
+    private sealed class WrappingRoot(IServiceProvider container, params object[] added) : IServiceProvider, IServiceScopeFactory
+    {
+        public IServiceScope CreateScope() => container.CreateScope();
+
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(IServiceProvider) || serviceType == typeof(IServiceScopeFactory) ? this : Array.Find(added, serviceType.IsInstanceOfType) ?? container.GetService(serviceType);
+    }
+
     private sealed class WrappingProvider(IServiceProvider container, params object[] added) : IServiceProvider
     {
         public object? GetService(Type serviceType) => Array.Find(added, a => serviceType != typeof(object) && serviceType.IsInstanceOfType(a)) ?? container.GetService(serviceType);
@@ -610,7 +673,7 @@ public sealed class ServeWrongAnswerTests
         public ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken) => Resolve("tenant");
     }
 
-    private sealed class DisposableVerifier(List<string> log) : ChatHitVerifierBase, IDisposable
+    private sealed class DisposableVerifier(List<string> log, bool accept = true) : ChatHitVerifierBase, IDisposable
     {
         public void Dispose() => log.Add("disposed");
 
@@ -618,7 +681,7 @@ public sealed class ServeWrongAnswerTests
         {
             await Task.Yield();
             log.Add("checked");
-            return Accept();
+            return accept ? Accept() : Reject("no");
         }
     }
 

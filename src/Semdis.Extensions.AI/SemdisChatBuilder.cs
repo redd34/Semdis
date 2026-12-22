@@ -264,10 +264,10 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     }
 
     // An application's own provider may wrap the root provider and hide or replace a verifier. A new scope would not know, and could give one that accepts more,
-    // so scopes are used only when the container's own provider was given. The types of the container all come from one assembly.
+    // so scopes are used only when Microsoft's own provider was given. This package does not reference the assembly of that provider, hence the name.
     private IChatHitVerifier? CreateVerifier(IServiceProvider services)
     {
-        IServiceScopeFactory? scopes = RootScopes(services) is { } root && root.GetType().Assembly == services.GetType().Assembly ? root : null;
+        IServiceScopeFactory? scopes = string.Equals(services.GetType().Assembly.GetName().Name, ChatConstants.Defaults.ContainerAssembly, StringComparison.Ordinal) ? RootScopes(services) : null;
         if (Find(_verifier, services, scopes) is not { } source)
         {
             return null;

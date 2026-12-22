@@ -30,6 +30,7 @@ Fixes for defects found by trying Semdis the way a new user would, and for two w
 ### Fixed
 
 - Building a chat client from the root provider failed when the scope resolver was scoped or transient and implemented only `IAsyncDisposable`.
+- With a service provider that gives no keyed services, `UseSemdis` applied the options of `AddSemdisChat`, Serve mode included, but dropped its resolver, verifier, rules and observers. All of it applies now.
 - A scope resolver type that was not registered was never disposed. It is now created for each request and disposed after it, also for a client built in a service scope or without dependency injection.
 - Calling `UseScopeResolver` on a `SemdisChatBuilder` again changed the clients that it had already built.
 - Two texts that differ only in line breaks or indentation, such as two Python programs, were an exact hit, so one got the other's answer.
