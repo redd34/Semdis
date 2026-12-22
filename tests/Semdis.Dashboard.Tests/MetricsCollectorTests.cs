@@ -148,6 +148,32 @@ public sealed class MetricsCollectorTests : IDisposable
     }
 
     [Fact]
+    public void Instruments_Past_The_Limit_Are_Dropped_And_Counted()
+    {
+        for (int i = 0; i < 3_000; i++)
+        {
+            _meter.CreateCounter<long>("t.made-up-" + i).Add(1);
+        }
+
+        JsonElement feed = Feed.Read(_collector).Root;
+
+        Assert.Equal(500, feed.GetProperty("metrics").GetArrayLength());
+        Assert.InRange(feed.GetProperty("droppedSeries").GetInt32(), 2_500, 3_000);
+    }
+
+    [Fact]
+    public void Dropped_Series_That_Differ_Only_In_A_Tag_Key_Are_Told_Apart()
+    {
+        Counter<long> counter = _meter.CreateCounter<long>("t.keys");
+        for (int i = 0; i < MaxSeries + 500; i++)
+        {
+            counter.Add(1, Tag("key" + i, "same"));
+        }
+
+        Assert.InRange(Feed.Read(_collector).Root.GetProperty("droppedSeries").GetInt32(), 490, 540);
+    }
+
+    [Fact]
     public void A_Dropped_Cache_Is_Collected_And_Leaves_The_Feed()
     {
         WeakReference store = ShowAndDrop();

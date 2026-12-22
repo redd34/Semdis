@@ -174,7 +174,7 @@ internal sealed class InstrumentSeries
             return known;
         }
 
-        int identity = HashCode.Combine(_name, hash);
+        int identity = HashCode.Combine(_name, MetricSeries.Identity(tags));
         if (!IsObservable && _budget.IsDropped(identity))
         {
             return null;

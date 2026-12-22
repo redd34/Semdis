@@ -31,12 +31,18 @@ internal sealed class SeriesBudget
         }
 
         Interlocked.Decrement(ref _used);
+        Drop(identity);
+        return false;
+    }
+
+    /// <summary>Counts something that found no room, once per identity.</summary>
+    /// <param name="identity">A hash of the series, or of the instrument when that was refused as a whole.</param>
+    public void Drop(int identity)
+    {
         if (Volatile.Read(ref _droppedCount) < DashboardConstants.Limits.MaxDroppedSeriesCounted && _dropped.TryAdd(identity, value: true))
         {
             Interlocked.Increment(ref _droppedCount);
         }
-
-        return false;
     }
 
     /// <summary>Gives room back.</summary>

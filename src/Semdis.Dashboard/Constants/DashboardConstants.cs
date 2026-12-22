@@ -11,6 +11,9 @@ internal static class DashboardConstants
         /// <summary>The most series the collector holds, over all instruments.</summary>
         internal const int MaxSeries = 2_000;
 
+        /// <summary>The most instruments the collector holds, with or without series. Semdis itself has fewer than 50.</summary>
+        internal const int MaxInstruments = 500;
+
         /// <summary>The most dropped series the collector tells apart. The reported number stops there.</summary>
         internal const int MaxDroppedSeriesCounted = 10_000;
     }

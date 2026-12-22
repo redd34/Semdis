@@ -833,6 +833,8 @@ class Chart {
     this.plot.classList.toggle('is-empty', this.empty);
     this.drawLegend();
     this.draw();
+    // While the chart has the focus its spoken value stays put, or a screen reader would read a new one out every two seconds.
+    if (q.frame.n && document.activeElement !== this.plot) this.speak(q.frame.n - 1);
     if (!this.tableBox.hidden) this.drawTable();
   }
 
@@ -1015,9 +1017,15 @@ class Chart {
     const index = Math.min(last, Math.max(0, target));
     cursor.pointerX = null;
     moveCursor(this, this.frame.from + index);
-    this.plot.setAttribute('aria-valuemax', String(last));
-    this.plot.setAttribute('aria-valuenow', String(index));
-    this.plot.setAttribute('aria-valuetext', `${clock.format(this.frame.at[index])}: ${this.lines.map((line) => `${line.name} ${spoken(this.panel.format(line.values[index]))}`).join(', ')}`);
+    this.speak(index);
+  }
+
+  /** What a screen reader says about one reading. */
+  speak(index) {
+    setAttr(this.plot, 'aria-valuemax', String(this.frame.n - 1));
+    setAttr(this.plot, 'aria-valuenow', String(index));
+    setAttr(this.plot, 'aria-valuetext', this.empty ? this.emptyText.textContent
+      : `${clock.format(this.frame.at[index])}: ${this.lines.map((line) => `${line.name} ${spoken(this.panel.format(line.values[index]))}`).join(', ')}`);
   }
 
   // --- table

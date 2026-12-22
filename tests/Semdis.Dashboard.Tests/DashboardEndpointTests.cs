@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Semdis.Abstractions.Interfaces;
@@ -173,9 +174,11 @@ public sealed partial class DashboardEndpointTests
     }
 
     [Fact]
-    public void Mapping_Without_Registering_Says_What_To_Call()
+    public async Task Mapping_Without_Registering_Says_What_To_Call()
     {
-        using WebApplication app = WebApplication.CreateSlimBuilder().Build();
+        WebApplicationBuilder builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
+        builder.WebHost.UseTestServer();
+        await using WebApplication app = builder.Build();
 
         Assert.Contains("AddSemdisDashboard", Assert.Throws<InvalidOperationException>(() => app.MapSemdisDashboard()).Message, StringComparison.Ordinal);
     }

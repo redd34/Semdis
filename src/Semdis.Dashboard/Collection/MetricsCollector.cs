@@ -14,7 +14,7 @@ namespace Semdis.Dashboard.Collection;
 
 /// <summary>
 /// The default <see cref="IMetricsCollector"/>. It knows no instrument by name: whatever is published on the <c>Semdis</c> meter appears in
-/// the feed. It holds at most 2,000 series, and only numbers and tag text, so its memory does not grow with traffic.
+/// the feed. It holds at most 2,000 series of at most 500 instruments, and only numbers and tag text, so its memory does not grow with traffic.
 /// </summary>
 public class MetricsCollector : IMetricsCollector, IDisposable
 {
@@ -23,6 +23,7 @@ public class MetricsCollector : IMetricsCollector, IDisposable
     private readonly ConcurrentDictionary<string, InstrumentSeries> _instruments = new(StringComparer.Ordinal);
     private readonly SeriesBudget _budget = new();
     private readonly Lock _reading = new();
+    private readonly Lock _publishing = new();
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
     private readonly MeterListener _listener = new();
@@ -131,17 +132,36 @@ public class MetricsCollector : IMetricsCollector, IDisposable
             return;
         }
 
-        if (!_instruments.TryGetValue(instrument.Name, out InstrumentSeries? series))
+        if (FindOrAdd(instrument) is { } series)
         {
-            if (InstrumentSeries.TryCreate(instrument, _budget) is not { } created)
+            listener.EnableMeasurementEvents(instrument, series);
+        }
+    }
+
+    private InstrumentSeries? FindOrAdd(Instrument instrument)
+    {
+        lock (_publishing)
+        {
+            if (_instruments.TryGetValue(instrument.Name, out InstrumentSeries? known))
             {
-                return;
+                return known;
             }
 
-            series = _instruments.GetOrAdd(instrument.Name, created);
-        }
+            // Without this, instruments with made-up names would grow the feed for ever, even when none of them has a series.
+            if (_instruments.Count >= DashboardConstants.Limits.MaxInstruments)
+            {
+                _budget.Drop(instrument.Name.GetHashCode(StringComparison.Ordinal));
+                return null;
+            }
 
-        listener.EnableMeasurementEvents(instrument, series);
+            InstrumentSeries? created = InstrumentSeries.TryCreate(instrument, _budget);
+            if (created is not null)
+            {
+                _instruments[instrument.Name] = created;
+            }
+
+            return created;
+        }
     }
 
     private void ReadGauges()

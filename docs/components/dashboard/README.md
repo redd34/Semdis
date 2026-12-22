@@ -195,7 +195,7 @@ Category `Semdis.Dashboard`. Ids 3001 to 3099 are reserved.
 ## Limits
 
 - **One process, no history.** Each instance of your app shows only itself. Totals are lost when it stops, and the charts live in the browser tab.
-- **2,000 series** over all instruments. Series beyond that are dropped and counted, and the page says so. Only numbers and tag text are held, so memory does not grow with traffic.
+- **2,000 series** over at most 500 instruments. Anything beyond that is dropped and counted, and the page says so. Only numbers and tag text are held, so memory does not grow with traffic.
 - **The meter belongs to the process.** Two apps hosted in one process, as in some integration tests, see each other's numbers.
 - **Size and entries** come only from stores that track their own size, like the in-memory one. The PostgreSQL store does not.
 - **Metrics only.** Traces and logs are not shown.
@@ -224,7 +224,7 @@ Category `Semdis.Dashboard`. Ids 3001 to 3099 are reserved.
 | **Not available for this store** | The store does not track its own size | Nothing: this is normal for PostgreSQL |
 | **Can't read the feed** | The app stopped, sits at a breakpoint, did not answer within 5 seconds, or answered with something else, such as a sign-in page. The old numbers stay, marked as stale | The page keeps trying, waiting longer each time, up to 30 seconds. **Try now** asks at once |
 | **The app restarted** | The feed has a new `instance.id`, so the charts started again | Nothing |
-| **N series are missing** | More than 2,000 series, so some numbers are too low | Look in Metrics for a tag with too many different values, often a custom bypass reason or a cache name made at run time |
+| **N series are missing** | More than 2,000 series or 500 instruments, so some numbers are too low or not there | Look in Metrics for a tag with too many different values, often a custom bypass reason or a cache name made at run time |
 | **This page is out of date** | The app now sends a newer feed version than the open page can read | Reload |
 
 If chat requests show up but lookups do not, the cache was not built by the container, or a custom `ICacheComposer` does not apply [store decorators](../hosting-and-di/README.md#store-decorators).

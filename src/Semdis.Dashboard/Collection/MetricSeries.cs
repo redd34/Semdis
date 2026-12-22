@@ -46,6 +46,20 @@ internal sealed class MetricSeries
         return hash;
     }
 
+    /// <summary>Gets a hash of keys and values, to tell dropped series apart. Slower than <see cref="Hash"/>, and only needed when a series is new.</summary>
+    /// <param name="tags">The tags.</param>
+    /// <returns>The hash. It does not depend on the order of the tags.</returns>
+    public static int Identity(ReadOnlySpan<KeyValuePair<string, object?>> tags)
+    {
+        int hash = tags.Length;
+        foreach (ref readonly KeyValuePair<string, object?> tag in tags)
+        {
+            hash = unchecked(hash + HashCode.Combine(tag.Key, Text(tag.Value)));
+        }
+
+        return hash;
+    }
+
     /// <summary>Returns whether this series has exactly these tags, in any order.</summary>
     /// <param name="tags">The tags.</param>
     /// <returns><see langword="true"/> when they match.</returns>
