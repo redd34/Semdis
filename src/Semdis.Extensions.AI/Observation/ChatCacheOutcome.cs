@@ -1,11 +1,13 @@
 using Semdis.Abstractions.Results;
 using Semdis.Extensions.AI.Eligibility;
+using Semdis.Extensions.AI.Interfaces;
 using Semdis.Extensions.AI.Options;
 
 namespace Semdis.Extensions.AI.Observation;
 
 /// <summary>
 /// What the middleware did and measured for one request. There is deliberately no tenant, scope, fingerprint or vector member.
+/// <see cref="MatchedEntry"/> and <see cref="StoredEntry"/> can remove an entry without showing any of them.
 /// Savings can be estimated from <c>WouldHit*</c> and <c>Served*</c> kinds plus <see cref="InputTokens"/> and <see cref="OutputTokens"/>.
 /// </summary>
 public readonly record struct ChatCacheOutcome
@@ -33,6 +35,15 @@ public readonly record struct ChatCacheOutcome
 
     /// <summary>Gets the id of the entry a would-hit matched.</summary>
     public Guid? MatchedEntryId { get; init; }
+
+    /// <summary>Gets a handle that removes the entry a hit matched (served, would-hit or rejected), or <see langword="null"/> when nothing matched.</summary>
+    public IChatEntryHandle? MatchedEntry { get; init; }
+
+    /// <summary>
+    /// Gets a handle that removes the entry this request stored or replaced, or <see langword="null"/> when it stored nothing.
+    /// It is also <see langword="null"/> when a write was given up at its deadline, although such a write may still reach the store.
+    /// </summary>
+    public IChatEntryHandle? StoredEntry { get; init; }
 
     /// <summary>
     /// Gets why a hit was rejected, when <see cref="Kind"/> is <see cref="ChatOutcomeKind.HitRejected"/>; otherwise <see langword="null"/>.
@@ -75,4 +86,10 @@ public readonly record struct ChatCacheOutcome
 
     /// <summary>Gets the question, only when <see cref="SemdisChatOptions.CaptureText"/> is on; truncated to <see cref="SemdisChatOptions.MaxCapturedChars"/>.</summary>
     public string? Question { get; init; }
+
+    /// <summary>
+    /// Gets the cached question that a would-hit, served or rejected hit matched, only when <see cref="SemdisChatOptions.CaptureText"/> is on; truncated to <see cref="SemdisChatOptions.MaxCapturedChars"/>.
+    /// It is the text of an earlier request from the same scope, so it may have been written by another user. It is never added to metrics, traces or logs.
+    /// </summary>
+    public string? MatchedQuestion { get; init; }
 }

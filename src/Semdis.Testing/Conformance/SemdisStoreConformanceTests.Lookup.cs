@@ -10,6 +10,9 @@ namespace Semdis.Testing.Conformance;
 
 public abstract partial class SemdisStoreConformanceTests
 {
+    // Same direction, longer: the cosine does not change, the dot product does.
+    private static float[] Scaled(float[] vector) => [.. vector.Select(x => x * SemdisTestingConstants.Vectors.Scale)];
+
     /// <summary>An exact lookup returns the stored entry as an exact hit with similarity 1.</summary>
     [Fact]
     public async Task ExactLookupFindsStoredEntry()
@@ -27,7 +30,7 @@ public abstract partial class SemdisStoreConformanceTests
         Assert.Equal(SemdisTestingConstants.Texts.Answer, result.Entry.Response.Text);
     }
 
-    /// <summary>With normalized exact matching, extra white space does not change the question.</summary>
+    /// <summary>With normalized exact matching, extra spaces in a one-line question do not change it.</summary>
     [Fact]
     public async Task ExactLookupIgnoresExtraWhiteSpace()
     {
@@ -105,6 +108,20 @@ public abstract partial class SemdisStoreConformanceTests
 
         Assert.True(result.IsHit);
         Assert.Equal(CacheMatchKind.Semantic, result.MatchKind);
+        Assert.Equal(SemdisTestingConstants.Cosines.Close, result.Similarity, precision: 4);
+    }
+
+    /// <summary>A stored vector and a query that are not unit length are still scored by cosine similarity.</summary>
+    [Fact]
+    public async Task VectorsThatAreNotUnitLengthAreScoredByCosine()
+    {
+        ISemdisStore store = CreateStore();
+        CacheScope scope = ScopeFor();
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Scaled(VectorAt(SemdisTestingConstants.Cosines.Close)));
+
+        CacheLookupResult result = await store.FindSimilarAsync(scope, Scaled(Axis()), cancellationToken: Token);
+
+        Assert.True(result.IsHit);
         Assert.Equal(SemdisTestingConstants.Cosines.Close, result.Similarity, precision: 4);
     }
 

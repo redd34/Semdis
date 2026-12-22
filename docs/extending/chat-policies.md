@@ -115,7 +115,7 @@ public class ExampleProviderAdapter : IChatProviderAdapter
 }
 ```
 
-`TrustsRawRepresentation(object)` is a default interface method that returns false. Register with `AddProviderAdapter(adapter)`. A wrong "trusts" answer is a correctness bug: if you trust a property that changes the answer, users get someone else's answer.
+`TrustsRawRepresentation(object)` and `TrustsOptionsProperty(ChatOptions, string)` are default interface methods that return false. The second vouches for a property of a derived `ChatOptions` type, which otherwise bypasses as `unknown_options`; the same rule applies, so contribute everything about it that changes the answer. [An adapter for Semantic Kernel](../components/chat-middleware/README.md#an-adapter-for-semantic-kernel) is a worked example. Register with `AddProviderAdapter(adapter)`. A wrong "trusts" answer is a correctness bug: if you trust a property that changes the answer, users get someone else's answer.
 
 ## Fingerprinting
 

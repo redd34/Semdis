@@ -187,7 +187,7 @@ public sealed class ProviderContractTests
     [InlineData("a", "a")]
     [InlineData("  a  ", "a")]
     [InlineData("a   b", "a b")]
-    [InlineData("a\t\n\r b", "a b")]
+    [InlineData("a\t\n\r b", "a\n\n b")]
     [InlineData("a \u3000b", "a b")]
     [InlineData("   ", "")]
     [InlineData("\u00A0", "")]

@@ -4,7 +4,8 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591;CA1303;RS0030</NoWarn>
+    <!-- Program.cs is the README quickstart, written for a reader's one-file console app. These rules are for library code. -->
+    <NoWarn>$(NoWarn);CS1591;CA1303;RS0030;CA1852;CA2007;IDE0040;MA0047;MA0048;S3881;S3903</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

@@ -101,7 +101,7 @@ public sealed partial class DocumentationLinkTests
     private static bool IsExternal(string path) =>
         path.Contains("://", StringComparison.Ordinal) || path.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase);
 
-    private static string FindRepositoryRoot()
+    internal static string FindRepositoryRoot()
     {
         string? directory = AppContext.BaseDirectory;
         while (directory is not null && !File.Exists(Path.Combine(directory, "Semdis.slnx")))

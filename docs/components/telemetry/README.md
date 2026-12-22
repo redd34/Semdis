@@ -223,7 +223,7 @@ Category `Semdis.Chat`. Event ids 2001 to 2099 are reserved for the chat middlew
 | 2014 | `ChatClientStarted` | Information | A chat client was created |
 | 2015 | `EngineAccessUnavailable` | Warning | The cache lacks the engine interface, so the degraded path is used |
 | 2016 | `ProviderUnknown` | Warning | Provider identity could not be determined (once per client) |
-| 2017 | `NothingCached` | Warning | The setup keeps requests from being cached (temperature unset, scope unresolved, unknown fields, or a provider-side conversation), with the remedy. Once per reason and client |
+| 2017 | `NothingCached` | Warning | The setup keeps requests from being cached (temperature unset, scope unresolved, unknown fields, or a provider-side conversation), with the remedy. For unknown options it names the options type and the property names, never values. Once per reason and client |
 
 ## Wiring OpenTelemetry
 
@@ -249,7 +249,7 @@ Two options widen that, both **off** by default (`src/Semdis.Extensions.AI/Optio
 
 | Option | Adds | Where | Limits |
 |---|---|---|---|
-| `CaptureText` | The question, truncated | `ChatCacheOutcome.Question`, activity tag `semdis.question`, debug log 2013 | `MaxCapturedChars`, default 256, allowed 1 to 4096 |
+| `CaptureText` | The question, truncated | `ChatCacheOutcome.Question`, activity tag `semdis.question`, debug log 2013. After a hit, also the matched cached question (an earlier request from the same scope) in `ChatCacheOutcome.MatchedQuestion`, and nowhere else | `MaxCapturedChars`, default 256, allowed 1 to 4096 |
 | `CaptureFailureDetail` | The full exception (message and stack) | Debug log 2012 | Independent of `CaptureText` |
 
 Why they are separate: a stack trace may contain connection strings or user data, so you can turn on question capture for debugging without also capturing exceptions, and the reverse.

@@ -637,6 +637,8 @@ internal static class ChatConstants
             internal const string TemperatureUnset = "Set ChatOptions.Temperature to 0, or set SemdisChatOptions.UnsetTemperature if the model's default is acceptable.";
             internal const string ScopeUnresolved = "The scope resolver returned no tenant, authorization scope or knowledge revision; check what it reads.";
             internal const string UnknownFields = "The request carries fields Semdis does not understand, so they might change the answer; see the bypass rules in the documentation for how to trust them.";
+            internal const string UnknownOptions = "{0} sets properties Semdis does not understand, so they might change the answer: {1}. If you know what they do, vouch for them with an IChatProviderAdapter; see the chat middleware documentation.";
+            internal const string PropertySeparator = ", ";
             internal const string ConversationId = "The provider keeps the conversation and returned its id, which a cached answer cannot replace; use a stateless request (for the OpenAI Responses API, turn stored output off).";
         }
     }

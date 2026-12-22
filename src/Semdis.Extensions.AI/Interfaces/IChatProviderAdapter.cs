@@ -24,4 +24,18 @@ public interface IChatProviderAdapter : IFingerprintContributor
     /// <param name="rawRepresentation">The raw representation.</param>
     /// <returns><see langword="true"/> when trusted. The default is <see langword="false"/>.</returns>
     bool TrustsRawRepresentation(object rawRepresentation) => false;
+
+    /// <summary>
+    /// Determines whether the adapter vouches for a <see cref="ChatOptions"/> property that Semdis does not know, such as one a derived options type adds.
+    /// Without a voucher a request that sets such a property bypasses the cache as <c>unknown_options</c>.
+    /// </summary>
+    /// <remarks>
+    /// Return <see langword="true"/> only when <see cref="IFingerprintContributor.Contribute"/> writes into the fingerprint everything about that value that can change the answer,
+    /// or the value can never change it. Return <see langword="false"/> for any value the adapter cannot write in full. A wrong <see langword="true"/> gives a caller
+    /// the answer of a different request.
+    /// </remarks>
+    /// <param name="options">The options of the request.</param>
+    /// <param name="propertyName">The name of the property. It is asked only when the property is set.</param>
+    /// <returns><see langword="true"/> when vouched for. The default is <see langword="false"/>.</returns>
+    bool TrustsOptionsProperty(ChatOptions options, string propertyName) => false;
 }

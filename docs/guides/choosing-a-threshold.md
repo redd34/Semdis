@@ -149,7 +149,7 @@ Options, all optional:
 
 The first run downloads about 90 MB (all-MiniLM-L6-v2) or 130 MB (bge-small-en-v1.5), plus 42 MB of dataset. Later runs are offline.
 
-**Your own traffic is the best dataset.** Run Observe mode, collect question pairs that would have hit, label a few hundred by hand (same question or not), and pass them with `--data`. The tables then describe your users, not Quora's.
+**Your own traffic is the best dataset.** Run Observe mode with `CaptureText` on for a while, collect the pairs that would have hit (`Question` and `MatchedQuestion` on the [outcome](../components/chat-middleware/README.md#observers-and-outcomes)), label a few hundred by hand (same question or not), and pass them with `--data`. These are real users' words: keep the file as safe as the cache, and turn `CaptureText` off again. The tables then describe your users, not Quora's.
 
 **Another model.** For another BERT-style ONNX model, add an `EmbeddingModel` entry (repository, revision, checksum, token limit, pooling) in `eval/Semdis.Eval/EmbeddingModel.cs` and its constants. For a hosted model, such as an OpenAI or Azure OpenAI embedding model, replace the `OnnxEmbeddingGenerator` in `eval/Semdis.Eval/Program.cs` with that provider's `IEmbeddingGenerator<string, Embedding<float>>` from its Microsoft.Extensions.AI package. The experiments take any embedder. This was left out on purpose: it needs a key and costs money per run.
 

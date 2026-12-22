@@ -21,8 +21,6 @@ public sealed class NormalizedExactTests
     [InlineData("How do I return an item?   ")]
     [InlineData("How   do  I   return an   item?")]
     [InlineData("How\tdo I return\tan item?")]
-    [InlineData("How do I\nreturn an item?")]
-    [InlineData("How do I\r\nreturn an item?")]
     [InlineData("How do I return an item?")]
     [InlineData("How do I return an　item?")]
     [InlineData(" 　How do I return an item?　 ")]
@@ -38,6 +36,22 @@ public sealed class NormalizedExactTests
         Assert.Same(stored, result.Entry);
         Assert.Equal(CacheMatchKind.Exact, result.MatchKind);
         Assert.Equal(1f, result.Similarity);
+    }
+
+    [Theory]
+    [InlineData("if x:\r\n    y()\r\nz()")]
+    [InlineData("if x:\r    y()\rz()")]
+    [InlineData("if x:\u2028    y()\u2029z()")]
+    [InlineData("if x:\u0085    y()\u0085z()")]
+    [InlineData("if x: \t\n    y()\u00A0\nz()")]
+    [InlineData("\n  \nif x:\n    y()\nz()\n\n")]
+    public void Normalized_Default_Matches_Multi_Line_Variants(string variant)
+    {
+        InMemoryStore cache = TestData.Cache();
+        CacheScope scope = TestData.Scope();
+        CacheEntry stored = cache.Store(scope, "if x:\n    y()\nz()", TestData.ReturnAnswer, TestData.ReturnVector);
+
+        Assert.Same(stored, cache.FindExact(scope, variant).Entry);
     }
 
     [Fact]
@@ -83,6 +97,12 @@ public sealed class NormalizedExactTests
     [InlineData("café", "cafe")]
     [InlineData("How do I return an item?", "How do I return an item")]
     [InlineData("How do I return an item", "How do I return an item?")]
+    [InlineData("How do I return an item?", "How do I\nreturn an item?")]
+    [InlineData("for x in y:\n    a(x)\n    b()", "for x in y:\n    a(x)\nb()")]
+    [InlineData("a:\n  b: 1\nc: 2", "a:\n  b: 1\n  c: 2")]
+    [InlineData("    a()\nb()", "a()\nb()")]
+    [InlineData("x = 'a  b'\nprint(x)", "x = 'a b'\nprint(x)")]
+    [InlineData("a\nb", "a\n\nb")]
     public void Normalized_Keeps_Distinct_Questions_Apart(string stored, string queried)
     {
         InMemoryStore cache = TestData.Cache();
@@ -436,7 +456,18 @@ public sealed class NormalizedExactTests
     [InlineData("a ", false)]
     [InlineData("a  b", false)]
     [InlineData("a\tb", false)]
-    [InlineData("a\nb", false)]
+    [InlineData("a\nb", true)]
+    [InlineData("  a\n\n\tb  c\nd", true)]
+    [InlineData("a\tb\nc", true)]
+    [InlineData("a\r\nb", false)]
+    [InlineData("a\u2028b", false)]
+    [InlineData("a \nb", false)]
+    [InlineData("a\n \nb", false)]
+    [InlineData("\na", false)]
+    [InlineData("  \na\nb", false)]
+    [InlineData("a\nb\n", false)]
+    [InlineData("  a\tb", false)]
+    [InlineData("a\ncafe\u0301", false)]
     [InlineData("a b", false)]
     [InlineData("a　b", false)]
     [InlineData(" ", false)]
@@ -452,7 +483,11 @@ public sealed class NormalizedExactTests
     [InlineData("a", "a")]
     [InlineData("  a  ", "a")]
     [InlineData("a   b", "a b")]
-    [InlineData("a\t\n\r b", "a b")]
+    [InlineData("a\t\n\r b", "a\n\n b")]
+    [InlineData("a\t\r b", "a\n b")]
+    [InlineData(" \n\n  a  b \r\n\r\n\tc \n ", "  a  b\n\n\tc")]
+    [InlineData("a\u00A0\ncafe\u0301", "a\ncaf\u00E9")]
+    [InlineData("\r\n  a  b  \r\n", "a b")]
     [InlineData("a 　b", "a b")]
     [InlineData("   ", "")]
     [InlineData(" ", "")]
@@ -479,6 +514,7 @@ public sealed class NormalizedExactTests
     [InlineData("  a   b  ", "a b")]
     [InlineData("café  x", "café x")]
     [InlineData("\t", "")]
+    [InlineData("\n  a \r\n  cafe\u0301  \n", "  a\n  caf\u00E9")]
     public void QuestionKey_CanonicalizeInto_Matches_Canonicalize(string text, string expected)
     {
         Span<char> buffer = stackalloc char[InMemoryConstants.Buffers.StackBufferLength];
@@ -487,6 +523,51 @@ public sealed class NormalizedExactTests
 
         Assert.Equal(expected, buffer[..length].ToString());
         Assert.Equal(QuestionKey.Canonicalize(text), buffer[..length].ToString());
+
+        // In place: the source and the destination are the same memory.
+        text.CopyTo(buffer);
+        Assert.Equal(expected, buffer[..QuestionKey.CanonicalizeInto(buffer[..text.Length], buffer)].ToString());
+    }
+
+    [Fact]
+    public void QuestionKey_Methods_Agree_And_Are_Idempotent_On_Random_Text()
+    {
+        const string Alphabet = "ab \t\r\n\u0085\u2028\u2029\u00A0\u2000e\u0301";
+        var random = new Random(20261222);
+        for (int i = 0; i < 20_000; i++)
+        {
+            string text = new([.. Enumerable.Range(0, random.Next(1, 12)).Select(_ => Alphabet[random.Next(Alphabet.Length)])]);
+
+            string canonical = QuestionKey.Canonicalize(text);
+            char[] buffer = text.ToCharArray();
+            int length = QuestionKey.CanonicalizeInto(buffer, buffer);
+
+            Assert.Equal(canonical, new string(buffer, 0, length));
+            Assert.Equal(canonical, QuestionKey.Canonicalize(canonical));
+            Assert.True(QuestionKey.IsCanonical(canonical), text);
+            Assert.Equal(text == canonical, QuestionKey.IsCanonical(text));
+        }
+    }
+
+    [Theory]
+    [InlineData("if x:\n    y()\n\nz()", "if x:\n    y()\n\nz()")]
+    [InlineData("if x:\n    y()\n\nz()", "\nif x:\r\n    y() \r\n\r\nz()\r\n")]
+    public void Lookups_Allocate_Zero_Bytes_Multi_Line(string stored, string asked)
+    {
+        InMemoryStore cache = TestData.Cache();
+        CacheScope scope = TestData.Scope();
+        cache.Store(scope, stored, TestData.ReturnAnswer, TestData.ReturnVector);
+        for (int i = 0; i < 100; i++)
+        {
+            Assert.True(cache.FindExact(scope, asked).IsHit);
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        CacheLookupResult hit = cache.FindExact(scope, asked);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(hit.IsHit);
+        Assert.Equal(0, allocated);
     }
 
     [Fact]

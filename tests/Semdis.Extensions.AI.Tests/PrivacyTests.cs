@@ -55,6 +55,43 @@ public sealed class PrivacyTests
     }
 
     [Fact]
+    public async Task A_removal_handle_shows_the_entry_id_and_nothing_of_the_scope()
+    {
+        using Rig rig = CreateRig(captureText: false);
+        await rig.SendAsync(CanaryQuestion + " asked");
+        await rig.SendAsync(CanaryQuestion + " asked");
+
+        ChatCacheOutcome stored = rig.Observer.Outcomes[0];
+        ChatCacheOutcome hit = rig.Observer.Outcomes[1];
+        object handle = hit.MatchedEntry!;
+
+        Assert.Equal(hit.MatchedEntryId.ToString(), handle.ToString());
+        Assert.Equal($$"""{"EntryId":"{{hit.MatchedEntryId}}"}""", System.Text.Json.JsonSerializer.Serialize(handle));
+        string fingerprint = rig.ScopeFor(CanaryQuestion + " asked", tenant: CanaryTenant, authorization: CanaryAuth).RequestContext;
+        foreach (string text in new[] { stored.ToString(), hit.ToString(), System.Text.Json.JsonSerializer.Serialize(stored), System.Text.Json.JsonSerializer.Serialize(hit) })
+        {
+            Assert.DoesNotContain(CanaryTenant, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(CanaryAuth, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(fingerprint, text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task The_matched_question_reaches_observers_only_never_logs_traces_or_metrics()
+    {
+        using Rig rig = CreateRig(captureText: false);
+        await rig.SendAsync(CanaryQuestion + " asked"); // stored while nothing is captured
+        rig.Options.Set(new SemdisChatOptions { CaptureText = true }, rig.Name);
+
+        await rig.SendAsync("another wording"); // the sentinel vector is identical, so this is a semantic would-hit
+
+        Assert.Equal(CanaryQuestion + " asked", rig.Observer.Outcomes[1].MatchedQuestion);
+        Assert.Contains(rig.Logs.GetSnapshot(), r => r.Id.Id == 2013); // capture is really on
+        string[] tags = [.. rig.Activities.Stopped.SelectMany(a => a.TagObjects).Select(t => Convert.ToString(t.Value, System.Globalization.CultureInfo.InvariantCulture)!)];
+        Assert.DoesNotContain(Harvest(rig).Concat(tags), text => text.Contains(CanaryQuestion, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Warning_logs_have_exception_type_not_message()
     {
         using Rig rig = CreateRig(captureText: false);

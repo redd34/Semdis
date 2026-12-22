@@ -154,7 +154,11 @@ public class PgVectorStore : ISemdisStore
         await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
         return await QueryAsync(
             [(Format(Sql.FindExact), [Parameter(scope.Fingerprint), Parameter(key), Parameter(Microseconds(_time.GetUtcNow()))])],
-            row => CacheLookupResult.ExactHit(ReadEntry(row, scope)),
+            row =>
+            {
+                CacheEntry entry = ReadEntry(row, scope);
+                return IsKeyOf(key, entry.Question) ? CacheLookupResult.ExactHit(entry) : CacheLookupResult.Miss;
+            },
             CacheLookupResult.Miss,
             cancellationToken).ConfigureAwait(false);
     }
@@ -299,6 +303,11 @@ public class PgVectorStore : ISemdisStore
         string modeAndKey = ((int)_settings.ExactMatch).ToString(CultureInfo.InvariantCulture) + PostgreSqlConstants.Names.KeySeparator + key;
         return SHA256.HashData(MemoryMarshal.AsBytes(modeAndKey.AsSpan()));
     }
+
+    // A row written before line breaks were part of the key holds the key of its question joined into one line, so a question
+    // on one line could find a text on several lines. Such a row's question does not give the key that was asked for.
+    private bool IsKeyOf(byte[] key, string question) =>
+        !question.AsSpan().ContainsAny(PostgreSqlConstants.Names.LineBreaks) || KeyOf(question).AsSpan().SequenceEqual(key);
 
     // Lock (and maybe bump) the scope's version row, then delete, in one batch. The delete is a separate statement, so under READ COMMITTED
     // it takes its snapshot after the lock is held and sees every write that held the lock before it.

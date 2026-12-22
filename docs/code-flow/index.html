@@ -126,7 +126,7 @@
         <li><strong>Embedding happens before the store call, outside any lock.</strong> It is the slow, paid step, so no cache lock is ever held during it.</li>
         <li><strong>The store keeps its own copy of the vector,</strong> normalized to length one. Your array is never kept or changed, and lookups can rank by a plain dot product.</li>
         <li><strong>A store is almost always admitted.</strong> Only two things refuse it: it is bigger than the per-entry cap, or the scope version is stale. Going over the total limits is fixed after the insert by eviction.</li>
-        <li><strong>The question text is kept as you wrote it;</strong> only the lookup key is canonical (trimmed, spaces collapsed, Unicode NFC, with case rules from <code>ExactMatchMode</code>).</li>
+        <li><strong>The question text is kept as you wrote it;</strong> only the lookup key is canonical (trimmed, spaces collapsed on one line, line breaks and indentation kept on several, Unicode NFC, with case rules from <code>ExactMatchMode</code>).</li>
         <li>Plain <code>StoreAsync</code> (and <code>InMemoryStore.Store</code>) refuses <code>ExpectedScopeVersion</code> because it cannot report staleness. Use <code>TryStoreAsync</code> when you need the version check.</li>
       </ul>
 
@@ -157,7 +157,7 @@
       <ul>
         <li><strong>Exact first, always.</strong> Repeated questions are common, and this keeps them free of embedding cost and latency.</li>
         <li><strong>Scope isolation is structural for lookups.</strong> Lookups only ever look inside one partition, so another tenant's text is never compared, not even to be rejected. Removal by entry id is scope-checked too: <code>RemoveAsync</code> removes only an entry of the handle's own scope (see flow 6).</li>
-        <li><strong>Readers do not wait for each other,</strong> because lookups share a read lock; only writers take the write lock.</li>
+        <li><strong>Readers share a read lock,</strong> so they run side by side. Only writers take the write lock, but once a writer is waiting for a long lookup to finish, new lookups of that scope queue behind it.</li>
         <li><strong>Expired entries are never returned,</strong> even if they have not been physically removed yet (Flow 7).</li>
       </ul>
 
@@ -437,7 +437,7 @@
             <tr><td>12</td><td><code>temperature_unset</code></td><td>temperature is not set and <code>UnsetTemperature</code> is <code>Bypass</code> (the default)</td><td>(option, not a toggle)</td></tr>
             <tr><td>13</td><td><code>raw_representation</code></td><td>a raw representation is present and no provider adapter trusts it</td><td><code>RawRepresentation</code></td></tr>
             <tr><td>14</td><td><code>unknown_properties</code></td><td>an additional property is not trusted</td><td><code>UnknownAdditionalProperties</code></td></tr>
-            <tr><td>15</td><td><code>unknown_options</code></td><td>a <code>ChatOptions</code> property this version does not know has a value</td><td>-</td></tr>
+            <tr><td>15</td><td><code>unknown_options</code></td><td>a <code>ChatOptions</code> property this version does not know has a value and no adapter vouches for it</td><td>-</td></tr>
           </tbody>
         </table>
       </div>

@@ -18,21 +18,43 @@ dotnet add package Semdis.Dashboard --prerelease       # only for the local dash
 
 ## Quickstart (no API key)
 
-This runs offline with a tiny fake embedder. It is the sample in `samples/Semdis.Quickstart`, which is compiled in every build.
+This runs offline with a tiny fake embedder. Create a console app with `dotnet new console`, add the `Semdis` package as above, replace `Program.cs` with this and run `dotnet run`:
 
 ```csharp
+using Microsoft.Extensions.AI;
+using Semdis;
+using Semdis.Abstractions.Caching;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Results;
+using Semdis.Abstractions.Scoping;
+
 ISemdisCache cache = SemdisCache.Create(new ToyEmbedder(), threshold: 0.9f);
 ISemdisScopedCache faq = cache.ForScope(new SemdisScope { TenantId = "contoso", AuthorizationScope = "public", KnowledgeRevision = "kb-1", RequestContext = "quickstart:v1" });
 await faq.GetOrCreateAsync("How do I reset my password?", _ => new ValueTask<CachedResponse>(new CachedResponse("Use the Forgot password link on the sign-in page.")));
 CacheLookupResult hit = await faq.GetAsync("I forgot my password, how do I change it?");   // a reworded question
 Console.WriteLine($"{hit.MatchKind} (similarity {hit.Similarity:F2}): {hit.Entry?.Response.Text}");
+
+// A toy embedder, so this runs with no API key. It only counts a few words: use a real one in your app.
+class ToyEmbedder : IEmbeddingGenerator<string, Embedding<float>>
+{
+    public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(IEnumerable<string> values, EmbeddingGenerationOptions? options = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new GeneratedEmbeddings<Embedding<float>>(values.Select(text => new Embedding<float>(
+            new[] { Count(text, "reset", "forgot", "change"), Count(text, "password"), Count(text, "refund", "return"), 0.01f }))));
+
+    public object? GetService(Type serviceType, object? serviceKey = null) =>
+        serviceType == typeof(EmbeddingGeneratorMetadata) ? new EmbeddingGeneratorMetadata("toy", null, "toy-words", 4) : null;
+
+    public void Dispose()
+    {
+    }
+
+    private static float Count(string text, params string[] words) => words.Count(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
+}
 ```
 
-Expected output: `Semantic (similarity 0.95): Use the Forgot password link on the sign-in page.` The usings are
-`Semdis`, `Semdis.Abstractions.Caching`, `Semdis.Abstractions.Interfaces`, `Semdis.Abstractions.Results` and
-`Semdis.Abstractions.Scoping`. `ToyEmbedder` is in the sample
-([source](https://github.com/redd34/Semdis/blob/main/samples/Semdis.Quickstart/ToyEmbedder.cs)): it counts known
-words per meaning. In a real app, pass any `IEmbeddingGenerator<string, Embedding<float>>` from Microsoft.Extensions.AI.
+Expected output: `Semantic (similarity 0.95): Use the Forgot password link on the sign-in page.` In a real app, pass any
+`IEmbeddingGenerator<string, Embedding<float>>` from Microsoft.Extensions.AI instead of `ToyEmbedder`. The same code is in
+`samples/Semdis.Quickstart`, and a test keeps the two identical.
 
 ## Documentation
 
@@ -151,6 +173,17 @@ using Semdis;
 using Semdis.Abstractions.Interfaces;
 
 ISemdisCache cache = SemdisCache.Create(myEmbeddingGenerator, threshold: 0.9f);
+```
+
+This one-liner needs a generator that reports its model id and vector size. The common OpenAI and Ollama adapters report
+no size unless you give them one, and Semdis never guesses it. Pass your model's size to the adapter if
+both take one (for example `AsIEmbeddingGenerator(1536)`), or set it on the cache with the `Create` that takes a configure
+callback:
+
+```csharp
+ISemdisCache cache = SemdisCache.Create("faq", b => b
+    .Configure(o => { o.SimilarityThreshold = 0.9f; o.Embedding.Dimensions = 1536; })
+    .UseEmbeddingGenerator(myEmbeddingGenerator));
 ```
 
 The scope handle also has `GetAsync`, `SetAsync`, `RemoveAsync`, `RemoveByTagAsync` and
@@ -327,7 +360,7 @@ fingerprinter, rules, observers) are read once, so changing them needs a restart
 
 **Telemetry and privacy.** Meter and `ActivitySource` named `Semdis` (`AddMeter("Semdis")`, `AddSource("Semdis")`), `Semdis.Chat` log category (event ids 2001-2099).
 No question text, vectors, credentials, tenant ids or fingerprint values appear in default logs, metrics or activity tags, and there is no network telemetry.
-`CaptureText = true` adds the (truncated) question to the outcome, an activity tag and a debug log, and nowhere else. Estimate savings from the
+`CaptureText = true` adds the (truncated) question to the outcome, an activity tag and a debug log, and nowhere else. After a hit the outcome also carries the matched cached question. Estimate savings from the
 `WouldHit*` outcomes plus `semdis.chat.tokens{outcome=would_hit}`.
 
 **Pipeline order.** `UseOpenTelemetry`, then `UseSemdis`, then logging, then the provider. Put it after middleware that changes messages or options and before function
@@ -386,7 +419,7 @@ The store is built from replaceable components. Each has an allocation-free defa
 | Component | Interface | Default |
 |---|---|---|
 | Vector search | `IVectorIndex`, `IVectorIndexFactory` | `FlatVectorIndex<CosineUnitScorer>` (SIMD scan); opt-in: `UseTwoStepIndex()` |
-| Question normalization | `IQuestionNormalizer` | Unicode normalizer (trim, collapse white space, NFC) |
+| Question normalization | `IQuestionNormalizer` | Unicode normalizer (NFC; trims and collapses white space on one line, keeps line breaks and indentation) |
 | Eviction | `IEvictionPolicy` | `ClockEvictionPolicy` (second-chance CLOCK) |
 | Size accounting | `ISizeEstimator` | `DefaultSizeEstimator` |
 | Match veto | `IMatchGuard` | none |
@@ -482,11 +515,12 @@ store-wide `Remove(Guid)` as its own admin method.
   vectors across scopes, so the same question or vector in another scope always misses.
   `CacheScope.Fingerprint` is a stable identifier for a scope across processes.
 - **Exact first, then semantic.** Exact matching normalizes text by default (trimmed, repeated white
-  space collapsed, Unicode NFC); letter case still matters. Semantic matching returns the most similar
+  space in one-line text collapsed, line breaks and indentation of longer text kept, Unicode NFC); letter case still matters. Semantic matching returns the most similar
   live entry if its cosine similarity reaches the threshold (inclusive; scores within 1e-5 of 1 count
   as 1).
-- **Thread safety.** Every member is safe to call from many threads. Lookups don't wait for each other
-  and allocate nothing for ordinary text, including curly quotes and accents.
+- **Thread safety.** Every member is safe to call from many threads. Lookups of one scope run side by side, but
+  while a write to that scope waits for a long lookup to finish, new lookups there (exact ones too) wait behind it.
+  Lookups allocate nothing for ordinary text, including curly quotes and accents.
 - **Expiry and limits.** Entries can expire (default and per-entry lifetimes). When full, the store
   evicts the oldest entries first, giving recently used entries a second chance. Oversized entries are
   rejected. There is no background thread: expired entries are cleaned up by later writes, eviction,

@@ -32,7 +32,7 @@ Config path: `Semdis:Defaults:<name>` (all caches) or `Semdis:Caches:{cacheName}
 
 The three `ExactMatch` values (`src/Semdis.Abstractions/Matching/ExactMatchMode.cs`):
 
-- `Normalized`: trim, collapse runs of white space to one space, apply Unicode NFC, compare ordinally. Case still matters.
+- `Normalized`: apply Unicode NFC and compare ordinally. Text on one line is trimmed and its runs of white space become one space. Text on several lines keeps its line breaks and indentation ([details](../cache-engine/README.md#normalization-and-exact-keys)). Case still matters.
 - `NormalizedIgnoreCase`: the same normalization, compared ignoring letter case.
 - `Ordinal`: compare the text exactly as given.
 
@@ -145,7 +145,7 @@ Config path: `Semdis:Defaults:Chat:<name>` (all caches) then `Semdis:Caches:{cac
 | `FingerprintSalt` | `string?` | `null` | Application salt (for example a prompt template version) mixed into the fingerprint. | |
 | `EntryTimeToLive` | `TimeSpan?` | `null` (use the cache default) | Lifetime of admitted entries. | positive, or infinite |
 | `TrustedAdditionalProperties` | `ISet<string>` | empty | `AdditionalProperties` keys that are safe to ignore for isolation; their values are mixed into the fingerprint. | no blank keys |
-| `CaptureText` | `bool` | `false` | May question text be captured into the outcome, an activity tag and a debug log. | |
+| `CaptureText` | `bool` | `false` | May question text be captured into the outcome, an activity tag and a debug log. After a hit, the outcome also gets the matched cached question. | |
 | `MaxCapturedChars` | `int` | `256` | Longest captured question. | 1 to 4096 |
 | `CaptureFailureDetail` | `bool` | `false` | Write the full exception of a cache, scope-resolver or observer failure to a debug log (event 2012). Exception text can hold question text, tenant ids or credentials, so turn it on only while diagnosing. Independent of `CaptureText`. | |
 | `LogThrottle` | `TimeSpan` | 30 seconds | Minimum gap between repeated warning logs of the same kind. | not negative |

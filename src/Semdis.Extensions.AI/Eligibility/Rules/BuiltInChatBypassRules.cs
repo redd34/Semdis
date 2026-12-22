@@ -239,7 +239,7 @@ public class BuiltInChatBypassRules : IBuiltInChatBypassRules
         return null;
     }
 
-    private BypassReason? UnknownOptions(ChatRequestView r, SemdisChatOptions o, IReadOnlyList<IChatProviderAdapter> a)
+    private BypassReason? UnknownOptions(ChatRequestView r, SemdisChatOptions o, IReadOnlyList<IChatProviderAdapter> adapters)
     {
         // Forward safety: a ChatOptions property this version of Semdis does not know (a newer Microsoft.Extensions.AI, or a derived options type) may change the answer.
         if (r.Options is not { } options)
@@ -247,16 +247,25 @@ public class BuiltInChatBypassRules : IBuiltInChatBypassRules
             return null;
         }
 
+        // Every refused name is collected, so the setup warning can name them all.
+        List<string>? refused = null;
         foreach (System.Reflection.PropertyInfo property in _catalog.UnknownOf(options.GetType()))
         {
             object? value = property.GetValue(options);
-            if (value is not null && !(property.PropertyType.IsValueType && value.Equals(Activator.CreateInstance(property.PropertyType))) && value is not System.Collections.ICollection { Count: 0 })
+            if (value is not null && !(property.PropertyType.IsValueType && value.Equals(Activator.CreateInstance(property.PropertyType))) && value is not System.Collections.ICollection { Count: 0 }
+                && !AdapterTrusts(r, adapters, (adapter, view) => adapter.TrustsOptionsProperty(view.Options!, property.Name)))
             {
-                return BypassReason.UnknownOptions;
+                (refused ??= []).Add(property.Name);
             }
         }
 
-        return null;
+        if (refused is null)
+        {
+            return null;
+        }
+
+        r.RefusedOptions = refused;
+        return BypassReason.UnknownOptions;
     }
 
     private bool HasUntrusted(IEnumerable<string> keys, ChatRequestView r, SemdisChatOptions o, IReadOnlyList<IChatProviderAdapter> adapters)

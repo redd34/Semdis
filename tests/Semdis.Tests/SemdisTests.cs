@@ -177,6 +177,22 @@ public sealed class SemdisTests
     }
 
     [Fact]
+    public void A_Generator_Without_A_Vector_Size_Is_Refused_With_The_Model_And_A_Working_Fix()
+    {
+        using var generator = new FakeEmbeddingGenerator(reportDimensions: false);
+
+        string message = Assert.Throws<InvalidOperationException>(() => SemdisCache.Create(generator, 0.9f)).Message;
+        Assert.Contains("'fake-8d'", message, StringComparison.Ordinal);
+        Assert.Contains("o.Embedding.Dimensions", message, StringComparison.Ordinal);
+        Assert.Contains("AsIEmbeddingGenerator(1536)", message, StringComparison.Ordinal);
+
+        var cache = (SemdisCache)SemdisCache.Create("faq", b => b
+            .Configure(o => { o.SimilarityThreshold = 0.9f; o.Embedding.Dimensions = 8; })
+            .UseEmbeddingGenerator(generator));
+        Assert.Equal(new EmbedderIdentity("fake-8d", 8), cache.Embedder.Identity);
+    }
+
+    [Fact]
     public void Explicit_Settings_That_Conflict_With_Metadata_Fail()
     {
         using ServiceProvider sp = Build(s =>

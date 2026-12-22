@@ -100,7 +100,7 @@ public abstract partial class SemdisStoreConformanceTests
     }
 
     /// <summary>
-    /// In every <see cref="ExactMatchMode"/>, an exact lookup of non-ASCII text hits exactly when the shared normalizer
+    /// In every <see cref="ExactMatchMode"/>, an exact lookup of non-ASCII or multi-line text hits exactly when the shared normalizer
     /// (<see cref="QuestionNormalizerFactory"/>) says the asked and the stored question have the same key.
     /// </summary>
     [Fact]

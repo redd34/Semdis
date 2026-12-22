@@ -3,8 +3,9 @@ using Microsoft.Extensions.AI;
 namespace Semdis.Tests;
 
 /// <summary>Deterministic 8-dimensional bag-of-words embeddings with MEAI metadata and a call counter.</summary>
-internal sealed class FakeEmbeddingGenerator(string modelId = "fake-8d", int dimensions = 8, bool reportMetadata = true) : IEmbeddingGenerator<string, Embedding<float>>
+internal sealed class FakeEmbeddingGenerator(string modelId = "fake-8d", int dimensions = 8, bool reportMetadata = true, bool reportDimensions = true) : IEmbeddingGenerator<string, Embedding<float>>
 {
+    private readonly int? _reportedDimensions = reportDimensions ? dimensions : null;
     private int _calls;
 
     public int Calls => Volatile.Read(ref _calls);
@@ -30,7 +31,7 @@ internal sealed class FakeEmbeddingGenerator(string modelId = "fake-8d", int dim
 
     public object? GetService(Type serviceType, object? serviceKey = null) =>
         reportMetadata && serviceType == typeof(EmbeddingGeneratorMetadata) && serviceKey is null
-            ? new EmbeddingGeneratorMetadata("fake", null, modelId, dimensions)
+            ? new EmbeddingGeneratorMetadata("fake", null, modelId, _reportedDimensions)
             : null;
 
     public void Dispose()

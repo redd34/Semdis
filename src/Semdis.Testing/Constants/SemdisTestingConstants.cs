@@ -175,7 +175,7 @@ internal static class SemdisTestingConstants
     /// </summary>
     internal static class Unicode
     {
-        /// <summary>The pairs: composed and decomposed accents, full-width letters, accented capitals, the long s, the Kelvin sign, the sharp s and non-ASCII spaces.</summary>
+        /// <summary>The pairs: composed and decomposed accents, full-width letters, accented capitals, the long s, the Kelvin sign, the sharp s, non-ASCII spaces, and text on several lines (joined, indented differently, and with other line endings).</summary>
         internal static readonly (string Stored, string Asked)[] Pairs =
         [
             ("Caf\u00E9 hours?", "Cafe\u0301 hours?"),
@@ -185,12 +185,18 @@ internal static class SemdisTestingConstants
             ("\u212A rating?", "k rating?"),
             ("Stra\u00DFe address?", "STRASSE address?"),
             ("Where\u00A0is\u3000it?", "Where is it?"),
+            ("if x:\n    y()\nz()", "if x: y() z()"),
+            ("if x:\n    y()\nz()", "if x:\n    y()\n    z()"),
+            ("if x:\n    y()\nz()", "\nif x: \r\n    y()\r\nz()\r\n"),
         ];
     }
 
     /// <summary>The vector axes the tests use.</summary>
     internal static class Vectors
     {
+        /// <summary>The factor that makes a test vector longer than unit length.</summary>
+        internal const float Scale = 10f;
+
         /// <summary>A vector with no direction.</summary>
         internal static readonly float[] Zero = new float[Cache.Dimensions];
 

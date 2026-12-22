@@ -2,7 +2,7 @@
 
 **What this is:** the decision that the default exact match ignores harmless text differences (spacing, Unicode form) but costs nothing extra for text that is already clean. Read it before you change a normalizer or the exact lookup path.
 
-- **Status:** Accepted. The normalizer arrived with the component split in `6c3f0ac` (2026-12-16). Phase 1 (`7569e69`) states the performance goal: lookups "stay allocation-free for ordinary text".
+- **Status:** Accepted. The normalizer arrived with the component split in `6c3f0ac` (2026-12-16). Phase 1 (`7569e69`) states the performance goal: lookups "stay allocation-free for ordinary text". Amended by [ADR 0019](0019-multi-line-text-keeps-its-layout.md): text on several lines keeps its line breaks and indentation.
 
 ## Context
 
@@ -10,7 +10,7 @@ Exact matching is the cheapest and safest cache hit: no embedding call, no simil
 
 ## Decision
 
-- Default `ExactMatchMode.Normalized`: trim, collapse white-space runs to one space, apply Unicode NFC, compare ordinally; letter case still matters. Other modes: `NormalizedIgnoreCase` and `Ordinal` (exactly as supplied). Source: `src/Semdis.Abstractions/Matching/ExactMatchMode.cs`.
+- Default `ExactMatchMode.Normalized`: trim, collapse white-space runs to one space, apply Unicode NFC, compare ordinally; letter case still matters. [ADR 0019](0019-multi-line-text-keeps-its-layout.md) limits the collapsing to text on one line. Other modes: `NormalizedIgnoreCase` and `Ordinal` (exactly as supplied). Source: `src/Semdis.Abstractions/Matching/ExactMatchMode.cs`.
 - `IQuestionNormalizer` has a three-method contract designed for speed: `IsCanonical(span)` (is the text already clean?), `Canonicalize(string)` (reuse the same string if clean) and `CanonicalizeInto(span, buffer)` (write into a caller buffer). Its documentation requires implementations to be thread-safe and **allocation-free for text that is already canonical**.
 - `InMemoryStore.FindExact` checks `IsCanonical` first and looks the original string up directly. Only text that needs work takes the slow path, which uses a stack buffer (or a pooled array for long text) instead of allocating.
 - The key comparer must implement `IAlternateEqualityComparer<ReadOnlySpan<char>, string>`, so lookups by span need no string.

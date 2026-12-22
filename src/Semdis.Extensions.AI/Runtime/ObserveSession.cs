@@ -30,6 +30,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
     private ChatAdmissionResult _admission;
     private string? _admissionCode;
     private string? _admissionFallback;
+    private Guid? _storedEntryId;
     private bool _emitted;
     private bool _served;
     private string? _rejectionCode;
@@ -417,6 +418,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
                     d.ReleaseAfter(set);
                 }
 
+                _storedEntryId = entry?.Id;
                 _admission = entry is null ? ChatAdmissionResult.RejectedByPolicy : ChatAdmissionResult.Stored;
                 _admissionCode = entry is null ? ChatConstants.Codes.Admission.Rejected : null;
             }
@@ -448,6 +450,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
                     d.ReleaseAfter(run);
                 }
 
+                _storedEntryId = result.Entry?.Id;
                 _admission = result.Status switch
                 {
                     StoreStatus.Stored => ChatAdmissionResult.Stored,
@@ -555,11 +558,8 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
 
         TimeSpan total = rt.TimeProvider.GetElapsedTime(_start);
         TimeSpan overhead = total > _providerDuration ? total - _providerDuration : TimeSpan.Zero;
-        string? question = null;
-        if (options.CaptureText && prepared.View.Question is { } q)
-        {
-            question = q.Length > options.MaxCapturedChars ? q[..options.MaxCapturedChars] : q;
-        }
+        bool matched = kind is ChatOutcomeKind.WouldHitExact or ChatOutcomeKind.WouldHitSemantic
+            or ChatOutcomeKind.ServedExact or ChatOutcomeKind.ServedSemantic or ChatOutcomeKind.HitRejected;
 
         return new ChatCacheOutcome
         {
@@ -571,6 +571,8 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             MatchKind = match,
             Similarity = similarity,
             MatchedEntryId = entryId,
+            MatchedEntry = HandleOf(entryId),
+            StoredEntry = HandleOf(_storedEntryId),
             Admission = _admission,
             AdmissionCode = _admissionCode,
             RejectionCode = _rejectionCode,
@@ -583,7 +585,37 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             OverheadDuration = overhead,
             ProbeDuration = probeDuration,
             ProviderDuration = _providerDuration,
-            Question = question,
+            Question = Captured(prepared.View.Question, options),
+            MatchedQuestion = matched ? Captured(_probe?.Entry?.Question, options) : null,
         };
+    }
+
+    // The handle keeps the scope inside its delegate: the outcome never carries it.
+    private ChatEntryHandle? HandleOf(Guid? id)
+    {
+        if (id is not { } entryId)
+        {
+            return null;
+        }
+
+        if (_probe?.Scoped is { } scoped)
+        {
+            return new ChatEntryHandle(entryId, token => scoped.RemoveAsync(entryId, token));
+        }
+
+        return _probe?.CacheScope is { } scope && rt.Engine?.Store is { } store
+            ? new ChatEntryHandle(entryId, token => store.RemoveAsync(scope, entryId, token))
+            : null;
+    }
+
+    // Question text leaves the middleware only with CaptureText, and never longer than the cap.
+    private static string? Captured(string? text, SemdisChatOptions options)
+    {
+        if (!options.CaptureText || text is null)
+        {
+            return null;
+        }
+
+        return text.Length > options.MaxCapturedChars ? text[..options.MaxCapturedChars] : text;
     }
 }

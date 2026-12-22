@@ -13,7 +13,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 | [0003](0003-public-types-behind-interfaces-with-base-classes.md) | Public types behind interfaces, with template base classes | Accepted |
 | [0004](0004-observe-mode-default-calls-provider-once.md) | Observe mode is the default and must call the provider exactly once | Accepted |
 | [0005](0005-cache-scope-partitions-and-sha256-fingerprint.md) | Cache scope partitions and the SHA-256 scope fingerprint | Accepted |
-| [0006](0006-normalized-exact-matching-no-added-latency.md) | Normalized exact matching must not add latency | Accepted |
+| [0006](0006-normalized-exact-matching-no-added-latency.md) | Normalized exact matching must not add latency | Accepted (amended by 0019) |
 | [0007](0007-core-engine-frozen-until-redesign.md) | The core in-memory engine is frozen until a redesign | Accepted (redesign planned, not specified) |
 | [0008](0008-durable-agents-semdis-in-the-agent-chat-client.md) | Durable agents: Semdis lives in the agent's `IChatClient`, no durable-entity store | Accepted as guidance |
 | [0009](0009-unset-temperature-defaults-to-bypass.md) | A request with no temperature bypasses by default | **Proposed / open** |
@@ -26,6 +26,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 | [0016](0016-cache-metrics-as-an-opt-in-store-decorator.md) | Cache metrics are an opt-in store decorator | Accepted |
 | [0017](0017-dashboard-safety-defaults.md) | The dashboard is local, read-only and for Development by default | Accepted |
 | [0018](0018-two-step-index-is-opt-in-and-exact.md) | The two-step index is opt-in and exact | Accepted |
+| [0019](0019-multi-line-text-keeps-its-layout.md) | Exact matching keeps the layout of text on several lines | Accepted |
 
 ## Statuses
 
@@ -37,7 +38,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 
 ## How to add a record
 
-1. Copy the shape of an existing record. The next number is 0019.
+1. Copy the shape of an existing record. The next number is 0020.
 2. Name the file `NNNN-kebab-title.md`. Numbers are never reused.
 3. Use these sections: **Status**, **Context**, **Decision**, **Consequences**, then **Related**.
 4. Keep it to one decision, one to two pages. Ground it in code: cite repo-relative paths and, where it helps, the commit hash.
@@ -50,7 +51,7 @@ Dates in these records come from `git log` (the project history so far runs from
 ## How the records fit together
 
 - Structure rules: [0001](0001-namespaces-follow-folders.md), [0002](0002-constants-in-one-file-per-package.md), [0003](0003-public-types-behind-interfaces-with-base-classes.md). Enforced by tests; see [engineering](../engineering/README.md).
-- Behaviour promises: [0004](0004-observe-mode-default-calls-provider-once.md), [0005](0005-cache-scope-partitions-and-sha256-fingerprint.md), [0006](0006-normalized-exact-matching-no-added-latency.md), [0015](0015-postgresql-search-is-exact-by-default.md), [0017](0017-dashboard-safety-defaults.md), [0018](0018-two-step-index-is-opt-in-and-exact.md).
+- Behaviour promises: [0004](0004-observe-mode-default-calls-provider-once.md), [0005](0005-cache-scope-partitions-and-sha256-fingerprint.md), [0006](0006-normalized-exact-matching-no-added-latency.md), [0015](0015-postgresql-search-is-exact-by-default.md), [0017](0017-dashboard-safety-defaults.md), [0018](0018-two-step-index-is-opt-in-and-exact.md), [0019](0019-multi-line-text-keeps-its-layout.md).
 - Boundaries and direction: [0007](0007-core-engine-frozen-until-redesign.md), [0008](0008-durable-agents-semdis-in-the-agent-chat-client.md), [0011](0011-store-factory-and-capabilities.md), [0014](0014-async-store-contract.md), [0016](0016-cache-metrics-as-an-opt-in-store-decorator.md).
 - Open question: [0009](0009-unset-temperature-defaults-to-bypass.md).
 - Process: [0010](0010-lint-and-quality-tooling.md), [0013](0013-versioning-from-tags-and-trusted-publishing.md).
