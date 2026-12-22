@@ -277,8 +277,10 @@ When the cache goes over `MaxEntries` or `MaxBytes`, the store asks the eviction
 | `OnAdded(entry, liveCount)` | Under the entry's partition **write** lock | Track the entry. Do not call back into the store |
 | `OnAccessed(entry)` | Under the partition **read** lock, only if `ObservesAccess` is true | Must be wait-free |
 | `TryTakeVictim(ref justAdded, ref reprieveBudget, out victim)` | No partition lock | Return a *distinct, still-tracked* entry each time, or false when empty. The store skips victims it cannot remove and gives up after a bounded number of failures |
-| `Compact()` | No partition lock | Drop bookkeeping for removed entries. Until you do, every entry you hold keeps its answer and vector in memory, so keep the backlog small |
+| `Compact()` | No partition lock | Drop bookkeeping for removed entries. It only runs when the application calls `CompactAsync` (or `InMemoryStore.Compact`) |
 | `Length` | Any time | Number of tracked entries |
+
+The store does not tell a policy when it removes an entry (a replaced answer, expiry, `RemoveScope` and so on). An entry you hold with a normal reference keeps its answer and vector in memory, and `MaxBytes` no longer counts it. So hold entries weakly (`WeakReference<CacheEntry>`), and drop dead slots yourself in `OnAdded` when they outnumber the live entries, as the sample below does.
 
 All members can run concurrently, so the policy locks itself, and any lock it takes must be a **leaf** lock (never held while calling the store). One policy instance serves one store, which is why `UseEvictionPolicy` takes a factory. `ISemdisCacheBuilder.UseEvictionPolicy(ctx => policy)` is the entry point.
 
@@ -290,13 +292,18 @@ using Semdis.Abstractions.Results;
 public class FifoEvictionPolicy : EvictionPolicyBase
 {
     private readonly Lock _gate = new();
-    private readonly Queue<CacheEntry> _queue = new();
+    private Queue<WeakReference<CacheEntry>> _queue = new(); // weak, so a removed entry is not kept alive
 
     public override int Length { get { lock (_gate) { return _queue.Count; } } }
 
     public override void OnAdded(CacheEntry entry, int liveCount)
     {
-        lock (_gate) { _queue.Enqueue(entry); }
+        lock (_gate)
+        {
+            _queue.Enqueue(new WeakReference<CacheEntry>(entry));
+            // Removed entries leave empty or dead slots behind. Drop them before they outnumber the live ones.
+            if (_queue.Count > (2 * liveCount) + 16) { Rebuild(); }
+        }
     }
 
     public override bool TryTakeVictim(ref CacheEntry? justAdded, ref int reprieveBudget,
@@ -304,9 +311,9 @@ public class FifoEvictionPolicy : EvictionPolicyBase
     {
         lock (_gate)
         {
-            while (_queue.TryDequeue(out victim))
+            while (_queue.TryDequeue(out WeakReference<CacheEntry>? slot))
             {
-                if (!victim.IsRemoved) { return true; }
+                if (slot.TryGetTarget(out victim) && !victim.IsRemoved) { return true; }
             }
         }
         victim = null;
@@ -315,13 +322,11 @@ public class FifoEvictionPolicy : EvictionPolicyBase
 
     public override void Compact()
     {
-        lock (_gate)
-        {
-            var live = _queue.Where(e => !e.IsRemoved).ToArray();
-            _queue.Clear();
-            foreach (var e in live) { _queue.Enqueue(e); }
-        }
+        lock (_gate) { Rebuild(); }
     }
+
+    private void Rebuild() =>
+        _queue = new(_queue.Where(slot => slot.TryGetTarget(out CacheEntry? entry) && !entry.IsRemoved));
 }
 ```
 
