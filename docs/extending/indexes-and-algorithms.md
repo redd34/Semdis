@@ -242,7 +242,7 @@ When the cache goes over `MaxEntries` or `MaxBytes`, the store asks the eviction
 | `OnAdded(entry, liveCount)` | Under the entry's partition **write** lock | Track the entry. Do not call back into the store |
 | `OnAccessed(entry)` | Under the partition **read** lock, only if `ObservesAccess` is true | Must be wait-free |
 | `TryTakeVictim(ref justAdded, ref reprieveBudget, out victim)` | No partition lock | Return a *distinct, still-tracked* entry each time, or false when empty. The store skips victims it cannot remove and gives up after a bounded number of failures |
-| `Compact()` | No partition lock | Drop bookkeeping for removed entries |
+| `Compact()` | No partition lock | Drop bookkeeping for removed entries. Until you do, every entry you hold keeps its answer and vector in memory, so keep the backlog small |
 | `Length` | Any time | Number of tracked entries |
 
 All members can run concurrently, so the policy locks itself, and any lock it takes must be a **leaf** lock (never held while calling the store). One policy instance serves one store, which is why `UseEvictionPolicy` takes a factory. `ISemdisCacheBuilder.UseEvictionPolicy(ctx => policy)` is the entry point.

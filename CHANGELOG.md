@@ -4,6 +4,10 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- The in-memory store releases the question, answer and vector of a removed entry at once. Before, the eviction queue and the expiry heap kept replaced, invalidated and (with a time to live) evicted entries alive until they were rebuilt, so memory could grow far past `MaxBytes` and data stayed in memory after `RemoveScope`, `RemoveByTag` or `Remove`. Custom `IEvictionPolicy` implementations that keep their own references should drop removed entries themselves.
+
 ## [0.1.0-preview.2] - 2026-12-21
 
 A breaking preview for anyone who implements `ISemdisStore`, `ISemdisScopedCache` or `IQuestionNormalizer`: the store contract is asynchronous. Code that only calls the cache through `ISemdisCache` and `SemdisCache` is not affected. See [ADR 0014](docs/decisions/0014-async-store-contract.md).

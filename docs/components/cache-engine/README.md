@@ -221,7 +221,7 @@ How it works:
 
 Why CLOCK: a hit only sets a flag on the entry (`MarkReferenced`, which reads before writing so repeated hits do not dirty the cache line). The policy needs no call and no lock on the hit path, so `ObservesAccess` is `false`. A strict LRU would need a lock on every read.
 
-The reprieve budget is `count + 16` (`InMemoryConstants.Store.EvictionReprieveSlack`). The queue is rebuilt when it grows past `2 * liveCount + 1024` entries, to drop removed ones.
+The reprieve budget is `count + 16` (`InMemoryConstants.Store.EvictionReprieveSlack`). The queue is rebuilt when it grows past `2 * liveCount + 1024` entries, to drop removed ones. The queue and the expiry heap hold a small box per entry, not the entry itself. The store empties the box when it removes the entry, so the answer and vector are freed at once and only the empty box waits for the rebuild.
 
 ## Expiry
 
@@ -242,7 +242,7 @@ To test time, inject a fake `TimeProvider` (the tests use `FakeTimeProvider`, se
 - 48 bytes for a tag array and per tag the string size plus 8, if there are tags, plus
 - 24 bytes if the entry expires.
 
-It assumes a 64-bit runtime. It is an **estimate**, not a measurement from the garbage collector. It does not count the shared `CacheScope`, partition objects, or queue slots of removed entries. The estimate is stored in `CacheEntry.EstimatedBytes` and tests pin its values. The estimator is called with no lock held. Numbers are in `InMemoryConstants.SizeEstimator`.
+It assumes a 64-bit runtime. It is an **estimate**, not a measurement from the garbage collector. It does not count the shared `CacheScope`, partition objects, the box that the eviction queue and expiry heap hold for each entry (about 32 bytes), or queue slots of removed entries. The estimate is stored in `CacheEntry.EstimatedBytes` and tests pin its values. The estimator is called with no lock held. Numbers are in `InMemoryConstants.SizeEstimator`.
 
 ## Validation
 

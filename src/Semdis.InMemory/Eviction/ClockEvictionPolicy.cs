@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using Semdis.Abstractions.Eviction;
 using Semdis.Abstractions.Results;
 using Semdis.InMemory.Constants;
@@ -9,7 +10,7 @@ namespace Semdis.InMemory.Eviction;
 public class ClockEvictionPolicy : EvictionPolicyBase
 {
     private readonly Lock _queueLock = new();
-    private Queue<CacheEntry> _clock = new();
+    private Queue<StrongBox<CacheEntry?>> _clock = new(); // boxes, so a removed entry is not kept alive by its queue slot
 
     /// <inheritdoc/>
     public override bool ObservesAccess => false; // the hit path sets the entry's own referenced flag
@@ -35,7 +36,7 @@ public class ClockEvictionPolicy : EvictionPolicyBase
         int liveBound = (2 * liveCount) + InMemoryConstants.EvictionQueue.QueueSlack;
         lock (_queueLock)
         {
-            _clock.Enqueue(entry);
+            _clock.Enqueue(entry.TrackingBox);
             if (_clock.Count > liveBound)
             {
                 _clock = Rebuild(_clock);
@@ -54,15 +55,18 @@ public class ClockEvictionPolicy : EvictionPolicyBase
     {
         while (true)
         {
+            StrongBox<CacheEntry?>? box;
             lock (_queueLock)
             {
-                if (!_clock.TryDequeue(out victim))
+                if (!_clock.TryDequeue(out box))
                 {
+                    victim = null;
                     return false; // nothing left to evict; concurrent writers will converge
                 }
             }
 
-            if (victim.IsRemoved)
+            victim = box.Value;
+            if (victim is null || victim.IsRemoved)
             {
                 continue;
             }
@@ -70,7 +74,7 @@ public class ClockEvictionPolicy : EvictionPolicyBase
             if (ReferenceEquals(victim, justAdded))
             {
                 justAdded = null; // pass over it once
-                Requeue(victim);
+                Requeue(box);
                 continue;
             }
 
@@ -78,7 +82,7 @@ public class ClockEvictionPolicy : EvictionPolicyBase
             {
                 reprieveBudget--;
                 victim.TryClearReferenced();
-                Requeue(victim);
+                Requeue(box);
                 continue;
             }
 
@@ -95,25 +99,25 @@ public class ClockEvictionPolicy : EvictionPolicyBase
         }
     }
 
-    private static Queue<CacheEntry> Rebuild(Queue<CacheEntry> queue)
+    private static Queue<StrongBox<CacheEntry?>> Rebuild(Queue<StrongBox<CacheEntry?>> queue)
     {
-        var rebuilt = new Queue<CacheEntry>(queue.Count);
-        foreach (CacheEntry entry in queue)
+        var rebuilt = new Queue<StrongBox<CacheEntry?>>(queue.Count);
+        while (queue.TryDequeue(out StrongBox<CacheEntry?>? box))
         {
-            if (!entry.IsRemoved)
+            if (box.Value is not null)
             {
-                rebuilt.Enqueue(entry);
+                rebuilt.Enqueue(box);
             }
         }
 
         return rebuilt;
     }
 
-    private void Requeue(CacheEntry entry)
+    private void Requeue(StrongBox<CacheEntry?> box)
     {
         lock (_queueLock)
         {
-            _clock.Enqueue(entry);
+            _clock.Enqueue(box);
         }
     }
 }

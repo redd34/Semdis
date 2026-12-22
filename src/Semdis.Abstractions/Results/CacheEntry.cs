@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
 using Semdis.Abstractions.Caching;
 using Semdis.Abstractions.Scoping;
 
@@ -27,6 +28,7 @@ public sealed class CacheEntry
     private readonly ReadOnlyCollection<string> _tagView;
 
     // Mutable bookkeeping owned by InMemoryStore. Not visible to callers.
+    private StrongBox<CacheEntry?>? _trackingBox;
     private int _referenced;   // eviction hint (CLOCK second-chance bit): set on hit, cleared by the eviction policy
     internal int Removed;      // set to 1 exactly once, under the partition write lock, when unlinked
 
@@ -169,6 +171,16 @@ public sealed class CacheEntry
 
     /// <summary>Gets the tags array without wrapping it.</summary>
     internal string[] TagArray => _tags;
+
+    /// <summary>
+    /// Gets the box the eviction queue and expiry heap hold instead of the entry. Emptying it (<see cref="ReleaseTracking"/>)
+    /// frees the entry's answer and vector at once, while the empty box waits in those structures to be skipped.
+    /// Created on first use, under the partition write lock that adds the entry.
+    /// </summary>
+    internal StrongBox<CacheEntry?> TrackingBox => _trackingBox ??= new StrongBox<CacheEntry?>(this);
+
+    /// <summary>Empties <see cref="TrackingBox"/>. Called once, when the entry is unlinked.</summary>
+    internal void ReleaseTracking() => _trackingBox?.Value = null;
 
     internal bool IsExpired(long now) => now >= ExpiresAtTimestamp;
 }
