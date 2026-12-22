@@ -229,6 +229,9 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
 
         switch (probe.Kind)
         {
+            // Too distant to serve is the same as not found: without storing the answer, this question would miss for ever.
+            case ChatOutcomeKind.WouldHitSemantic when string.Equals(_rejectionCode, ChatConstants.Codes.Serve.BelowServeThreshold, StringComparison.Ordinal):
+                break;
             case ChatOutcomeKind.WouldHitExact:
             case ChatOutcomeKind.WouldHitSemantic:
                 _admission = ChatAdmissionResult.SkippedWouldHit;

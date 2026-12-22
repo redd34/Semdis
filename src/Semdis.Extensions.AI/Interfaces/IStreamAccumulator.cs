@@ -11,11 +11,14 @@ public interface IStreamAccumulator
     /// <summary>Gets a value indicating whether the text did not fit the buffer cap or the accumulator was poisoned.</summary>
     bool Truncated { get; }
 
-    /// <summary>Gets a value indicating whether any content other than text, reasoning and usage was seen.</summary>
+    /// <summary>Gets a value indicating whether any content other than plain text, reasoning and usage was seen. Text with annotations counts.</summary>
     bool HasNonText { get; }
 
     /// <summary>Gets a value indicating whether any update carried a continuation token.</summary>
     bool HasContinuationToken { get; }
+
+    /// <summary>Gets a value indicating whether any update carried a conversation id.</summary>
+    bool HasConversationId { get; }
 
     /// <summary>Gets a value indicating whether any update had a role other than assistant.</summary>
     bool OtherRole { get; }

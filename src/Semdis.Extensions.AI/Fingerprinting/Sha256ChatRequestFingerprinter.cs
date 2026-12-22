@@ -11,7 +11,7 @@ using Semdis.Extensions.AI.Options;
 namespace Semdis.Extensions.AI.Fingerprinting;
 
 /// <summary>
-/// The default fingerprinter: <c>chatctx-v1:</c> plus the SHA-256 of a binary canonical form of everything that can change the answer.
+/// The default fingerprinter: <c>chatctx-v2:</c> plus the SHA-256 of a binary canonical form of everything that can change the answer.
 /// </summary>
 /// <remarks>
 /// The question, tenant, authorization, knowledge revision and embedding identity are deliberately not hashed: the question is the cache key, the other three are separate
@@ -194,10 +194,17 @@ public class Sha256ChatRequestFingerprinter : ChatRequestFingerprinterBase
         w.WriteInt64(ChatConstants.Fingerprint.Tags.ToolsCount, tools.Length);
         foreach (AITool tool in tools)
         {
+            if (tool is not AIFunctionDeclaration declaration)
+            {
+                // A hosted tool keeps its settings in properties this version does not know: two different tools would look the same.
+                w.MarkUnavailable();
+                return;
+            }
+
             w.WriteString(ChatConstants.Fingerprint.Tags.ToolType, tool.GetType().FullName);
             w.WriteString(ChatConstants.Fingerprint.Tags.ToolName, tool.Name);
             w.WriteString(ChatConstants.Fingerprint.Tags.ToolDescription, tool.Description);
-            w.WriteJson(ChatConstants.Fingerprint.Tags.ToolSchema, tool is AIFunctionDeclaration declaration ? declaration.JsonSchema : null);
+            w.WriteJson(ChatConstants.Fingerprint.Tags.ToolSchema, declaration.JsonSchema);
         }
         w.WriteString(ChatConstants.Fingerprint.Tags.ToolsMode, options.ToolMode?.GetType().Name);
         w.WriteString(ChatConstants.Fingerprint.Tags.ToolsRequired, (options.ToolMode as RequiredChatToolMode)?.RequiredFunctionName);

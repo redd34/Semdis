@@ -33,6 +33,7 @@ public class PgVectorStore : ISemdisStore
     private readonly TimeProvider _time;
     private readonly int _dimensions;
     private readonly bool _createSchema;
+    private readonly bool _useHnswIndex;
     private readonly IQuestionNormalizer _normalizer;
     private readonly string _entriesTable;
     private readonly string _versionsTable;
@@ -59,6 +60,9 @@ public class PgVectorStore : ISemdisStore
         _time = context.TimeProvider;
         _dimensions = context.Embedder.Dimensions;
         _createSchema = options.CreateSchema;
+
+        // pgvector builds HNSW indexes on vector columns of at most 2,000 dimensions; wider tables have none.
+        _useHnswIndex = options.UseHnswIndex && _dimensions <= PostgreSqlConstants.Limits.MaxHnswDimensions;
         _normalizer = new QuestionNormalizerFactory().Create(_settings.ExactMatch);
         _entriesTable = schema + PostgreSqlConstants.Names.Dot + Quote(table);
         _versionsTable = schema + PostgreSqlConstants.Names.Dot + Quote(table + PostgreSqlConstants.Names.VersionsSuffix);
@@ -74,7 +78,7 @@ public class PgVectorStore : ISemdisStore
                 PostgreSqlConstants.Names.ExpiryIndexSuffix,
                 PostgreSqlConstants.Names.VersionsKeySuffix,
             }.Select(suffix => schema + PostgreSqlConstants.Names.Dot + Quote(table + suffix)),
-            .. HasVectorIndex ? [schema + PostgreSqlConstants.Names.Dot + Quote(table + PostgreSqlConstants.Names.VectorIndexSuffix)] : Array.Empty<string>(),
+            .. _useHnswIndex ? [schema + PostgreSqlConstants.Names.Dot + Quote(table + PostgreSqlConstants.Names.VectorIndexSuffix)] : Array.Empty<string>(),
         ];
     }
 
@@ -156,6 +160,7 @@ public class PgVectorStore : ISemdisStore
     }
 
     /// <inheritdoc/>
+    /// <remarks>Exact within the scope, unless <see cref="PgVectorStoreOptions.UseHnswIndex"/> is on.</remarks>
     public async ValueTask<CacheLookupResult> FindSimilarAsync(CacheScope scope, ReadOnlyMemory<float> embedding, float? threshold = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -168,11 +173,12 @@ public class PgVectorStore : ISemdisStore
 
         float[] query = EmbeddingValidator.CreateNormalizedCopy(embedding.Span, scope.EmbeddingDimensions, nameof(embedding));
         await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
+        NpgsqlParameter[] parameters = [Parameter(scope.Fingerprint), Parameter(query), Parameter(Microseconds(_time.GetUtcNow()))];
         return await QueryAsync(
-            [(Sql.IterativeScan, []), (Format(Sql.FindSimilar), [Parameter(scope.Fingerprint), Parameter(query), Parameter(Microseconds(_time.GetUtcNow()))])],
+            _useHnswIndex ? [(Sql.IterativeScan, []), (Format(Sql.FindSimilarHnsw), parameters)] : [(Format(Sql.FindSimilar), parameters)],
             row =>
             {
-                // HNSW is approximate: it may miss the best row, but the threshold is always checked on the score of the row it returns.
+                // The threshold is always checked on the score of the returned row, so even an approximate search never gives a false hit.
                 float score = (float)row.GetDouble(5);
                 score = score >= PostgreSqlConstants.Limits.RoundsToOne ? 1f : score;
                 return score >= minimum ? CacheLookupResult.SemanticHit(ReadEntry(row, scope), score) : CacheLookupResult.Miss;
@@ -366,7 +372,7 @@ public class PgVectorStore : ISemdisStore
                 Sql.CreateExtension,
                 Format(Sql.CreateSchema),
                 Format(Sql.CreateEntries),
-                .. HasVectorIndex ? [Format(Sql.CreateVectorIndex)] : Array.Empty<string>(),
+                .. _useHnswIndex ? [Format(Sql.CreateVectorIndex)] : Array.Empty<string>(),
                 Format(Sql.CreateTagIndex),
                 Format(Sql.CreateExpiryIndex),
                 Format(Sql.CreateVersions),
@@ -414,9 +420,6 @@ public class PgVectorStore : ISemdisStore
             throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, PostgreSqlConstants.Messages.PgVectorTooOld, version, PostgreSqlConstants.Limits.MinimumPgVector));
         }
     }
-
-    // pgvector builds HNSW indexes on vector columns of at most 2,000 dimensions; wider tables have none, and search scans the scope.
-    private bool HasVectorIndex => _dimensions <= PostgreSqlConstants.Limits.MaxHnswDimensions;
 
     // What the catalog says about the cache's schema: the entries table's vector length (null unless it is a table), whether the versions
     // table exists, how many of the expected indexes are valid, and the pgvector version (null when the extension is missing).

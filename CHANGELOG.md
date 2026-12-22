@@ -4,8 +4,34 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.1.0-preview.3] - 2026-12-22
+
+A security and correctness release. **Upgrade if you use Serve mode in the chat middleware.** Chat caches start cold after the upgrade, and the PostgreSQL store now searches a scope exactly.
+
+### Security
+
+- Chat: a response that carries a `ConversationId` is never stored. Before, Serve mode replayed it without the id, so the caller's next turn reached the provider without its history, and that answer could be stored and served to others. Requests to a provider that keeps conversations (the OpenAI Responses API stores output by default) are therefore no longer cached unless you make them stateless.
+- Chat: a scoped or transient `ISemdisChatScopeResolver` behind a singleton client is taken from a new service scope for every request. Before, the first instance was kept, so a resolver that read the tenant when constructed gave every later request the first tenant's scope.
+- Chat: with `Bypass.Tools` off, a request with a hosted tool (web search, file search, MCP server) bypasses as `fingerprint_unavailable`. Before, tools that differed only in their settings shared answers.
+- Chat: the request fingerprint is now `chatctx-v2`, so entries stored by earlier previews, which may be affected by the problems above, are never matched again. Chat caches start cold after the upgrade. Old rows stay in PostgreSQL until they expire or you delete them.
+
+### Added
+
+- `SemdisChatOptions.MaxSemanticQuestionChars` (512): a longer question hits only on an exact match, because text shared between long prompts makes different questions look alike.
+- `ChatAdmissionCandidate.HasConversationId` and `IStreamAccumulator.HasConversationId`.
+- Chat: one warning per reason (event 2017) when the setup keeps requests from being cached, with the remedy. The most common one is an unset temperature.
+- `PgVectorStoreOptions.UseHnswIndex` (default `false`): lets semantic lookups in the PostgreSQL store use an approximate HNSW index, for very large single scopes. It can miss stored matches; see [exact search and the optional HNSW index](docs/extending/storage-providers.md#exact-search-and-the-optional-hnsw-index).
+
+### Changed
+
+- The PostgreSQL store no longer creates an HNSW index by default. Tables made by `0.1.0-preview.2` keep theirs: the store ignores it and never drops it, but it still slows writes, so [drop it](docs/extending/storage-providers.md#exact-search-and-the-optional-hnsw-index) once no process runs preview.2. Semantic lookup time now grows with the size of the scope (roughly 10 ms for 10,000 rows of 384 dimensions, 44 ms for 1,536); with large scopes, check the chat middleware's 50 ms `SemanticLookup` timeout.
+
 ### Fixed
 
+- Chat: the fresh answer is stored after a semantic hit below `ServeSimilarityThreshold`. Before, the same question went to the provider every time.
+- Chat: text with annotations, such as citations, is not stored, because a replay would lose them.
+- The privacy guide said nothing is written to disk; the PostgreSQL store writes questions and answers in plain text.
+- The PostgreSQL store no longer misses stored answers when other scopes hold the same or similar questions. Semantic lookups went through one HNSW index over all scopes, so nearer rows of other scopes could hide a match; they are now exact within the scope ([ADR 0015](docs/decisions/0015-postgresql-search-is-exact-by-default.md)).
 - The in-memory store releases the question, answer and vector of a removed entry at once. Before, the eviction queue and the expiry heap kept replaced, invalidated and (with a time to live) evicted entries alive until they were rebuilt, so memory could grow far past `MaxBytes` and data stayed in memory after `RemoveScope`, `RemoveByTag` or `Remove`. Custom `IEvictionPolicy` implementations that keep their own references should drop removed entries themselves.
 
 ## [0.1.0-preview.2] - 2026-12-21
@@ -76,6 +102,7 @@ First preview. Nothing is guaranteed to stay the same; see [STABILITY.md](STABIL
 - `CONTRIBUTING.md`, `SECURITY.md`, `STABILITY.md`, issue forms and a pull request template.
 - Offline quickstart sample, a privacy and data isolation guide, a roadmap and a benchmark project.
 
-[Unreleased]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.2...HEAD
+[Unreleased]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.3...HEAD
+[0.1.0-preview.3]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.2...v0.1.0-preview.3
 [0.1.0-preview.2]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.1...v0.1.0-preview.2
 [0.1.0-preview.1]: https://github.com/redd34/Semdis/releases/tag/v0.1.0-preview.1

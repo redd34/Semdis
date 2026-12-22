@@ -1,0 +1,248 @@
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Semdis.Extensions.AI.Tests;
+
+/// <summary>Ways a cached answer could reach a request it does not belong to. Each one was reproduced before it was fixed.</summary>
+public sealed class ServeWrongAnswerTests
+{
+    private const string Question = "What is the capital of France?";
+
+    private static readonly AsyncLocal<string?> s_currentTenant = new();
+
+    // ---------------------------------------------------------------- Stateful conversations
+
+    // Serving such an answer drops the id, so the caller's next turn reaches the provider without its history.
+    [Fact]
+    public async Task Response_with_a_conversation_id_is_never_stored()
+    {
+        using var rig = Rig.Serve();
+        rig.Inner.Respond = n => new ChatResponse(new ChatMessage(ChatRole.Assistant, "Paris")) { FinishReason = ChatFinishReason.Stop, ConversationId = "resp_" + n };
+
+        await rig.SendAsync(Question);
+        ChatResponse second = await rig.SendAsync(Question);
+
+        Assert.Equal(2, rig.Inner.Calls);
+        Assert.Equal("resp_2", second.ConversationId);
+        Assert.All(rig.Observer.Outcomes, o => Assert.Equal((ChatAdmissionResult.RejectedByPolicy, "conversation_id"), (o.Admission, o.AdmissionCode)));
+    }
+
+    [Fact]
+    public async Task Stream_with_a_conversation_id_is_never_stored()
+    {
+        using var rig = Rig.Serve();
+        rig.Inner.Updates = n => [new ChatResponseUpdate(ChatRole.Assistant, "Paris") { ConversationId = "resp_" + n }, new ChatResponseUpdate { FinishReason = ChatFinishReason.Stop }];
+
+        await rig.StreamAsync(Question);
+        await rig.StreamAsync(Question);
+
+        Assert.Equal(2, rig.Inner.Calls);
+        Assert.All(rig.Observer.Outcomes, o => Assert.Equal("conversation_id", o.AdmissionCode));
+    }
+
+    // ---------------------------------------------------------------- Citations
+
+    [Fact]
+    public async Task Response_with_citations_is_never_stored()
+    {
+        using var rig = Rig.Serve();
+        rig.Inner.Respond = _ => new ChatResponse(new ChatMessage(ChatRole.Assistant, [Cited()])) { FinishReason = ChatFinishReason.Stop };
+
+        await rig.SendAsync(Question);
+        await rig.SendAsync(Question);
+
+        Assert.Equal(2, rig.Inner.Calls);
+        Assert.All(rig.Observer.Outcomes, o => Assert.Equal("non_text", o.AdmissionCode));
+    }
+
+    [Fact]
+    public async Task Stream_with_citations_is_never_stored()
+    {
+        using var rig = Rig.Serve();
+        rig.Inner.Updates = _ => [new ChatResponseUpdate(ChatRole.Assistant, [Cited()]) { FinishReason = ChatFinishReason.Stop }];
+
+        await rig.StreamAsync(Question);
+        await rig.StreamAsync(Question);
+
+        Assert.Equal(2, rig.Inner.Calls);
+        Assert.All(rig.Observer.Outcomes, o => Assert.Equal("non_text", o.AdmissionCode));
+    }
+
+    // ---------------------------------------------------------------- Tools
+
+    [Fact]
+    public async Task Tool_that_is_not_a_function_bypasses_the_cache_even_when_tools_are_allowed()
+    {
+        using var rig = Rig.Serve(o => o.Bypass.Tools = false);
+
+        await rig.SendAsync(Question, WithTool(new HostedWebSearchTool()));
+        await rig.SendAsync(Question, WithTool(new HostedWebSearchTool()));
+
+        Assert.Equal(2, rig.Inner.Calls);
+        Assert.All(rig.Observer.Outcomes, o => Assert.Equal(BypassReason.FingerprintUnavailable, o.BypassReason));
+    }
+
+    [Fact]
+    public async Task Function_tool_still_hits_when_tools_are_allowed()
+    {
+        using var rig = Rig.Serve(o => o.Bypass.Tools = false);
+        AIFunction tool = AIFunctionFactory.Create(() => 1, "count");
+
+        await rig.SendAsync(Question, WithTool(tool));
+        await rig.SendAsync(Question, WithTool(tool));
+
+        Assert.Equal(1, rig.Inner.Calls);
+    }
+
+    // ---------------------------------------------------------------- Long questions
+
+    // A pasted context dominates the vector, so two different questions about the same text look alike.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Long_question_is_served_only_on_an_exact_match(bool opaque)
+    {
+        using var rig = Rig.Create(o => o.Mode = SemdisChatMode.Serve, opaque: opaque);
+        string context = string.Join(' ', Enumerable.Repeat("refunds are paid within thirty days", 20));
+
+        await rig.SendAsync(context + " who pays");
+        ChatResponse other = await rig.SendAsync(context + " how soon");
+        ChatResponse same = await rig.SendAsync(context + " how soon");
+
+        Assert.Equal("answer 2", other.Text);
+        Assert.Equal("answer 2", same.Text);
+        Assert.Equal([ChatOutcomeKind.WouldMiss, ChatOutcomeKind.WouldMiss, ChatOutcomeKind.ServedExact], rig.Observer.Outcomes.Select(o => o.Kind));
+    }
+
+    [Theory]
+    [InlineData(29, 2)]
+    [InlineData(30, 1)]
+    public async Task Semantic_length_limit_applies_to_the_question_and_to_the_stored_one(int limit, int calls)
+    {
+        using var rig = Rig.Serve(o => o.MaxSemanticQuestionChars = limit);
+
+        await rig.SendAsync("what is the capital of france?"); // 30 characters
+        await rig.SendAsync("what is the capital of france"); // 29 characters
+
+        Assert.Equal(calls, rig.Inner.Calls);
+    }
+
+    // ---------------------------------------------------------------- Resolver lifetime
+
+    [Theory]
+    [InlineData(ServiceLifetime.Scoped)]
+    [InlineData(ServiceLifetime.Transient)]
+    public async Task Resolver_that_reads_the_tenant_when_constructed_never_serves_another_tenant(ServiceLifetime lifetime)
+    {
+        var inner = new CountingChatClient();
+        ServiceCollection services = Services();
+        ((ICollection<ServiceDescriptor>)services).Add(new ServiceDescriptor(typeof(ISemdisChatScopeResolver), _ => new ConstructedForTenant(), lifetime));
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: false);
+        s_currentTenant.Value = "alice-corp"; // the client is built while Alice's request is running
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(provider);
+
+        await AssertTenantsAreIsolated(client, inner);
+    }
+
+    [Fact]
+    public async Task Resolver_type_with_a_scoped_dependency_never_serves_another_tenant()
+    {
+        var inner = new CountingChatClient();
+        ServiceCollection services = Services();
+        services.AddScoped<TenantContext>();
+        services.AddSemdisChat("faq", configure: chat => chat.UseScopeResolver<TenantContextResolver>());
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(provider);
+
+        await AssertTenantsAreIsolated(client, inner);
+    }
+
+    // The registration most applications use: a singleton client, resolved while the first request runs.
+    [Fact]
+    public async Task Singleton_from_AddChatClient_never_serves_another_tenant()
+    {
+        var inner = new CountingChatClient();
+        ServiceCollection services = Services();
+        services.AddScoped<ISemdisChatScopeResolver>(_ => new ConstructedForTenant());
+        services.AddChatClient(inner).UseSemdis("faq");
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: false);
+        s_currentTenant.Value = "alice-corp";
+        await using AsyncServiceScope request = provider.CreateAsyncScope();
+
+        await AssertTenantsAreIsolated(request.ServiceProvider.GetRequiredService<IChatClient>(), inner);
+    }
+
+    // A client built inside a request scope must keep using that scope: its tenant context was filled in by the application.
+    [Fact]
+    public async Task Client_built_in_a_scope_uses_the_resolver_of_that_scope()
+    {
+        var inner = new CountingChatClient();
+        ServiceCollection services = Services();
+        services.AddScoped<TenantContext>();
+        services.AddScoped<ISemdisChatScopeResolver, TenantContextResolver>();
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        s_currentTenant.Value = null;
+
+        foreach (string tenant in new[] { "alice-corp", "bob-corp", "alice-corp" })
+        {
+            await using AsyncServiceScope scope = provider.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<TenantContext>().Tenant = tenant;
+            using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(scope.ServiceProvider);
+            await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(2, inner.Calls); // one per tenant; the third request is Alice's own answer
+    }
+
+    private static async Task AssertTenantsAreIsolated(IChatClient client, CountingChatClient inner)
+    {
+        s_currentTenant.Value = "alice-corp";
+        ChatResponse alice = await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        s_currentTenant.Value = "bob-corp";
+        ChatResponse bob = await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        ChatResponse bobAgain = await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+
+        Assert.Equal("answer 1", alice.Text);
+        Assert.Equal("answer 2", bob.Text);
+        Assert.Equal("answer 2", bobAgain.Text);
+        Assert.Equal(2, inner.Calls);
+    }
+
+    private static ServiceCollection Services()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(new FakeEmbeddingGenerator());
+        services.AddSemdis().AddCache("faq", c => c.Configure(o => o.SimilarityThreshold = 0.9f));
+        services.AddSemdisChat("faq", configure: chat => chat.Configure(o => o.Mode = SemdisChatMode.Serve));
+        return services;
+    }
+
+    private static TextContent Cited() => new("Paris") { Annotations = [new CitationAnnotation { Title = "Atlas" }] };
+
+    private static ChatOptions WithTool(AITool tool)
+    {
+        ChatOptions options = Rig.Opts();
+        options.Tools = [tool];
+        return options;
+    }
+
+    private static ValueTask<ChatScopeResolution> Resolve(string? tenant) =>
+        ValueTask.FromResult(tenant is null ? ChatScopeResolution.Unresolved("no tenant") : ChatScopeResolution.Resolved(tenant, "auth", "rev"));
+
+    private sealed class ConstructedForTenant : ISemdisChatScopeResolver
+    {
+        private readonly string? _tenant = s_currentTenant.Value;
+
+        public ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken) => Resolve(_tenant);
+    }
+
+    public sealed class TenantContext
+    {
+        public string? Tenant { get; set; } = s_currentTenant.Value;
+    }
+
+    public sealed class TenantContextResolver(TenantContext context) : ISemdisChatScopeResolver
+    {
+        public ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken) => Resolve(context.Tenant);
+    }
+}

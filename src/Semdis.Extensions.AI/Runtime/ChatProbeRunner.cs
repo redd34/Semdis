@@ -151,6 +151,15 @@ public class ChatProbeRunner : IChatProbeRunner
             return;
         }
 
+        // Kept for a semantic hit too: the fresh answer is stored when the hit turns out to be too distant to serve.
+        probe.Vector = vector;
+        probe.HasVector = true;
+        if (question.Length > options.MaxSemanticQuestionChars)
+        {
+            probe.Kind = ChatOutcomeKind.WouldMiss;
+            return;
+        }
+
         // P5: semantic lookup.
         probeToken.ThrowIfCancellationRequested();
         (StageStatus similarStatus, CacheLookupResult similar, Exception? similarError) = await LookupAsync(
@@ -161,15 +170,13 @@ public class ChatProbeRunner : IChatProbeRunner
             return;
         }
 
-        if (similar.IsHit)
+        if (similar.IsHit && !TooLongForSemantic(options, question, similar))
         {
             SetHit(probe, ChatOutcomeKind.WouldHitSemantic, similar);
             return;
         }
 
         probe.Kind = ChatOutcomeKind.WouldMiss;
-        probe.Vector = vector;
-        probe.HasVector = true;
     }
 
     // The degraded path for caches that do not expose their stages: one combined deadline, and admission embeds again.
@@ -208,7 +215,7 @@ public class ChatProbeRunner : IChatProbeRunner
         probe.Version = read.Version;
         probe.Scoped = scoped;
         CacheLookupResult result = read.Result;
-        if (result.IsHit)
+        if (result.IsHit && !TooLongForSemantic(p.Settings.Options, question, result))
         {
             SetHit(probe, result.MatchKind == CacheMatchKind.Exact ? ChatOutcomeKind.WouldHitExact : ChatOutcomeKind.WouldHitSemantic, result);
             return;
@@ -216,6 +223,10 @@ public class ChatProbeRunner : IChatProbeRunner
 
         probe.Kind = ChatOutcomeKind.WouldMiss;
     }
+
+    // Shared text dominates the vector of a long prompt, on either side of the comparison, so such a match says little about the question itself.
+    private static bool TooLongForSemantic(SemdisChatOptions options, string question, CacheLookupResult result) =>
+        result.MatchKind != CacheMatchKind.Exact && Math.Max(question.Length, result.Entry?.Question.Length ?? 0) > options.MaxSemanticQuestionChars;
 
     private static void SetHit(ChatProbe probe, ChatOutcomeKind kind, CacheLookupResult result)
     {

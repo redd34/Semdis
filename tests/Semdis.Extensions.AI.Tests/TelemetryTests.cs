@@ -116,6 +116,7 @@ public sealed class TelemetryTests
             [2014] = LogLevel.Information,
             [2015] = LogLevel.Warning,
             [2016] = LogLevel.Warning,
+            [2017] = LogLevel.Warning,
         };
         var records = rig.Logs.GetSnapshot();
         Assert.Contains(records, r => r.Id.Id == 2014);

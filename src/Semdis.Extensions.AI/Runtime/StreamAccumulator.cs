@@ -26,6 +26,9 @@ public class StreamAccumulator(int maxChars) : IStreamAccumulator
     public bool HasContinuationToken { get; private set; }
 
     /// <inheritdoc/>
+    public bool HasConversationId { get; private set; }
+
+    /// <inheritdoc/>
     public bool OtherRole { get; private set; }
 
     /// <inheritdoc/>
@@ -74,6 +77,7 @@ public class StreamAccumulator(int maxChars) : IStreamAccumulator
             HasContinuationToken = true;
         }
 
+        HasConversationId |= update.ConversationId is not null;
         ModelId ??= update.ModelId;
         if (update.Contents is null)
         {
@@ -85,6 +89,7 @@ public class StreamAccumulator(int maxChars) : IStreamAccumulator
             switch (content)
             {
                 case TextContent text:
+                    HasNonText |= text.Annotations is { Count: > 0 };
                     Append(text.Text);
                     break;
                 case UsageContent usage:

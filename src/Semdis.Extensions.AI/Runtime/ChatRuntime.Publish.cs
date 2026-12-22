@@ -14,7 +14,7 @@ public partial class ChatRuntime
     {
         Guard(() => PublishMetrics(outcome, providerError));
         Guard(() => PublishActivity(prepared, outcome, providerError));
-        Guard(() => PublishLogs(prepared, outcome));
+        Guard(() => PublishLogs(outcome));
         foreach (ISemdisChatObserver observer in _observers)
         {
             try
@@ -146,12 +146,14 @@ public partial class ChatRuntime
         }
     }
 
-    private void PublishLogs(PreparedChatRequest prepared, ChatCacheOutcome o)
+    private void PublishLogs(ChatCacheOutcome o)
     {
         if (o.BypassReason is { } reason)
         {
             SemdisChatLog.ChatBypassed(Log, CacheName, reason.Code);
         }
+
+        WarnNothingCached(o.BypassReason?.Code, o.AdmissionCode);
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -167,7 +169,23 @@ public partial class ChatRuntime
         {
             SemdisChatLog.QuestionCaptured(Log, CacheName, o.Question);
         }
+    }
 
-        _ = prepared;
+    // Only reasons that come from the setup, and so tend to hold for every request. Bypassing tools or a second turn is by design and stays at debug level.
+    private void WarnNothingCached(string? bypass, string? admission)
+    {
+        string? remedy = bypass switch
+        {
+            ChatConstants.Codes.Bypass.TemperatureUnset => ChatConstants.Logging.Remedies.TemperatureUnset,
+            ChatConstants.Codes.Bypass.ScopeUnresolved => ChatConstants.Logging.Remedies.ScopeUnresolved,
+            ChatConstants.Codes.Bypass.UnknownOptions or ChatConstants.Codes.Bypass.UnknownProperties => ChatConstants.Logging.Remedies.UnknownFields,
+            null when string.Equals(admission, ChatConstants.Codes.Admission.ConversationId, StringComparison.Ordinal) => ChatConstants.Logging.Remedies.ConversationId,
+            _ => null,
+        };
+        string? code = bypass ?? admission;
+        if (remedy is not null && Throttle.TryAcquire(CacheName + ChatConstants.Logging.ThrottleKeys.NothingCachedSegment + code, TimeSpan.MaxValue, out _))
+        {
+            SemdisChatLog.NothingCached(Log, CacheName, code!, remedy);
+        }
     }
 }

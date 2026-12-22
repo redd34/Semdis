@@ -29,9 +29,9 @@ public sealed class ChatFingerprintTests
         three.Options.ResponseFormat = ChatResponseFormat.ForJsonSchema(JsonDocument.Parse("""{"type":"object","properties":{"a":{"type":"string"}}}""").RootElement, "answer", "An answer");
         three.Options.StopSequences = ["END", "STOP"];
         three.Options.Seed = 7;
-        Assert.Equal("chatctx-v1:110c2c035e9bbdb6c646e7dae38b3f2d16a2683a2e77ec4a09f911cb17839f18", Compute(Baseline()));
-        Assert.Equal("chatctx-v1:0bc0c7722b940106d58d4a20d0fef1db6e67ec9ab7735d352879188e7dba0bf4", Compute(two));
-        Assert.Equal("chatctx-v1:cb1b1383b0a4d38ec624ec9601a944af220319518d54473312b6fda79b78baa7", Compute(three));
+        Assert.Equal("chatctx-v2:c0402d395dbb3783e44e852b64606278bae941cbf81a45a63162a5b8d1f1dfb3", Compute(Baseline()));
+        Assert.Equal("chatctx-v2:456bd0f66bfc5d107d0a0ac974cb9d2c3a15d060b75baa9fa359e5c33f3956ed", Compute(two));
+        Assert.Equal("chatctx-v2:9429855131f5c60b9e8550075f10e768d7faa8346c658a97022a70e7748f04dc", Compute(three));
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class ChatFingerprintTests
     public void Value_is_prefixed_hex_and_deterministic()
     {
         string value = Compute(Baseline());
-        Assert.Matches("^chatctx-v1:[0-9a-f]{64}$", value);
+        Assert.Matches("^chatctx-v2:[0-9a-f]{64}$", value);
         Assert.Equal(value, Compute(Baseline()));
     }
 

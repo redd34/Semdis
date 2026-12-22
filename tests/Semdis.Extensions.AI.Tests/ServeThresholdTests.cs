@@ -47,6 +47,22 @@ public sealed class ServeThresholdTests
         Assert.Equal(1, rig.Metrics.Sum("semdis.chat.requests", ("semdis.outcome", "hit_rejected")));
     }
 
+    // Without this the same question would miss for ever: every request finds the same too-distant neighbour.
+    [Fact]
+    public async Task Fresh_answer_after_a_hit_below_the_serve_threshold_is_stored_and_served_next_time()
+    {
+        using var rig = Rig.Serve(o => o.ServeSimilarityThreshold = 0.97f);
+        await WarmAsync(rig);
+
+        await AskSimilarAsync(rig);
+        ChatResponse again = await AskSimilarAsync(rig);
+
+        Assert.Equal("answer 2", again.Text);
+        Assert.Equal(2, rig.Inner.Calls);
+        Assert.Equal(ChatAdmissionResult.Stored, rig.Observer.Outcomes[1].Admission);
+        Assert.Equal(ChatOutcomeKind.ServedExact, rig.Observer.Outcomes[2].Kind);
+    }
+
     [Fact]
     public async Task Semantic_hit_with_a_NaN_similarity_is_never_served_under_a_serve_threshold()
     {

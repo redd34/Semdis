@@ -13,6 +13,9 @@ internal static class PostgreSqlConstants
 
         /// <summary>Whether the store creates the extension, schema, tables and indexes on first use.</summary>
         internal const bool CreateSchema = true;
+
+        /// <summary>Whether semantic lookups may use an HNSW index, which is approximate. Off, they are exact within the scope.</summary>
+        internal const bool UseHnswIndex = false;
     }
 
     /// <summary>Limits that come from PostgreSQL and pgvector.</summary>
@@ -27,7 +30,7 @@ internal static class PostgreSqlConstants
         /// <summary>Semantic scores this close to 1 are reported as exactly 1, as <c>CacheLookupResult.Similarity</c> promises.</summary>
         internal const float RoundsToOne = 1f - 1e-5f;
 
-        /// <summary>The oldest pgvector with iterative index scans, without which a filtered HNSW search can run out of candidates.</summary>
+        /// <summary>The oldest pgvector with iterative index scans, without which a filtered HNSW search can run out of candidates. Required with or without the index, so turning it on needs no upgrade.</summary>
         internal const string MinimumPgVector = "0.8.0";
 
         /// <summary>The most expired rows one compaction statement deletes.</summary>
@@ -126,10 +129,18 @@ internal static class PostgreSqlConstants
         internal const string FindExact =
             "SELECT id, question, response, tags, expires_at FROM {1} WHERE scope = $1 AND key_hash = $2 AND (expires_at IS NULL OR expires_at > $3)";
 
-        /// <summary>Finds the live entry of scope $1 with the largest inner product with the unit vector $2 at time $3, and that product.</summary>
-        internal const string FindSimilar =
-            "SELECT id, question, response, tags, expires_at, -(embedding <#> $2::vector) FROM {1} "
-            + "WHERE scope = $1 AND (expires_at IS NULL OR expires_at > $3) ORDER BY embedding <#> $2::vector LIMIT 1";
+        /// <summary>The live entries of scope $1 at time $3, with their inner product with the unit vector $2.</summary>
+        private const string SelectSimilar =
+            "SELECT id, question, response, tags, expires_at, -(embedding <#> $2::vector) FROM {1} WHERE scope = $1 AND (expires_at IS NULL OR expires_at > $3) ";
+
+        /// <summary>
+        /// Finds the entry with the largest product, exactly. An HNSW index only serves an ascending ORDER BY of the bare distance operator, so
+        /// ordering by the negated distance keeps the planner off any such index the table has: do not simplify it.
+        /// </summary>
+        internal const string FindSimilar = SelectSimilar + "ORDER BY -(embedding <#> $2::vector) DESC LIMIT 1";
+
+        /// <summary>Like <see cref="FindSimilar"/>, but in the form that lets the planner use the HNSW index, which can miss the entry.</summary>
+        internal const string FindSimilarHnsw = SelectSimilar + "ORDER BY embedding <#> $2::vector LIMIT 1";
 
         /// <summary>Replaces the row with the same scope and key; returns whether the row is new (xmax is 0 only for a fresh insert).</summary>
         private const string Upsert =

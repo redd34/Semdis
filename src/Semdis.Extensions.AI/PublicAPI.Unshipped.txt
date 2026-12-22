@@ -14,6 +14,8 @@ Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasAssistantMessage.get ->
 Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasAssistantMessage.init -> void
 Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasContinuationToken.get -> bool
 Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasContinuationToken.init -> void
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasConversationId.get -> bool
+Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasConversationId.init -> void
 Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasNonTextContent.get -> bool
 Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.HasNonTextContent.init -> void
 Semdis.Extensions.AI.Admission.ChatAdmissionCandidate.TextLength.get -> int
@@ -209,6 +211,7 @@ Semdis.Extensions.AI.Interfaces.IStreamAccumulator.Add(Microsoft.Extensions.AI.C
 Semdis.Extensions.AI.Interfaces.IStreamAccumulator.FinishReason.get -> Microsoft.Extensions.AI.ChatFinishReason?
 Semdis.Extensions.AI.Interfaces.IStreamAccumulator.HasAssistantMessage.get -> bool
 Semdis.Extensions.AI.Interfaces.IStreamAccumulator.HasContinuationToken.get -> bool
+Semdis.Extensions.AI.Interfaces.IStreamAccumulator.HasConversationId.get -> bool
 Semdis.Extensions.AI.Interfaces.IStreamAccumulator.HasNonText.get -> bool
 Semdis.Extensions.AI.Interfaces.IStreamAccumulator.InputTokens.get -> long?
 Semdis.Extensions.AI.Interfaces.IStreamAccumulator.ModelId.get -> string?
@@ -336,6 +339,8 @@ Semdis.Extensions.AI.Options.SemdisChatOptions.MaxCapturedChars.get -> int
 Semdis.Extensions.AI.Options.SemdisChatOptions.MaxCapturedChars.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.MaxQuestionChars.get -> int
 Semdis.Extensions.AI.Options.SemdisChatOptions.MaxQuestionChars.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxSemanticQuestionChars.get -> int
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxSemanticQuestionChars.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.MaxStreamBufferChars.get -> int
 Semdis.Extensions.AI.Options.SemdisChatOptions.MaxStreamBufferChars.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.MaxTemperature.get -> float
@@ -510,6 +515,7 @@ Semdis.Extensions.AI.Runtime.StreamAccumulator.Add(Microsoft.Extensions.AI.ChatR
 Semdis.Extensions.AI.Runtime.StreamAccumulator.FinishReason.get -> Microsoft.Extensions.AI.ChatFinishReason?
 Semdis.Extensions.AI.Runtime.StreamAccumulator.HasAssistantMessage.get -> bool
 Semdis.Extensions.AI.Runtime.StreamAccumulator.HasContinuationToken.get -> bool
+Semdis.Extensions.AI.Runtime.StreamAccumulator.HasConversationId.get -> bool
 Semdis.Extensions.AI.Runtime.StreamAccumulator.HasNonText.get -> bool
 Semdis.Extensions.AI.Runtime.StreamAccumulator.InputTokens.get -> long?
 Semdis.Extensions.AI.Runtime.StreamAccumulator.ModelId.get -> string?

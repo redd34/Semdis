@@ -4,7 +4,7 @@ namespace Semdis.Extensions.AI.Admission;
 
 /// <summary>What the admission policy sees of a completed provider response. Never the text itself.</summary>
 /// <param name="FinishReason">The finish reason, if reported.</param>
-/// <param name="HasNonTextContent">Whether any content other than text (reasoning and usage excepted) was present.</param>
+/// <param name="HasNonTextContent">Whether any content other than plain text (reasoning and usage excepted) was present. Text with annotations, such as citations, counts as non-text.</param>
 /// <param name="HasContinuationToken">Whether the response carries a continuation token.</param>
 /// <param name="BackgroundRequested">Whether background responses were requested.</param>
 /// <param name="TextLength">The length of the response text, in characters.</param>
@@ -17,4 +17,8 @@ public readonly record struct ChatAdmissionCandidate(
     bool BackgroundRequested,
     int TextLength,
     bool Truncated,
-    bool HasAssistantMessage);
+    bool HasAssistantMessage)
+{
+    /// <summary>Gets a value indicating whether the provider keeps the conversation and returned its id. A replayed answer could not carry a valid one, so the caller's next turn would lose its history.</summary>
+    public bool HasConversationId { get; init; }
+}
