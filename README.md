@@ -3,6 +3,7 @@
 **Sem**antic **Di**ctionary **S**erver: a semantic cache for .NET. It answers repeated questions from
 cache, first by matching the question text, then by the similarity of question embeddings, strictly
 inside an explicit scope (tenant, permissions, knowledge revision, request context, embedding model).
+Try it in your browser on the [project page](https://redd34.github.io/Semdis/).
 
 > **Status:** preview. The first preview on nuget.org was `0.1.0-preview.1`. Every version after it, and `main`, has an asynchronous store contract, which breaks anyone who implements `ISemdisStore` (see [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md) and [ADR 0014](https://github.com/redd34/Semdis/blob/main/docs/decisions/0014-async-store-contract.md)).
 >
@@ -239,6 +240,8 @@ dotnet add package Semdis.Dashboard --prerelease
 builder.Services.AddSemdisDashboard();   // also turns cache metrics on
 app.MapSemdisDashboard();                // the page at /semdis
 ```
+
+![The Semdis dashboard: a hit rate split into exact hits, semantic hits and not found, with charts of hit rate, lookup time, lookups and writes over the last minute](https://raw.githubusercontent.com/redd34/Semdis/main/site/dashboard.png)
 
 No app yet? [Try it from an empty folder](https://github.com/redd34/Semdis/blob/main/docs/components/dashboard/README.md#try-it-from-an-empty-folder): one file to paste, about two minutes.
 
@@ -536,6 +539,7 @@ samples/Semdis.Sample/         runnable example with dependency injection
 samples/Semdis.DashboardSample/  web app with made-up traffic that shows the dashboard
 benchmarks/Semdis.Benchmarks/  BenchmarkDotNet lookups (not run in CI)
 docs/                          documentation (start at docs/README.md)
+site/                          the project page, https://redd34.github.io/Semdis/
 eng/                           lint and package check scripts (eng/lint.sh)
 ```
 

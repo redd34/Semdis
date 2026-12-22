@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semdis: a semantic cache for .NET and IChatClient</title>
+  <meta name="description" content="Semdis is an open-source semantic cache for .NET 10. It answers repeated and reworded questions without calling your model again, keeps every tenant apart, and stores answers in memory or in PostgreSQL.">
+  <link rel="canonical" href="https://redd34.github.io/Semdis/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Semdis">
+  <meta property="og:title" content="Semdis: a semantic cache for .NET">
+  <meta property="og:description" content="Answers repeated and reworded questions without calling your model again. Open source, for .NET 10.">
+  <meta property="og:url" content="https://redd34.github.io/Semdis/">
+  <meta property="og:image" content="https://redd34.github.io/Semdis/social.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Semdis, a semantic cache for .NET">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#002C3E">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&amp;family=Atkinson+Hyperlegible+Mono:wght@400;700&amp;display=swap">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "Semdis",
+    "description": "A semantic cache for .NET. It answers repeated and reworded questions without calling the model again.",
+    "url": "https://redd34.github.io/Semdis/",
+    "codeRepository": "https://github.com/redd34/Semdis",
+    "programmingLanguage": "C#",
+    "runtimePlatform": ".NET 10",
+    "license": "https://opensource.org/license/mit",
+    "author": { "@type": "Person", "name": "Saurav Lall", "url": "https://github.com/redd34" }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="26" height="26">Semdis</a>
+      <nav aria-label="Main">
+        <a href="https://github.com/redd34/Semdis/blob/main/docs/README.md">Docs</a>
+        <a href="https://www.nuget.org/packages/Semdis">NuGet</a>
+        <a href="https://github.com/redd34/Semdis">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap">
+        <h1>Answer a question once, however it is worded</h1>
+        <p class="lead">Semdis is a semantic cache for .NET. When someone repeats or rewords a question, it returns the answer you already have, without calling your model again.</p>
+
+        <div class="demo" id="demo">
+          <form id="ask">
+            <label for="question">Ask a question</label>
+            <input id="question" name="question" type="text" maxlength="120" autocomplete="off" value="I forgot my password, how do I change it?">
+            <label for="tenant">as a customer of</label>
+            <select id="tenant" name="tenant"><option>Contoso</option><option>Fabrikam</option></select>
+            <button type="submit">Ask</button>
+          </form>
+          <div class="tries" id="tries" hidden>
+            <span>Or try</span>
+            <button type="button" data-q="How do I reset my password?">the same words</button>
+            <button type="button" data-q="How long until my money is back?">other words</button>
+            <button type="button" data-q="How do I change my order?">a different question</button>
+            <button type="button" data-q="Where is my order?" data-tenant="Fabrikam">another company</button>
+          </div>
+
+          <div class="outcome" id="outcome" role="status">
+            <p class="verdict"><strong>Semantic hit.</strong> The model was not called.</p>
+            <p class="answer">Use the Forgot password link on the sign-in page.</p>
+          </div>
+
+          <table class="scores">
+            <caption id="caption">What Contoso has in its cache, and how close each question is. A hit needs 0.90.</caption>
+            <thead><tr><th scope="col">Stored question</th><th scope="col">Similarity</th></tr></thead>
+            <tbody id="rows">
+              <tr class="hit"><td>How do I reset my password?</td><td><span class="bar" style="--s:.95"></span><span class="num">0.95</span></td></tr>
+              <tr><td>When do I get my refund?</td><td><span class="bar" style="--s:0"></span><span class="num">0.00</span></td></tr>
+              <tr><td>Where is my order?</td><td><span class="bar" style="--s:0"></span><span class="num">0.00</span></td></tr>
+            </tbody>
+          </table>
+          <p class="fine">This runs in your browser with a toy embedding that knows a few dozen English words. In your app, Semdis uses your own embedding model.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>Add it to your app</h2>
+        <pre class="install"><code>dotnet add package Semdis --prerelease</code></pre>
+        <p>Bring any <code>IEmbeddingGenerator</code> from Microsoft.Extensions.AI and choose how alike two questions must be. There is no default threshold, because the right one depends on your model.</p>
+        <div class="pair">
+          <div>
+            <h3>Cache any answer</h3>
+<pre tabindex="0"><code>builder.Services.AddSingleton&lt;
+    IEmbeddingGenerator&lt;string, Embedding&lt;float&gt;&gt;&gt;(
+    myEmbeddingGenerator);
+builder.Services.AddSemdis()
+    .AddCache("faq", c =&gt; c.Configure(
+        o =&gt; o.SimilarityThreshold = 0.9f));
+
+// faq is the ISemdisCache registered above
+var cache = faq.ForScope(new SemdisScope
+{
+    TenantId = tenantId,
+    AuthorizationScope = "public",
+    KnowledgeRevision = "kb-1",
+    RequestContext = "faq:v1",
+});
+
+CachedResponse answer = await cache.GetOrCreateAsync(
+    question,
+    async token =&gt; new CachedResponse(
+        await AskModelAsync(question, token)));</code></pre>
+          </div>
+          <div>
+            <h3>Or put it in front of a chat client</h3>
+<pre tabindex="0"><code>// dotnet add package Semdis.Extensions.AI --prerelease
+builder.Services.AddSemdisChat("faq", configure: chat =&gt;
+    chat.UseSingleTenantScope("public", "kb-1"));
+
+builder.Services.AddChatClient(myChatClient)
+    .ConfigureOptions(o =&gt; o.Temperature ??= 0f)
+    .UseSemdis("faq");</code></pre>
+            <p>This starts in Observe mode: every request still goes to your model, and Semdis only records what it would have answered. When the numbers convince you, switch that cache to Serve mode.</p>
+          </div>
+        </div>
+        <p><a href="https://github.com/redd34/Semdis/blob/main/docs/components/dashboard/README.md#try-it-from-an-empty-folder">Start from an empty folder</a>: one file to paste, no API key.</p>
+      </div>
+    </section>
+
+    <section class="tint">
+      <div class="wrap">
+        <h2>What keeps a wrong answer out</h2>
+        <dl class="reasons">
+          <div><dt>Every answer belongs to a scope</dt><dd>Tenant, permissions, knowledge revision, request context and embedding model all have to match before two questions are compared. You state the scope yourself; nothing is guessed.</dd></div>
+          <div><dt>You can measure before you serve</dt><dd>Observe mode shows your real hit rate and the would-be answers on live traffic, and never changes a response.</dd></div>
+          <div><dt>The closest match is really the closest</dt><dd>Search is exact by default, in memory and in PostgreSQL. The faster two-step index gives the same entries and the same scores.</dd></div>
+          <div><dt>A broken cache does not break the chat</dt><dd>In the chat middleware every cache step has a deadline. If one fails or is slow, the request goes to your model.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>See what it is doing</h2>
+        <p>Add <code>Semdis.Dashboard</code> and two lines, then open <code>/semdis</code> in your app. It shows hit rate, lookup time, size and errors live, and never a question, an answer or a tenant. By default it opens only in Development, on your own machine.</p>
+        <figure><img src="dashboard.png" width="2560" height="1562" loading="lazy" alt="The Semdis dashboard: a hit rate split into exact hits, semantic hits and not found, with charts of hit rate, lookup time, lookups and writes over the last minute."><figcaption>The sample app, with made-up traffic. Run it with <code>dotnet run --project samples/Semdis.DashboardSample</code>.</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="tint">
+      <div class="wrap">
+        <h2>How fast it is</h2>
+        <div class="scroll" tabindex="0" role="region" aria-label="Lookup times">
+        <table class="speed">
+          <thead><tr><th scope="col">One lookup, in memory</th><th scope="col">Median time</th></tr></thead>
+          <tbody>
+            <tr><td>Same words, 10,000 entries</td><td>51 ns</td></tr>
+            <tr><td>Similar words, 29,000 real questions, full scan</td><td>945 to 1,067 µs</td></tr>
+            <tr><td>The same search with <code>UseTwoStepIndex()</code></td><td>84 to 163 µs</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p>Measured on an Apple M4 Max with .NET 10, without the time your embedding model takes. Not measured on x64 yet: <a href="https://github.com/redd34/Semdis/issues/46">you can help with that</a>. <a href="https://github.com/redd34/Semdis/blob/main/docs/engineering/benchmarks.md">All results and how to repeat them</a>.</p>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>Before you rely on it</h2>
+        <p>Semdis is a preview, so the API can still change before 1.0. The in-memory store is lost on restart; <a href="https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#postgresql-with-pgvector">the PostgreSQL store</a> is shared by all your servers and survives one. Read the <a href="https://github.com/redd34/Semdis#known-limits">known limits</a> and the <a href="https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md">privacy guide</a>, and <a href="https://github.com/redd34/Semdis/blob/main/docs/guides/choosing-a-threshold.md">choose your threshold</a> on your own questions.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>Semdis is open source under the MIT license. Made by <a href="https://github.com/redd34">Saurav Lall</a>.</p>
+      <p><a href="https://github.com/redd34/Semdis/blob/main/CHANGELOG.md">Changelog</a> <a href="https://github.com/redd34/Semdis/issues">Issues</a> <a href="https://github.com/redd34/Semdis/security/policy">Security</a></p>
+    </div>
+  </footer>
+</body>
+</html>

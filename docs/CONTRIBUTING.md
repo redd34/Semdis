@@ -16,6 +16,8 @@
 | `docs/assets/images/<section>/` | SVG diagrams, see the [diagram style guide](assets/images/README.md) |
 | `docs/_templates/` | Copy-me page templates (not published content) |
 
+The [project page](https://redd34.github.io/Semdis/) is not part of these docs. It is the folder `site/` (plain HTML, CSS and one script, no build), and `.github/workflows/pages.yml` publishes it when a change reaches `main`. Its code samples and speed numbers are copies, so update them when the API or [benchmarks](engineering/benchmarks.md) change. The README shows `site/dashboard.png` too.
+
 Do not create top-level folders named `architecture`, `design`, `research` or `tracker`, and no file named `work-tracker.html`. They collide with private local files.
 
 ## Markdown or HTML?
