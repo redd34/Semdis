@@ -416,6 +416,46 @@ public sealed class ServeWrongAnswerTests
         Assert.Equal([.. one, .. one], log);
     }
 
+    // The application chose what its own provider gives. Looking behind it would find a verifier that it hides or replaces.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task Verifier_of_a_wrapping_provider_wins_over_one_of_the_container(bool replaces, bool scoped)
+    {
+        var inner = new CountingChatClient();
+        ScriptedVerifier rejecting = ScriptedVerifier.Rejecting("no");
+        ServiceCollection services = Services();
+        services.AddKeyedSingleton<IChatHitVerifier>("faq", ScriptedVerifier.Accepting());
+        services.AddSingleton<IChatHitVerifier>(replaces ? ScriptedVerifier.Accepting() : rejecting);
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        await using AsyncServiceScope scope = provider.CreateAsyncScope();
+        IServiceProvider container = scoped ? scope.ServiceProvider : provider;
+        IServiceProvider wrapper = replaces ? new WrappingProvider(container, rejecting) : new DelegateProvider(container.GetService);
+        using IChatClient client = new ChatClientBuilder(inner)
+            .UseSemdis("faq", chat => chat.UseSingleTenantScope("staff", "kb-1").Configure(o => o.Mode = SemdisChatMode.Serve)) // these providers give no keyed services, so not the setup of AddSemdisChat either
+            .Build(wrapper);
+
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+
+        Assert.Equal((2, 1), (inner.Calls, rejecting.Calls));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Verifier_that_a_wrapping_provider_reports_but_does_not_give_fails_the_build(bool byType)
+    {
+        await using ServiceProvider provider = Services().BuildServiceProvider(validateScopes: true);
+        var wrapper = new WrappingProvider(provider, new Reports(typeof(IChatHitVerifier), typeof(AsyncDisposableVerifier)));
+        ISemdisChatBuilder builder = new SemdisChatBuilder("faq").UseSingleTenantScope("staff", "kb-1");
+        _ = byType ? builder.UseHitVerifier<AsyncDisposableVerifier>() : builder;
+
+        Assert.Throws<InvalidOperationException>(() => builder.Build(wrapper, null, []));
+    }
+
     [Fact]
     public async Task Changing_the_builder_later_does_not_change_a_client_that_was_built()
     {
@@ -505,6 +545,11 @@ public sealed class ServeWrongAnswerTests
 
         protected override ValueTask<ChatHitVerdict> VerifyCoreAsync(ChatHitCandidate candidate, CancellationToken cancellationToken) =>
             new(string.Equals(_user, "alice-corp", StringComparison.Ordinal) ? Accept() : Reject("not_alice"));
+    }
+
+    private sealed class Reports(params Type[] registered) : IServiceProviderIsService
+    {
+        public bool IsService(Type serviceType) => registered.Contains(serviceType);
     }
 
     private sealed class DelegateProvider(Func<Type, object?> get) : IServiceProvider

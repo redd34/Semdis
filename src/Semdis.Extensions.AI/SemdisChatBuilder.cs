@@ -23,12 +23,12 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     private readonly List<IChatProviderAdapter> _adapters = [];
     private readonly List<IFingerprintContributor> _contributors = [];
     private readonly List<ISemdisChatObserver> _observers = [];
-    private Func<IServiceProvider, Source<ISemdisChatScopeResolver>>? _resolver;
+    private Func<IServiceProvider, IServiceScopeFactory?, Source<ISemdisChatScopeResolver>>? _resolver;
     private Func<string, Range?>? _questionSelector;
     private IChatEligibilityPolicy? _eligibility;
     private IChatRequestFingerprinter? _fingerprinter;
     private IChatAdmissionPolicy? _admission;
-    private Func<IServiceProvider, Source<IChatHitVerifier>>? _verifier;
+    private Func<IServiceProvider, IServiceScopeFactory?, Source<IChatHitVerifier>>? _verifier;
     private TimeProvider? _timeProvider;
 
     /// <summary>Initializes a new instance of the <see cref="SemdisChatBuilder"/> class.</summary>
@@ -66,7 +66,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     public ISemdisChatBuilder UseScopeResolver(ISemdisChatScopeResolver resolver)
     {
         ArgumentNullException.ThrowIfNull(resolver);
-        _resolver = _ => new(_ => resolver, Owned: false);
+        _resolver = (_, _) => new(_ => resolver, Owned: false);
         return this;
     }
 
@@ -82,7 +82,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     public ISemdisChatBuilder UseScopeResolver(Func<IServiceProvider, ISemdisChatScopeResolver> factory)
     {
         ArgumentNullException.ThrowIfNull(factory);
-        _resolver = _ => new(factory, Owned: false);
+        _resolver = (_, _) => new(factory, Owned: false);
         return this;
     }
 
@@ -90,7 +90,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     public ISemdisChatBuilder UseScopeResolver(Func<ChatRequestView, CancellationToken, ValueTask<ChatScopeResolution>> resolve)
     {
         ArgumentNullException.ThrowIfNull(resolve);
-        _resolver = _ => new(_ => new DelegateScopeResolver(resolve), Owned: false);
+        _resolver = (_, _) => new(_ => new DelegateScopeResolver(resolve), Owned: false);
         return this;
     }
 
@@ -158,7 +158,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     public ISemdisChatBuilder UseHitVerifier(IChatHitVerifier verifier)
     {
         ArgumentNullException.ThrowIfNull(verifier);
-        _verifier = _ => new(_ => verifier, Owned: false);
+        _verifier = (_, _) => new(_ => verifier, Owned: false);
         return this;
     }
 
@@ -257,50 +257,52 @@ public class SemdisChatBuilder : ISemdisChatBuilder
 
     private ISemdisChatScopeResolver CreateScopeResolver(IServiceProvider services)
     {
-        Source<ISemdisChatScopeResolver> source = Find(_resolver, services) ?? throw new InvalidOperationException(
-            $"No scope resolver is configured for the Semdis chat middleware of cache '{CacheName}'. Call UseScopeResolver(...) to resolve the tenant, authorization scope and knowledge revision per request, or UseSingleTenantScope(...) for a single-tenant app.");
         IServiceScopeFactory? scopes = RootScopes(services);
+        Source<ISemdisChatScopeResolver> source = Find(_resolver, services, scopes) ?? throw new InvalidOperationException(
+            $"No scope resolver is configured for the Semdis chat middleware of cache '{CacheName}'. Call UseScopeResolver(...) to resolve the tenant, authorization scope and knowledge revision per request, or UseSingleTenantScope(...) for a single-tenant app.");
         return scopes is null && !source.Owned ? source.GetRequired(services) : new PerRequestScopeResolver(source, services, scopes);
     }
 
+    // An application's own provider may wrap the root provider and hide or replace a verifier. A new scope would not know, and could give one that accepts more,
+    // so scopes are used only when the container's own provider was given. The types of the container all come from one assembly.
     private IChatHitVerifier? CreateVerifier(IServiceProvider services)
     {
-        if (Find(_verifier, services) is not { } source)
+        IServiceScopeFactory? scopes = RootScopes(services) is { } root && root.GetType().Assembly == services.GetType().Assembly ? root : null;
+        if (Find(_verifier, services, scopes) is not { } source)
         {
             return null;
         }
 
-        IServiceScopeFactory? scopes = RootScopes(services);
         return scopes is null && !source.Owned ? source.GetRequired(services) : new PerRequestVerifier(source, services, scopes);
     }
 
     // Decides once, when the client is built, where the service comes from; null when there is none.
-    private Source<T>? Find<T>(Func<IServiceProvider, Source<T>>? configured, IServiceProvider services)
+    private Source<T>? Find<T>(Func<IServiceProvider, IServiceScopeFactory?, Source<T>>? configured, IServiceProvider services, IServiceScopeFactory? scopes)
         where T : class =>
-        configured is not null ? configured(services) : Registered<T, T>(services, CacheName) ?? Registered<T, T>(services, key: null);
+        configured is not null ? configured(services, scopes) : Registered<T, T>(services, scopes, CacheName) ?? Registered<T, T>(services, scopes, key: null);
 
-    private static Source<T> RegisteredOrActivated<T, TImplementation>(IServiceProvider services)
+    private static Source<T> RegisteredOrActivated<T, TImplementation>(IServiceProvider services, IServiceScopeFactory? scopes)
         where T : class
         where TImplementation : class, T =>
-        Registered<T, TImplementation>(services, key: null) ?? new(sp => ActivatorUtilities.CreateInstance<TImplementation>(sp), Owned: true);
+        Registered<T, TImplementation>(services, scopes, key: null) ?? new(sp => ActivatorUtilities.CreateInstance<TImplementation>(sp), Owned: true);
 
     // Goes by the registration and not by what it gives now. One that gives null later throws: it must not mean "none", nor hand over to something else.
-    private static Source<T>? Registered<T, TService>(IServiceProvider services, string? key)
+    private static Source<T>? Registered<T, TService>(IServiceProvider services, IServiceScopeFactory? scopes, string? key)
         where T : class
         where TService : class, T
     {
-        IServiceScopeFactory? scopes = RootScopes(services);
-        IServiceProvider container = scopes as IServiceProvider ?? services;
-        bool registered = key is null
-            ? container.GetService<IServiceProviderIsService>()?.IsService(typeof(TService)) == true
-            : container.GetService<IServiceProviderIsKeyedService>()?.IsKeyedService(typeof(TService), key) == true;
-        if (registered)
+        if (scopes is IServiceProvider container && Reports<TService>(container, key))
         {
             return new(sp => Get<TService>(sp, key), Owned: false);
         }
 
-        // A provider may give services that no container knows: a minimal one, or one that wraps a container and adds its own.
-        // Outside the root provider the instance it gives is kept. Otherwise it is asked for each request, because new scopes do not hold the service.
+        // Not in the container behind the scopes, so new scopes do not hold it: the given provider is asked itself.
+        if (Reports<TService>(services, key))
+        {
+            return new(_ => Get<TService>(services, key), Owned: false);
+        }
+
+        // It may also give services that nobody reports. Without scopes, the instance it gives now is kept.
         if (Get<TService>(services, key) is not { } found)
         {
             return null;
@@ -308,6 +310,12 @@ public class SemdisChatBuilder : ISemdisChatBuilder
 
         return scopes is null ? new(_ => found, Owned: false) : new(_ => Get<TService>(services, key), Owned: false);
     }
+
+    // A provider that cannot give keyed services does not have one, whatever the container behind it reports.
+    private static bool Reports<T>(IServiceProvider services, string? key) =>
+        key is null
+            ? services.GetService<IServiceProviderIsService>()?.IsService(typeof(T)) == true
+            : services is IKeyedServiceProvider && services.GetService<IServiceProviderIsKeyedService>()?.IsKeyedService(typeof(T), key) == true;
 
     private static T? Get<T>(IServiceProvider services, string? key)
         where T : class =>

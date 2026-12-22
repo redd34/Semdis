@@ -295,6 +295,7 @@ public partial class ChatRuntime : IChatRuntime
     {
         int questionEnd = before + view.Question!.Length;
         int position = 0;
+        bool split = false;
         foreach (AIContent content in view.Messages[view.QuestionMessageIndex].Contents)
         {
             if (position <= before)
@@ -304,7 +305,7 @@ public partial class ChatRuntime : IChatRuntime
             else if (position < questionEnd)
             {
                 writer.WriteInt64(ChatConstants.Fingerprint.Tags.PartInsideQuestion, position - before);
-                writer.WriteString(ChatConstants.Fingerprint.Tags.SplitQuestion, view.Question);
+                split = true;
             }
             else
             {
@@ -313,6 +314,11 @@ public partial class ChatRuntime : IChatRuntime
 
             writer.WriteBool(ChatConstants.Fingerprint.Tags.PartIsText, content is TextContent);
             position += (content as TextContent)?.Text?.Length ?? 0;
+        }
+
+        if (split)
+        {
+            writer.WriteString(ChatConstants.Fingerprint.Tags.SplitQuestion, view.Question);
         }
     }
 

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Semdis.Extensions.AI.Runtime;
 using Semdis.Extensions.AI.Verification;
 
 namespace Semdis.Extensions.AI.Tests;
@@ -110,6 +111,31 @@ public sealed class QuestionSelectorTests
         ChatResponse again = await SendPartsAsync(rig, second);
 
         Assert.Equal(("answer 2", "answer 2"), (other.Text, again.Text));
+    }
+
+    [Fact]
+    public void Question_in_many_parts_costs_no_more_than_its_length()
+    {
+        using Rig rig = Serve(null);
+        var dependencies = new SemdisChatDependenciesBuilder(rig);
+        dependencies.Builder.UseQuestionSelector(_ => Range.All);
+        var runtime = new ChatRuntime(rig.Inner, rig.Cache, dependencies.Create());
+        _ = AllocatedFor(1024); // the first call also pays for one-time setup
+
+        long small = AllocatedFor(1024);
+        long large = AllocatedFor(4096);
+
+        Assert.True(large < small * 6, $"Four times the parts allocated {large} bytes instead of {small}.");
+
+        long AllocatedFor(int parts)
+        {
+            ChatMessage[] messages = [new(ChatRole.User, [.. Enumerable.Range(0, parts).Select(_ => new TextContent("a"))])];
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            PreparedChatRequest prepared = runtime.Prepare(messages, Rig.Opts(), streaming: false, runtime.Settings);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.Null(prepared.Bypass);
+            return allocated;
+        }
     }
 
     [Fact]
