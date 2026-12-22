@@ -12,11 +12,11 @@ A long lookup also makes writers wait, because it holds the scope's read lock, a
 
 ## Goals
 
-1. The same answer as today's scan, always: same entry, same score.
+1. The same answer as today's scan, always: the same entry with exactly the same score, even among near-ties.
 2. Much faster on real embeddings, on both ARM and x64.
-3. All of its memory is bounded and counted towards `MaxBytes`.
+3. Its memory is bounded and counted towards `MaxBytes`, except for at most one partly filled block per scope (about 100 KB).
 4. Opt-in, and possible to switch off per server without a code change.
-5. No change to `InMemoryStore.cs`. It is frozen ([ADR 0007](../../decisions/0007-core-engine-frozen-until-redesign.md)) and another change is in progress there.
+5. No change to existing engine logic. [ADR 0007](../../decisions/0007-core-engine-frozen-until-redesign.md) freezes it, but allows new components behind the existing interfaces, which is what this is. Another change is also in progress in `InMemoryStore.cs`.
 
 ## Non-goals
 
@@ -58,8 +58,10 @@ step 2:  score <= slice_max + rest_max
 
 Both follow from the Cauchy-Schwarz inequality and from `v` having length 1. Four details must be right:
 
-- **Rounding.** Add a small margin to each maximum, and start the limit slightly below the threshold. Today's scorer treats a score within `1e-5` of 1 as exactly 1, so the margin must be larger than that. The test code used `1e-5` per maximum and `2e-5` on the limit.
-- **Query length.** The index receives a query that is not unit length, plus its norm. Multiply the threshold and margins by that norm. The `error(q_*)` terms already scale with the query.
+- **Rounding.** Float rounding can push the computed score above the computed maximum, and the error grows with the number of dimensions. So add a margin of `2 * dimensions / 2^24` to the maximum. **A fixed margin is not safe:** with `1e-5`, constructed vectors gave a different answer in 2 of 3,000 cases at 3,072 dimensions and 8 of 3,000 at 4,096. With the scaled margin there were none.
+- **Starting limit.** Today's scorer treats a score within `1e-5` of 1 as exactly 1. Start the limit at the threshold minus `1e-5` minus the margin.
+- **Query length.** The index receives a query that is not unit length, plus its norm. Multiply the threshold, the `1e-5` and the margin by that norm. The `error(q_*)` terms already scale with the query.
+- **Very small queries.** Add up the squares for errors and lengths in double, then round the result up to the next float. In float, a query with a norm near `1e-19` underflows to zero and real matches are lost.
 - **Order.** Visit slots in order, and replace the best only when the new score is strictly higher. That picks the same entry as today when scores tie.
 - **Expiry.** Check it in step 3, before raising the limit. An expired entry must never hide a live one.
 
@@ -67,7 +69,7 @@ Both follow from the Cauchy-Schwarz inequality and from `v` having length 1. Fou
 
 | Approach | Speed against today | Extra vector memory | Trade-off |
 |---|---|---|---|
-| **Two-step** | 7x to 21x | 25 to 26% | **Recommended, and the direction the owner agreed to.** Good in every case measured |
+| **Two-step** | 6.5x to 19x | 25 to 26% | **Recommended, and the direction the owner agreed to.** Good in every case measured |
 | Compress everything, then check the best 16 | 6x to 9x | 25% | The earlier prototype. It gave the same answers in tests, but nothing guarantees it: 16 expired or near-identical entries can push out the right one |
 | Slice only, no compressed rest | 1.5x to 19x | 9% | Little memory, but slow when the slice is too small for the model. Possible later as a low-memory option |
 | Approximate graph (HNSW) | Not measured | More | Can miss matches, and removing entries is hard. Only worth it for very large scopes |
@@ -75,23 +77,23 @@ Both follow from the Cauchy-Schwarz inequality and from `v` having length 1. Fou
 
 ## Measurements
 
-Apple M1 Pro, .NET 10.0.16, one thread, 200 real questions per row, slice of one third. Median, with the 99th percentile in brackets, in microseconds.
+Apple M1 Pro, .NET 10.0.16, one thread, 200 real questions per row, slice of one third. Median, with the 99th percentile in brackets, in microseconds. "Today" and "Two-step" use the margin and block sizes described in this document. The prototype column comes from an earlier run on the same data.
 
 | Vectors | Threshold | Today | Best-16 prototype | Two-step | Speedup |
 |---|---:|---:|---:|---:|---:|
-| all-MiniLM-L6-v2, 100,000 x 384, chat prompts | 0.80 | 7,437 (12,307) | 1,116 (1,237) | 636 (1,870) | 11.7x |
-| | 0.90 | 7,439 (12,441) | 1,118 (1,224) | 548 (954) | 13.6x |
-| | 0.95 | 7,417 (12,310) | 1,116 (1,221) | 540 (666) | 13.7x |
-| bge-small-en-v1.5, 29,000 x 384, Quora questions | 0.80 | 2,144 (3,606) | 334 (406) | 274 (802) | 7.8x |
-| | 0.90 | 2,163 (3,650) | 334 (402) | 156 (211) | 13.9x |
-| | 0.95 | 2,144 (3,590) | 335 (399) | 153 (174) | 14.0x |
-| gte-modernbert-base, 29,000 x 768, Quora questions | 0.80 | 5,187 (6,753) | 611 (685) | 724 (870) | 7.2x |
-| | 0.90 | 5,190 (6,810) | 612 (697) | 282 (464) | 18.4x |
-| | 0.95 | 5,187 (6,853) | 610 (675) | 252 (297) | 20.6x |
+| all-MiniLM-L6-v2, 100,000 x 384, chat prompts | 0.80 | 7,396 (12,920) | 1,116 (1,237) | 656 (1,883) | 11.3x |
+| | 0.90 | 7,401 (12,925) | 1,118 (1,224) | 576 (887) | 12.8x |
+| | 0.95 | 7,393 (12,871) | 1,116 (1,221) | 578 (697) | 12.8x |
+| bge-small-en-v1.5, 29,000 x 384, Quora questions | 0.80 | 2,142 (3,653) | 334 (406) | 270 (766) | 7.9x |
+| | 0.90 | 2,141 (3,658) | 334 (402) | 156 (176) | 13.7x |
+| | 0.95 | 2,141 (3,648) | 335 (399) | 155 (168) | 13.9x |
+| gte-modernbert-base, 29,000 x 768, Quora questions | 0.80 | 5,166 (7,123) | 611 (685) | 798 (909) | 6.5x |
+| | 0.90 | 5,165 (7,127) | 612 (697) | 288 (409) | 17.9x |
+| | 0.95 | 5,166 (7,115) | 610 (675) | 269 (290) | 19.2x |
 
-In all 1,800 lookups the answer was the same as today's, or another entry with the same score to within one millionth.
+In all 1,800 lookups the two-step scan returned exactly the same entry as today's scan.
 
-**Weak spots.** With gte at 0.80, nearly half the vectors need step 2, and two-step is 18% slower than the prototype. At 0.80 its slowest lookups are also slower than the prototype's with all three models. It still beats today's scan in every row, at both the median and the 99th percentile.
+**Weak spots.** With gte at 0.80, nearly half the vectors need step 2, and two-step is 31% slower than the prototype. At 0.80 its slowest lookups are also slower than the prototype's with all three models. It still beats today's scan in every row, at both the median and the 99th percentile.
 
 **Not measured yet:**
 
@@ -99,7 +101,8 @@ In all 1,800 lookups the answer was the same as today's, or another entry with t
 - real vectors of 1,536 or 3,072 dimensions
 - very low thresholds, where the first step rules out little
 - adding, replacing, removing and expiring entries, and several threads at once
-- the storage layout and bounds-checked code described below
+- bounds-checked code. The test code used unchecked reads
+- the switch between the flat scan and compressed copies
 
 ## Design
 
@@ -119,8 +122,8 @@ All new code sits in `src/Semdis.InMemory/Indexing/`, next to the flat index, wh
 
 - Per vector: one byte per dimension, plus five floats (scale and error for each part, and the length of the rest). That is 404 bytes at 384 dimensions and 1,556 at 1,536.
 - Slices sit together in memory, and so do the rests, because step 1 reads only slices.
-- **Fixed-size blocks, not one growing array.** Doubling one large array copies everything while the scope's write lock is held, and briefly needs both copies. Start with 1,024 vectors per block, and let the first block grow from small so a tiny scope stays tiny.
-- Free blocks that become empty when entries are removed, but keep one spare so a scope at a block boundary does not allocate over and over.
+- **Fixed-size blocks, not one growing array.** Doubling one large array copies everything while the scope's write lock is held, and briefly needs both copies. Use 256 vectors per block, halved until the block's largest array is under 80,000 bytes: 256 at 384 dimensions, 128 at 768, 64 at 1,536. A block is then about 100 KB in total, and every array stays out of .NET's large object heap, which is only cleaned up by a full garbage collection.
+- Drop a block as soon as it is empty. Keep no spare: allocating 100 KB again at a block boundary is cheap.
 - **Small scopes stay on the flat scan** and keep no compressed copies, because there is nothing to gain. When a scope reaches the minimum size, compress all its vectors in that one write. Go back only below half the minimum, so a scope near the limit does not switch back and forth.
 - Removing a slot moves the last vector into it, in every array, as the contract requires.
 
@@ -147,7 +150,8 @@ Two notes for x64. These instructions multiply an unsigned byte by a signed one,
 - `IVectorIndexFactory` gets a member with a default body, `long EstimateBytesPerVector(int dimensions) => 0`, so existing implementations keep working.
 - `InMemoryStoreFactory`, which is outside the frozen engine, adds that amount to the size estimator's result, including for a custom estimator.
 - Code that builds an `InMemoryStore` by hand must pass an estimator that counts it. The docs must say so.
-- The amount counts from the first entry, even while a small scope is on the flat scan. That overcounts slightly, and never undercounts.
+- The amount counts from the first entry, even while a small scope is on the flat scan. That overcounts slightly.
+- The empty part of a scope's last block is not counted, because the estimator only sees single entries. It is at most about 100 KB for each scope large enough to have compressed copies. With 1,000 such scopes that is up to 100 MB, and the docs must say so.
 
 Separately, today's estimate is 2 to 8% below the real heap size (measured at 384 and 1,536 dimensions). That gap exists without this change and is not fixed here.
 
@@ -171,19 +175,23 @@ Settings that may follow, each only when somebody needs it: a low-memory mode (s
 | Bounds-checked code by default. `Unsafe` or `LoadUnsafe` only inside the byte comparison, only if a benchmark shows more than 10% to gain, and only after checking lengths | Review, and tests at every length and block edge |
 | A lookup allocates nothing | Allocation test |
 | Lookups share no changing state, so many can run at once | Stress test with readers and a writer |
-| Removed vectors are released at once, and clearing a scope frees its blocks | Weak-reference and heap tests |
-| Counted memory is at least what the compressed copies use, apart from one partly filled block and one spare per scope | Heap test at several sizes |
+| Nothing keeps a removed vector or an emptied block reachable, so the next garbage collection can free it | Weak-reference and heap tests that force a collection |
+| Counted memory is at least what the compressed copies use, apart from one partly filled block per scope | Heap test at several sizes |
 
 ## Tests
 
 - **Same answer as the flat index** is the main one. Run random adds, replacements, removals, clears and expiries on both, and compare slot and score exactly after each step. Cover several dimensions, thresholds from 0.01 to 1, queries that are not unit length, tied scores, near-identical vectors, and scopes crossing the minimum size in both directions.
-- **The maximum is never too low**: random and extreme vectors, including all-equal values, one large value, and a slice of zeros.
+- **The maximum is never too low**: random and extreme vectors up to 4,096 dimensions, including all-equal values, two-level values that compress without error, one large value, a slice of zeros, and queries with very small and very large norms.
 - **Every instruction version gives the same number** as a plain loop, including all values at plus and minus 127.
-- **The existing store tests and conformance kit** run with this index too.
+- **The existing store tests and conformance kit** run with this index too. They use 8 dimensions, which would go straight to the flat scan, so add an internal way to turn off both minimums (entries and dimensions) for tests. The byte comparison must therefore handle any length.
 
 ## Order of work
 
-1. **x64 benchmark first.** Build the byte comparison for x64 and the scan, and time them on a real x64 machine, with real embeddings. Emulation on a Mac is not valid for timing. **Go on only if two-step is at least 3x faster than today's scan at the median in every row of the table above, and never slower at the 99th percentile.** Otherwise change the design.
+1. **x64 benchmark first**, on a real x64 machine. Emulation on a Mac is not valid for timing.
+   - **Data anyone can rebuild:** Quora questions, as in `eval/Semdis.Eval`. Use the 29,000 or so from the dev split with MiniLM, bge-small and gte-modernbert-base, and 100,000 from the training split of the same download with MiniLM. The tool has the first two models and the dev split. The benchmark must add gte and the training split. The chat prompts in the table above are not in the repository.
+   - **To pass:** at least 3x faster than today's scan at the median, and never slower at the 99th percentile, for every data set at thresholds 0.80, 0.90 and 0.95, with exactly the same answers.
+   - **Each instruction set is judged alone.** AVX2 must pass, because nearly every x64 server has it. If it fails, change the design. If AVX-512 or AVX-VNNI is no faster than AVX2, leave it out.
+   - Record the processor with the results. The runtime can switch newer instruction sets off through environment variables, so one modern machine can time several. Tests must report which ones they ran, because CI does not let us choose the processor.
 2. Build the index, options, memory counting and tests.
 3. Add flat against two-step to `benchmarks/Semdis.Benchmarks`, and record the results in [the benchmarks page](../../engineering/benchmarks.md).
 4. Release it as opt-in. Making it the default is a separate, later decision.
