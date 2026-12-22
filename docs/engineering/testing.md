@@ -32,7 +32,7 @@ How the kit is tested (`tests/Semdis.Testing.Tests`):
 - `MeteredStoreConformanceTests` runs it against the in-memory store wrapped in a `MeteredStore`: metrics must not change how a store behaves.
 - `TwoStepIndexConformanceTests` runs it with the [two-step index](../extending/indexes-and-algorithms.md#the-two-step-index). An adapter spreads the kit's 8 dimensions over 192 and compresses from the first entry, because the index would otherwise fall back to the flat scan.
 - `SampleStoreConformanceTests` runs the whole kit against the reference provider in `tests/Semdis.Testing.SampleProvider`, an asynchronous store built only on `Semdis.Abstractions`. Every test passes or is skipped for a capability it does not report.
-- `BrokenStoreDetectionTests` proves the kit has teeth. `ConformanceRunner` runs every `[Fact]` of the kit by reflection against a factory, in the same process, and returns the names of the failing ones (xUnit has no way to run a derived suite and expect it to fail). Thirteen deliberately broken stores are checked:
+- `BrokenStoreDetectionTests` proves the kit has teeth. `ConformanceRunner` runs every `[Fact]` of the kit by reflection against a factory, in the same process, and returns the names of the failing ones (xUnit has no way to run a derived suite and expect it to fail). Fourteen deliberately broken stores are checked:
   - `ScopeIgnoringStore` puts every scope in one partition, including on a scoped remove.
   - `BrokenStoreFactory.IgnoringTheClock` builds a store the kit's fake clock never reaches, so nothing expires.
   - `TagIgnoringStore` drops tags and removes nothing by tag.
@@ -41,6 +41,7 @@ How the kit is tested (`tests/Semdis.Testing.Tests`):
   - `StatusMislabellingStore` reports every write as `Replaced`.
   - `TombstoneCountingStore` keeps counting removed entries in its stats.
   - `CompatibilityFoldingStore` folds questions with NFKC instead of the shared NFC normalizer.
+  - `LineJoiningStore` joins the lines of a question, so texts with a different layout match.
   - `QuestionLosingStore` returns the exact-match key instead of the question as stored.
   - `CheckThenWriteStore` checks the version token, then writes in a second step.
   - `UnnormalizedVectorStore` scores by the dot product of the raw vectors.

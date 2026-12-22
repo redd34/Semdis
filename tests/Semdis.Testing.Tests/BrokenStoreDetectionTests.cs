@@ -219,6 +219,18 @@ public sealed class BrokenStoreDetectionTests
     }
 
     [Fact]
+    public async Task StoreThatJoinsLinesFailsExactMatchingTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new LineJoiningStore(inner)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.ExactMatchingAgreesWithSharedNormalizer),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task StoreThatReturnsTheKeyAsTheQuestionFailsRoundTripTest()
     {
         IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new QuestionLosingStore(inner)));
