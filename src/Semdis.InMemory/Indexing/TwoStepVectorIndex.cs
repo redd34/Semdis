@@ -142,14 +142,14 @@ public class TwoStepVectorIndex : IVectorIndex
     {
         sbyte[]? rented = _layout.CodeLength > InMemoryConstants.TwoStepIndex.StackCodeLength ? ArrayPool<sbyte>.Shared.Rent(_layout.CodeLength) : null;
         var compressedQuery = new CompressedQuery(_layout, query, queryNorm, rented is null ? stackalloc sbyte[InMemoryConstants.TwoStepIndex.StackCodeLength] : rented);
-        Span<float> sliceMaximums = stackalloc float[InMemoryConstants.TwoStepIndex.RowsPerBlock];
+        Span<float> sliceMaximums = stackalloc float[_layout.RowsPerBlock];
 
         // Scores this close to 1 are reported as 1, so they satisfy every threshold.
         float limit = MathF.Min(minScore, 1f - InMemoryConstants.Scoring.NearIdenticalTolerance) - _layout.Margin;
         var best = new Candidate(-1, float.NegativeInfinity);
-        for (int first = 0; first < _count; first += InMemoryConstants.TwoStepIndex.RowsPerBlock)
+        for (int first = 0; first < _count; first += _layout.RowsPerBlock)
         {
-            CompressedVectors.Block block = compressed.GetBlock(first / InMemoryConstants.TwoStepIndex.RowsPerBlock);
+            CompressedVectors.Block block = compressed.GetBlock(first / _layout.RowsPerBlock);
             ulong possible = block.FindPossible(compressedQuery, limit, sliceMaximums);
             for (; possible != 0; possible &= possible - 1)
             {

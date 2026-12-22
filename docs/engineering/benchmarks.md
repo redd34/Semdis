@@ -51,12 +51,12 @@ Run on 22 December 2026 on the same machine, .NET 10.0.3, one thread.
 
 | Model | Threshold | Flat scan | Two-step | Speed-up |
 |---|---:|---:|---:|---:|
-| all-MiniLM-L6-v2 | 0.80 | 1,001 us (1,579) | 88 us (623) | 11.3x |
-| | 0.90 | 991 us (1,638) | 83 us (96) | 11.9x |
-| | 0.95 | 995 us (1,594) | 83 us (96) | 12.0x |
-| bge-small-en-v1.5 | 0.80 | 1,000 us (1,589) | 161 us (242) | 6.2x |
-| | 0.90 | 992 us (1,597) | 84 us (99) | 11.8x |
-| | 0.95 | 995 us (1,736) | 84 us (101) | 11.8x |
+| all-MiniLM-L6-v2 | 0.80 | 1,067 us (1,991) | 97 us (637) | 11.0x |
+| | 0.90 | 1,066 us (2,019) | 87 us (112) | 12.2x |
+| | 0.95 | 1,060 us (1,983) | 87 us (99) | 12.2x |
+| bge-small-en-v1.5 | 0.80 | 953 us (1,628) | 163 us (246) | 5.8x |
+| | 0.90 | 950 us (1,642) | 84 us (95) | 11.3x |
+| | 0.95 | 945 us (1,636) | 84 us (99) | 11.3x |
 
 ```sh
 dotnet run -c Release --project eval/Semdis.Eval -- --search 29200                      # all-MiniLM-L6-v2

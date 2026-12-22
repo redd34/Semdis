@@ -108,6 +108,8 @@ Semdis__Caches__faq__Components__TwoStepIndex__Enabled=false
 
 `MaxBytes` and `MaxEntryBytes` include the compressed copies: 413 bytes per entry at 384 dimensions, 1,565 at 1,536. With the same `MaxBytes`, a full cache holds fewer entries than before.
 
+**Not counted:** copies are kept in blocks of up to 64 vectors, and the empty end of the last block is not part of any entry. That is less than 26 KB at 384 dimensions and 100 KB at 1,536 for each scope of `MinEntries` or more. With 1,000 such scopes, allow up to 26 or 100 MB on top of `MaxBytes`.
+
 Vectors under 192 dimensions and processors without the needed instructions (`TwoStepVectorIndexFactory.IsHardwareSupported` is `false`) always use the flat scan. Only the in-memory store has this index: with another store, startup fails, as for every in-memory component.
 
 ## SemdisChatOptions

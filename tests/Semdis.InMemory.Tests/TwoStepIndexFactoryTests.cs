@@ -17,16 +17,17 @@ public sealed class TwoStepIndexFactoryTests
     }
 
     [Theory]
-    [InlineData(384, null, 128, 256)]
-    [InlineData(768, null, 256, 512)]
-    [InlineData(1024, null, 320, 704)]
-    [InlineData(1000, null, 320, 704)] // 680 dimensions, padded
-    [InlineData(384, 192, 192, 192)]
-    [InlineData(384, 384, 128, 256)] // leaves no rest, so it is ignored
-    public void Vectors_Are_Split_At_A_Multiple_Of_64(int dimensions, int? wanted, int slice, int rest)
+    [InlineData(384, null, 128, 256, 64)]
+    [InlineData(768, null, 256, 512, 64)]
+    [InlineData(1000, null, 320, 704, 64)] // 680 dimensions, padded
+    [InlineData(3072, null, 1024, 2048, 32)] // 64 rows would put an array on the large object heap
+    [InlineData(4096, null, 1344, 2752, 16)]
+    [InlineData(384, 192, 192, 192, 64)]
+    [InlineData(384, 384, 128, 256, 64)] // leaves no rest, so it is ignored
+    public void Vectors_Are_Split_At_A_Multiple_Of_64_And_Blocks_Stay_Small(int dimensions, int? wanted, int slice, int rest, int rows)
     {
         Assert.True(TwoStepLayout.TryCreate(dimensions, wanted, out TwoStepLayout layout));
-        Assert.Equal((slice, rest), (layout.SliceLength, layout.RestLength));
+        Assert.Equal((slice, rest, rows), (layout.SliceLength, layout.RestLength, layout.RowsPerBlock));
     }
 
     [Theory]

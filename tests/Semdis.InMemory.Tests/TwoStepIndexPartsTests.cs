@@ -55,6 +55,7 @@ public sealed class TwoStepIndexPartsTests
     [Theory]
     [InlineData("noise")]
     [InlineData("equal")]
+    [InlineData("two levels")] // compresses without error, so rounding is all the margin has to cover
     [InlineData("one large value")]
     [InlineData("empty slice")]
     [InlineData("tiny slice")]
@@ -62,7 +63,7 @@ public sealed class TwoStepIndexPartsTests
     public void The_Maximum_Is_Never_Below_The_Score(string shape)
     {
         var random = new Random(9);
-        foreach (int dimensions in new[] { 192, 384, 3072 })
+        foreach (int dimensions in new[] { 192, 384, 3072, 4096 })
         {
             Assert.True(TwoStepLayout.TryCreate(dimensions, null, out TwoStepLayout layout));
             for (int round = 0; round < 200; round++)
@@ -90,7 +91,7 @@ public sealed class TwoStepIndexPartsTests
         var block = new CompressedVectors.Block(layout);
         block.Write(0, stored);
         var compressed = new CompressedQuery(layout, query, norm, new sbyte[layout.CodeLength]);
-        float[] sliceMaximums = new float[InMemoryConstants.TwoStepIndex.RowsPerBlock];
+        float[] sliceMaximums = new float[layout.RowsPerBlock];
 
         ulong possible = block.FindPossible(compressed, limit, sliceMaximums);
         float most = sliceMaximums[0] + block.RestMaximum(compressed, 0);
@@ -126,6 +127,13 @@ public sealed class TwoStepIndexPartsTests
         {
             case "equal":
                 Array.Fill(vector, 0.25f);
+                break;
+            case "two levels":
+                for (int i = 0; i < dimensions; i++)
+                {
+                    vector[i] = vector[i] > 0 ? 127f : 126f;
+                }
+
                 break;
             case "one large value":
                 vector[random.Next(dimensions)] = 1000f;

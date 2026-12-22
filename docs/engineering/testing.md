@@ -28,6 +28,7 @@ Shared settings for every test project live in `tests/Directory.Build.props` (no
 How the kit is tested (`tests/Semdis.Testing.Tests`):
 
 - `InMemoryStoreConformanceTests` runs the whole kit against `InMemoryStoreFactory`. Every test passes (two refusal tests are skipped because the in-memory store reports every capability).
+- `TwoStepIndexConformanceTests` runs it with the [two-step index](../extending/indexes-and-algorithms.md#the-two-step-index). An adapter spreads the kit's 8 dimensions over 192 and compresses from the first entry, because the index would otherwise fall back to the flat scan.
 - `SampleStoreConformanceTests` runs the whole kit against the reference provider in `tests/Semdis.Testing.SampleProvider`, an asynchronous store built only on `Semdis.Abstractions`. Every test passes or is skipped for a capability it does not report.
 - `BrokenStoreDetectionTests` proves the kit has teeth. `ConformanceRunner` runs every `[Fact]` of the kit by reflection against a factory, in the same process, and returns the names of the failing ones (xUnit has no way to run a derived suite and expect it to fail). Ten deliberately broken stores are checked:
   - `ScopeIgnoringStore` puts every scope in one partition, including on a scoped remove.

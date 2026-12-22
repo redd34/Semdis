@@ -1,19 +1,16 @@
 using System.Runtime.Intrinsics;
-using Semdis.InMemory.Constants;
 
 namespace Semdis.InMemory.Indexing;
 
 /// <summary>
 /// The compressed copies of one scope's vectors, in fixed-size blocks: growing never copies existing rows or needs both copies at once,
-/// and at most one partly filled and one spare block per scope are unused.
+/// and only the end of the last block is unused.
 /// </summary>
 internal sealed class CompressedVectors(TwoStepLayout layout)
 {
-    private const int RowsPerBlock = InMemoryConstants.TwoStepIndex.RowsPerBlock;
-
     private readonly List<Block> _blocks = [];
 
-    /// <summary>Gets the number of blocks held, the spare one included.</summary>
+    /// <summary>Gets the number of blocks held.</summary>
     public int BlockCount => _blocks.Count;
 
     /// <summary>Gets a block. Row <c>i</c> of block <c>b</c> is slot <c>b * RowsPerBlock + i</c>.</summary>
@@ -26,7 +23,7 @@ internal sealed class CompressedVectors(TwoStepLayout layout)
     /// <param name="unitVector">The vector.</param>
     public void Write(int slot, ReadOnlySpan<float> unitVector)
     {
-        (int block, int row) = Math.DivRem(slot, RowsPerBlock);
+        (int block, int row) = Math.DivRem(slot, layout.RowsPerBlock);
         if (block == _blocks.Count)
         {
             _blocks.Add(new Block(layout));
@@ -40,33 +37,30 @@ internal sealed class CompressedVectors(TwoStepLayout layout)
     /// <param name="to">The slot to overwrite.</param>
     public void Copy(int from, int to)
     {
-        (int fromBlock, int fromRow) = Math.DivRem(from, RowsPerBlock);
-        (int toBlock, int toRow) = Math.DivRem(to, RowsPerBlock);
+        (int fromBlock, int fromRow) = Math.DivRem(from, layout.RowsPerBlock);
+        (int toBlock, int toRow) = Math.DivRem(to, layout.RowsPerBlock);
         _blocks[toBlock].CopyRow(toRow, _blocks[fromBlock], fromRow);
     }
 
-    /// <summary>Releases the blocks <paramref name="count"/> vectors do not need, except one, so a scope at a block boundary does not allocate over and over.</summary>
+    /// <summary>Releases the blocks that <paramref name="count"/> vectors do not need.</summary>
     /// <param name="count">The number of vectors held.</param>
     public void Trim(int count)
     {
-        int keep = ((count + RowsPerBlock - 1) / RowsPerBlock) + 1;
-        if (_blocks.Count > keep)
-        {
-            _blocks.RemoveRange(keep, _blocks.Count - keep);
-        }
+        int needed = (count + layout.RowsPerBlock - 1) / layout.RowsPerBlock;
+        _blocks.RemoveRange(needed, _blocks.Count - needed);
     }
 
     /// <summary>A fixed number of rows. Each kind of value sits together, because the first step reads little of a row and compares many rows at once.</summary>
     internal sealed class Block(TwoStepLayout layout)
     {
-        private readonly sbyte[] _sliceCodes = new sbyte[RowsPerBlock * layout.SliceLength];
-        private readonly sbyte[] _restCodes = new sbyte[RowsPerBlock * layout.RestLength];
-        private readonly float[] _sliceSteps = new float[RowsPerBlock];
-        private readonly float[] _sliceErrors = new float[RowsPerBlock];
-        private readonly float[] _sliceNorms = new float[RowsPerBlock];
-        private readonly float[] _restSteps = new float[RowsPerBlock];
-        private readonly float[] _restErrors = new float[RowsPerBlock];
-        private readonly float[] _restNorms = new float[RowsPerBlock];
+        private readonly sbyte[] _sliceCodes = new sbyte[layout.RowsPerBlock * layout.SliceLength];
+        private readonly sbyte[] _restCodes = new sbyte[layout.RowsPerBlock * layout.RestLength];
+        private readonly float[] _sliceSteps = new float[layout.RowsPerBlock];
+        private readonly float[] _sliceErrors = new float[layout.RowsPerBlock];
+        private readonly float[] _sliceNorms = new float[layout.RowsPerBlock];
+        private readonly float[] _restSteps = new float[layout.RowsPerBlock];
+        private readonly float[] _restErrors = new float[layout.RowsPerBlock];
+        private readonly float[] _restNorms = new float[layout.RowsPerBlock];
 
         /// <summary>Compresses a vector into a row.</summary>
         /// <param name="row">The row.</param>
@@ -105,10 +99,10 @@ internal sealed class CompressedVectors(TwoStepLayout layout)
         /// <returns>One bit per row, the lowest for row 0. Rows never written may be set.</returns>
         public ulong FindPossible(in CompressedQuery query, float limit, Span<float> sliceMaximums)
         {
-            Span<int> products = stackalloc int[RowsPerBlock];
+            Span<int> products = stackalloc int[layout.RowsPerBlock];
             SignedByteDotProduct.Compute(query.SliceCodes, _sliceCodes, products);
             ulong possible = 0;
-            for (int row = 0; row < RowsPerBlock; row += Vector128<float>.Count)
+            for (int row = 0; row < layout.RowsPerBlock; row += Vector128<float>.Count)
             {
                 Vector128<float> slice = query.Slice.MaxContribution(
                     Vector128.Create<float>(_sliceSteps.AsSpan(row)),

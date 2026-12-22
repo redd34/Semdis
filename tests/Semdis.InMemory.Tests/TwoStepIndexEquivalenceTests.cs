@@ -15,6 +15,7 @@ public sealed class TwoStepIndexEquivalenceTests
     [InlineData(200)] // the rest needs padding
     [InlineData(384)]
     [InlineData(1536)]
+    [InlineData(3072)] // blocks of 32
     public void Every_Change_And_Lookup_Gives_The_Flat_Result(int dimensions)
     {
         var random = new Random(dimensions);

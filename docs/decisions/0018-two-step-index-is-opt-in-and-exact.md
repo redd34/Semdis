@@ -21,7 +21,7 @@ Rejected: re-scoring only the best 16 compressed matches (expired or near-identi
 
 ## Consequences
 
-- On an Apple M4 Max with real embeddings, a lookup over 29,000 vectors of 384 dimensions is 6x to 12x faster at the median. See [benchmarks](../engineering/benchmarks.md#flat-scan-against-two-step-index).
+- On an Apple M4 Max with real embeddings, a lookup over 29,000 vectors of 384 dimensions is about 6x to 12x faster at the median. See [benchmarks](../engineering/benchmarks.md#flat-scan-against-two-step-index).
 - Vector memory grows by about a quarter, and storing a vector takes about 1 to 3 microseconds longer.
 - **The speed on x64 is not measured.** Run the comparison in `eval/Semdis.Eval` on an x64 server before a release recommends the index there. The wanted result is at least 3x at the median and no slower at the 99th percentile.
 - There are four versions of the byte comparison to keep. A test compares each with a plain loop, on processors that have the instructions.

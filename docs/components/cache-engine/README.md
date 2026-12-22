@@ -42,7 +42,7 @@ All paths are under `src/Semdis.InMemory/`. Namespaces follow folders.
 | `Sizing/IndexAwareSizeEstimator.cs` | `IndexAwareSizeEstimator` | public | Adds the memory of the vector index to another estimate. |
 | `Constants/InMemoryConstants.cs` | `InMemoryConstants` | internal static | All engine constants and messages. |
 
-The question normalizers, `QuestionNormalizerFactory`, the internal `QuestionKey` and the public `EmbeddingValidator` used to live in this package. They moved to `Semdis.Abstractions` (`Matching/` and `Embeddings/`) so every store can share them ([ADR 0014](../../decisions/0014-async-store-contract.md)); the sections below still describe how they work. The engine sees some internals of `Semdis.Abstractions` (for example `CacheEntry.CanonicalKey` and `QuestionKey`) through `InternalsVisibleTo` in `src/Semdis.Abstractions/Semdis.Abstractions.csproj`. The engine's own internals are visible only to `Semdis.InMemory.Tests`.
+The question normalizers, `QuestionNormalizerFactory`, the internal `QuestionKey` and the public `EmbeddingValidator` used to live in this package. They moved to `Semdis.Abstractions` (`Matching/` and `Embeddings/`) so every store can share them ([ADR 0014](../../decisions/0014-async-store-contract.md)); the sections below still describe how they work. The engine sees some internals of `Semdis.Abstractions` (for example `CacheEntry.CanonicalKey` and `QuestionKey`) through `InternalsVisibleTo` in `src/Semdis.Abstractions/Semdis.Abstractions.csproj`. The engine's own internals are visible only to `Semdis.InMemory.Tests` and `Semdis.Testing.Tests`.
 
 ## Two APIs, one engine
 

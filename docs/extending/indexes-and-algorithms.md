@@ -67,7 +67,7 @@ The maximum includes the error made by compressing and by rounding, so a vector 
 | a scope holds more than a few hundred entries | scopes are small (under `MinEntries` it scans directly anyway) |
 | vectors have 192 dimensions or more | memory matters more than lookup time: it adds about a quarter to the vectors |
 
-How much faster depends on the processor, the model and the threshold: 6x to 12x in [our measurements](../engineering/benchmarks.md#flat-scan-against-two-step-index), on ARM only. **It has not been measured on x64.** Measure on your own server with `dotnet run -c Release --project eval/Semdis.Eval -- --search 29200`.
+How much faster depends on the processor, the model and the threshold: about 6x to 12x in [our measurements](../engineering/benchmarks.md#flat-scan-against-two-step-index), on ARM only. **It has not been measured on x64.** Measure on your own server with `dotnet run -c Release --project eval/Semdis.Eval -- --search 29200`.
 
 ### Sketch: wrap the flat index (compiles)
 

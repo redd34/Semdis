@@ -96,12 +96,12 @@ Apple M4 Max, .NET 10.0.3, one thread, 29,000 stored Quora questions x 384 dimen
 
 | Model | Threshold | Flat scan | Two-step | Speedup |
 |---|---:|---:|---:|---:|
-| all-MiniLM-L6-v2 | 0.80 | 1,001 (1,579) | 88 (623) | 11.3x |
-| | 0.90 | 991 (1,638) | 83 (96) | 11.9x |
-| | 0.95 | 995 (1,594) | 83 (96) | 12.0x |
-| bge-small-en-v1.5 | 0.80 | 1,000 (1,589) | 161 (242) | 6.2x |
-| | 0.90 | 992 (1,597) | 84 (99) | 11.8x |
-| | 0.95 | 995 (1,736) | 84 (101) | 11.8x |
+| all-MiniLM-L6-v2 | 0.80 | 1,067 (1,991) | 97 (637) | 11.0x |
+| | 0.90 | 1,066 (2,019) | 87 (112) | 12.2x |
+| | 0.95 | 1,060 (1,983) | 87 (99) | 12.2x |
+| bge-small-en-v1.5 | 0.80 | 953 (1,628) | 163 (246) | 5.8x |
+| | 0.90 | 950 (1,642) | 84 (95) | 11.3x |
+| | 0.95 | 945 (1,636) | 84 (99) | 11.3x |
 
 Repeat it with `dotnet run -c Release --project eval/Semdis.Eval -- --search 29200` (add `--model bge-small`). It prints PASS or FAIL against the gate below.
 

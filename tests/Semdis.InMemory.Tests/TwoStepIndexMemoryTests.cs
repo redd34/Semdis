@@ -9,7 +9,7 @@ public sealed class TwoStepIndexMemoryTests
 {
     private const int Dimensions = 384;
     private const int MinEntries = 256;
-    private const int RowsPerBlock = InMemoryConstants.TwoStepIndex.RowsPerBlock;
+    private const int RowsPerBlock = InMemoryConstants.TwoStepIndex.MaxRowsPerBlock;
 
     public TwoStepIndexMemoryTests() =>
         Assert.SkipUnless(TwoStepVectorIndexFactory.IsHardwareSupported, "This processor always uses the flat scan.");
@@ -31,19 +31,20 @@ public sealed class TwoStepIndexMemoryTests
     }
 
     [Fact]
-    public void Removing_Entries_Releases_Blocks_Except_One_Spare()
+    public void Removing_Entries_Releases_The_Blocks_They_Filled()
     {
         TwoStepVectorIndex index = Filled(10 * RowsPerBlock);
 
         RemoveDownTo(index, 6 * RowsPerBlock);
 
-        Assert.Equal(7, index.CompressedBlockCount);
+        Assert.Equal(6, index.CompressedBlockCount);
     }
 
     [Theory]
     [InlineData(384)]
     [InlineData(1000)] // the rest is padded
     [InlineData(1536)]
+    [InlineData(3072)] // half as many rows per block
     public void The_Estimate_Covers_What_The_Copies_Allocate(int dimensions)
     {
         const int count = 32 * RowsPerBlock;

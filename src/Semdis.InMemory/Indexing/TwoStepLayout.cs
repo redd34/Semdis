@@ -7,8 +7,9 @@ namespace Semdis.InMemory.Indexing;
 /// <param name="Dimensions">The vector length.</param>
 /// <param name="SliceLength">The dimensions in the slice, which is also its length in bytes.</param>
 /// <param name="RestLength">The bytes of the rest: its dimensions, rounded up to <see cref="InMemoryConstants.TwoStepIndex.CodeAlignment"/>.</param>
+/// <param name="RowsPerBlock">The vectors in one block of compressed copies: a power of two, at most 64.</param>
 [StructLayout(LayoutKind.Auto)]
-internal readonly record struct TwoStepLayout(int Dimensions, int SliceLength, int RestLength)
+internal readonly record struct TwoStepLayout(int Dimensions, int SliceLength, int RestLength, int RowsPerBlock)
 {
     /// <summary>Gets the bytes of one compressed vector's codes.</summary>
     public int CodeLength => SliceLength + RestLength;
@@ -16,7 +17,7 @@ internal readonly record struct TwoStepLayout(int Dimensions, int SliceLength, i
     /// <summary>Gets the memory the compressed copy of one vector takes, including its share of the block it is stored in.</summary>
     public long BytesPerVector =>
         (long)CodeLength + InMemoryConstants.TwoStepIndex.MeasurementBytes
-        + (InMemoryConstants.TwoStepIndex.BlockOverheadBytes / InMemoryConstants.TwoStepIndex.RowsPerBlock);
+        + (InMemoryConstants.TwoStepIndex.BlockOverheadBytes / RowsPerBlock);
 
     /// <summary>
     /// Gets how far below the limit a maximum must be before a vector is ruled out. The rounding error of a floating-point dot product
@@ -43,7 +44,13 @@ internal readonly record struct TwoStepLayout(int Dimensions, int SliceLength, i
             ? wanted
             : (int)MathF.Round((float)dimensions / InMemoryConstants.TwoStepIndex.SliceDivisor / alignment) * alignment;
         int rest = (dimensions - slice + alignment - 1) / alignment * alignment;
-        layout = new TwoStepLayout(dimensions, slice, rest);
+        int rows = InMemoryConstants.TwoStepIndex.MaxRowsPerBlock;
+        while (rows > InMemoryConstants.TwoStepIndex.MinRowsPerBlock && (long)rows * Math.Max(slice, rest) > InMemoryConstants.TwoStepIndex.MaxArrayBytes)
+        {
+            rows /= 2;
+        }
+
+        layout = new TwoStepLayout(dimensions, slice, rest, rows);
         return true;
     }
 }

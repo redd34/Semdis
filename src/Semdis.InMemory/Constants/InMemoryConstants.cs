@@ -95,8 +95,8 @@ internal static class InMemoryConstants
         /// <summary>The default scope size at which compressed copies start.</summary>
         internal const int DefaultMinEntries = 256;
 
-        /// <summary>The smallest scope size at which compressed copies may start. Two blocks, so a scope that has copies always fills at least one.</summary>
-        internal const int LowestMinEntries = 2 * RowsPerBlock;
+        /// <summary>The smallest scope size at which compressed copies may start. Two of the largest blocks, so a scope that has copies always fills at least one.</summary>
+        internal const int LowestMinEntries = 2 * MaxRowsPerBlock;
 
         /// <summary>Vectors shorter than this stay on the flat scan.</summary>
         internal const int MinDimensions = 192;
@@ -108,10 +108,16 @@ internal static class InMemoryConstants
         internal const int CodeAlignment = 64;
 
         /// <summary>
-        /// The vectors in one block of compressed copies: one bit each in a 64-bit mask. Small, because a scope can leave most of one block unused and keep a spare,
+        /// The most vectors in one block of compressed copies: one bit each in a 64-bit mask. Small, because a scope can leave most of one block unused,
         /// which the size estimate does not see, and a cache can hold thousands of scopes.
         /// </summary>
-        internal const int RowsPerBlock = 64;
+        internal const int MaxRowsPerBlock = 64;
+
+        /// <summary>The fewest vectors in one block: the first step compares four at a time.</summary>
+        internal const int MinRowsPerBlock = 4;
+
+        /// <summary>Blocks of long vectors get fewer rows, so no array reaches the large object heap (85,000 bytes), which only a full collection cleans up.</summary>
+        internal const int MaxArrayBytes = 80_000;
 
         /// <summary>The measurements kept for each vector: step, error and length, as floats, for the slice and the rest.</summary>
         internal const long MeasurementBytes = 24;

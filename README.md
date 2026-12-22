@@ -341,7 +341,7 @@ services.AddSemdis(builder.Configuration.GetSection("Semdis"))
     .AddCache("faq", c => c.UseTwoStepIndex());
 ```
 
-It returns the same entries with the same scores, and was 6 to 12 times faster on real embeddings on an Apple M4 Max. It has not been measured
+It returns the same entries with the same scores, and was about 6 to 12 times faster on real embeddings on an Apple M4 Max. It has not been measured
 on x64 yet. It needs about a quarter more memory for the vectors, which counts against `MaxBytes`. The settings `Enabled`, `MinEntries` and
 `SliceDimensions` bind from `Semdis:Caches:faq:Components:TwoStepIndex`, so you can switch it off on one server without a code change. See
 [the settings](docs/components/configuration/README.md#twostepindexoptions) and [how it works](docs/extending/indexes-and-algorithms.md#the-two-step-index).
