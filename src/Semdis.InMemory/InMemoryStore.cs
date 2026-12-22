@@ -32,8 +32,9 @@ namespace Semdis.InMemory;
 /// at least the threshold.
 /// </para>
 /// <para>
-/// All members are safe to call from many threads at once. Lookups do not wait for each other
-/// (they share a per-scope reader lock) and allocate nothing, except when a question contains
+/// All members are safe to call from many threads at once. Lookups of one scope share a reader lock,
+/// but while a write to that scope waits for a long lookup to finish, new lookups there queue behind
+/// the write. Lookups allocate nothing, except when a question contains
 /// decomposed Unicode (for example an accent typed as a separate combining mark), which needs a small
 /// buffer to compose. Entries can expire (<see cref="InMemoryStoreOptions.TimeToLive"/>), and the cache
 /// can be bounded by entry count and estimated bytes; when full, it evicts entries in insertion

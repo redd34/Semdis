@@ -157,7 +157,7 @@
       <ul>
         <li><strong>Exact first, always.</strong> Repeated questions are common, and this keeps them free of embedding cost and latency.</li>
         <li><strong>Scope isolation is structural for lookups.</strong> Lookups only ever look inside one partition, so another tenant's text is never compared, not even to be rejected. Removal by entry id is scope-checked too: <code>RemoveAsync</code> removes only an entry of the handle's own scope (see flow 6).</li>
-        <li><strong>Readers do not wait for each other,</strong> because lookups share a read lock; only writers take the write lock.</li>
+        <li><strong>Readers share a read lock,</strong> so they run side by side. Only writers take the write lock, but once a writer is waiting for a long lookup to finish, new lookups of that scope queue behind it.</li>
         <li><strong>Expired entries are never returned,</strong> even if they have not been physically removed yet (Flow 7).</li>
       </ul>
 

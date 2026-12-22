@@ -88,7 +88,7 @@ The key map, the entry list, the vector index and the expiry-time array all use 
 ### Lock rules
 
 - Each partition has a `ReaderWriterLockSlim` (no recursion). Lookups take the read lock; stores, removals, eviction and expiry take the write lock.
-- Lookups in the same scope never wait for each other. Different scopes never touch each other's locks.
+- Lookups in the same scope share the read lock, so they run side by side while no write is waiting. Once a writer waits (behind a long scan or a slow match guard), new lookups of that scope, exact ones too, queue behind it until it has run. Different scopes never touch each other's locks.
 - **Lock order:** a partition lock may be held while taking a leaf lock (the eviction policy's lock, the expiry tracker's lock, the partition gate, or a concurrent-dictionary internal lock). A partition lock is never taken while one of those leaf locks is held, and a thread never holds two partition locks.
 - Eviction and expiry therefore pop a candidate under their own lock, release it, and only then take the partition lock.
 - Plug-in code runs under locks. `IVectorIndex` members, `IMatchGuard.Accept` and `IEvictionPolicy.OnAdded` run under the partition lock, and `OnAccessed` runs under the read lock. Such code must not call back into the store. `TryTakeVictim` and `Compact` run with no partition lock held. `TimeProvider` and `ISizeEstimator` are only called with no lock held.
@@ -307,7 +307,7 @@ The engine is written so the hot path does not allocate. Where it is documented 
 | SIMD dot and sum of squares | `TensorPrimitives` | Fast scoring. |
 | `readonly struct` results | `CacheLookupResult`, `StoreResult` | A hit or miss allocates nothing. |
 | Query kept as a span | `FindSimilar` | No copy of the caller's embedding. |
-| Reader lock per scope | `Partition.Lock` | Lookups do not block each other. |
+| Reader lock per scope | `Partition.Lock` | Lookups run side by side unless a write is waiting. |
 | Referenced flag instead of a policy call | `CacheEntry.MarkReferenced` | No lock on the hit path. |
 | `BannedSymbols.Engine.txt` | repo root | The build bans LINQ and `Task.Run` in the engine. |
 

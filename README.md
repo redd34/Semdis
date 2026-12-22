@@ -518,8 +518,9 @@ store-wide `Remove(Guid)` as its own admin method.
   space collapsed, Unicode NFC); letter case still matters. Semantic matching returns the most similar
   live entry if its cosine similarity reaches the threshold (inclusive; scores within 1e-5 of 1 count
   as 1).
-- **Thread safety.** Every member is safe to call from many threads. Lookups don't wait for each other
-  and allocate nothing for ordinary text, including curly quotes and accents.
+- **Thread safety.** Every member is safe to call from many threads. Lookups of one scope run side by side, but
+  while a write to that scope waits for a long lookup to finish, new lookups there (exact ones too) wait behind it.
+  Lookups allocate nothing for ordinary text, including curly quotes and accents.
 - **Expiry and limits.** Entries can expire (default and per-entry lifetimes). When full, the store
   evicts the oldest entries first, giving recently used entries a second chance. Oversized entries are
   rejected. There is no background thread: expired entries are cleaned up by later writes, eviction,
