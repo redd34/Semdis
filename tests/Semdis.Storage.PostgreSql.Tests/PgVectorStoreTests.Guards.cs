@@ -126,7 +126,7 @@ public sealed partial class PgVectorStoreTests
         ISemdisStore unmanaged = Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = schema, CreateSchema = false }));
         await unmanaged.GetStatsAsync(Ct); // the check passes and is remembered
 
-        await using (NpgsqlCommand drop = database.DataSource.CreateCommand($"DROP INDEX \"{schema}\".\"semdis_test$hnsw\""))
+        await using (NpgsqlCommand drop = database.DataSource.CreateCommand($"DROP INDEX \"{schema}\".\"semdis_test$tags\""))
         {
             await drop.ExecuteNonQueryAsync(Ct);
         }
@@ -137,13 +137,14 @@ public sealed partial class PgVectorStoreTests
     }
 
     [Theory]
-    [InlineData(2000, 5)]
-    [InlineData(2001, 4)]
-    public async Task VectorIndex_IsBuiltUpTo2000Dimensions_AndNotAbove(int dimensions, long expectedIndexes)
+    [InlineData(false, 2000, 4)]
+    [InlineData(true, 2000, 5)]
+    [InlineData(true, 2001, 4)]
+    public async Task VectorIndex_IsBuiltOnlyWhenAskedFor_AndUpTo2000Dimensions(bool useHnswIndex, int dimensions, long expectedIndexes)
     {
         database.RequireDatabase();
         string schema = database.NewSchema();
-        await Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = schema }), dimensions: dimensions).GetStatsAsync(Ct);
+        await Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = schema, UseHnswIndex = useHnswIndex }), dimensions: dimensions).GetStatsAsync(Ct);
 
         await using NpgsqlCommand count = database.DataSource.CreateCommand("SELECT count(*) FROM pg_index WHERE indisvalid AND indrelid = to_regclass($1)");
         count.Parameters.Add(new NpgsqlParameter<string> { TypedValue = $"\"{schema}\".\"semdis_test\"" });

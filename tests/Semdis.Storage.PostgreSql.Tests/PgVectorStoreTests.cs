@@ -71,7 +71,7 @@ public sealed partial class PgVectorStoreTests(PostgresFixture database)
     {
         database.RequireDatabase();
         string schema = database.NewSchema();
-        var factory = new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = schema });
+        var factory = new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = schema, UseHnswIndex = true }); // every index there is
         string[] names = ["foo", "foo_hnsw", "x", "x_versions", "bar", "bar_pkey", "baz_tags", "baz", "q_expiry", "q", "k", "k_key"];
 
         foreach (string name in names)
@@ -196,7 +196,7 @@ public sealed partial class PgVectorStoreTests(PostgresFixture database)
         string schema = database.NewSchema();
         var managed = new PgVectorStoreOptions { Schema = schema };
         await Create(new PgVectorStoreFactory(database.DataSource, managed)).GetStatsAsync(Ct);
-        await using (NpgsqlCommand drop = database.DataSource.CreateCommand($"DROP INDEX \"{schema}\".\"semdis_test$hnsw\""))
+        await using (NpgsqlCommand drop = database.DataSource.CreateCommand($"DROP INDEX \"{schema}\".\"semdis_test$tags\""))
         {
             await drop.ExecuteNonQueryAsync(Ct);
         }
@@ -343,8 +343,8 @@ public sealed partial class PgVectorStoreTests(PostgresFixture database)
         Assert.True(hit.Entry?.ExpiresAt > _clock.GetUtcNow().AddYears(7000));
         Assert.True((await store.GetStatsAsync(Ct)).EstimatedBytes > 0);
 
-        // Above 2,000 dimensions pgvector has no HNSW index, so the table has none and search is exact.
-        ISemdisStore wide = Create(factory, "wide", dimensions: 2001);
+        // Above 2,000 dimensions pgvector has no HNSW index, so the table has none and search is exact even with the option on.
+        ISemdisStore wide = Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = database.NewSchema(), UseHnswIndex = true }), "wide", dimensions: 2001);
         CacheScope wideScope = ScopeFor("contoso", 2001);
         float[] vector = new float[2001];
         vector[7] = 1f;

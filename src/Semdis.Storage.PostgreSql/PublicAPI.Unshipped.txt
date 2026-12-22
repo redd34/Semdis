@@ -22,3 +22,5 @@ Semdis.Storage.PostgreSql.PgVectorStoreOptions.CreateSchema.set -> void
 Semdis.Storage.PostgreSql.PgVectorStoreOptions.PgVectorStoreOptions() -> void
 Semdis.Storage.PostgreSql.PgVectorStoreOptions.Schema.get -> string!
 Semdis.Storage.PostgreSql.PgVectorStoreOptions.Schema.set -> void
+Semdis.Storage.PostgreSql.PgVectorStoreOptions.UseHnswIndex.get -> bool
+Semdis.Storage.PostgreSql.PgVectorStoreOptions.UseHnswIndex.set -> void
