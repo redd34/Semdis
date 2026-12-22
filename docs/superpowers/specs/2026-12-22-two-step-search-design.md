@@ -69,11 +69,12 @@ step 1:  score <= slice_max + |q_r| * |v_r|
 step 2:  score <= slice_max + rest_max
 ```
 
-Both follow from the Cauchy-Schwarz inequality. Six details must be right:
+Both follow from the Cauchy-Schwarz inequality. Seven details must be right:
 
 - **Rounding.** Float rounding can push the computed score above the computed maximum, and the error grows with the number of dimensions. **A fixed margin is not safe:** with `1e-5`, constructed vectors gave a different answer in 2 of 3,000 cases at 3,072 dimensions and 8 of 3,000 at 4,096. `2 * dimensions / 2^24` gave none. The code uses twice that, `(dimensions + 64) * 2^-22`, which costs nothing measurable.
 - **Starting limit.** Today's scorer reports a score within `1e-5` of 1 as exactly 1. Start the limit at the threshold, or at `1 - 1e-5` when the threshold is higher, minus the margin.
 - **Query length.** The index receives a query that is not unit length, plus its norm. The query's step, error and length are divided by that norm, so the limit stays in terms of the similarity.
+- **Wrong lengths.** The margin assumes that both vectors have length 1. The compressed parts are measured precisely, so check it: a query whose measured length is not 1 gets the flat scan, and a stored vector whose length is not 1 is never ruled out.
 - **Very small queries.** In float, the squares of a query with a norm near `1e-19` underflow to zero and real matches are lost. Measure everything relative to the largest value of the part, and add up the squares in double. The margin covers the final rounding to float. The store rejects queries shorter than that; if the index is called directly with one, it uses the full comparison.
 - **Order.** Visit slots in order, and replace the best only when the new score is strictly higher. That picks the same entry as today when scores tie.
 - **Expiry.** Check it in step 3, before raising the limit. An expired entry must never hide a live one.

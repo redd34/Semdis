@@ -53,7 +53,7 @@ public class TwoStepVectorIndex : IVectorIndex
     /// <inheritdoc/>
     public int Add(float[] unitVector)
     {
-        ThrowIfWrongLength(unitVector);
+        ThrowIfWrongLength(unitVector, nameof(unitVector));
 
         // Everything that allocates comes first, so running out of memory leaves the index as it was.
         int slot = _count;
@@ -78,7 +78,8 @@ public class TwoStepVectorIndex : IVectorIndex
     /// <inheritdoc/>
     public void Replace(int slot, float[] unitVector)
     {
-        ThrowIfWrongLength(unitVector);
+        ThrowIfNoSuchSlot(slot);
+        ThrowIfWrongLength(unitVector, nameof(unitVector));
         _compressed?.Write(slot, unitVector);
         _vectors[slot] = unitVector;
     }
@@ -86,6 +87,7 @@ public class TwoStepVectorIndex : IVectorIndex
     /// <inheritdoc/>
     public int RemoveAt(int slot)
     {
+        ThrowIfNoSuchSlot(slot);
         int last = _count - 1;
         int moved = -1;
         if (slot != last)
@@ -117,21 +119,12 @@ public class TwoStepVectorIndex : IVectorIndex
     /// <inheritdoc/>
     public bool TryFindBest(ReadOnlySpan<float> query, float queryNorm, float minScore, ReadOnlySpan<long> expiresAtTimestamps, long now, out VectorMatch best)
     {
-        var candidate = new Candidate(-1, float.NegativeInfinity);
+        ThrowIfWrongLength(query, nameof(query));
 
         // The store never sends a query whose squared length is not a normal number, but another caller could, and its values cannot be scaled safely.
-        if (_compressed is { } compressed && float.IsNormal(queryNorm * queryNorm))
-        {
-            candidate = FindCompressed(compressed, query, queryNorm, minScore, expiresAtTimestamps, now);
-        }
-        else
-        {
-            for (int slot = 0; slot < _count; slot++)
-            {
-                candidate = Better(candidate, slot, query, expiresAtTimestamps, now);
-            }
-        }
-
+        Candidate candidate = _compressed is { } compressed && float.IsNormal(queryNorm * queryNorm)
+            ? FindCompressed(compressed, query, queryNorm, minScore, expiresAtTimestamps, now)
+            : FindDirect(query, expiresAtTimestamps, now);
         if (candidate.Slot >= 0)
         {
             float similarity = CosineUnitScorer.Finish(candidate.Raw, queryNorm);
@@ -146,10 +139,39 @@ public class TwoStepVectorIndex : IVectorIndex
         return false;
     }
 
+    /// <summary>The flat scan: the full comparison with every vector.</summary>
+    private Candidate FindDirect(ReadOnlySpan<float> query, ReadOnlySpan<long> expiresAtTimestamps, long now)
+    {
+        var best = new Candidate(-1, float.NegativeInfinity);
+        for (int slot = 0; slot < _count; slot++)
+        {
+            best = Better(best, slot, query, expiresAtTimestamps, now);
+        }
+
+        return best;
+    }
+
     private Candidate FindCompressed(CompressedVectors compressed, ReadOnlySpan<float> query, float queryNorm, float minScore, ReadOnlySpan<long> expiresAtTimestamps, long now)
     {
         sbyte[]? rented = _layout.CodeLength > InMemoryConstants.TwoStepIndex.StackCodeLength ? ArrayPool<sbyte>.Shared.Rent(_layout.CodeLength) : null;
-        var compressedQuery = new CompressedQuery(_layout, query, queryNorm, rented is null ? stackalloc sbyte[InMemoryConstants.TwoStepIndex.StackCodeLength] : rented);
+        try
+        {
+            var compressedQuery = new CompressedQuery(_layout, query, queryNorm, rented is null ? stackalloc sbyte[InMemoryConstants.TwoStepIndex.StackCodeLength] : rented);
+            return compressedQuery.HasUnitLength
+                ? FindInBlocks(compressed, compressedQuery, query, queryNorm, minScore, expiresAtTimestamps, now)
+                : FindDirect(query, expiresAtTimestamps, now);
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<sbyte>.Shared.Return(rented);
+            }
+        }
+    }
+
+    private Candidate FindInBlocks(CompressedVectors compressed, in CompressedQuery compressedQuery, ReadOnlySpan<float> query, float queryNorm, float minScore, ReadOnlySpan<long> expiresAtTimestamps, long now)
+    {
         Span<float> sliceMaximums = stackalloc float[_layout.RowsPerBlock];
 
         // Scores this close to 1 are reported as 1, so they satisfy every threshold.
@@ -182,11 +204,6 @@ public class TwoStepVectorIndex : IVectorIndex
             }
         }
 
-        if (rented is not null)
-        {
-            ArrayPool<sbyte>.Shared.Return(rented);
-        }
-
         return best;
     }
 
@@ -201,12 +218,18 @@ public class TwoStepVectorIndex : IVectorIndex
     }
 
     /// <summary>Stops a vector of another length before anything changes; half of it could already be compressed when the rest fails.</summary>
-    private void ThrowIfWrongLength(float[] unitVector)
+    private void ThrowIfWrongLength(ReadOnlySpan<float> vector, string paramName)
     {
-        if (unitVector.Length != Dimensions)
+        if (vector.Length != Dimensions)
         {
-            throw new ArgumentException(InMemoryConstants.Messages.TwoStepVectorLength, nameof(unitVector));
+            throw new ArgumentException(InMemoryConstants.Messages.TwoStepVectorLength, paramName);
         }
+    }
+
+    private void ThrowIfNoSuchSlot(int slot)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(slot);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(slot, _count);
     }
 
     private CompressedVectors CompressAll()

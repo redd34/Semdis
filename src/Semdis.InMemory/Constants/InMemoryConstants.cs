@@ -143,6 +143,15 @@ internal static class InMemoryConstants
         /// <summary>The rounding margin for each dimension: four times the unit roundoff of a float (2^-24).</summary>
         internal const float MarginPerDimension = 4f / (1 << 24);
 
+        /// <summary>
+        /// How far the squared length of a vector may be from 1. The rounding margin assumes length 1; anything further off, whatever
+        /// the reason, gets the full comparison.
+        /// </summary>
+        internal const float UnitLengthTolerance = 0.01f;
+
+        /// <summary>The error and length recorded for a part of a vector that must never be ruled out: far above every score, and safe to multiply.</summary>
+        internal const float Unbounded = 1e30f;
+
         /// <summary>Compressed queries up to this many bytes live on the stack during lookups; longer ones use a pooled array.</summary>
         internal const int StackCodeLength = 4096;
     }
@@ -198,7 +207,7 @@ internal static class InMemoryConstants
         /// <summary>Message for a two-step index with an unusable slice.</summary>
         internal const string TwoStepSliceDimensions = "SliceDimensions of the two-step index must be a positive multiple of 64, or unset.";
 
-        /// <summary>A vector given to the two-step index has the wrong length.</summary>
+        /// <summary>A vector or a query given to the two-step index has the wrong length.</summary>
         internal const string TwoStepVectorLength = "The vector must have as many components as the index has dimensions.";
 
         /// <summary>Message for a stale scope reported to a plain store call.</summary>

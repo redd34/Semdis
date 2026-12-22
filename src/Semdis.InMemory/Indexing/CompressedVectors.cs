@@ -77,15 +77,20 @@ internal sealed class CompressedVectors(TwoStepLayout layout)
         private readonly float[] _restErrors = new float[layout.RowsPerBlock];
         private readonly float[] _restNorms = new float[layout.RowsPerBlock];
 
-        /// <summary>Compresses a vector into a row.</summary>
+        /// <summary>Compresses a vector into a row. One that is not unit length is marked so it always gets the full comparison.</summary>
         /// <param name="row">The row.</param>
         /// <param name="unitVector">The vector.</param>
         public void Write(int row, ReadOnlySpan<float> unitVector)
         {
-            (_sliceSteps[row], _sliceErrors[row], _sliceNorms[row]) =
-                CompressedPart.Compress(unitVector[..layout.SliceLength], 1f, _sliceCodes.AsSpan(row * layout.SliceLength, layout.SliceLength));
-            (_restSteps[row], _restErrors[row], _restNorms[row]) =
-                CompressedPart.Compress(unitVector[layout.SliceLength..], 1f, _restCodes.AsSpan(row * layout.RestLength, layout.RestLength));
+            CompressedPart slice = CompressedPart.Compress(unitVector[..layout.SliceLength], 1f, _sliceCodes.AsSpan(row * layout.SliceLength, layout.SliceLength));
+            CompressedPart rest = CompressedPart.Compress(unitVector[layout.SliceLength..], 1f, _restCodes.AsSpan(row * layout.RestLength, layout.RestLength));
+            if (!CompressedPart.HaveUnitLength(slice, rest))
+            {
+                slice = rest = CompressedPart.Unbounded;
+            }
+
+            (_sliceSteps[row], _sliceErrors[row], _sliceNorms[row]) = slice;
+            (_restSteps[row], _restErrors[row], _restNorms[row]) = rest;
         }
 
         /// <summary>Overwrites a row with a row of another block, or of this one.</summary>

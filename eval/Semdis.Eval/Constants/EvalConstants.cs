@@ -91,6 +91,9 @@ internal static class EvalConstants
         internal const int Queries = 200;
         internal const int Rounds = 3;
 
+        /// <summary>How long each index runs before it is timed. The runtime first runs slow code and replaces it within a few hundred milliseconds of use.</summary>
+        internal static readonly TimeSpan s_warmUp = TimeSpan.FromSeconds(1);
+
         /// <summary>The go/no-go gate of the two-step index: this much faster at the median in every row.</summary>
         internal const double RequiredSpeedup = 3;
 

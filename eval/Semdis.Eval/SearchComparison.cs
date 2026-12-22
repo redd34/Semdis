@@ -27,10 +27,11 @@ public static class SearchComparison
         }
 
         int every = vectors.Count / EvalConstants.SearchGate.Queries;
-        float[][] queries = [.. vectors.Where((_, i) => i % every == 0).Take(EvalConstants.SearchGate.Queries)];
+        bool IsQuery(int i) => i % every == 0 && i / every < EvalConstants.SearchGate.Queries;
+        float[][] queries = [.. vectors.Where((_, i) => IsQuery(i))];
 
         // Fresh copies lie next to each other in memory, which favours the flat scan. A real cache spreads its vectors out.
-        float[][] stored = [.. vectors.Where((_, i) => i % every != 0).Select(vector => vector.ToArray())];
+        float[][] stored = [.. vectors.Where((_, i) => !IsQuery(i)).Select(vector => vector.ToArray())];
         int dimensions = stored[0].Length;
         IVectorIndex flat = Fill(new FlatVectorIndexFactory(), stored);
         IVectorIndex twoStep = Fill(new TwoStepVectorIndexFactory(), stored);
@@ -67,24 +68,29 @@ public static class SearchComparison
         return index;
     }
 
-    /// <summary>Microseconds per lookup, sorted, and the answer to every lookup in order. The first round warms up and is not counted.</summary>
+    /// <summary>Microseconds per lookup, sorted, and the answer to every lookup in order. A warm-up comes first and is not counted.</summary>
     private static (double[] Times, VectorMatch?[] Answers) Time(IVectorIndex index, float[][] queries, float threshold, long[] expiresAt)
     {
         var answers = new List<VectorMatch?>();
         var times = new List<double>();
-        for (int round = 0; round <= EvalConstants.SearchGate.Rounds; round++)
+        long warmUpStart = Stopwatch.GetTimestamp();
+        while (Stopwatch.GetElapsedTime(warmUpStart) < EvalConstants.SearchGate.s_warmUp)
+        {
+            foreach (float[] query in queries)
+            {
+                index.TryFindBest(query, TensorPrimitives.Norm(query), threshold, expiresAt, now: 0, out _);
+            }
+        }
+
+        for (int round = 0; round < EvalConstants.SearchGate.Rounds; round++)
         {
             for (int i = 0; i < queries.Length; i++)
             {
                 float norm = TensorPrimitives.Norm(queries[i]);
                 long start = Stopwatch.GetTimestamp();
                 bool found = index.TryFindBest(queries[i], norm, threshold, expiresAt, now: 0, out VectorMatch best);
-                double elapsed = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
-                if (round > 0)
-                {
-                    answers.Add(found ? best : null);
-                    times.Add(elapsed);
-                }
+                times.Add(Stopwatch.GetElapsedTime(start).TotalMicroseconds);
+                answers.Add(found ? best : null);
             }
         }
 

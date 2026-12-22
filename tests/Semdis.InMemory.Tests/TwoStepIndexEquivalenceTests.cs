@@ -78,8 +78,34 @@ public sealed class TwoStepIndexEquivalenceTests
         pair.AssertSameResult(query, 1f, queryNorm: value, mustHit: true);
     }
 
+    // The rounding margin assumes lengths of 1. Here either the query or the stored vectors are 127 times longer than claimed, so the rounding
+    // errors are too, and the two best vectors are closer together than that. Trusting the lengths can skip the better one.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Wrong_Lengths_Give_The_Flat_Result(bool longQuery)
+    {
+        const int dimensions = 16_384;
+        float[] best = [.. Enumerable.Repeat(126f / 127f, dimensions - 1), 1f];
+        float[] close = [.. best];
+        close[0] -= 1f / 64;
+        float[] opposite = new float[dimensions];
+        opposite[0] = -1f;
+        float[] Stored(float[] vector) => longQuery ? Normalized([.. vector]) : vector;
+        var pair = new IndexPair(dimensions);
+        pair.Add(Stored(close));
+        pair.Add(Stored(best));
+        for (int i = 2; i < MinEntries; i++)
+        {
+            pair.Add(opposite);
+        }
+
+        // Which of the two wins depends on the order the processor adds in, so only the agreement is checked.
+        pair.AssertSameResult(longQuery ? best : Normalized([.. best]), 0.9f, mustHit: true, queryNorm: 1f);
+    }
+
     [Fact]
-    public void A_Vector_Of_The_Wrong_Length_Is_Rejected_And_Changes_Nothing()
+    public void Invalid_Calls_Are_Rejected_And_Change_Nothing()
     {
         const int dimensions = 192;
         var random = new Random(3);
@@ -92,6 +118,16 @@ public sealed class TwoStepIndexEquivalenceTests
 
         Assert.Throws<ArgumentException>(() => pair.TwoStep.Replace(0, first[..64]));
         Assert.Throws<ArgumentException>(() => pair.TwoStep.Add(first[..64]));
+        Assert.Throws<ArgumentException>(() => pair.TwoStep.TryFindBest(first.AsSpan(0, 191), 1f, 1f, new long[MinEntries], 0, out _));
+        Assert.Throws<ArgumentException>(() => pair.TwoStep.TryFindBest([.. first, 0f], 1f, 1f, new long[MinEntries], 0, out _));
+        int blocks = pair.TwoStep.CompressedBlockCount;
+        foreach (int slot in new[] { -1, MinEntries })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => pair.TwoStep.Replace(slot, first));
+            Assert.Throws<ArgumentOutOfRangeException>(() => pair.TwoStep.RemoveAt(slot));
+        }
+
+        Assert.Equal(blocks, pair.TwoStep.CompressedBlockCount);
 
         Assert.Equal(new VectorMatch(0, 1f), pair.AssertSameResult(first, 1f, mustHit: true));
     }
@@ -202,10 +238,17 @@ public sealed class TwoStepIndexEquivalenceTests
     private sealed class IndexPair(int dimensions)
     {
         private readonly IVectorIndex _flat = new FlatVectorIndexFactory().Create(dimensions);
-        private readonly TwoStepVectorIndex _twoStep = (TwoStepVectorIndex)new TwoStepVectorIndexFactory(new TwoStepIndexOptions { MinEntries = MinEntries }).Create(dimensions);
+        private readonly TwoStepVectorIndex _twoStep = CreateTwoStep(dimensions);
         private readonly List<long> _expiresAt = [];
 
         public TwoStepVectorIndex TwoStep => _twoStep;
+
+        /// <summary>Not through the factory, which returns a flat index on processors without fast byte instructions.</summary>
+        private static TwoStepVectorIndex CreateTwoStep(int dimensions)
+        {
+            Assert.True(TwoStepLayout.TryCreate(dimensions, null, out TwoStepLayout layout));
+            return new TwoStepVectorIndex(layout, MinEntries);
+        }
 
         public void Add(float[] vector, long expiresAt = long.MaxValue)
         {

@@ -18,6 +18,9 @@ internal readonly ref struct CompressedQuery
         RestCodes = restCodes;
     }
 
+    /// <summary>Gets a value indicating whether the given length was right, so the maximums can be trusted.</summary>
+    public bool HasUnitLength => CompressedPart.HaveUnitLength(Slice, Rest);
+
     /// <summary>Gets the codes of the slice.</summary>
     public ReadOnlySpan<sbyte> SliceCodes { get; }
 

@@ -15,6 +15,16 @@ namespace Semdis.InMemory.Indexing;
 [StructLayout(LayoutKind.Auto)]
 internal readonly record struct CompressedPart(float Step, float Error, float Norm)
 {
+    /// <summary>Gets the measurements that never let a vector be ruled out, for a vector whose length is not 1.</summary>
+    public static CompressedPart Unbounded => new(0f, InMemoryConstants.TwoStepIndex.Unbounded, InMemoryConstants.TwoStepIndex.Unbounded);
+
+    /// <summary>Checks the assumption behind the rounding margin: that a vector, measured against the length its caller gave, has length 1.</summary>
+    /// <param name="slice">The slice of the vector.</param>
+    /// <param name="rest">The rest of the vector.</param>
+    /// <returns><see langword="true"/> when the length is 1, up to a small tolerance.</returns>
+    public static bool HaveUnitLength(in CompressedPart slice, in CompressedPart rest) =>
+        MathF.Abs((slice.Norm * slice.Norm) + (rest.Norm * rest.Norm) - 1f) <= InMemoryConstants.TwoStepIndex.UnitLengthTolerance;
+
     /// <summary>Compresses <paramref name="values"/> to one signed byte each.</summary>
     /// <remarks>
     /// Everything is measured in units of the largest value, never in the caller's units. The shortest valid queries have a length near
