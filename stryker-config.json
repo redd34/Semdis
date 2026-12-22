@@ -9,8 +9,8 @@
     ],
     "reporters": ["html", "progress", "json"],
     "thresholds": {
-      "high": 80,
-      "low": 70,
+      "high": 90,
+      "low": 82,
       "break": 65
     }
   }
