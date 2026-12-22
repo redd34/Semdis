@@ -224,6 +224,58 @@ public sealed class ServeWrongAnswerTests
         await AssertTenantsAreIsolated(client, inner);
     }
 
+    // Built at startup, where the keyed resolver gives null and nothing says that it is registered. The shared one must not be chosen for good.
+    [Fact]
+    public async Task Keyed_resolver_that_gives_null_at_startup_is_used_once_there_is_a_tenant()
+    {
+        var inner = new CountingChatClient();
+        ServiceCollection services = Services();
+        services.AddKeyedScoped<ISemdisChatScopeResolver>("faq", (_, _) => s_currentTenant.Value is null ? null! : new ConstructedForTenant());
+        services.AddSingleton<ISemdisChatScopeResolver>(new SingleTenantScopeResolver("public", "kb-1", "shared"));
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        s_currentTenant.Value = null;
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(new KeyedWrappingRoot(provider, hidesKeyedCheck: true, wrapsScopes: true));
+
+        await AssertTenantsAreIsolated(client, inner);
+    }
+
+    // An application with a container for each tenant: at startup, scopes come from a public one, which knows less.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Resolver_is_chosen_in_the_scope_of_each_request(bool byType)
+    {
+        var inner = new CountingChatClient();
+        ServiceCollection shared = Services(setup: false);
+        ServiceCollection tenants = Services(setup: false);
+        if (byType)
+        {
+            tenants.AddSingleton(new ConfiguredResolver { ReadsTenant = true });
+        }
+        else
+        {
+            shared.AddSingleton<ISemdisChatScopeResolver>(new ConfiguredResolver());
+            tenants.AddSingleton<ISemdisChatScopeResolver>(new ConfiguredResolver());
+            tenants.AddKeyedSingleton<ISemdisChatScopeResolver>("faq", new ConfiguredResolver { ReadsTenant = true });
+        }
+
+        await using ServiceProvider atStartup = shared.BuildServiceProvider(validateScopes: true);
+        await using ServiceProvider inRequests = tenants.BuildServiceProvider(validateScopes: true);
+        s_currentTenant.Value = null;
+        using IChatClient client = new ChatClientBuilder(inner)
+            .UseSemdis("faq", chat =>
+            {
+                chat.Configure(o => o.Mode = SemdisChatMode.Serve);
+                if (byType)
+                {
+                    chat.UseScopeResolver<ConfiguredResolver>();
+                }
+            })
+            .Build(new KeyedWrappingRoot(atStartup, hidesKeyedCheck: false, scopesFrom: () => s_currentTenant.Value is null ? atStartup : inRequests));
+
+        await AssertTenantsAreIsolated(client, inner);
+    }
+
     [Fact]
     public async Task Keyed_resolver_that_the_provider_of_a_scope_cannot_give_fails_the_build()
     {
@@ -689,6 +741,13 @@ public sealed class ServeWrongAnswerTests
         public ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken) => Resolve(_tenant);
     }
 
+    public sealed class ConfiguredResolver : ISemdisChatScopeResolver
+    {
+        public bool ReadsTenant { get; init; }
+
+        public ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken) => Resolve(ReadsTenant ? s_currentTenant.Value : "public");
+    }
+
     public sealed class AliceOnlyVerifier : ChatHitVerifierBase
     {
         private readonly string? _user = s_currentTenant.Value;
@@ -715,9 +774,16 @@ public sealed class ServeWrongAnswerTests
             serviceType == typeof(IServiceProvider) || serviceType == typeof(IServiceScopeFactory) ? this : Array.Find(added, serviceType.IsInstanceOfType) ?? container.GetService(serviceType);
     }
 
-    private sealed class KeyedWrappingRoot(ServiceProvider container, bool hidesKeyedCheck) : IKeyedServiceProvider, IServiceScopeFactory, IServiceProviderIsService
+    private sealed class WrappedScope(IServiceScope scope, bool hidesKeyedCheck) : IServiceScope
     {
-        public IServiceScope CreateScope() => container.CreateScope();
+        public IServiceProvider ServiceProvider { get; } = new KeyedWrappingRoot(scope.ServiceProvider, hidesKeyedCheck);
+
+        public void Dispose() => scope.Dispose();
+    }
+
+    private sealed class KeyedWrappingRoot(IServiceProvider container, bool hidesKeyedCheck, bool wrapsScopes = false, Func<IServiceProvider>? scopesFrom = null) : IKeyedServiceProvider, IServiceScopeFactory, IServiceProviderIsService
+    {
+        public IServiceScope CreateScope() => wrapsScopes ? new WrappedScope(container.CreateScope(), hidesKeyedCheck) : (scopesFrom?.Invoke() ?? container).CreateScope();
 
         public bool IsService(Type serviceType) => container.GetRequiredService<IServiceProviderIsService>().IsService(serviceType);
 
