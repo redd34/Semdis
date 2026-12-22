@@ -160,7 +160,8 @@ These are summarised from the comments in `.globalconfig` and `.editorconfig`.
 |---|---|---|
 | `test-runner` | `mtp` | Microsoft Testing Platform. The commit message calls this runner preview. |
 | `mutate` | `!**/Constants/*.cs` | Constants files are skipped. Changing a value there is not interesting logic. |
-| thresholds | `high` 90, `low` 82, `break` 65 | Score 90 or more is green, below 82 is a warning, **below 65 fails the run**. Stryker requires `low` to be at least `break`, so `low` is the highest per-project `break` below. CI overrides `break` per project with `--break-at` (from `STRYKER_BREAK`, set in the workflow matrix); the 65 applies to local whole-solution runs. |
+| `ignore-methods` | `ConfigureAwait` | The `false` passed to `ConfigureAwait` is not mutated: no test can tell `ConfigureAwait(true)` from `ConfigureAwait(false)`, so those mutants only lowered the score. |
+| thresholds | `high` 90, `low` 83, `break` 65 | Score 90 or more is green, below 83 is a warning, **below 65 fails the run**. Stryker requires `low` to be at least `break`, so `low` is the highest per-project `break` below. CI overrides `break` per project with `--break-at` (from `STRYKER_BREAK`, set in the workflow matrix); the 65 applies to local whole-solution runs. |
 | reporters | html, progress, json | Reports land in `artifacts/stryker/reports/`. |
 | `coverage-analysis` | `perTest` (default) | Each mutant runs only the tests that cover it. |
 
@@ -191,6 +192,8 @@ CI runs one matrix leg per project (`Semdis.Abstractions`, `Semdis.InMemory`, `S
 | Semdis.InMemory | 377 | 11 | 76 | 13 | 81.34% | 33 min | 76 |
 | Semdis | 191 | 0 | 75 | 17 | 67.49% | 10 min | 63 |
 | Semdis.Extensions.AI | 1090 | 7 | 346 | 109 | 70.68% | 67 min (74 min on the confirming run) | 66 |
-| Semdis.Storage.PostgreSql | 94 | 2 | 62 | 4 | 59.26% | 8 min | 55 |
+| Semdis.Storage.PostgreSql | 94 | 2 | 62 | 4 | 59.26% | 8 min | 55 (now 83, see below) |
 
 Run [50790459706](https://github.com/redd34/Semdis/actions/runs/50790459706) with these thresholds passed in every leg (26, 33, 9, 74 and 8 minutes). Each `break` sits about 4 to 5 points under the measured score. Three projects are below the old global 65 or close to it; the thresholds record that rather than hide it. Weakest files (survived plus no-coverage mutants): `Sha256ChatRequestFingerprinter.cs` (77), `InMemoryStore.cs` (63), `PgVectorStore.cs` (66), `ObserveSession.cs` (51), `ChatProbeRunner.cs` (48), `SemdisChatBuilder.cs` (42), `SemdisCacheOptionsValidator.cs` (20), `SemdisScopedCache.cs` (20). Raise each `break` as these are fixed.
+
+**22 December 2026, `Semdis.Storage.PostgreSql`:** new tests (`PgVectorStoreTests.Guards.cs`) and the `ConfigureAwait` exclusion took a local run (macOS, PostgreSQL 18 with pgvector) to **87.60%**: 102 killed, 2 timeout, 12 survived, 3 no coverage. Its `break` is now 83. What is left in `PgVectorStore.cs` needs a pgvector older than 0.8 or a lost schema-creation race to reach, or cannot be seen from outside (a cancellation check just before a driver call that makes the same check). The exclusion also removes undetectable mutants from the other projects, so their scores can only rise against the table above; their `break` values are unchanged until the next CI run measures them.
