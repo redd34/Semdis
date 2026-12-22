@@ -4,12 +4,12 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
-Fixes for defects found by trying Semdis the way a new user would, and for two ways Serve mode could return a wrong answer. Some changes can affect an upgrade: exact matching of text on several lines, a stricter store conformance kit, the lifetime of a hit verifier, and a new member of `ISemdisChatBuilder`.
+Fixes for defects found by trying Semdis the way a new user would, and for two ways Serve mode could return a wrong answer. Some changes can affect an upgrade: exact matching of text on several lines, a stricter store conformance kit, the lifetime of a hit verifier, a new member of `ISemdisChatBuilder`, and a build failure with a service provider that gives no keyed services.
 
 ### Security
 
 - Chat: a scoped or transient `IChatHitVerifier` behind a singleton client is taken from a new service scope for every check. Before, the first instance was kept, so a verifier that read the user when constructed checked every later request as the first user. A type passed to `UseHitVerifier<T>()` without being registered is also created for each check, with every client. Register a verifier that is slow to create or shares state between requests as a singleton, and then read the user inside the check.
-- Chat: a registered `IChatHitVerifier` that resolves to `null` now rejects the hit. Before, it meant that hits were not verified.
+- Chat: a registered `IChatHitVerifier` that resolves to `null` now rejects the hit, or fails the build when the client is not built from the root provider. Before, it meant that hits were not verified.
 
 ### Added
 
@@ -30,7 +30,7 @@ Fixes for defects found by trying Semdis the way a new user would, and for two w
 ### Fixed
 
 - Building a chat client from the root provider failed when the scope resolver was scoped or transient and implemented only `IAsyncDisposable`.
-- With a service provider that gives no keyed services, `UseSemdis` applied the options of `AddSemdisChat`, Serve mode included, but silently dropped its resolver, verifier, rules and observers. Building the client now fails, also when a hit verifier for the cache is registered as a keyed service that the provider cannot give. A provider of your own must implement `IKeyedServiceProvider`.
+- With a service provider that gives no keyed services, `UseSemdis` applied the options of `AddSemdisChat`, Serve mode included, but silently dropped its resolver, verifier, rules and observers. Building the client now fails, also when a hit verifier or scope resolver for the cache is registered as a keyed service that the provider cannot give. A provider of your own must implement `IKeyedServiceProvider`.
 - A scope resolver type that was not registered was never disposed. It is now created for each request and disposed after it, also for a client built in a service scope or without dependency injection.
 - Calling `UseScopeResolver` on a `SemdisChatBuilder` again changed the clients that it had already built.
 - Two texts that differ only in line breaks or indentation, such as two Python programs, were an exact hit, so one got the other's answer.

@@ -23,12 +23,12 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     private readonly List<IChatProviderAdapter> _adapters = [];
     private readonly List<IFingerprintContributor> _contributors = [];
     private readonly List<ISemdisChatObserver> _observers = [];
-    private Func<IServiceProvider, IServiceScopeFactory?, Source<ISemdisChatScopeResolver>>? _resolver;
+    private Func<IServiceProvider, bool, Source<ISemdisChatScopeResolver>>? _resolver;
     private Func<string, Range?>? _questionSelector;
     private IChatEligibilityPolicy? _eligibility;
     private IChatRequestFingerprinter? _fingerprinter;
     private IChatAdmissionPolicy? _admission;
-    private Func<IServiceProvider, IServiceScopeFactory?, Source<IChatHitVerifier>>? _verifier;
+    private Func<IServiceProvider, bool, Source<IChatHitVerifier>>? _verifier;
     private TimeProvider? _timeProvider;
 
     /// <summary>Initializes a new instance of the <see cref="SemdisChatBuilder"/> class.</summary>
@@ -268,13 +268,6 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     private IChatHitVerifier? CreateVerifier(IServiceProvider services)
     {
         IServiceScopeFactory? scopes = string.Equals(services.GetType().Assembly.GetName().Name, ChatConstants.Defaults.ContainerAssembly, StringComparison.Ordinal) ? RootScopes(services) : null;
-        // Known but out of reach. Another verifier may accept more, and none would accept everything, so the application has to choose.
-        if (_verifier is null && services is not IKeyedServiceProvider && ReportsKeyed<IChatHitVerifier>(services, CacheName))
-        {
-            throw new InvalidOperationException(
-                $"A hit verifier is registered for cache '{CacheName}' as a keyed service, but the given service provider does not implement {nameof(IKeyedServiceProvider)}. Call UseHitVerifier(...), or build the client with a provider that supports keyed services.");
-        }
-
         if (Find(_verifier, services, scopes) is not { } source)
         {
             return null;
@@ -283,39 +276,50 @@ public class SemdisChatBuilder : ISemdisChatBuilder
         return scopes is null && !source.Owned ? source.GetRequired(services) : new PerRequestVerifier(source, services, scopes);
     }
 
-    // Decides once, when the client is built, where the service comes from; null when there is none.
-    private Source<T>? Find<T>(Func<IServiceProvider, IServiceScopeFactory?, Source<T>>? configured, IServiceProvider services, IServiceScopeFactory? scopes)
-        where T : class =>
-        configured is not null ? configured(services, scopes) : Registered<T, T>(services, scopes, CacheName) ?? Registered<T, T>(services, scopes, key: null);
+    // Decides once, when the client is built, where the service comes from; null when there is none. A service that is taken from a new scope for each request
+    // is also looked up in a new scope: the given provider may know less than the scope, or give what only the root provider may hold.
+    private Source<T>? Find<T>(Func<IServiceProvider, bool, Source<T>>? configured, IServiceProvider services, IServiceScopeFactory? scopes)
+        where T : class
+    {
+        using IServiceScope? scope = scopes?.CreateScope();
+        IServiceProvider seen = scope?.ServiceProvider ?? services;
+        if (configured is not null)
+        {
+            return configured(seen, scope is not null);
+        }
 
-    private static Source<T> RegisteredOrActivated<T, TImplementation>(IServiceProvider services, IServiceScopeFactory? scopes)
+        // Known but out of reach. Another registration may be less strict, and having none may mean no check at all, so the application has to choose.
+        if (seen is not IKeyedServiceProvider && ReportsKeyed<T>(seen, CacheName))
+        {
+            throw new InvalidOperationException(
+                $"An {typeof(T).Name} is registered for cache '{CacheName}' as a keyed service, but the given service provider does not implement {nameof(IKeyedServiceProvider)}. Call {nameof(UseScopeResolver)} or {nameof(UseHitVerifier)}, or build the client with a provider that supports keyed services.");
+        }
+
+        return Registered<T, T>(seen, scope is not null, CacheName) ?? Registered<T, T>(seen, scope is not null, key: null);
+    }
+
+    private static Source<T> RegisteredOrActivated<T, TImplementation>(IServiceProvider services, bool newScopes)
         where T : class
         where TImplementation : class, T =>
-        Registered<T, TImplementation>(services, scopes, key: null) ?? new(sp => ActivatorUtilities.CreateInstance<TImplementation>(sp), Owned: true);
+        Registered<T, TImplementation>(services, newScopes, key: null) ?? new(sp => ActivatorUtilities.CreateInstance<TImplementation>(sp), Owned: true);
 
     // Goes by the registration and not by what it gives now. One that gives null later throws: it must not mean "none", nor hand over to something else.
-    private static Source<T>? Registered<T, TService>(IServiceProvider services, IServiceScopeFactory? scopes, string? key)
+    private static Source<T>? Registered<T, TService>(IServiceProvider services, bool newScopes, string? key)
         where T : class
         where TService : class, T
     {
-        if (scopes is IServiceProvider container && Reports<TService>(container, key))
+        if (Reports<TService>(services, key))
         {
             return new(sp => Get<TService>(sp, key), Owned: false);
         }
 
-        // Not in the container behind the scopes, so new scopes do not hold it: the given provider is asked itself.
-        if (Reports<TService>(services, key))
-        {
-            return new(_ => Get<TService>(services, key), Owned: false);
-        }
-
-        // It may also give services that nobody reports. Without scopes, the instance it gives now is kept.
+        // It may also give services that it does not report. Without new scopes, the instance it gives now is kept.
         if (Get<TService>(services, key) is not { } found)
         {
             return null;
         }
 
-        return scopes is null ? new(_ => found, Owned: false) : new(_ => Get<TService>(services, key), Owned: false);
+        return new(newScopes ? sp => Get<TService>(sp, key) : _ => found, Owned: false);
     }
 
     // A provider that cannot give keyed services does not have one, whatever the container behind it reports.

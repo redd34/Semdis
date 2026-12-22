@@ -195,6 +195,50 @@ public sealed class ServeWrongAnswerTests
         Assert.Equal(2, inner.Calls); // one per tenant; the third request is Alice's own answer
     }
 
+    // Providers that wrap the root provider, create its scopes, and hide or forward what is registered. The new scope decides, never the outer provider.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Keyed_scoped_resolver_behind_a_wrapping_provider_never_serves_another_tenant(bool hidesKeyedCheck)
+    {
+        var inner = new CountingChatClient();
+        ServiceCollection services = Services();
+        services.AddKeyedScoped<ISemdisChatScopeResolver>("faq", (_, _) => new ConstructedForTenant());
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: false);
+        s_currentTenant.Value = "alice-corp";
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(new KeyedWrappingRoot(provider, hidesKeyedCheck));
+
+        await AssertTenantsAreIsolated(client, inner);
+    }
+
+    [Fact]
+    public async Task Keyed_resolver_wins_over_a_shared_one_behind_a_wrapping_provider_that_creates_scopes()
+    {
+        var inner = new CountingChatClient();
+        ServiceCollection services = Services(setup: false);
+        services.AddKeyedScoped<ISemdisChatScopeResolver>("faq", (_, _) => new ConstructedForTenant());
+        services.AddSingleton<ISemdisChatScopeResolver>(new SingleTenantScopeResolver("public", "kb-1", "shared"));
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq", chat => chat.Configure(o => o.Mode = SemdisChatMode.Serve)).Build(new WrappingRoot(provider));
+
+        await AssertTenantsAreIsolated(client, inner);
+    }
+
+    [Fact]
+    public async Task Keyed_resolver_that_the_provider_of_a_scope_cannot_give_fails_the_build()
+    {
+        ServiceCollection services = Services(setup: false);
+        services.AddKeyedScoped<ISemdisChatScopeResolver>("faq", (_, _) => new ConstructedForTenant());
+        services.AddSingleton<ISemdisChatScopeResolver>(new SingleTenantScopeResolver("public", "kb-1", "shared"));
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        await using AsyncServiceScope scope = provider.CreateAsyncScope();
+        ChatClientBuilder pipeline = new ChatClientBuilder(new CountingChatClient()).UseSemdis("faq", chat => chat.Configure(o => o.Mode = SemdisChatMode.Serve));
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => pipeline.Build(new DelegateProvider(scope.ServiceProvider.GetService)));
+
+        Assert.Contains("UseScopeResolver", error.Message, StringComparison.Ordinal);
+    }
+
     // ---------------------------------------------------------------- Verifier lifetime
 
     // A verifier that checks the user's permissions would otherwise check those of whoever asked first.
@@ -316,14 +360,14 @@ public sealed class ServeWrongAnswerTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Services_that_a_wrapping_provider_adds_are_used(bool scoped)
+    public async Task Verifier_that_a_wrapping_provider_adds_is_used(bool scoped)
     {
         var inner = new CountingChatClient();
         await using ServiceProvider provider = Services(setup: false).BuildServiceProvider(validateScopes: true);
         await using AsyncServiceScope scope = provider.CreateAsyncScope();
         ScriptedVerifier verifier = ScriptedVerifier.Rejecting("no");
-        var wrapper = new WrappingProvider(scoped ? scope.ServiceProvider : provider, verifier, new LoggingResolver([]));
-        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq", chat => chat.Configure(o => o.Mode = SemdisChatMode.Serve)).Build(wrapper);
+        var wrapper = new WrappingProvider(scoped ? scope.ServiceProvider : provider, verifier);
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq", InlineSetup).Build(wrapper);
 
         await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
         await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
@@ -669,6 +713,27 @@ public sealed class ServeWrongAnswerTests
 
         public object? GetService(Type serviceType) =>
             serviceType == typeof(IServiceProvider) || serviceType == typeof(IServiceScopeFactory) ? this : Array.Find(added, serviceType.IsInstanceOfType) ?? container.GetService(serviceType);
+    }
+
+    private sealed class KeyedWrappingRoot(ServiceProvider container, bool hidesKeyedCheck) : IKeyedServiceProvider, IServiceScopeFactory, IServiceProviderIsService
+    {
+        public IServiceScope CreateScope() => container.CreateScope();
+
+        public bool IsService(Type serviceType) => container.GetRequiredService<IServiceProviderIsService>().IsService(serviceType);
+
+        public object? GetKeyedService(Type serviceType, object? serviceKey) => container.GetKeyedService(serviceType, serviceKey);
+
+        public object GetRequiredKeyedService(Type serviceType, object? serviceKey) => container.GetRequiredKeyedService(serviceType, serviceKey);
+
+        public object? GetService(Type serviceType)
+        {
+            if (serviceType == typeof(IServiceProvider) || serviceType == typeof(IServiceScopeFactory) || (hidesKeyedCheck && serviceType == typeof(IServiceProviderIsService)))
+            {
+                return this;
+            }
+
+            return hidesKeyedCheck && serviceType == typeof(IServiceProviderIsKeyedService) ? null : container.GetService(serviceType);
+        }
     }
 
     private sealed class WrappingProvider(IServiceProvider container, params object[] added) : IServiceProvider
