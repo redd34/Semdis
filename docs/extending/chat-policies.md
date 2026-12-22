@@ -235,7 +235,7 @@ public class NoMoneyAnswersVerifier : ChatHitVerifierBase
 
 Register it with `UseHitVerifier(new NoMoneyAnswersVerifier())` or `UseHitVerifier<NoMoneyAnswersVerifier>()` on the chat builder, or as an `IChatHitVerifier` service (keyed by cache name, or unkeyed). By default there is **no verifier**.
 
-A singleton client takes a verifier from dependency injection from a new service scope for every check. Register one that keeps state, owns resources or is slow to create as a singleton.
+A singleton client takes a verifier from dependency injection from a new service scope for every check. Register one that is slow to create or shares state between requests as a singleton, and then read the current user inside the check.
 
 Rules your verifier lives by:
 

@@ -239,7 +239,7 @@ public sealed class ServeWrongAnswerTests
         services.AddSemdisChat("faq", configure: chat => chat.UseSingleTenantScope("staff", "kb-1"));
         await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
         using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(provider);
-        log.Clear(); // building takes one to check the registration
+        Assert.Empty(log); // building looks at the registration and creates none
 
         await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
         await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
@@ -260,6 +260,72 @@ public sealed class ServeWrongAnswerTests
         SemdisChatDependencies built = new SemdisChatBuilder("faq").UseSingleTenantScope("staff", "kb-1").Build(scope.ServiceProvider, null, []);
 
         Assert.Same(scope.ServiceProvider.GetRequiredService<IChatHitVerifier>(), built.Verifier);
+    }
+
+    // The instance is not the container's, so nobody else would release it.
+    [Fact]
+    public async Task Verifier_and_resolver_of_unregistered_types_are_released_after_every_use()
+    {
+        var log = new List<string>();
+        ServiceCollection services = Services();
+        services.AddSingleton(log);
+        services.AddSemdisChat("faq", configure: chat => chat.UseScopeResolver<LoggingResolver>().UseHitVerifier<LoggingVerifier>());
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        using IChatClient client = new ChatClientBuilder(new CountingChatClient()).UseSemdis("faq").Build(provider);
+
+        for (int i = 0; i < 3; i++)
+        {
+            await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(3, log.Count(l => l == "resolver"));
+        Assert.Equal(3, log.Count(l => l == "resolver released"));
+        Assert.Equal(2, log.Count(l => l == "verifier"));
+        Assert.Equal(2, log.Count(l => l == "verifier released"));
+    }
+
+    // A registration that gives nothing must not mean "no verifier", nor quietly hand over to another one.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Registered_verifier_that_resolves_to_null_rejects_the_hit(bool keyed)
+    {
+        var inner = new CountingChatClient();
+        ServiceCollection services = Services();
+        services.AddSemdisChat("faq", configure: chat => chat.UseSingleTenantScope("staff", "kb-1"));
+        if (keyed)
+        {
+            services.AddKeyedScoped<IChatHitVerifier>("faq", (_, _) => null!);
+            services.AddScoped<IChatHitVerifier, AsyncDisposableVerifier>();
+        }
+        else
+        {
+            services.AddScoped<IChatHitVerifier>(_ => null!);
+        }
+
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(provider);
+
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, inner.Calls);
+    }
+
+    [Fact]
+    public async Task Changing_the_builder_later_does_not_change_a_client_that_was_built()
+    {
+        await using ServiceProvider provider = Services().BuildServiceProvider(validateScopes: true);
+        var builder = new SemdisChatBuilder("faq");
+        builder.UseScopeResolver((_, _) => Resolve("first")).UseHitVerifier(ScriptedVerifier.Rejecting("first"));
+        SemdisChatDependencies built = builder.Build(provider, null, []);
+
+        builder.UseScopeResolver((_, _) => Resolve("second")).UseHitVerifier(ScriptedVerifier.Accepting());
+
+        var view = new ChatRequestView("faq", [], null, null, false, new SemdisChatOptions());
+        Assert.Equal("first", (await built.ScopeResolver.ResolveAsync(view, TestContext.Current.CancellationToken)).TenantId);
+        var candidate = new ChatHitCandidate(view, "q", "a", CacheMatchKind.Exact, 1f);
+        Assert.False((await built.Verifier!.VerifyAsync(candidate, TestContext.Current.CancellationToken)).Accepted);
     }
 
     // Building a client is synchronous, but a scoped service may be able to release itself only asynchronously.
@@ -335,6 +401,40 @@ public sealed class ServeWrongAnswerTests
 
         protected override ValueTask<ChatHitVerdict> VerifyCoreAsync(ChatHitCandidate candidate, CancellationToken cancellationToken) =>
             new(string.Equals(_user, "alice-corp", StringComparison.Ordinal) ? Accept() : Reject("not_alice"));
+    }
+
+    public sealed class LoggingVerifier : ChatHitVerifierBase, IAsyncDisposable
+    {
+        private readonly List<string> _log;
+
+        public LoggingVerifier(List<string> log)
+        {
+            _log = log;
+            log.Add("verifier");
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await Task.Yield();
+            _log.Add("verifier released");
+        }
+
+        protected override ValueTask<ChatHitVerdict> VerifyCoreAsync(ChatHitCandidate candidate, CancellationToken cancellationToken) => new(Accept());
+    }
+
+    public sealed class LoggingResolver : ISemdisChatScopeResolver, IDisposable
+    {
+        private readonly List<string> _log;
+
+        public LoggingResolver(List<string> log)
+        {
+            _log = log;
+            log.Add("resolver");
+        }
+
+        public void Dispose() => _log.Add("resolver released");
+
+        public ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken) => Resolve("tenant");
     }
 
     public sealed class AsyncDisposableVerifier : ChatHitVerifierBase, IAsyncDisposable

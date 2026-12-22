@@ -123,26 +123,28 @@ const string Marker = "Question: ";
 
 chat.UseQuestionSelector(text =>
 {
-    int at = text.LastIndexOf(Marker, StringComparison.Ordinal);
-    return at < 0 ? null : (at + Marker.Length)..;
+    int at = text.IndexOf(Marker, StringComparison.Ordinal);
+    bool clear = at >= 0 && at == text.LastIndexOf(Marker, StringComparison.Ordinal);
+    return clear ? (at + Marker.Length).. : null; // a user or a document may have written the marker too: do not guess
 });
 ```
 
-Only that part is embedded, compared and stored as the question. **All text before and after it becomes part of the scope**, so an answer is never served for another context, not even one that differs by a space. The provider still gets the whole message.
+Only that part is embedded, compared and stored as the question. **All text before and after it becomes part of the scope**, so an answer is never served for another context, not even one that differs by a space or is split into other message parts. The provider still gets the whole message.
 
 | The function returns | What happens |
 |---|---|
 | A range | That part is the question |
 | `Range.All` | The whole message is the question. Use it for messages your application sends without context |
-| `null` | It found no question: the request bypasses as `question_not_selected`, and warning 2017 says so once |
+| `null` | It cannot tell where the question is: the request bypasses as `question_not_selected`, and warning 2017 says so once |
 | A range outside the text, or it throws | The request bypasses as `eligibility_error` |
 | An empty or blank part | The request bypasses as `empty_question` |
 
+- A bypass rule that applies to the request anyway, such as `multi_turn`, is reported instead of `question_not_selected` or `eligibility_error`.
 - The function gets the text of the last user message, joined when it has several text parts. It runs on your thread for every request, so keep it fast and thread-safe.
-- A wrong place costs hits, not correctness, as long as the shared text stays outside the question: everything is either compared or part of the scope. If a user can type your marker, search for the last one, as above.
+- **The place matters.** The selected text is matched like any question: by meaning, or as the same text, where extra spaces on one line do not count. Context left inside it brings the wrong matches back, and a selection that starts in the middle of the question compares only the rest of it. Use a marker that only your application writes, and return `null` when it is not clear.
 - **Expect hits only when the same context comes back.** If a reworded question makes your retriever return other passages, it is a miss.
 - Each distinct context is its own scope. Set a time to live, above all with PostgreSQL, which keeps a version row for every scope.
-- The resolver, bypass rules, contributors, verifier and `CaptureText` see the selected part as `Question`. `ChatRequestView.Messages` still holds the whole text.
+- The resolver, bypass rules, contributors, verifier and `CaptureText` see the selected part as `Question`. `ChatRequestView.Messages` still holds the whole text. When no question was selected, nothing is captured.
 - Setting a selector for the first time starts the cache cold: older entries hold whole prompts and are never matched again.
 
 Without a selector the middleware cannot know that a message holds more than a question, so shared text under 512 characters can still cause wrong matches. See [ADR 0020](../../decisions/0020-the-application-selects-the-question.md).
@@ -344,7 +346,7 @@ Not kept by design: reasoning content, per-message author names and the raw prov
 
 `IChatHitVerifier` (`src/Semdis.Extensions.AI/Interfaces/IChatHitVerifier.cs`) is an optional last check on a hit. It receives a `ChatHitCandidate` (the request, the cached question, the cached answer, the match kind and the similarity) and returns a `ChatHitVerdict` (accept, or reject with a short code). Derive from `ChatHitVerifierBase` and write `VerifyCoreAsync`. Register with `UseHitVerifier(...)` on the chat builder, or as a service (`IChatHitVerifier`, keyed by cache name or unkeyed). There is **no verifier by default**.
 
-A singleton client takes a verifier that comes from dependency injection from a new service scope for every check, like the [scope resolver](#scope-resolution-and-multi-tenant-isolation), so it never keeps an earlier request's user. Register one that keeps state, owns resources or is slow to create as a singleton, or pass an instance: its creation counts against the deadline, and `UseHitVerifier<T>()` with an unregistered type creates a new one per check that nothing disposes.
+A singleton client takes a verifier that comes from dependency injection from a new service scope for every check, like the [scope resolver](#scope-resolution-and-multi-tenant-isolation), so it never keeps an earlier request's user. So it may read the user when it is created. Its creation counts against the deadline: register one that is slow to create or shares state between requests as a singleton, or pass an instance, and then read the user inside the check. `UseHitVerifier<T>()` with a type that is not registered creates one for each check and disposes it afterwards. A registration that gives `null` or fails rejects the hit; it never means "no verifier".
 
 It fails closed:
 

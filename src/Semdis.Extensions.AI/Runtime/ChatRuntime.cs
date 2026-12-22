@@ -192,11 +192,24 @@ public partial class ChatRuntime : IChatRuntime
             }
 
             // A rule's reason comes first: it says more about the request than a selector that found no question or failed.
-            BypassReason? bypass = Dependencies.Eligibility.Evaluate(view, settings.Options);
-            if (bypass is null)
+            // Not the length rule: without a selected question it measured the whole message.
+            BypassReason? bypass;
+            try
+            {
+                bypass = Dependencies.Eligibility.Evaluate(view, settings.Options);
+            }
+            finally
+            {
+                if (Dependencies.QuestionSelector is not null && view.AroundQuestion is null)
+                {
+                    view.ClearQuestion();
+                }
+            }
+
+            if (bypass is null || (bypass == BypassReason.QuestionTooLong && (notSelected || selectorError is not null)))
             {
                 selectorError?.Throw();
-                bypass = notSelected ? BypassReason.QuestionNotSelected : null;
+                bypass = notSelected ? BypassReason.QuestionNotSelected : bypass;
             }
 
             if (bypass is not null)
@@ -257,9 +270,16 @@ public partial class ChatRuntime : IChatRuntime
             return true;
         }
 
+        // A blank fingerprint separates nothing, and the scope refuses it. With a hash behind it, it would no longer look blank.
+        if (string.IsNullOrWhiteSpace(fingerprint.Value))
+        {
+            return false;
+        }
+
         var writer = new CanonicalWriter();
         writer.WriteString(ChatConstants.Fingerprint.Tags.BeforeQuestion, around.Before);
         writer.WriteString(ChatConstants.Fingerprint.Tags.AfterQuestion, around.After);
+        WriteParts(view, around.Before.Length, around.After.Length, writer);
         if (writer.Unavailable)
         {
             return false;
@@ -267,6 +287,32 @@ public partial class ChatRuntime : IChatRuntime
 
         fingerprint = fingerprint with { Value = fingerprint.Value + ChatConstants.Fingerprint.AroundQuestionSeparator + writer.Hash() };
         return true;
+    }
+
+    // The provider sees where each part of the message starts, and the joined text does not show it. Positions are counted from the nearest end of the question,
+    // so a question of another length keeps them.
+    private static void WriteParts(ChatRequestView view, int before, int after, CanonicalWriter writer)
+    {
+        int questionEnd = before + view.Question!.Length;
+        int position = 0;
+        foreach (AIContent content in view.Messages[view.QuestionMessageIndex].Contents)
+        {
+            if (position <= before)
+            {
+                writer.WriteInt64(ChatConstants.Fingerprint.Tags.PartBeforeQuestion, position);
+            }
+            else if (position < questionEnd)
+            {
+                writer.WriteInt64(ChatConstants.Fingerprint.Tags.PartInsideQuestion, position - before);
+            }
+            else
+            {
+                writer.WriteInt64(ChatConstants.Fingerprint.Tags.PartAfterQuestion, questionEnd + after - position);
+            }
+
+            writer.WriteBool(ChatConstants.Fingerprint.Tags.PartIsText, content is TextContent);
+            position += (content as TextContent)?.Text?.Length ?? 0;
+        }
     }
 
     // The resolver can run after the request returned: it gets copies, so a caller or downstream middleware that mutates or reuses its objects can never race with it.

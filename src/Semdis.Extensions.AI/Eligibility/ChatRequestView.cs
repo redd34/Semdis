@@ -102,6 +102,9 @@ public class ChatRequestView
         Question = text.Substring(start, length);
     }
 
+    // For a request without a selected question: the whole text may hold private context, and Question may be captured.
+    internal void ClearQuestion() => Question = null;
+
     /// <summary>Determines whether a role is a system or developer role.</summary>
     /// <param name="role">The role.</param>
     /// <returns><see langword="true"/> for system and developer.</returns>

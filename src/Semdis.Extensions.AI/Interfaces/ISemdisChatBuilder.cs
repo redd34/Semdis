@@ -66,6 +66,7 @@ public interface ISemdisChatBuilder
     /// <remarks>
     /// The function gets the text of the last user message and returns where the question is. <see cref="Range.All"/> means all of it; <see langword="null"/> means
     /// it cannot tell, and the request bypasses the cache as <c>question_not_selected</c>. A function that throws or returns a range outside the text bypasses as <c>eligibility_error</c>.
+    /// A bypass rule that applies anyway, such as <c>multi_turn</c>, is reported first. Return <see langword="null"/> when the marker you look for occurs more than once: text from a user or a document may contain it.
     /// It runs on the caller's thread for every request, so it must be fast and safe to call from many threads. The provider always gets the whole message.
     /// </remarks>
     /// <param name="selector">The function.</param>
@@ -99,7 +100,8 @@ public interface ISemdisChatBuilder
 
     /// <summary>
     /// Uses a hit verifier created by dependency injection (or activated). A client built from the root provider takes it from a new service scope for every check,
-    /// so register a verifier that keeps state, owns resources or is slow to create as a singleton.
+    /// so it may read the current user when it is created. Register it as a singleton if it is slow to create or shares state between requests; it must then read the user inside the check.
+    /// A type that is not registered is created for each check and disposed after it.
     /// </summary>
     /// <typeparam name="T">The verifier type.</typeparam>
     /// <returns>This builder.</returns>

@@ -91,6 +91,37 @@ public sealed class QuestionSelectorTests
         Assert.Equal(ChatOutcomeKind.ServedExact, rig.Observer.Outcomes[2].Kind);
     }
 
+    // The provider sees where one part ends and the next begins, so "12" + "3" is another prompt than "1" + "23". A '#' stands for an image.
+    [Theory]
+    [InlineData("12|3|Question: which is first", "1|23|Question: which is first")]
+    [InlineData("Question: which is first|12|3", "Question: which is first|1|23")]
+    [InlineData("before |#|after Question: which", "before after |#|Question: which")]
+    [InlineData("Question: which| is first", "Question: which is| first")]
+    [InlineData("context Question: which", "context |Question: which")]
+    public async Task Text_split_into_other_parts_is_never_served(string first, string second)
+    {
+        using Rig rig = Serve(
+            text => text.IndexOf(Marker, StringComparison.Ordinal) is var at && text.IndexOf("first", StringComparison.Ordinal) is > 0 and var end ? at..(end + 5) : at..,
+            o => o.Bypass.NonTextContent = false);
+
+        await SendPartsAsync(rig, first);
+        ChatResponse other = await SendPartsAsync(rig, second);
+        ChatResponse again = await SendPartsAsync(rig, second);
+
+        Assert.Equal(("answer 2", "answer 2"), (other.Text, again.Text));
+    }
+
+    [Fact]
+    public async Task Reworded_question_in_a_part_of_its_own_is_served()
+    {
+        using Rig rig = Serve(AfterMarker);
+
+        await SendPartsAsync(rig, Refunds + "|" + Asked + " now");
+        ChatResponse second = await SendPartsAsync(rig, Refunds + "|" + Reworded);
+
+        Assert.Equal("answer 1", second.Text);
+    }
+
     [Fact]
     public async Task Custom_fingerprinter_that_ignores_the_context_still_isolates_it()
     {
@@ -101,6 +132,21 @@ public sealed class QuestionSelectorTests
 
         Assert.Equal(2, rig.Inner.Calls);
         Assert.All(rig.Observer.Outcomes, o => Assert.Equal(ChatOutcomeKind.WouldMiss, o.Kind));
+    }
+
+    // A blank fingerprint separates nothing. The hash of the surrounding text must not make it look like a usable one.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public async Task Blank_custom_fingerprint_bypasses(string? value)
+    {
+        using Rig rig = Serve(AfterMarker, deps: d => d.Fingerprinter = new ConstantFingerprinter(value));
+
+        await rig.SendAsync(Refunds + Asked);
+        await rig.SendAsync(Refunds + Asked);
+
+        Assert.Equal(2, rig.Inner.Calls);
+        Assert.All(rig.Observer.Outcomes, o => Assert.Equal(BypassReason.FingerprintUnavailable, o.BypassReason));
     }
 
     // Entries stored before the selector was set hold whole prompts, so they must not answer a plain question.
@@ -194,6 +240,19 @@ public sealed class QuestionSelectorTests
         Assert.Null(outcome.FallbackStage);
     }
 
+    // The length rule saw the whole message only because no question was selected, so its reason would hide the real one.
+    [Theory]
+    [InlineData(true, "eligibility_error")]
+    [InlineData(false, "question_not_selected")]
+    public async Task Selector_problem_is_reported_for_a_message_over_the_length_limit(bool throws, string expected)
+    {
+        using Rig rig = Serve(_ => throws ? throw new FormatException("boom") : null, o => o.MaxQuestionChars = 10);
+
+        await rig.SendAsync(Refunds + Asked);
+
+        Assert.Equal(expected, Assert.Single(rig.Observer.Outcomes).BypassReason?.Code);
+    }
+
     [Fact]
     public async Task Blank_selection_bypasses()
     {
@@ -202,6 +261,33 @@ public sealed class QuestionSelectorTests
         await rig.SendAsync(Asked);
 
         Assert.Equal(BypassReason.EmptyQuestion, Assert.Single(rig.Observer.Outcomes).BypassReason);
+    }
+
+    // Without a selected question the text is the whole prompt, which may hold private context.
+    [Theory]
+    [InlineData("null", false)]
+    [InlineData("throws", false)]
+    [InlineData("range", false)]
+    [InlineData("null", true)]
+    public async Task Whole_message_is_never_captured_when_no_question_was_selected(string problem, bool otherReason)
+    {
+        using var activities = new ActivityCapture("faq");
+        using Rig rig = Serve(
+            text => problem switch
+            {
+                "null" => null,
+                "throws" => throw new FormatException("boom"),
+                _ => ..(text.Length + 1),
+            },
+            o => o.CaptureText = true);
+        ChatOptions options = Rig.Opts();
+        options.ConversationId = otherReason ? "c-1" : null;
+
+        await rig.Client.GetResponseAsync(Refunds + Asked, options, TestContext.Current.CancellationToken);
+
+        Assert.Null(Assert.Single(rig.Observer.Outcomes).Question);
+        Assert.DoesNotContain(rig.Logs.GetSnapshot(), l => l.Message.Contains("thirty days", StringComparison.Ordinal));
+        Assert.DoesNotContain(activities.Stopped.SelectMany(a => a.TagObjects), t => t.Value is string s && s.Contains("thirty days", StringComparison.Ordinal));
     }
 
     // The surrounding text may be private: it is never captured, and the resolver and the verifier see the same question as the cache.
@@ -236,13 +322,19 @@ public sealed class QuestionSelectorTests
         Assert.Equal(Range.All, earlier.Merge(new SemdisChatBuilder("faq").UseQuestionSelector(_ => Range.All)).Build(null, null, []).QuestionSelector!("x"));
     }
 
-    private sealed class ConstantFingerprinter : IChatRequestFingerprinter
+    private static Task<ChatResponse> SendPartsAsync(Rig rig, string parts) =>
+        rig.Client.GetResponseAsync(
+            [new ChatMessage(ChatRole.User, [.. parts.Split('|').Select(p => p == "#" ? (AIContent)new UriContent("https://example.com/a.png", "image/png") : new TextContent(p))])],
+            Rig.Opts(),
+            TestContext.Current.CancellationToken);
+
+    private sealed class ConstantFingerprinter(string? value = "constant") : IChatRequestFingerprinter
     {
         public int Version => 1;
 
         public bool TryCompute(ChatRequestView request, Semdis.Abstractions.Embeddings.EmbedderIdentity embedder, out ChatFingerprint fingerprint)
         {
-            fingerprint = new ChatFingerprint(Version, "constant");
+            fingerprint = new ChatFingerprint(Version, value!);
             return true;
         }
     }
