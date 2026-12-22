@@ -4,8 +4,17 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- `PgVectorStoreOptions.UseHnswIndex` (default `false`): lets semantic lookups in the PostgreSQL store use an approximate HNSW index, for very large single scopes. It can miss stored matches; see [exact search and the optional HNSW index](docs/extending/storage-providers.md#exact-search-and-the-optional-hnsw-index).
+
+### Changed
+
+- The PostgreSQL store no longer creates an HNSW index by default. Tables made by `0.1.0-preview.2` keep theirs: the store ignores it and never drops it, but it still slows writes, so [drop it](docs/extending/storage-providers.md#exact-search-and-the-optional-hnsw-index) once no process runs preview.2. Semantic lookup time now grows with the size of the scope (roughly 10 ms for 10,000 rows of 384 dimensions, 44 ms for 1,536); with large scopes, check the chat middleware's 50 ms `SemanticLookup` timeout.
+
 ### Fixed
 
+- The PostgreSQL store no longer misses stored answers when other scopes hold the same or similar questions. Semantic lookups went through one HNSW index over all scopes, so nearer rows of other scopes could hide a match; they are now exact within the scope ([ADR 0015](docs/decisions/0015-postgresql-search-is-exact-by-default.md)).
 - The in-memory store releases the question, answer and vector of a removed entry at once. Before, the eviction queue and the expiry heap kept replaced, invalidated and (with a time to live) evicted entries alive until they were rebuilt, so memory could grow far past `MaxBytes` and data stayed in memory after `RemoveScope`, `RemoveByTag` or `Remove`. Custom `IEvictionPolicy` implementations that keep their own references should drop removed entries themselves.
 
 ## [0.1.0-preview.2] - 2026-12-21
