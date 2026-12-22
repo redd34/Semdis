@@ -119,9 +119,10 @@ The cache key for a chat request has two parts: the **question text** (what the 
 - Format: `chatctx-v2:` followed by 64 lowercase hex characters (SHA-256). Type: `ChatFingerprint(int Version, string Value)` (`src/Semdis.Extensions.AI/Fingerprinting/ChatFingerprint.cs`).
 - The default is `Sha256ChatRequestFingerprinter`, which writes fields to a length-prefixed canonical byte stream (`CanonicalWriter`) so no field can "shift" into its neighbour.
 - Hashed, in order: a domain tag and version; provider (name or override); endpoint (normalised, no query, fragment or credentials); model id; instructions; system and developer messages (with their position when one comes after another message, so `[system, user]` and `[user, system]` differ); the user message author name; response format (including JSON schema, canonicalised); temperature, topP, topK, max output tokens, penalties, seed; stop sequences (sorted); tools; conversation state; `FingerprintSalt`; history (tools, conversation state and history are only reachable when the matching toggle is off); trusted additional properties; then contributors in name order.
-- **Not** hashed, on purpose: the question (it is the key itself); tenant, authorization scope and knowledge revision (they are separate scope fields so a scope can be invalidated on its own); the embedding identity (already part of the bound cache scope).
+- **Not** hashed, on purpose: the question (it is the key itself); tenant, authorization scope and knowledge revision (they are separate scope fields); the embedding identity (already part of the bound cache scope).
 - If a value cannot be written in a stable way (an unknown content type, a hosted tool such as web search or an MCP server when `Bypass.Tools` is off, NaN, an unpaired surrogate), no fingerprint is produced and the request bypasses as `fingerprint_unavailable`. Safe by default.
 - The fingerprint is opaque and is never logged or used as a metric tag by default.
+- Your application cannot rebuild the scope of a chat entry, because it does not know the fingerprint. So `RemoveByTagAsync` and `InvalidateScopeAsync` do not reach chat entries. See [removing a cached answer](#removing-a-cached-answer).
 
 Use `FingerprintSalt` to separate entries when something outside the request changes the answer, such as a prompt-template version. To add data to the fingerprint, implement `IFingerprintContributor`. A provider adapter (`IChatProviderAdapter`) is a contributor that also tells the rules which provider-specific properties it trusts; the package ships no built-in adapters. The base class is `ChatRequestFingerprinterBase`. See [extending](../../extending/README.md).
 
@@ -251,7 +252,7 @@ It fails closed:
 | No budget is left when it would start | Verifier not called | `HitRejected`, `budget_exhausted` |
 | (The hit is semantic and below `ServeSimilarityThreshold`) | Verifier not called, provider called | `HitRejected`, `below_serve_threshold` |
 
-The verifier's deadline is the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. The call is raced against the clock, so a verifier that ignores its cancellation token still cannot hold the caller up. A hit the verifier rejected is **not** replaced by the fresh answer, so an entry that is always rejected costs one verifier call per request until it expires or the scope is invalidated. Rejection codes can be unbounded, so they appear in `ChatCacheOutcome.RejectionCode` and logs, never as a metric tag.
+The verifier's deadline is the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. The call is raced against the clock, so a verifier that ignores its cancellation token still cannot hold the caller up. A hit the verifier rejected is **not** replaced by the fresh answer, so an entry that is always rejected costs one verifier call per request until it expires or you [remove it](#removing-a-cached-answer). Rejection codes can be unbounded, so they appear in `ChatCacheOutcome.RejectionCode` and logs, never as a metric tag.
 
 ### Streaming in Serve mode
 
@@ -267,13 +268,69 @@ The verifier's deadline is the smaller of `Timeouts.Verifier` (100 ms) and what 
 
 ## Observers and outcomes
 
-Every request, including bypasses, failures and cancellations, produces one `ChatCacheOutcome` (`src/Semdis.Extensions.AI/Observation/ChatCacheOutcome.cs`). Its kind is one of `Bypassed`, `WouldHitExact`, `WouldHitSemantic`, `WouldMiss`, `CacheUnavailable`, `ServedExact`, `ServedSemantic`, `HitRejected` (an open set). It carries cache name, mode, bypass reason, rejection code (only for `HitRejected`), match kind, similarity, matched entry id, admission result and code, provider result, fallback stage and reason, token counts, and three durations: overhead, probe and provider.
+Every request, including bypasses, failures and cancellations, produces one `ChatCacheOutcome` (`src/Semdis.Extensions.AI/Observation/ChatCacheOutcome.cs`). Its kind is one of `Bypassed`, `WouldHitExact`, `WouldHitSemantic`, `WouldMiss`, `CacheUnavailable`, `ServedExact`, `ServedSemantic`, `HitRejected` (an open set). It carries cache name, mode, bypass reason, rejection code (only for `HitRejected`), match kind, similarity, matched entry id, [removal handles](#removing-a-cached-answer), admission result and code, provider result, fallback stage and reason, token counts, and three durations: overhead, probe and provider.
 
 To receive outcomes, implement `ISemdisChatObserver.OnOutcome(in ChatCacheOutcome)` or derive from `SemdisChatObserverBase`, which routes by kind (`OnBypassed`, `OnWouldHit`, `OnWouldMiss`, `OnCacheUnavailable`, `OnServed`, `OnHitRejected`, `OnOther`). Register with `AddSemdisOutcomeObserver<T>()` or `AddObserver` on the builder. Observers are called inline, so keep them fast.
 
 The outcome intentionally has **no** tenant, scope, fingerprint or vector fields. The question is included only when `CaptureText` is on (see [telemetry](../telemetry/README.md)).
 
 With `CaptureText` on, a would-hit, served or rejected hit also carries `MatchedQuestion`: the cached question it matched, cut to `MaxCapturedChars`. Read it next to `Question` to judge whether the two ask the same thing before you turn Serve on. **It is the text of an earlier request from the same scope, so another user may have written it.** It is on the outcome only, never in metrics, traces or logs; if your observer writes it somewhere, protect that place like the cache itself.
+
+### Removing a cached answer
+
+A user reports a wrong or personal answer. The outcome carries two handles (`IChatEntryHandle`, `src/Semdis.Extensions.AI/Interfaces/IChatEntryHandle.cs`), each with the `EntryId` and `RemoveAsync`:
+
+| Outcome member | The entry | Set when |
+|---|---|---|
+| `MatchedEntry` | The one a hit matched | Served, would-hit and rejected hits |
+| `StoredEntry` | The one this request stored or replaced | Admission wrote the fresh answer |
+
+The answer your user saw is behind `MatchedEntry` for a served answer and behind `StoredEntry` for a fresh one. In Observe mode, and after a rejected hit, `MatchedEntry` is a cached answer the user did **not** see; remove it too if it is wrong.
+
+The outcome goes to observers, not to your calling code. One way to bring the handle back is an object per request:
+
+```csharp
+public sealed class AnswerFeedback
+{
+    public static readonly AsyncLocal<AnswerFeedback?> Current = new();
+
+    public IChatEntryHandle? Entry { get; set; }
+}
+
+public sealed class KeepHandle : SemdisChatObserverBase
+{
+    public override void OnOutcome(in ChatCacheOutcome outcome)
+    {
+        if (AnswerFeedback.Current.Value is { } feedback)
+        {
+            feedback.Entry = outcome.Kind is ChatOutcomeKind.ServedExact or ChatOutcomeKind.ServedSemantic
+                ? outcome.MatchedEntry
+                : outcome.StoredEntry;
+        }
+    }
+}
+
+// Around one call:
+var feedback = new AnswerFeedback();
+AnswerFeedback.Current.Value = feedback;
+ChatResponse response = await client.GetResponseAsync(messages, options, cancellationToken);
+
+// Later, on "this answer is wrong":
+if (feedback.Entry is { } entry)
+{
+    await entry.RemoveAsync(cancellationToken);
+}
+```
+
+Limits:
+
+- **A handle lives in this process.** You cannot save it, send it to another instance or use it after a restart, even when the entry itself is in PostgreSQL. Keep handles only as long as you need them, for example in a bounded map by your message id.
+- **It removes one entry.** The same wrong answer may also be cached under another wording, model or system prompt, so the next request can still hit a close entry; remove that one through its own `MatchedEntry`. When the next request does call the provider, the provider can give the same answer again.
+- `RemoveAsync` returns `false` when the entry is already gone (removed, replaced, evicted or expired). A store failure is thrown.
+- `StoredEntry` is `null` when a write was given up at its deadline, although the write may still reach the store.
+- **There is no tenant-wide erase for chat entries.** See [privacy and isolation](../../guides/privacy-and-isolation.md#removing-cached-answers).
+
+The handle shows nothing about the scope: printing or serialising it gives the entry id only.
 
 To estimate savings before you serve: count the `WouldHit*` outcomes and read `semdis.chat.tokens` with `semdis.outcome=would_hit`. Once you serve, count the `Served*` outcomes (`semdis.outcome=served`); a served request carries no token counts, so the saving is an estimate from your Observe data.
 
@@ -320,9 +377,9 @@ Today you can: set a temperature in the pipeline (for example `ConfigureOptions(
 | Fingerprint | `Sha256ChatRequestFingerprinter`, `CanonicalWriter` | `src/Semdis.Extensions.AI/Fingerprinting/` |
 | Scope | `ChatScopeResolution`, `SingleTenantScopeResolver` | `src/Semdis.Extensions.AI/Scoping/` |
 | Admission | `DefaultChatAdmissionPolicy`, `ChatAdmissionCandidate` | `src/Semdis.Extensions.AI/Admission/` |
-| Observation | `ChatCacheOutcome`, `ChatOutcomeKind`, `SemdisChatObserverBase` | `src/Semdis.Extensions.AI/Observation/` |
+| Observation | `ChatCacheOutcome`, `ChatOutcomeKind`, `SemdisChatObserverBase`, `ChatEntryHandle` | `src/Semdis.Extensions.AI/Observation/` |
 | Verification | `IChatHitVerifier` (in `Interfaces/`), `ChatHitVerifierBase`, `ChatHitCandidate`, `ChatHitVerdict` | `src/Semdis.Extensions.AI/Verification/` |
-| Contracts | 23 interfaces | `src/Semdis.Extensions.AI/Interfaces/` |
+| Contracts | 24 interfaces | `src/Semdis.Extensions.AI/Interfaces/` |
 | Constants | `ChatConstants` (all defaults and names) | `src/Semdis.Extensions.AI/Constants/ChatConstants.cs` |
 
 ## Related

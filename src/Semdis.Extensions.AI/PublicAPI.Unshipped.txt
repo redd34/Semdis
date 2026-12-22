@@ -834,3 +834,15 @@ virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnServed(in Semd
 virtual Semdis.Extensions.AI.Runtime.ObserveChatHandler.TryServeAsync(Semdis.Extensions.AI.Interfaces.IObserveSession! session, Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Runtime.ChatServedAnswer?>
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedQuestion.get -> string?
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedQuestion.init -> void
+Semdis.Extensions.AI.Interfaces.IChatEntryHandle
+Semdis.Extensions.AI.Interfaces.IChatEntryHandle.EntryId.get -> System.Guid
+Semdis.Extensions.AI.Interfaces.IChatEntryHandle.RemoveAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedEntry.get -> Semdis.Extensions.AI.Interfaces.IChatEntryHandle?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedEntry.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.StoredEntry.get -> Semdis.Extensions.AI.Interfaces.IChatEntryHandle?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.StoredEntry.init -> void
+Semdis.Extensions.AI.Observation.ChatEntryHandle
+Semdis.Extensions.AI.Observation.ChatEntryHandle.ChatEntryHandle(System.Guid entryId, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>! remove) -> void
+Semdis.Extensions.AI.Observation.ChatEntryHandle.EntryId.get -> System.Guid
+override Semdis.Extensions.AI.Observation.ChatEntryHandle.ToString() -> string!
+virtual Semdis.Extensions.AI.Observation.ChatEntryHandle.RemoveAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>

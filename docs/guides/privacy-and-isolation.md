@@ -17,7 +17,7 @@ You build a `SemdisScope` with four fields. Semdis adds two more (the embedding 
 | `EmbeddingModel` | Semdis | The model that made the vectors. Vectors from different models are never compared. | `text-embedding-3-small` |
 | `EmbeddingDimensions` | Semdis | The vector size. | `1536` |
 
-In the chat middleware a request-context fingerprint (provider, model, instructions, sampling options and more) is added to `RequestContext` for you. Types: `src/Semdis.Abstractions/Scoping/SemdisScope.cs` and `CacheScope.cs`. Background: [ADR 0005](../decisions/0005-cache-scope-partitions-and-sha256-fingerprint.md).
+In the chat middleware `RequestContext` is a fingerprint of the request (provider, model, instructions, sampling options and more) that Semdis builds for you, so your application cannot rebuild the scope of a chat entry. Types: `src/Semdis.Abstractions/Scoping/SemdisScope.cs` and `CacheScope.cs`. Background: [ADR 0005](../decisions/0005-cache-scope-partitions-and-sha256-fingerprint.md).
 
 ## A wrong use that leaks answers
 
@@ -52,6 +52,24 @@ In Observe the chat middleware never changes an answer. In Serve it returns a ca
 6. **Anyone who can ask can write.** The first answer in a scope is served to everyone in that scope. A user who gets the model to say something false with an innocent-looking question plants that answer for the others. Keep scopes narrow, set a time to live, and use a verifier where that matters.
 
 Details: [Serve mode](../components/chat-middleware/README.md#serve-mode).
+
+## Removing cached answers
+
+How you remove an entry depends on who wrote it.
+
+**Entries you wrote through the cache API** (`ForScope(scope)`): you know the scope, so use `RemoveAsync(entryId)`, `RemoveByTagAsync(tag)` or `InvalidateScopeAsync()` on that handle. Each works inside that one scope.
+
+**Entries the chat middleware wrote:** those three calls do not reach them, because you cannot rebuild their scope. You can:
+
+1. **Remove one entry** with the handle on the outcome: `MatchedEntry` (the entry a hit matched) or `StoredEntry` (the entry this request stored), then `RemoveAsync`. See [removing a cached answer](../components/chat-middleware/README.md#removing-a-cached-answer) for how to keep the handle.
+2. **Stop serving old answers** by changing `KnowledgeRevision`. Nothing is deleted: the old entries stay until they are evicted or expire.
+3. **Limit how long entries live** with `EntryTimeToLive`.
+
+The limits, plainly:
+
+- A handle lives in the process that created it. It cannot be saved for later, and after a restart it is gone, while entries in PostgreSQL remain.
+- It removes one entry. Other entries can hold the same text.
+- **There is no tenant-wide erase.** Semdis cannot list or delete every entry of a tenant or a user. If you must be able to erase on request, set a time to live, keep personal answers out of the cache, and know that dropping everything means clearing the whole store (for the in-memory one, restart every process that has one; for PostgreSQL, empty its entries table).
 
 ## What is stored, and how
 
@@ -95,7 +113,7 @@ Three things to know:
 1. **Derive the scope from the authenticated identity on the server.** Never take `TenantId` or `AuthorizationScope` from the request body or a header the user controls.
 2. **Make `AuthorizationScope` as narrow as the answer needs.** If the answer depends on who is asking, put that in the scope. If it can differ per person, use a per-user value.
 3. **Do not cache answers that contain personal data** unless the scope is per user. Use the chat bypass rules or a separate cache name for such traffic.
-4. **Always set `KnowledgeRevision`.** Change it when your data changes, or remove entries with `RemoveByTagAsync` or `InvalidateScopeAsync`.
+4. **Always set `KnowledgeRevision`.** Change it when your data changes. To delete entries, see [removing cached answers](#removing-cached-answers).
 5. **Keep `CaptureText` off.**
 6. **Use a dedicated cache name for Observe mode.** Observe writes real entries, tagged `semdis:observe`. If you later switch a cache to Serve, the entries it already holds are served to users, so keep Observe traffic you do not want served in a separate cache.
 7. **Do not share one process cache across trust boundaries.** A process owns its cache, and a bug anywhere in the process can read it.
