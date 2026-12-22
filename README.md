@@ -175,6 +175,17 @@ using Semdis.Abstractions.Interfaces;
 ISemdisCache cache = SemdisCache.Create(myEmbeddingGenerator, threshold: 0.9f);
 ```
 
+This one-liner needs a generator that reports its model id and vector size. The common OpenAI and Ollama adapters report
+no size unless you give them one, and Semdis never guesses it. Pass your model's size to the adapter if
+both take one (for example `AsIEmbeddingGenerator(1536)`), or set it on the cache with the `Create` that takes a configure
+callback:
+
+```csharp
+ISemdisCache cache = SemdisCache.Create("faq", b => b
+    .Configure(o => { o.SimilarityThreshold = 0.9f; o.Embedding.Dimensions = 1536; })
+    .UseEmbeddingGenerator(myEmbeddingGenerator));
+```
+
 The scope handle also has `GetAsync`, `SetAsync`, `RemoveAsync`, `RemoveByTagAsync` and
 `InvalidateScopeAsync`. There is no default tenant and no default threshold: both are always explicit.
 

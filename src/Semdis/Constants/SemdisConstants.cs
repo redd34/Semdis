@@ -198,6 +198,9 @@ internal static class SemdisConstants
         /// <summary>Composite format for the missing-threshold message: cache name.</summary>
         internal static readonly CompositeFormat SimilarityThresholdRequired = CompositeFormat.Parse("Cache '{0}': SimilarityThreshold is required.");
 
+        /// <summary>Composite format for a generator that reports no vector size: cache name, model id.</summary>
+        internal static readonly CompositeFormat EmbeddingDimensionsUnknown = CompositeFormat.Parse("Cache '{0}': the embedding dimensions are unknown. The generator does not report the vector size of model '{1}', and Semdis never guesses it. Set Embedding:Dimensions to the model's vector size, in configuration or with Configure(o => o.Embedding.Dimensions = <size>). Without dependency injection: SemdisCache.Create(name, b => b.Configure(o => {{ o.SimilarityThreshold = <threshold>; o.Embedding.Dimensions = <size>; }}).UseEmbeddingGenerator(generator)). Or, if the adapter and the model take a size, pass it to the adapter, for example AsIEmbeddingGenerator(1536).");
+
         /// <summary>Composite format for a store that lacks the baseline: cache name, store name, missing capabilities.</summary>
         internal static readonly CompositeFormat MissingBaseline = CompositeFormat.Parse("Cache '{0}': store '{1}' does not support StoreCapabilities.{2}, which every store must support. A store must report StoreCapabilities.Baseline (SemanticSearch, ExactMatch and ScopeVersions).");
 

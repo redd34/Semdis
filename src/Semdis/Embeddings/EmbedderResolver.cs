@@ -1,8 +1,10 @@
+using System.Globalization;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Semdis.Abstractions.Embeddings;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Composition;
+using Semdis.Constants;
 using Semdis.Interfaces;
 
 namespace Semdis.Embeddings;
@@ -42,7 +44,7 @@ public class EmbedderResolver : IEmbedderResolver
 
         return dimensions is > 0
             ? new MeaiEmbedder(generator, new EmbedderIdentity(modelId, dimensions.Value))
-            : throw new InvalidOperationException($"Cache '{context.Name}': the embedding dimensions are unknown. Set Embedding:Dimensions.");
+            : throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.EmbeddingDimensionsUnknown, context.Name, modelId));
     }
 
     private static IEmbeddingGenerator<string, Embedding<float>> ResolveGenerator(CacheBuildContext context)

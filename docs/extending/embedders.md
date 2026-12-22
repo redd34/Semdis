@@ -49,6 +49,8 @@ public interface IEmbedder
 Model id and dimensions come from `Embedding:ModelId` and `Embedding:Dimensions` in the cache options, else from the generator's metadata (`DefaultModelId`, `DefaultModelDimensions`). If both exist and disagree, startup throws. If neither exists, startup throws; the id is never guessed, because it is part of the scope. `SemdisStartupValidator` resolves every cache at host start so these mistakes fail early.
 
 > **Note:** if your generator reports no metadata, set `Embedding:ModelId` and `Embedding:Dimensions` in configuration or with `Configure(o => ...)`.
+>
+> The common OpenAI (`AsIEmbeddingGenerator()`) and Ollama (`OllamaApiClient`) generators report a model id but no vector size, so `SemdisCache.Create(generator, threshold)` throws for them. Give the model's size to the adapter if both take one (`AsIEmbeddingGenerator(1536)`; the OpenAI adapter then also sends the size with each request), or set `Embedding:Dimensions`. Without dependency injection, use `SemdisCache.Create(name, b => b.Configure(o => ...).UseEmbeddingGenerator(generator))`.
 
 ## Sketch: a deterministic embedder for tests
 
