@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>e2</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Semdis.Dashboard/Semdis.Dashboard.csproj" />
+    <ProjectReference Include="../../../eval/Semdis.Eval/Semdis.Eval.csproj" />
+  </ItemGroup>
+</Project>

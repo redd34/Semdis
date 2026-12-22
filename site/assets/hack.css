@@ -1,0 +1,41 @@
+/* Shared kit for the hackathon pages. Palette and type: docs/design/README.md. */
+@import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700;800&family=Atkinson+Hyperlegible+Mono:wght@400;600&display=swap");
+:root{--coral:#F7444E;--paper:#F7F8F3;--teal:#78BCC4;--navy:#002C3E;--white:#fff;--line:#D9DED6;--navy-70:#3D5F6E;--teal-tint:#E6F2F4;--coral-tint:#FDE9EA;
+--font-body:"Atkinson Hyperlegible Next","Segoe UI",system-ui,sans-serif;--font-mono:"Atkinson Hyperlegible Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--navy);font:400 1.0625rem/1.6 var(--font-body)}
+a{color:var(--navy);text-decoration-color:var(--coral);text-decoration-thickness:2px;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
+.wrap{max-width:68rem;margin:0 auto;padding:0 1.5rem}
+.topbar{background:var(--navy);color:var(--paper)}.topbar .wrap{display:flex;gap:1.5rem;justify-content:space-between;padding-block:.75rem;flex-wrap:wrap}.topbar a{color:var(--paper)}
+.hero{background:var(--navy);color:var(--paper);padding:3rem 0 3.5rem}.hero h1{font-size:clamp(2rem,4.5vw,3.25rem);line-height:1.1;font-weight:800;margin:.25rem 0 1rem;max-width:22ch;text-wrap:balance}
+.hero .lead{font-size:1.25rem;max-width:58ch;margin:0}.hero .team{color:var(--teal);font-weight:700;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.5rem 0 0;padding:0;list-style:none}.chip{border:1.5px solid currentColor;border-radius:4px;padding:.1rem .6rem;font-weight:700;font-size:.95rem}
+.chip.defect{background:var(--coral);border-color:var(--coral);color:var(--navy)}.chip.idea{background:var(--teal);border-color:var(--teal);color:var(--navy)}
+main section{padding:2.5rem 0 0}main section:last-child{padding-bottom:4rem}
+h2{font-size:1.65rem;line-height:1.2;font-weight:800;margin:0 0 1rem;text-wrap:balance}h3{font-size:1.2rem;margin:1.5rem 0 .5rem}
+p,li{max-width:68ch}
+code{font-family:var(--font-mono);font-size:.93em;background:var(--teal-tint);padding:.05em .3em;border-radius:3px;overflow-wrap:anywhere}
+pre{background:var(--navy);color:var(--paper);padding:1.1rem 1.25rem;border-radius:8px;overflow-x:auto;font:400 .92rem/1.55 var(--font-mono);margin:0 0 1.25rem}pre code{background:none;padding:0;font-size:1em;overflow-wrap:normal}
+.tablewrap{overflow-x:auto;margin:0 0 1.25rem}table{border-collapse:collapse;width:100%;background:var(--white)}th,td{text-align:left;vertical-align:top;padding:.6rem .8rem;border-bottom:1px solid var(--line)}th{background:var(--navy);color:var(--paper)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1.5rem}
+.note{background:var(--teal-tint);padding:1rem 1.25rem;border-radius:8px;margin:0 0 1.25rem}.note.warn{background:var(--coral-tint)}.note>:first-child{margin-top:0}.note>:last-child{margin-bottom:0}
+/* Verdict banner, filled by hack.js from verdicts.js once judging ends */
+.verdict{background:var(--white);border-bottom:2px solid var(--navy)}.verdict .wrap{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;padding-block:.9rem;align-items:baseline}.verdict strong{font-size:1.15rem}
+/* Diagrams: inline SVG in figure.fig */
+.fig{margin:0 0 1.5rem;background:var(--white);border:1px solid var(--line);border-radius:10px;padding:1.25rem}
+.fig svg{display:block;width:100%;height:auto;font-family:var(--font-body)}.fig svg text{fill:var(--navy);font-size:15px}.fig svg .mono{font-family:var(--font-mono);font-size:14px}.fig svg .on-dark{fill:var(--paper)}.fig svg .small{font-size:13px}
+.fig figcaption{margin-top:.9rem;color:var(--navy-70)}
+.box{fill:var(--white);stroke:var(--navy);stroke-width:2}.box.dark{fill:var(--navy)}.box.good{fill:var(--teal-tint);stroke:var(--teal);stroke-width:3}.box.bad{fill:var(--coral-tint);stroke:var(--coral);stroke-width:3;stroke-dasharray:7 4}
+.edge{fill:none;stroke:var(--navy);stroke-width:2}.edge.bad{stroke:var(--coral);stroke-width:3;stroke-dasharray:7 5}.edge.good{stroke:var(--teal);stroke-width:4}
+/* Animation: .run on an edge makes its dashes travel; .packet moves along style="offset-path:path('...')" */
+.edge.run{stroke-dasharray:8 7;animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-30}}
+.packet{fill:var(--coral);offset-rotate:0deg;animation:travel var(--t,2.6s) cubic-bezier(.45,0,.55,1) var(--d,0s) infinite}@keyframes travel{0%{offset-distance:0%;opacity:0}10%,88%{opacity:1}100%{offset-distance:100%;opacity:0}}
+/* Stepper: <figure class="fig" data-stepper> with SVG groups data-step="1 2" (shown lit in those steps) and <ol class="steps"> */
+.js [data-stepper] [data-step]{opacity:.16;transition:opacity .35s}.js [data-stepper] [data-step].lit{opacity:1}
+.steps{padding:0;margin:1rem 0 0;list-style:none;display:grid}.js .steps>li{grid-area:1/1;opacity:0;visibility:hidden;transition:opacity .3s}.js .steps>li.lit{opacity:1;visibility:visible}
+.controls{display:flex;gap:.6rem;align-items:center;margin-top:.9rem;flex-wrap:wrap}button{font:700 1rem var(--font-body);color:var(--navy);background:var(--white);border:2px solid var(--navy);border-radius:6px;padding:.4rem .9rem;cursor:pointer}button:hover{background:var(--teal-tint)}button[aria-pressed=true]{background:var(--navy);color:var(--paper)}
+/* Before and after: <figure data-toggle> with <div class="controls"> buttons data-show="before|after" and panels data-panel="before|after" */
+.js [data-toggle] [data-panel][hidden]{display:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.packet{offset-distance:100%}}
+@media print{.controls{display:none}.js .steps>li{grid-area:auto;opacity:1;visibility:visible}.js [data-stepper] [data-step]{opacity:1}}

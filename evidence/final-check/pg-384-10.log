@@ -1,0 +1,2 @@
+dims=384 scopes=10 today (EXTERNAL) | lookup: Buffers: shared hit=8055 (Bitmap Heap Scan) | table size 63 MB | count(*): Buffers: shared read=101 written=3 | winner: question 300
+dims=384 scopes=10 STORAGE MAIN     | lookup: Buffers: shared hit=2027 (Bitmap Heap Scan) | table size 66 MB | count(*): Buffers: shared read=101 written=61 | winner: question 300

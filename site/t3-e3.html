@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The README quickstart does not compile as written | Semdis hackathon</title>
+<link rel="stylesheet" href="assets/hack.css">
+<style>
+.fig svg{max-width:30rem;margin:0 auto}
+.fig svg .b{font-weight:700}
+.fig svg .strike{stroke:var(--coral);stroke-width:3}
+.fig .panel{display:grid;gap:1rem;align-items:center}
+@media (min-width:62rem){
+ .fig.side{display:grid;grid-template-columns:minmax(0,30rem) minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;column-gap:2.5rem}
+ .fig.side>svg{grid-column:1;grid-row:1/5;align-self:center}
+ .fig.side>.steps{grid-column:2;grid-row:2;margin:0;font-size:1.2rem}
+ .fig.side>.controls{grid-column:2;grid-row:3}
+ .fig.side>figcaption{grid-column:2;grid-row:4;align-self:end}
+ .fig .panel{grid-template-columns:minmax(0,30rem) minmax(0,1fr);column-gap:2.5rem}
+}
+@media (max-width:30rem){.wrap{padding-inline:1rem}.fig{padding:.75rem .5rem}}
+</style>
+</head>
+<body data-entry="t3-e3">
+<div class="topbar"><div class="wrap"><a href="index.html">Back to all entries</a><span>Semdis hackathon, t3-e3</span></div></div>
+<header class="hero"><div class="wrap"><p class="team">First hour as a new user</p><h1>The README quickstart does not compile as written</h1><p class="lead">Copy the quickstart, its usings and the linked embedder, and the build fails: a second file and another using are never mentioned.</p>
+<ul class="chips"><li class="chip defect">Defect</li><li class="chip">Size S</li></ul></div></header>
+<div class="verdict"></div>
+<main>
+<section class="wrap"><h2>It breaks in the first five minutes</h2><p><code>README.md:31</code> points to one file for <code>ToyEmbedder</code>. That file needs <code>Constants/QuickstartConstants.cs</code>. The package README on NuGet (preview.2) has the same text.</p></section><section class="wrap"><h2>Follow the instructions and see</h2><figure class="fig side" data-stepper data-interval="4200"><svg viewBox="0 0 400 560" role="img" aria-label="The README block links ToyEmbedder.cs, which depends on a constants file the README never mentions, so the build fails with CS0234."><g data-step="1"><rect class="box " x="40" y="8" width="320" height="88" rx="6"/><text x="54" y="32" class="b">README quickstart block</text><text x="54" y="56" class="small">+ 5 listed usings</text><text x="54" y="80" class="mono">new ToyEmbedder()</text><path class="edge run" d="M200 96 V150"/><path class="edge" d="M194 141L200 150L206 141"/><text x="212" y="128" class="small">linked</text><circle class="packet" r="7" style="offset-path:path('M200 96 V150');--t:1.4s;--d:0s"/></g><g data-step="1 2"><rect class="box " x="40" y="150" width="320" height="88" rx="6"/><text x="54" y="174" class="mono b">ToyEmbedder.cs</text><text x="54" y="200" class="mono">using Semdis.Quickstart</text><text x="54" y="222" class="mono">        .Constants;</text></g><g data-step="2 3"><path class="edge bad" d="M200 238 V306"/><path class="edge" d="M194 297L200 306L206 297"/><text x="212" y="276" class="small b">not mentioned</text><circle class="packet" r="7" style="offset-path:path('M200 238 V306');--t:1.8s;--d:0s"/><rect class="box bad" x="40" y="306" width="320" height="64" rx="6"/><text x="54" y="330" class="mono">Constants/QuickstartConstants.cs</text><text x="54" y="356" class="small">the README never names this file</text></g><g data-step="3"><path class="edge bad" d="M40 190 H16 V438 H40"/><path class="edge" d="M31 432L40 438L31 444"/><rect class="box bad" x="40" y="406" width="320" height="64" rx="6"/><text x="54" y="430" class="b">build fails</text><text x="54" y="456" class="mono">error CS0234: Constants</text></g><g data-step="4"><rect class="box good" x="40" y="488" width="320" height="64" rx="6"/><text x="54" y="512" class="b">Also needed:</text><text x="54" y="538" class="mono">using Semdis.Quickstart;</text></g></svg><ol class="steps"><li>You paste the block, add the five usings it lists and download the one file it links.</li><li>That file uses a second file from the sample. The README does not mention it.</li><li>You build. The namespace <code>Semdis.Quickstart.Constants</code> does not exist, so you get CS0234.</li><li>Find the constants file and you still need a sixth using. With both, it prints the expected line.</li></ol><figcaption>What the quickstart really depends on. A dashed box or line is a piece you have to discover yourself.</figcaption></figure></section><section class="wrap"><h2>From three files to one</h2><figure class="fig" data-toggle><div class="controls"><button type="button" data-show="before">Today</button><button type="button" data-show="after">Proposed</button></div><div data-panel="before"><div class="panel"><svg viewBox="0 0 400 290" role="img" aria-label="Today you need three files and one unlisted using."><rect class="box " x="50" y="12" width="300" height="60" rx="6"/><text x="64" y="37" class="mono b">Program.cs</text><text x="64" y="59" class="small">from the README</text><rect class="box " x="50" y="88" width="300" height="60" rx="6"/><text x="64" y="113" class="mono b">ToyEmbedder.cs</text><text x="64" y="135" class="small">from the linked file</text><rect class="box bad" x="50" y="164" width="300" height="60" rx="6"/><text x="64" y="189" class="mono b">QuickstartConstants.cs</text><text x="64" y="211" class="small">you must find this yourself</text><text x="200" y="262" class="b" text-anchor="middle">plus 1 using that is not listed</text></svg><div><p>Three files and a hidden using, for someone who installed from NuGet and did not clone the repo.</p></div></div></div><div data-panel="after"><div class="panel"><svg viewBox="0 0 400 290" role="img" aria-label="With the proposed block, one file is enough."><rect class="box good" x="70" y="20" width="260" height="190" rx="6"/><text x="200" y="50" class="mono b" text-anchor="middle">Program.cs</text><path class="edge " d="M90 66 H310"/><text x="90" y="94">usings</text><text x="90" y="124">quickstart code</text><text x="90" y="154">a small ToyEmbedder</text><text x="90" y="192" class="b">one file, compiles and hits</text><path class="edge good" d="M200 210 V250"/><path class="edge" d="M194 241L200 250L206 241"/><circle class="packet" r="7" style="offset-path:path('M200 210 V250');--t:1.5s;--d:0s"/><text x="200" y="278" class="mono" text-anchor="middle">Semantic (similarity 1.00)</text></svg><div><p>The toy embedder lives inside the README block. The block is longer. The expected output changes from 0.95 to 1.00.</p></div></div></div><figcaption>What a new user has to assemble.</figcaption></figure></section><section class="wrap"><h2>The fix: a block that stands alone</h2><p>No public API changes. The full replacement is <code>hackathon/e3/quickstart-fixed.cs</code> (line breaks added here); the middle is the README code you already have.</p><pre><code>using Microsoft.Extensions.AI;
+using Semdis;
+using Semdis.Abstractions.Caching;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Results;
+using Semdis.Abstractions.Scoping;
+
+ISemdisCache cache = SemdisCache.Create(new ToyEmbedder(), threshold: 0.9f);
+// ... the same quickstart code ...
+
+sealed class ToyEmbedder : IEmbeddingGenerator&lt;string, Embedding&lt;float&gt;&gt;
+{
+    static readonly string[] Words =
+        ["password", "reset", "forgot", "change", "order", "return", "refund", "invoice"];
+
+    public Task&lt;GeneratedEmbeddings&lt;Embedding&lt;float&gt;&gt;&gt; GenerateAsync(
+        IEnumerable&lt;string&gt; values, EmbeddingGenerationOptions? options = null,
+        CancellationToken cancellationToken = default) =&gt;
+        Task.FromResult(new GeneratedEmbeddings&lt;Embedding&lt;float&gt;&gt;(
+            values.Select(v =&gt; new Embedding&lt;float&gt;(new float[]
+            {
+                Words.Take(4).Count(w =&gt; v.Contains(w, StringComparison.OrdinalIgnoreCase)),
+                Words.Skip(4).Count(w =&gt; v.Contains(w, StringComparison.OrdinalIgnoreCase)),
+                0.1f,
+            }))));
+
+    public object? GetService(Type serviceType, object? serviceKey = null) =&gt;
+        serviceType == typeof(EmbeddingGeneratorMetadata)
+            ? new EmbeddingGeneratorMetadata("toy", null, "toy-3d", 3) : null;
+
+    public void Dispose() { }
+}</code></pre></section><section class="wrap"><h2>Why the score changes</h2><figure class="fig" data-toggle><div class="controls"><button type="button" data-show="before">Sample embedder</button><button type="button" data-show="after">Proposed block</button></div><div data-panel="before"><div class="panel"><svg viewBox="0 0 400 302" role="img" aria-label="Sample toy vectors: the stored question is at 1,1 and the reworded one at 2,1, with cosine similarity 0.95."><path class="edge " d="M50 236 H384"/><path class="edge" d="M375 230L384 236L375 242"/><path class="edge " d="M50 236 V26"/><path class="edge" d="M44 35L50 26L56 35"/><text x="384" y="262" class="small" text-anchor="end">action words</text><text x="62" y="34" class="small">password words</text><path class="edge good" d="M50 236 L180 106"/><circle class="packet" r="7" style="offset-path:path('M50 236 L180 106');--t:2.4s;--d:0s"/><path class="edge bad" d="M50 236 L310 106"/><circle class="packet" r="7" style="offset-path:path('M50 236 L310 106');--t:2.4s;--d:0s"/><text x="82" y="104">stored (1, 1)</text><text x="280" y="142">reworded (2, 1)</text><text x="200" y="292" class="b" text-anchor="middle">cosine similarity 0.95</text></svg><div><p>The sample embedder gives words for "reset" one dimension and words for "password" another. The two questions sit at a small angle: <strong>0.95</strong>.</p></div></div></div><div data-panel="after"><div class="panel"><svg viewBox="0 0 400 302" role="img" aria-label="Proposed toy vectors: both questions point almost the same way, with cosine similarity 1.00."><path class="edge " d="M50 236 H384"/><path class="edge" d="M375 230L384 236L375 242"/><path class="edge " d="M50 236 V26"/><path class="edge" d="M44 35L50 26L56 35"/><text x="384" y="262" class="small" text-anchor="end">password and action words</text><text x="62" y="34" class="small">order words, plus 0.1</text><path class="edge good" d="M50 236 L250 226"/><circle class="packet" r="7" style="offset-path:path('M50 236 L250 226');--t:2.4s;--d:0s"/><path class="edge bad" d="M50 236 L350 226"/><circle class="packet" r="7" style="offset-path:path('M50 236 L350 226');--t:2.4s;--d:0s"/><text x="176" y="200" text-anchor="middle">stored (2, 0.1)</text><text x="320" y="174" text-anchor="middle">reworded (3, 0.1)</text><text x="200" y="292" class="b" text-anchor="middle">cosine similarity 1.00</text></svg><div><p>The proposed block counts reset and password words in one dimension. The two questions point almost the same way: <strong>1.00</strong>. The demo looks a little less like a real similarity.</p></div></div></div><figcaption>Solid teal is the stored question, dashed coral the reworded one. Only the non-zero dimensions are drawn.</figcaption></figure></section><section class="wrap"><h2>Stop it rotting again</h2><figure class="fig side"><svg viewBox="0 0 400 420" role="img" aria-label="Proposed CI check: pack the packages, create an empty project, paste the README block, build and run it."><rect class="box " x="60" y="8" width="280" height="60" rx="6"/><text x="200" y="34" class="b" text-anchor="middle">Pack</text><text x="200" y="56" class="small" text-anchor="middle">the packages of this commit</text><rect class="box " x="60" y="112" width="280" height="60" rx="6"/><text x="200" y="138" class="b" text-anchor="middle">Empty project</text><text x="200" y="160" class="small" text-anchor="middle">outside the solution</text><rect class="box " x="60" y="216" width="280" height="60" rx="6"/><text x="200" y="242" class="b" text-anchor="middle">README block only</text><text x="200" y="264" class="small" text-anchor="middle">no sample files</text><rect class="box good" x="60" y="320" width="280" height="60" rx="6"/><text x="200" y="346" class="b" text-anchor="middle">Build and run</text><text x="200" y="368" class="small" text-anchor="middle">the build fails if the README does</text><path class="edge run" d="M200 68 V112"/><path class="edge" d="M194 103L200 112L206 103"/><path class="edge run" d="M200 172 V216"/><path class="edge" d="M194 207L200 216L206 207"/><path class="edge run" d="M200 276 V320"/><path class="edge" d="M194 311L200 320L206 311"/><circle class="packet" r="7" style="offset-path:path('M200 68 V320');--t:4s;--d:0s"/></svg><figcaption>Proposed, not built. The sample compiles inside the solution today, which is why this slipped through.</figcaption></figure></section><section class="wrap"><h2>Evidence: <code>hackathon/e3/run.sh</code></h2><pre><code>=== A. as written (README code + listed usings + linked ToyEmbedder.cs), published 0.1.0-preview.2
+ToyEmbedder.cs(2,25): error CS0234: The type or namespace name 'Constants' does not exist
+  in the namespace 'Semdis.Quickstart' (are you missing an assembly reference?)
+A: failed
+=== B. control: plus the unmentioned constants file and 'using Semdis.Quickstart;'
+Semantic (similarity 0.95): Use the Forgot password link on the sign-in page.
+=== C. proposed self-contained block, one file
+Semantic (similarity 1.00): Use the Forgot password link on the sign-in page.
+RESULT: REPRODUCED</code></pre></section><section class="wrap"><h2>Risks</h2><ul><li>A longer README block.</li><li>The expected output line must change to 1.00.</li><li>Other README snippets were not compiled.</li></ul></section><section class="wrap"><h2>Smallest first step</h2><p class="note">Replace the README block with <code>quickstart-fixed.cs</code>.</p></section>
+</main>
+<script src="assets/verdicts.js"></script>
+<script src="assets/hack.js"></script>
+</body>
+</html>

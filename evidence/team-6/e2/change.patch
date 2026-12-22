@@ -1,0 +1,17 @@
+diff --git a/src/Semdis.Dashboard/Page/dashboard.js b/src/Semdis.Dashboard/Page/dashboard.js
+index f1c76bb..6b226bd 100644
+--- a/src/Semdis.Dashboard/Page/dashboard.js
++++ b/src/Semdis.Dashboard/Page/dashboard.js
+@@ -693,6 +693,12 @@ const PANELS = [
+     limit: (q) => ({ name: 'Limit', value: limitOf(q, SIZE, SIZE_LIMIT) }),
+     lines: (q) => [{ name: 'Size', style: 1, values: q.gauge(q.pick(SIZE)) }],
+   },
++  {
++    id: 'miss-reasons', kind: 'breakdown', title: 'Why lookups missed',
++    when: (q) => q.ever(q.pick('semdis.cache.misses')) > 0,
++    hint: 'Semantic misses. A similarity band is how close the best stored question was: a threshold at or below the band would have found it.',
++    rows: (q) => grouped(q.pick('semdis.cache.misses'), (x) => [words(x.tags[REASON]), x.tags['semdis.similarity.band']]),
++  },
+   {
+     id: 'write-totals', kind: 'breakdown', title: 'Writes and removals',
+     when: (q) => q.ever([...q.pick(WRITES), ...q.pick(REMOVALS)]) > 0,

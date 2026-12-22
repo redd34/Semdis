@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Record real traffic, replay it, label what matched</title><style>/* Shared kit for the hackathon pages. Palette and type: docs/design/README.md. */
+@import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700;800&family=Atkinson+Hyperlegible+Mono:wght@400;600&display=swap");
+:root{--coral:#F7444E;--paper:#F7F8F3;--teal:#78BCC4;--navy:#002C3E;--white:#fff;--line:#D9DED6;--navy-70:#3D5F6E;--teal-tint:#E6F2F4;--coral-tint:#FDE9EA;
+--font-body:"Atkinson Hyperlegible Next","Segoe UI",system-ui,sans-serif;--font-mono:"Atkinson Hyperlegible Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--navy);font:400 1.0625rem/1.6 var(--font-body)}
+a{color:var(--navy);text-decoration-color:var(--coral);text-decoration-thickness:2px;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
+.wrap{max-width:68rem;margin:0 auto;padding:0 1.5rem}
+.topbar{background:var(--navy);color:var(--paper)}.topbar .wrap{display:flex;gap:1.5rem;justify-content:space-between;padding-block:.75rem;flex-wrap:wrap}.topbar a{color:var(--paper)}
+.hero{background:var(--navy);color:var(--paper);padding:3rem 0 3.5rem}.hero h1{font-size:clamp(2rem,4.5vw,3.25rem);line-height:1.1;font-weight:800;margin:.25rem 0 1rem;max-width:22ch;text-wrap:balance}
+.hero .lead{font-size:1.25rem;max-width:58ch;margin:0}.hero .team{color:var(--teal);font-weight:700;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.5rem 0 0;padding:0;list-style:none}.chip{border:1.5px solid currentColor;border-radius:4px;padding:.1rem .6rem;font-weight:700;font-size:.95rem}
+.chip.defect{background:var(--coral);border-color:var(--coral);color:var(--navy)}.chip.idea{background:var(--teal);border-color:var(--teal);color:var(--navy)}
+main section{padding:2.5rem 0 0}main section:last-child{padding-bottom:4rem}
+h2{font-size:1.65rem;line-height:1.2;font-weight:800;margin:0 0 1rem;text-wrap:balance}h3{font-size:1.2rem;margin:1.5rem 0 .5rem}
+p,li{max-width:68ch}
+code{font-family:var(--font-mono);font-size:.93em;background:var(--teal-tint);padding:.05em .3em;border-radius:3px;overflow-wrap:anywhere}
+pre{background:var(--navy);color:var(--paper);padding:1.1rem 1.25rem;border-radius:8px;overflow-x:auto;font:400 .92rem/1.55 var(--font-mono);margin:0 0 1.25rem}pre code{background:none;padding:0;font-size:1em;overflow-wrap:normal}
+.tablewrap{overflow-x:auto;margin:0 0 1.25rem}table{border-collapse:collapse;width:100%;background:var(--white)}th,td{text-align:left;vertical-align:top;padding:.6rem .8rem;border-bottom:1px solid var(--line)}th{background:var(--navy);color:var(--paper)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1.5rem}
+.note{background:var(--teal-tint);padding:1rem 1.25rem;border-radius:8px;margin:0 0 1.25rem}.note.warn{background:var(--coral-tint)}.note>:first-child{margin-top:0}.note>:last-child{margin-bottom:0}
+/* Verdict banner, filled by hack.js from verdicts.js once judging ends */
+.verdict{background:var(--white);border-bottom:2px solid var(--navy)}.verdict .wrap{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;padding-block:.9rem;align-items:baseline}.verdict strong{font-size:1.15rem}
+/* Diagrams: inline SVG in figure.fig */
+.fig{margin:0 0 1.5rem;background:var(--white);border:1px solid var(--line);border-radius:10px;padding:1.25rem}
+.fig svg{display:block;width:100%;height:auto;font-family:var(--font-body)}.fig svg text{fill:var(--navy);font-size:15px}.fig svg .mono{font-family:var(--font-mono);font-size:14px}.fig svg .on-dark{fill:var(--paper)}.fig svg .small{font-size:13px}
+.fig figcaption{margin-top:.9rem;color:var(--navy-70)}
+.box{fill:var(--white);stroke:var(--navy);stroke-width:2}.box.dark{fill:var(--navy)}.box.good{fill:var(--teal-tint);stroke:var(--teal);stroke-width:3}.box.bad{fill:var(--coral-tint);stroke:var(--coral);stroke-width:3;stroke-dasharray:7 4}
+.edge{fill:none;stroke:var(--navy);stroke-width:2}.edge.bad{stroke:var(--coral);stroke-width:3;stroke-dasharray:7 5}.edge.good{stroke:var(--teal);stroke-width:4}
+/* Animation: .run on an edge makes its dashes travel; .packet moves along style="offset-path:path('...')" */
+.edge.run{stroke-dasharray:8 7;animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-30}}
+.packet{fill:var(--coral);offset-rotate:0deg;animation:travel var(--t,2.6s) cubic-bezier(.45,0,.55,1) var(--d,0s) infinite}@keyframes travel{0%{offset-distance:0%;opacity:0}10%,88%{opacity:1}100%{offset-distance:100%;opacity:0}}
+/* Stepper: <figure class="fig" data-stepper> with SVG groups data-step="1 2" (shown lit in those steps) and <ol class="steps"> */
+.js [data-stepper] [data-step]{opacity:.16;transition:opacity .35s}.js [data-stepper] [data-step].lit{opacity:1}
+.steps{padding:0;margin:1rem 0 0;list-style:none;display:grid}.js .steps>li{grid-area:1/1;opacity:0;visibility:hidden;transition:opacity .3s}.js .steps>li.lit{opacity:1;visibility:visible}
+.controls{display:flex;gap:.6rem;align-items:center;margin-top:.9rem;flex-wrap:wrap}button{font:700 1rem var(--font-body);color:var(--navy);background:var(--white);border:2px solid var(--navy);border-radius:6px;padding:.4rem .9rem;cursor:pointer}button:hover{background:var(--teal-tint)}button[aria-pressed=true]{background:var(--navy);color:var(--paper)}
+/* Before and after: <figure data-toggle> with <div class="controls"> buttons data-show="before|after" and panels data-panel="before|after" */
+.js [data-toggle] [data-panel][hidden]{display:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.packet{offset-distance:100%}}
+@media print{.controls{display:none}.js .steps>li{grid-area:auto;opacity:1;visibility:visible}.js [data-stepper] [data-step]{opacity:1}}
+</style></head>
+<body data-entry="t6e3"><header class="hero"><div class="wrap"><p class="team">Team 6: trust and insight, e3</p><h1>Record real traffic, replay it, label what matched</h1><p class="lead">The threshold guide tells you to collect would-be hit pairs from your own traffic. Nothing collects them. This does, and replays the traffic at other thresholds.</p>
+<ul class="chips"><li class="chip idea">Idea</li><li class="chip">Size M</li></ul></div></header><div class="verdict"></div><main><section><div class="wrap"><h2>The design</h2><figure class="fig" data-stepper><svg viewBox="0 0 900 510" role="img" aria-label="From live traffic to a chosen threshold."><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#002C3E"/></marker></defs><g data-step="1"><rect class="box" x="10" y="30" width="170" height="70" rx="8"/><text x="95.0" y="60.0" text-anchor="middle" class="">Live app</text><text x="95.0" y="80.0" text-anchor="middle" class="">at 0.95</text></g><g data-step="1"><path class="edge run" d="M180 65H290" marker-end="url(#a)"/><circle class="packet" r="7" style="offset-path:path('M180 65H290');--d:0s"/></g><g data-step="1"><rect class="box good" x="290" y="30" width="200" height="70" rx="8"/><text x="390.0" y="60.0" text-anchor="middle" class="">Recorder</text><text x="390.0" y="80.0" text-anchor="middle" class="">on the store seam</text></g><g data-step="1"><path class="edge run" d="M490 65H600" marker-end="url(#a)"/><circle class="packet" r="7" style="offset-path:path('M490 65H600');--d:0.8s"/></g><g data-step="1 2"><rect class="box dark" x="600" y="30" width="200" height="70" rx="8"/><text x="700.0" y="60.0" text-anchor="middle" class="on-dark">traffic.tsv</text><text x="700.0" y="80.0" text-anchor="middle" class="on-dark">2,000 questions</text></g><g data-step="2"><path class="edge run" d="M700 100V170H140V200" marker-end="url(#a)"/><circle class="packet" r="7" style="offset-path:path('M700 100V170H140V200');--d:0s"/></g><g data-step="2"><rect class="box" x="40" y="202" width="120" height="58" rx="8"/><text x="100.0" y="226.0" text-anchor="middle" class="">replay</text><text x="100.0" y="246.0" text-anchor="middle" class="">0.80</text></g><g data-step="2"><rect class="box" x="185" y="202" width="120" height="58" rx="8"/><text x="245.0" y="226.0" text-anchor="middle" class="">replay</text><text x="245.0" y="246.0" text-anchor="middle" class="">0.86</text></g><g data-step="2"><rect class="box" x="330" y="202" width="120" height="58" rx="8"/><text x="390.0" y="226.0" text-anchor="middle" class="">replay</text><text x="390.0" y="246.0" text-anchor="middle" class="">0.90</text></g><g data-step="2"><rect class="box" x="475" y="202" width="120" height="58" rx="8"/><text x="535.0" y="226.0" text-anchor="middle" class="">replay</text><text x="535.0" y="246.0" text-anchor="middle" class="">0.93</text></g><g data-step="2"><rect class="box" x="620" y="202" width="120" height="58" rx="8"/><text x="680.0" y="226.0" text-anchor="middle" class="">replay</text><text x="680.0" y="246.0" text-anchor="middle" class="">0.95</text></g><g data-step="2"><rect class="box" x="765" y="202" width="120" height="58" rx="8"/><text x="825.0" y="226.0" text-anchor="middle" class="">replay</text><text x="825.0" y="246.0" text-anchor="middle" class="">0.97</text></g><g data-step="3"><path class="edge run" d="M450 262V318" marker-end="url(#a)"/><circle class="packet" r="7" style="offset-path:path('M450 262V318');--d:0s"/></g><g data-step="3"><rect class="box" x="280" y="320" width="340" height="62" rx="8"/><text x="450.0" y="346.0" text-anchor="middle" class="">pairs.tsv: same question?</text><text x="450.0" y="366.0" text-anchor="middle" class="">a person labels 467 pairs</text></g><g data-step="4"><path class="edge run" d="M450 382V430" marker-end="url(#a)"/><circle class="packet" r="7" style="offset-path:path('M450 382V430');--d:0s"/></g><g data-step="4"><rect class="box good" x="230" y="432" width="440" height="62" rx="8"/><text x="450.0" y="458.0" text-anchor="middle" class="">Per threshold: calls saved,</text><text x="450.0" y="478.0" text-anchor="middle" class="">wrong share and its 95% upper bound</text></g></svg><ol class="steps"><li><b>Record.</b> A store decorator writes each looked-up question. The app code does not change.</li><li><b>Replay</b> the file through an empty cache at each threshold, with your own embedding generator.</li><li><b>Label</b> the matched pairs. The file is already in the harness <code>--data</code> format.</li><li><b>Choose.</b> Calls saved against how often the match was wrong.</li></ol><figcaption>From live traffic to a chosen threshold.</figcaption></figure></div></section><section><div class="wrap"><h2>What the spike showed</h2><div class="tablewrap"><table><tr><th>Threshold</th><th>Calls saved of 2,000</th><th>Semantic hits to check</th></tr><tr><td>0.80</td><td>454</td><td>450</td></tr><tr><td>0.86</td><td>307</td><td>301</td></tr><tr><td>0.90</td><td>213</td><td>205</td></tr><tr><td>0.93</td><td>151</td><td>141</td></tr><tr><td>0.95</td><td>112 (live run: 112)</td><td>102</td></tr><tr><td>0.97</td><td>66</td><td>56</td></tr></table></div><div class="note warn"><p>Wrong shares from this demo are not quoted here: the dataset labels are noisy and unlabelled pairs count as wrong. Captured pairs are all above 0.80, so the harness "recall" column does not mean recall on such a file.</p></div></div></section><section><div class="wrap"><h2>API</h2><pre><code>services.AddSingleton&lt;ISemdisStoreDecorator&gt;(new RecordTrafficDecorator(File.AppendText("traffic.tsv")));
+ReplayResult r = await Replay.RunAsync(File.ReadLines("traffic.tsv"), myGenerator, 0.90f);
+string tsv = Replay.ToLabel([r], hit =&gt; "");</code></pre></div></section><section><div class="wrap"><h2>Risks and first step</h2><ul><li>The file holds real questions: opt-in, local, never in the dashboard.</li><li>No timestamps, so TTL and eviction are not replayed.</li></ul><p>First step: the recorder and <code>ToLabel</code>, with a test that replay at the live threshold gives the live hit count.</p></div></section></main>
+<script>// Shared behaviour for the hackathon pages: step-through diagrams, before/after toggles and the verdict banner.
+document.documentElement.classList.add('js');
+document.addEventListener('DOMContentLoaded', () => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const button = (label, onClick) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', onClick); return b; };
+
+  document.querySelectorAll('[data-stepper]').forEach(fig => {
+    const notes = [...fig.querySelectorAll('.steps > li')];
+    const parts = [...fig.querySelectorAll('[data-step]')];
+    const total = notes.length;
+    if (!total) return;
+    let now = 1, timer = null;
+    const count = document.createElement('span');
+    const show = n => {
+      now = (n - 1 + total) % total + 1;
+      notes.forEach((li, i) => li.classList.toggle('lit', i + 1 === now));
+      parts.forEach(p => p.classList.toggle('lit', p.dataset.step.split(/\s+/).includes(String(now))));
+      count.textContent = `Step ${now} of ${total}`;
+    };
+    const stop = () => { clearInterval(timer); timer = null; play.textContent = 'Play'; };
+    const start = () => { timer = setInterval(() => show(now + 1), Number(fig.dataset.interval) || 3500); play.textContent = 'Pause'; };
+    const play = button('Play', () => timer ? stop() : start());
+    const bar = document.createElement('div');
+    bar.className = 'controls';
+    bar.append(button('Back', () => { stop(); show(now - 1); }), play, button('Next', () => { stop(); show(now + 1); }), count);
+    fig.append(bar);
+    show(1);
+    if (!calm) new IntersectionObserver((seen, io) => { if (seen.some(s => s.isIntersecting)) { io.disconnect(); if (!timer) start(); } }, { threshold: 0.4 }).observe(fig);
+  });
+
+  document.querySelectorAll('[data-toggle]').forEach(fig => {
+    const buttons = [...fig.querySelectorAll('[data-show]')];
+    const pick = name => {
+      buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.show === name)));
+      fig.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== name; });
+    };
+    buttons.forEach(b => b.addEventListener('click', () => pick(b.dataset.show)));
+    if (buttons.length) pick(buttons[0].dataset.show);
+  });
+
+  const v = (window.VERDICTS || {})[document.body.dataset.entry];
+  const slot = document.querySelector('.verdict');
+  if (slot && v) {
+    const wrap = document.createElement('div'); wrap.className = 'wrap';
+    const strong = document.createElement('strong'); strong.textContent = v.headline;
+    const text = document.createElement('span'); text.textContent = v.detail;
+    wrap.append(strong, text); slot.replaceChildren(wrap);
+  } else if (slot) { slot.remove(); }
+});
+</script></body></html>

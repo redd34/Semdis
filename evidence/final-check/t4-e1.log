@@ -1,0 +1,21 @@
+== 1. The shipped kit (Gap_ tests excluded), one store per line ==
+Correct: exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 4
+ForgetsToNormalize: exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 4
+UpsertKeepsOldTags: exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 4
+UpsertKeepsOldExpiry: exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 4
+ExpiryFilteredAfterTop1: exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 4
+== 2. What an application sees (public facade) ==
+[None] opening hours question -> miss
+[ForgetsToNormalize] opening hours question -> HIT similarity=1.00 answer="Account deletion is permanent. Click Delete."
+[None] RemoveByTag(user:pat) removed 1 -> miss
+[UpsertKeepsOldTags] RemoveByTag(user:pat) removed 0 -> still served: "Ask Pat, +1 555 0100."
+[None] two days after a 1 hour TTL -> miss
+[UpsertKeepsOldExpiry] two days after a 1 hour TTL -> still served: "Yes, today only."
+== 3. The four proposed tests: each bug fails one, the correct store passes all ==
+ShippedInMemory: exit=0 failed=[]
+Correct: exit=0 failed=[]
+ForgetsToNormalize: exit=1 failed=[Gap_VectorsThatAreNotUnitLengthAreScoredByCosine ]
+UpsertKeepsOldTags: exit=1 failed=[Gap_ReplacingAnEntryReplacesItsTags ]
+UpsertKeepsOldExpiry: exit=1 failed=[Gap_ReplacingAnEntryReplacesItsTimeToLive ]
+ExpiryFilteredAfterTop1: exit=1 failed=[Gap_AnExpiredCloserEntryDoesNotHideALiveOne ]
+RESULT: REPRODUCED

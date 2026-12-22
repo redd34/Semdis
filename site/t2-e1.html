@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exact hits can wait for a semantic scan | Semdis hackathon</title>
+<link rel="stylesheet" href="assets/hack.css">
+<style>
+.fig svg{max-width:35rem;margin:0 auto}.fig svg text{font-size:17px}.fig svg .small{font-size:15px}.fig svg .mono{font-size:15px}
+.fig h3{margin:0 0 .75rem}
+@media (min-width:56rem){.fig.split{display:grid;grid-template-columns:minmax(0,35rem) minmax(0,1fr);column-gap:2rem;align-content:center;align-items:center}
+.fig.split>.art{grid-column:1;grid-row:1/span 4}.fig.split>:not(.art){grid-column:2}.fig.split>h3{grid-column:1/-1;grid-row:auto}.fig.split.titled>.art{grid-row:2/span 4}}
+.js [data-stepper] [data-step].only{opacity:0}.js [data-stepper] [data-step].only.lit{opacity:1}
+.fig svg text.on-dark{fill:var(--paper)}
+@media (max-width:40rem){.fig{padding:.6rem}.fig svg text{font-size:18px}.fig svg .small,.fig svg .mono{font-size:16px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.82rem}pre code{overflow-wrap:anywhere}}
+.ghost{fill:none;stroke:var(--navy);stroke-width:1.5;stroke-dasharray:4 4}
+.scan{animation:sweep 3.2s linear infinite alternate}@keyframes sweep{to{transform:translateX(175px)}}.now{animation:now 6s linear infinite}@keyframes now{to{transform:translateX(410px)}}@media (prefers-reduced-motion:reduce){.now{display:none}}</style>
+</head>
+<body data-entry="t2-e1">
+<div class="topbar"><div class="wrap"><a href="index.html">&larr; All hackathon entries</a><span>t2-e1</span></div></div>
+<header class="hero"><div class="wrap">
+<p class="team">Team 2 &middot; Speed and memory</p>
+<h1>An exact cache hit can wait for another caller's full semantic scan</h1>
+<p class="lead">One queued write is enough: every later exact lookup in that scope stalls until the running scan finishes.</p>
+<ul class="chips"><li class="chip defect">Defect</li><li class="chip">Size S</li><li class="chip">Needs an engine decision</li></ul>
+</div></header>
+<div class="verdict"></div>
+<main class="wrap">
+
+<section>
+<h2>One write turns a scan into everyone's wait</h2>
+<p>The docs say lookups do not wait for each other (<code>README.md:455-456</code>, the cache engine page, and the XML doc on <code>InMemoryStore</code>). That holds only while nobody writes.</p>
+<p><code>FindExact</code> takes the same per-scope <code>ReaderWriterLockSlim</code> read lock that <code>FindSimilar</code> holds for its whole scan. Once a writer queues, new readers queue behind it.</p>
+<figure class="fig split" data-stepper data-interval="4200">
+<div class="art"><svg viewBox="0 0 440 478" role="img" aria-label="One scope's lock. A semantic lookup holds the read lock while scanning. A queued Store makes a new exact lookup wait; with the patch the exact lookup reads a separate dictionary and skips the lock.">
+<rect class="box" x="10" y="150" width="420" height="230" rx="10" /><rect class="box dark" x="10" y="150" width="420" height="38" rx="8" /><text x="22" y="175" class="on-dark mono" text-anchor="start" >tenant-a: partition.Lock</text><text x="24" y="214" class="small" text-anchor="start" >Entries: every vector</text><rect class="box" x="24" y="224" width="20" height="54" rx="3" /><line x1="28" x2="40" y1="235" y2="235" stroke="#002C3E" stroke-width="2"/><line x1="28" x2="40" y1="246" y2="246" stroke="#002C3E" stroke-width="2"/><line x1="28" x2="40" y1="257" y2="257" stroke="#002C3E" stroke-width="2"/><line x1="28" x2="40" y1="268" y2="268" stroke="#002C3E" stroke-width="2"/><rect class="box" x="49" y="224" width="20" height="54" rx="3" /><line x1="53" x2="65" y1="235" y2="235" stroke="#002C3E" stroke-width="2"/><line x1="53" x2="65" y1="246" y2="246" stroke="#002C3E" stroke-width="2"/><line x1="53" x2="65" y1="257" y2="257" stroke="#002C3E" stroke-width="2"/><line x1="53" x2="65" y1="268" y2="268" stroke="#002C3E" stroke-width="2"/><rect class="box" x="74" y="224" width="20" height="54" rx="3" /><line x1="78" x2="90" y1="235" y2="235" stroke="#002C3E" stroke-width="2"/><line x1="78" x2="90" y1="246" y2="246" stroke="#002C3E" stroke-width="2"/><line x1="78" x2="90" y1="257" y2="257" stroke="#002C3E" stroke-width="2"/><line x1="78" x2="90" y1="268" y2="268" stroke="#002C3E" stroke-width="2"/><rect class="box" x="99" y="224" width="20" height="54" rx="3" /><line x1="103" x2="115" y1="235" y2="235" stroke="#002C3E" stroke-width="2"/><line x1="103" x2="115" y1="246" y2="246" stroke="#002C3E" stroke-width="2"/><line x1="103" x2="115" y1="257" y2="257" stroke="#002C3E" stroke-width="2"/><line x1="103" x2="115" y1="268" y2="268" stroke="#002C3E" stroke-width="2"/><rect class="box" x="124" y="224" width="20" height="54" rx="3" /><line x1="128" x2="140" y1="235" y2="235" stroke="#002C3E" stroke-width="2"/><line x1="128" x2="140" y1="246" y2="246" stroke="#002C3E" stroke-width="2"/><line x1="128" x2="140" y1="257" y2="257" stroke="#002C3E" stroke-width="2"/><line x1="128" x2="140" y1="268" y2="268" stroke="#002C3E" stroke-width="2"/><rect class="box" x="149" y="224" width="20" height="54" rx="3" /><line x1="153" x2="165" y1="235" y2="235" stroke="#002C3E" stroke-width="2"/><line x1="153" x2="165" y1="246" y2="246" stroke="#002C3E" stroke-width="2"/><line x1="153" x2="165" y1="257" y2="257" stroke="#002C3E" stroke-width="2"/><line x1="153" x2="165" y1="268" y2="268" stroke="#002C3E" stroke-width="2"/><rect class="box" x="174" y="224" width="20" height="54" rx="3" /><line x1="178" x2="190" y1="235" y2="235" stroke="#002C3E" stroke-width="2"/><line x1="178" x2="190" y1="246" y2="246" stroke="#002C3E" stroke-width="2"/><line x1="178" x2="190" y1="257" y2="257" stroke="#002C3E" stroke-width="2"/><line x1="178" x2="190" y1="268" y2="268" stroke="#002C3E" stroke-width="2"/><rect class="box" x="199" y="224" width="20" height="54" rx="3" /><line x1="203" x2="215" y1="235" y2="235" stroke="#002C3E" stroke-width="2"/><line x1="203" x2="215" y1="246" y2="246" stroke="#002C3E" stroke-width="2"/><line x1="203" x2="215" y1="257" y2="257" stroke="#002C3E" stroke-width="2"/><line x1="203" x2="215" y1="268" y2="268" stroke="#002C3E" stroke-width="2"/><g class="scan"><rect x="22" y="220" width="24" height="62" rx="4" fill="#78BCC4" fill-opacity=".55" stroke="#002C3E" stroke-width="2"/></g><rect class="box good" x="24" y="296" width="196" height="48" rx="6" /><text x="122.0" y="316" class="" text-anchor="middle" >semantic lookup</text><text x="122.0" y="336" class="small" text-anchor="middle" >read lock, scanning</text><rect class="box" x="264" y="210" width="150" height="54" rx="6" /><text x="339" y="233" class="mono" text-anchor="middle" >IndexByKey</text><text x="339" y="254" class="small" text-anchor="middle" >needs the lock</text><g data-step="6" class="only"><rect class="box good" x="264" y="298" width="150" height="62" rx="6" /><text x="339" y="324" class="mono" text-anchor="middle" >Exact</text><text x="339" y="347" class="small" text-anchor="middle" >no lock needed</text></g><text x="10" y="24" class="small" text-anchor="start" >At the lock door</text><g data-step="3 4 5 6" class="only"><rect class="box bad" x="10" y="40" width="136" height="48" rx="6" /><text x="78.0" y="60" class="" text-anchor="middle" >Store()</text><text x="78.0" y="80" class="small" text-anchor="middle" >waits to write</text><path class="edge bad" d="M78 90 V146"/><path d="M62 134H94" stroke="#F7444E" stroke-width="5"/></g><g data-step="2" class="only"><rect class="box good" x="232" y="40" width="164" height="48" rx="6" /><text x="314.0" y="60" class="" text-anchor="middle" >exact lookup</text><text x="314.0" y="80" class="small" text-anchor="middle" >passes: finishes</text><path class="edge good" d="M314 90 V132 H339 V208"/><circle class="packet" r="8" style="offset-path:path('M314 90 V132 H339 V208');--t:2s;--d:0s"/></g><g data-step="4 5" class="only"><rect class="box bad" x="160" y="40" width="164" height="48" rx="6" /><text x="242.0" y="60" class="" text-anchor="middle" >exact lookup</text><text x="242.0" y="80" class="small" text-anchor="middle" >stuck behind Store</text><path class="edge bad" d="M242 90 V146"/><path d="M226 134H258" stroke="#F7444E" stroke-width="5"/><circle class="packet" r="8" style="offset-path:path('M242 90 V128');--t:1.4s;--d:0s"/></g><g data-step="6" class="only"><rect class="box good" x="266" y="40" width="164" height="48" rx="6" /><text x="348.0" y="60" class="" text-anchor="middle" >exact lookup</text><text x="348.0" y="80" class="small" text-anchor="middle" >finishes</text><path class="edge good" d="M424 90 V329 H416"/><circle class="packet" r="8" style="offset-path:path('M348 90 V104 H424 V329 H416');--t:2.4s;--d:0s"/></g><rect class="box" x="10" y="406" width="420" height="62" rx="10" /><text x="22" y="432" class="mono" text-anchor="start" >tenant-b partition</text><text x="22" y="455" class="small" text-anchor="start" >its own lock, no writer</text><g data-step="5" class="only"><rect class="box good" x="262" y="413" width="158" height="48" rx="6" /><text x="341" y="433" class="" text-anchor="middle" >exact lookup</text><text x="341" y="453" class="small" text-anchor="middle" >finishes</text><circle class="packet" r="8" style="offset-path:path('M230 437 H258');--t:1.4s;--d:0s"/></g>
+</svg></div>
+<ol class="steps">
+<li><strong>The scan.</strong> A semantic lookup takes the read lock and keeps it while it compares every vector in the scope.</li>
+<li><strong>No writer, no problem.</strong> An exact lookup takes the read lock too, alongside the scan, and returns.</li>
+<li><strong>One write arrives.</strong> <code>Store()</code> needs the write lock, so it waits for the scan to end.</li>
+<li><strong>The surprise.</strong> A new exact lookup now waits as well. .NET lets no new readers in while a writer is waiting.</li>
+<li><strong>Only this scope.</strong> At the same moment an exact lookup in another scope finishes.</li>
+<li><strong>With the patch.</strong> The exact lookup reads a <code>ConcurrentDictionary</code> and never touches the lock. <code>Store()</code> still waits.</li>
+</ol>
+<figcaption>The dictionary read that should be instant queues behind a whole scan. The moving marker on the vectors is the scan still running.</figcaption>
+</figure>
+<div class="note"><p><strong>Who feels it:</strong> in-memory users with a large, busy scope (a single-tenant app uses one scope), or with a slow <code>IMatchGuard</code>, which runs under the same lock. <code>FindExactAsync</code> is synchronous, so the caller's thread blocks.</p></div>
+</section>
+<section>
+<h2>Today against the patch</h2>
+<figure class="fig" data-toggle>
+<div class="controls"><button type="button" data-show="before">Today</button><button type="button" data-show="after">With the patch</button></div>
+<div data-panel="before"><svg viewBox="0 0 440 316" role="img" aria-label="Today: Store waits for scan A, and both the exact lookup and a second semantic lookup wait behind Store."><text x="10" y="22" class="small" text-anchor="start" >Semantic lookup A</text><line x1="10" x2="430" y1="66" y2="66" stroke="#D9DED6" stroke-width="2"/><text x="10" y="90" class="small" text-anchor="start" >Store()</text><line x1="10" x2="430" y1="134" y2="134" stroke="#D9DED6" stroke-width="2"/><text x="10" y="158" class="small" text-anchor="start" >Exact lookup</text><line x1="10" x2="430" y1="202" y2="202" stroke="#D9DED6" stroke-width="2"/><text x="10" y="226" class="small" text-anchor="start" >Semantic lookup B</text><line x1="10" x2="430" y1="270" y2="270" stroke="#D9DED6" stroke-width="2"/><rect class="box good" x="20" y="30" width="230" height="28" rx="5" /><text x="135.0" y="50" class="small" text-anchor="middle" >scanning</text><rect class="box bad" x="70" y="98" width="180" height="28" rx="5" /><text x="160.0" y="118" class="small" text-anchor="middle" >waiting</text><rect class="box good" x="254" y="98" width="62" height="28" rx="5" /><text x="285.0" y="118" class="small" text-anchor="middle" >writes</text><rect class="box bad" x="120" y="166" width="196" height="28" rx="5" /><text x="218.0" y="186" class="small" text-anchor="middle" >waiting</text><rect class="box good" x="320" y="166" width="62" height="28" rx="5" /><text x="351.0" y="186" class="small" text-anchor="middle" >done</text><rect class="box bad" x="150" y="234" width="166" height="28" rx="5" /><text x="233.0" y="254" class="small" text-anchor="middle" >waiting</text><rect class="box good" x="320" y="234" width="100" height="28" rx="5" /><text x="370.0" y="254" class="small" text-anchor="middle" >scanning</text><line x1="250" x2="250" y1="28" y2="284" stroke="#002C3E" stroke-width="1.5" stroke-dasharray="3 4"/><text x="250" y="306" class="small" text-anchor="middle" >scan A ends</text><text x="430" y="306" class="small" text-anchor="end" >time &rarr;</text><g class="now"><line x1="14" x2="14" y1="26" y2="282" stroke="#F7444E" stroke-width="3" stroke-opacity=".6"/></g></svg></div>
+<div data-panel="after"><svg viewBox="0 0 440 316" role="img" aria-label="After the patch: the exact lookup finishes at once. Store and a second semantic lookup still wait for scan A."><text x="10" y="22" class="small" text-anchor="start" >Semantic lookup A</text><line x1="10" x2="430" y1="66" y2="66" stroke="#D9DED6" stroke-width="2"/><text x="10" y="90" class="small" text-anchor="start" >Store()</text><line x1="10" x2="430" y1="134" y2="134" stroke="#D9DED6" stroke-width="2"/><text x="10" y="158" class="small" text-anchor="start" >Exact lookup</text><line x1="10" x2="430" y1="202" y2="202" stroke="#D9DED6" stroke-width="2"/><text x="10" y="226" class="small" text-anchor="start" >Semantic lookup B</text><line x1="10" x2="430" y1="270" y2="270" stroke="#D9DED6" stroke-width="2"/><rect class="box good" x="20" y="30" width="230" height="28" rx="5" /><text x="135.0" y="50" class="small" text-anchor="middle" >scanning</text><rect class="box bad" x="70" y="98" width="180" height="28" rx="5" /><text x="160.0" y="118" class="small" text-anchor="middle" >waiting</text><rect class="box good" x="254" y="98" width="62" height="28" rx="5" /><text x="285.0" y="118" class="small" text-anchor="middle" >writes</text><rect class="box good" x="120" y="166" width="62" height="28" rx="5" /><text x="151.0" y="186" class="small" text-anchor="middle" >done</text><text x="192" y="186" class="small" text-anchor="start" >no wait</text><rect class="box bad" x="150" y="234" width="166" height="28" rx="5" /><text x="233.0" y="254" class="small" text-anchor="middle" >waiting</text><rect class="box good" x="320" y="234" width="100" height="28" rx="5" /><text x="370.0" y="254" class="small" text-anchor="middle" >scanning</text><line x1="250" x2="250" y1="28" y2="284" stroke="#002C3E" stroke-width="1.5" stroke-dasharray="3 4"/><text x="250" y="306" class="small" text-anchor="middle" >scan A ends</text><text x="430" y="306" class="small" text-anchor="end" >time &rarr;</text><g class="now"><line x1="14" x2="14" y1="26" y2="282" stroke="#F7444E" stroke-width="3" stroke-opacity=".6"/></g></svg></div>
+<figcaption>Who waits for whom. Solid bars are working, dashed bars are blocked. The order is real; the lengths are a sketch, not timings. Semantic lookup B waits in both views: this patch does not change that.</figcaption>
+</figure>
+</section>
+<section>
+<h2>The fix: a second map that readers can use unlocked</h2>
+<p>Each partition keeps a <code>ConcurrentDictionary</code> from canonical key to entry. Writers update it under the write lock. <code>FindExact</code> reads it without the lock. Two files change.</p>
+<pre><code>// Partition.cs: writers keep it in step
+public readonly ConcurrentDictionary&lt;string, CacheEntry&gt; Exact;
+Exact[entry.CanonicalKey] = entry;            // add, replace
+Exact.TryRemove(entry.CanonicalKey, out _);   // remove
+Exact.Clear();                                // clear
+
+// InMemoryStore.cs: LookupExact, no lock
+return partition.Exact.TryGetValue(key, out CacheEntry? entry)
+    ? HitIfLive(entry, now)
+    : CacheLookupResult.Miss;</code></pre>
+<p><strong>Public API: no change.</strong> The engine is frozen by ADR 0007, so the code fix needs a decision. If it stays frozen, correct the three doc sentences instead: lookups do not wait for each other <em>unless a write is pending</em>.</p>
+</section>
+<section>
+<h2>The repro, public API only</h2>
+<p>A match guard holds one semantic lookup inside the lock, standing in for a long scan. The 2-second waits only detect a stuck thread. Nothing is timed.</p>
+<pre><code>== before (unchanged source)
+slow semantic lookup running, no writer -> exact, same scope finished: True
+one Store() waiting for the write lock  -> writer finished: False
+slow lookup running, one writer waiting -> exact, same scope finished: False
+same moment, another scope              -> exact finished: True
+RESULT: REPRODUCED
+
+== after (change.patch)
+slow lookup running, one writer waiting -> exact, same scope finished: True
+patched program says: NOT REPRODUCED</code></pre>
+<p>Run it with <code>hackathon/e1/run.sh</code> (lines above are shortened). With the patch: <code>Semdis.InMemory.Tests</code> 546 total, 0 failed, 3 skipped; <code>Semdis.Tests</code> 137 total, 0 failed.</p>
+<div class="note warn"><p><strong>Speed: unmeasured.</strong> The claim is that with concurrent semantic lookups and writes on a large scope, the patch removes the scan-length tail latency of exact lookups. <code>hackathon/e1/run.sh measure</code> is there to check it, run alone.</p></div>
+</section>
+<section>
+<h2>What to watch</h2>
+<ul>
+<li>One more dictionary node per entry, not counted by <code>DefaultSizeEstimator</code> (not measured).</li>
+<li><code>IEvictionPolicy.OnAccessed</code> would run for exact hits without the read lock. That changes a documented internal rule.</li>
+<li>An exact lookup overlapping <code>RemoveByTag</code> can see it half done.</li>
+<li>Semantic lookups still wait behind a pending writer.</li>
+<li>Not tested: x64, Linux, a dedicated stress test.</li>
+</ul>
+</section>
+<section>
+<h2>Smallest first step</h2>
+<p>Correct the three doc sentences now. Then take the patch as an ADR 0007 exception, with a test like the repro.</p>
+</section>
+</main>
+<script src="assets/verdicts.js"></script>
+<script src="assets/hack.js"></script>
+</body>
+</html>

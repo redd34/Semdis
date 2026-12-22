@@ -1,0 +1,8 @@
+=== A. as written (README code + listed usings + linked ToyEmbedder.cs), published 0.1.0-preview.2
+ToyEmbedder.cs(2,25): error CS0234: The type or namespace name 'Constants' does not exist in the namespace 'Semdis.Quickstart' (are you missing an assembly reference?) 
+A: failed
+=== B. control: plus the unmentioned constants file and 'using Semdis.Quickstart;'
+Semantic (similarity 0.95): Use the Forgot password link on the sign-in page.
+=== C. proposed self-contained block, one file
+Semantic (similarity 1.00): Use the Forgot password link on the sign-in page.
+RESULT: REPRODUCED

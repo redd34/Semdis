@@ -1,0 +1,19 @@
+ChatCacheOutcome members about the match: MatchKind, Similarity, MatchedEntryId, Question
+No member holds the stored question, and ISemdisStore has no lookup by entry id: GetStats, Store, TryStore, FindExact, FindSimilar, GetScopeVersion, Remove, RemoveScope, RemoveByTag, Compact
+
+Live app at 0.95: 2000 requests, 112 hits. Recorder wrote 2000 lines.
+Control: replay at 0.95 gives 112 hits, the live run gave 112.
+Pairs to label: 467. The harness's own reader (--data) loads 467 of them.
+
+  threshold  hit rate (calls saved)  semantic hits  wrong  wrong, at most (95%)
+  0.80          22.7% (454)          450      194        47.7%
+  0.86          15.3% (307)          301      109        41.8%
+  0.90          10.6% (213)          205       66        38.9%
+  0.93           7.5% (151)          141       39        35.6%
+  0.95           5.6% (112)          102       23        31.6%
+  0.97           3.3% ( 66)           56       10        29.8%
+No threshold meets 10% with this many labels.
+Sample rows (question1 is the stored one):
+  How Do I get traffic on website? | How can I get traffic on website? | 0 | 0.9950
+  How do I start preparation for IAS? | How do start preparation for IAS? | 0 | 0.9941
+RESULT: SPIKE WORKS

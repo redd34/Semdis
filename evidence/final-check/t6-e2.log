@@ -1,0 +1,30 @@
+2982 real questions (QQP, all-MiniLM-L6-v2) through one cache at threshold 0.90: 311 hits.
+Read back from the dashboard feed, /semdis/feed, instrument semdis.cache.misses:
+  below_threshold  under 0.70    2015
+  below_threshold  0.88 and up     72
+  below_threshold  0.86 and up     81
+  below_threshold  0.84 and up     85
+  below_threshold  0.82 and up     74
+  below_threshold  0.80 and up     67
+  below_threshold  0.78 and up     59
+  below_threshold  0.76 and up     53
+  below_threshold  0.74 and up     54
+  below_threshold  0.72 and up     47
+  below_threshold  0.70 and up     62
+  empty_scope                       1
+  not_found                         1
+  explained 2671 misses; the feed's own semantic miss count is 2671 (the second search is not counted as a lookup).
+
+What a lower threshold would have found: prediction from the 0.90 run against a real rerun.
+  threshold  predicted hits  real hits at that threshold
+  0.86                  464     461
+  0.80                  690     676
+  The prediction is an upper bound here: at a lower threshold some of those questions are not stored.
+
+Lookup in a scope never written: empty_scope. Same question after its entry expired: not_found.
+
+Side effect on a full cache (MaxEntries 3; entries A, B, C; one near miss of A; then D is stored):
+  explain off: kept B, C, D
+  explain on : kept A, C, D
+  So a bounded cache needs a read that does not mark: a small engine addition (ADR 0007 decision).
+RESULT: SPIKE WORKS

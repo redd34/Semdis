@@ -1,0 +1,16 @@
+A. fixed system prompt                           would hit 49 of 49 repeats, stored 1 entries
+B. system prompt that carries the current time   would hit  0 of 49 repeats, stored 50 entries
+C. a token budget computed per request           would hit  0 of 49 repeats, stored 50 entries
+
+What Semdis itself says about B and C (every log line at Information or above, all three runs):
+  Information 2014: Semdis chat middleware started on cache chat: mode observe, probe concurrent
+
+What the explaining fingerprinter says (field, different values in 50 requests):
+  A: nothing varies
+  B: system.text = 50
+  C: maxOutputTokens = 50
+
+Metric semdis.chat.context.new_values on the Semdis meter, by semdis.field (B and C together):
+  maxOutputTokens = 49
+  system.text = 49
+RESULT: SPIKE WORKS

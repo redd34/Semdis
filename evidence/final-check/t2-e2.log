@@ -1,0 +1,15 @@
+dims=384 scopes=1 today (EXTERNAL) | lookup: Buffers: shared hit=32031 (Seq Scan) | table size 32 MB | count(*): Buffers: shared hit=53 | winner: question 1493
+dims=384 scopes=1 STORAGE MAIN     | lookup: Buffers: shared hit=2503 (Seq Scan) | table size 33 MB | count(*): Buffers: shared hit=53 | winner: question 1493
+dims=384 scopes=10 today (EXTERNAL) | lookup: Buffers: shared hit=8055 (Bitmap Heap Scan) | table size 63 MB | count(*): Buffers: shared hit=1 read=101 written=101 | winner: question 300
+dims=384 scopes=10 STORAGE MAIN     | lookup: Buffers: shared hit=2027 (Bitmap Heap Scan) | table size 66 MB | count(*): Buffers: shared hit=102 | winner: question 300
+dims=1536 scopes=1 today (EXTERNAL) | lookup: Buffers: shared hit=31671 read=360 written=360 (Seq Scan) | table size 95 MB | count(*): Buffers: shared hit=1 read=51 written=51 | winner: question 8012
+dims=1536 scopes=1 STORAGE MAIN     | lookup: Buffers: shared hit=1743 read=8260 written=69 (Seq Scan) | table size 94 MB | count(*): Buffers: shared hit=50 read=2 written=2 | winner: question 8012
+dims=1536 scopes=10 today (EXTERNAL) | lookup: Buffers: shared hit=8055 (Bitmap Heap Scan) | table size 189 MB | count(*): Buffers: shared hit=1 read=107 written=16 | winner: question 16940
+dims=1536 scopes=10 STORAGE MAIN     | lookup: Buffers: shared hit=2027 (Bitmap Heap Scan) | table size 188 MB | count(*): Buffers: shared hit=108 | winner: question 16940
+-- STORAGE MAIN also accepts vectors wider than a page (PLAIN would not):
+inserted 3072-dimension row: 1
+dims=384 scopes=1: 32031 -> 2503 pages (12.8x fewer)
+dims=384 scopes=10: 8055 -> 2027 pages (4.0x fewer)
+dims=1536 scopes=1: 32031 -> 10003 pages (3.2x fewer)
+dims=1536 scopes=10: 8055 -> 2027 pages (4.0x fewer)
+RESULT: SPIKE WORKS

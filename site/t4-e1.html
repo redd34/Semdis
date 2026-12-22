@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>t4-e1: the store kit passes stores that serve wrong answers</title>
+<link rel="stylesheet" href="assets/hack.css">
+<style>
+.fig svg{max-width:37rem;margin:0 auto}
+.fig svg .b{font-weight:700}
+.fig svg .big{font-size:19px;font-weight:800}
+.fig .controls button[data-show]{font-size:.95rem}
+.js [data-stepper].swap [data-step]:not(.lit){opacity:0}
+html:not(.js) .swap [data-step]:not([data-step="1"]){display:none}
+.axis{stroke:var(--navy);stroke-width:1.5;fill:none}
+.hatch{fill:var(--coral-tint);stroke:var(--coral);stroke-width:2;stroke-dasharray:5 3}
+@media (max-width:30rem){.fig{padding:.75rem .5rem}.wrap{padding:0 1rem}}
+</style>
+</head>
+<body data-entry="t4-e1">
+<nav class="topbar"><div class="wrap"><a href="index.html">All hackathon entries</a><span>t4-e1</span></div></nav>
+<header class="hero"><div class="wrap">
+<p class="team">Team 4: Extension points</p>
+<h1>Broken stores pass the conformance kit</h1>
+<p class="lead">Four one-line mistakes each pass all 53 tests, and then serve a wrong, purged or expired answer, or miss a good one.</p>
+<ul class="chips"><li class="chip defect">Defect</li><li class="chip">Size S</li></ul>
+</div></header>
+<div class="verdict"></div>
+<main class="wrap">
+
+<section><h2>A green run that means less than it says</h2>
+<p><code>Semdis.Testing</code> is the gate a third-party store has to pass. We added four one-line mistakes to the repo's own reference store (<code>SampleStore.cs</code>). Each broken store passes all 53 tests.</p>
+<p>This affects anyone writing or using a third-party or database store, including the roadmap's Cosmos, MongoDB, Redis, Qdrant, SQL Server and SQLite stores. <b>No shipped store has these bugs.</b> The defect is in the kit.</p>
+<figure class="fig" data-toggle><div class="controls"><button type="button" data-show="before">Kit today</button><button type="button" data-show="after">Kit with four tests</button></div><div data-panel="before"><svg viewBox="0 0 420 300" role="img" aria-label="Today four broken stores each travel through the 53 kit tests and all pass."><defs><marker id="g0n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--navy)"/></marker><marker id="g0c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--coral)"/></marker><marker id="g0t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--teal)"/></marker></defs><text x="10" y="18" class="b">Broken store</text><text x="257" y="18" class="b" text-anchor="middle">53 kit tests</text><text x="410" y="18" class="b" text-anchor="end">Result</text><rect class="box" x="212" y="30" width="90" height="262" rx="6"/><text x="257" y="140" class="small" text-anchor="middle">none of them</text><text x="257" y="158" class="small" text-anchor="middle">looks at</text><text x="257" y="176" class="small" text-anchor="middle">these four</text><text x="10" y="48">keeps the raw vector</text><path class="edge" d="M10 68H210"/><path class="edge" d="M304 68H352" marker-end="url(#g0n)"/><circle class="packet" r="6" style="offset-path:path('M10 68H352');--t:2.8s;--d:0.0s"/><path class="edge good" d="M362 68l6 7l12 -15"/><text x="410" y="94" class="b" text-anchor="end">passes</text><text x="10" y="114">keeps old tags on upsert</text><path class="edge" d="M10 134H210"/><path class="edge" d="M304 134H352" marker-end="url(#g0n)"/><circle class="packet" r="6" style="offset-path:path('M10 134H352');--t:2.8s;--d:0.3s"/><path class="edge good" d="M362 134l6 7l12 -15"/><text x="410" y="160" class="b" text-anchor="end">passes</text><text x="10" y="180">keeps old expiry on upsert</text><path class="edge" d="M10 200H210"/><path class="edge" d="M304 200H352" marker-end="url(#g0n)"/><circle class="packet" r="6" style="offset-path:path('M10 200H352');--t:2.8s;--d:0.6s"/><path class="edge good" d="M362 200l6 7l12 -15"/><text x="410" y="226" class="b" text-anchor="end">passes</text><text x="10" y="246">expiry checked after top 1</text><path class="edge" d="M10 266H210"/><path class="edge" d="M304 266H352" marker-end="url(#g0n)"/><circle class="packet" r="6" style="offset-path:path('M10 266H352');--t:2.8s;--d:0.8999999999999999s"/><path class="edge good" d="M362 266l6 7l12 -15"/><text x="410" y="292" class="b" text-anchor="end">passes</text></svg></div><div data-panel="after"><svg viewBox="0 0 420 300" role="img" aria-label="With the four new tests, each of the four broken stores stops at one failing test."><defs><marker id="g1n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--navy)"/></marker><marker id="g1c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--coral)"/></marker><marker id="g1t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--teal)"/></marker></defs><text x="10" y="18" class="b">Broken store</text><text x="258" y="18" class="b" text-anchor="middle">4 new tests</text><text x="410" y="18" class="b" text-anchor="end">Result</text><text x="10" y="48">keeps the raw vector</text><path class="edge" d="M10 68H194"/><rect class="box good" x="196" y="56" width="128" height="26" rx="4"/><text x="260" y="74" class="small" text-anchor="middle">unit-length scoring</text><circle class="packet" r="6" style="offset-path:path('M14 68H188');--t:2.4s;--d:0.0s"/><path class="edge bad" d="M336 60l16 16M352 60l-16 16"/><text x="410" y="74" class="b" text-anchor="end">fails</text><text x="10" y="114">keeps old tags on upsert</text><path class="edge" d="M10 134H194"/><rect class="box good" x="196" y="122" width="128" height="26" rx="4"/><text x="260" y="140" class="small" text-anchor="middle">replace tags</text><circle class="packet" r="6" style="offset-path:path('M14 134H188');--t:2.4s;--d:0.25s"/><path class="edge bad" d="M336 126l16 16M352 126l-16 16"/><text x="410" y="140" class="b" text-anchor="end">fails</text><text x="10" y="180">keeps old expiry on upsert</text><path class="edge" d="M10 200H194"/><rect class="box good" x="196" y="188" width="128" height="26" rx="4"/><text x="260" y="206" class="small" text-anchor="middle">replace TTL</text><circle class="packet" r="6" style="offset-path:path('M14 200H188');--t:2.4s;--d:0.5s"/><path class="edge bad" d="M336 192l16 16M352 192l-16 16"/><text x="410" y="206" class="b" text-anchor="end">fails</text><text x="10" y="246">expiry checked after top 1</text><path class="edge" d="M10 266H194"/><rect class="box good" x="196" y="254" width="128" height="26" rx="4"/><text x="260" y="272" class="small" text-anchor="middle">expired vs live</text><circle class="packet" r="6" style="offset-path:path('M14 266H188');--t:2.4s;--d:0.75s"/><path class="edge bad" d="M336 258l16 16M352 258l-16 16"/><text x="410" y="272" class="b" text-anchor="end">fails</text></svg></div><figcaption>Each lane is the reference store with one mistake added. Today all four report 53 tests, 0 failed, the same as the correct store. With the new tests, each one fails exactly one.</figcaption></figure></section>
+<section><h2>Four one-line mistakes, four bad answers</h2>
+<figure class="fig swap" data-stepper data-interval="4500"><svg viewBox="0 0 420 300" role="img" aria-label="Four mistakes, one scene per step: raw vector scored as a hit, old tags surviving an upsert, old expiry surviving an upsert, and an expired entry hiding a live one."><defs><marker id="s1n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--navy)"/></marker><marker id="s1c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--coral)"/></marker><marker id="s1t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--teal)"/></marker></defs><g data-step="1"><text x="10" y="20" class="b">1. Raw vector kept, scored by dot product</text><path class="axis" d="M60 240H390" marker-end="url(#s1n)"/><path class="axis" d="M60 240V50"/><path class="axis" style="stroke-dasharray:3 4" d="M160 240A100 100 0 0 0 60 140"/><path class="edge" d="M60 240H160" marker-end="url(#s1n)"/><text x="92" y="262">query, length 1</text><path class="edge good" d="M60 240L80 142" marker-end="url(#s1t)"/><text x="176" y="172">unit copy: cosine 0.20</text><path class="axis" d="M170 168L80 160"/><path class="edge bad" d="M80 142L96 62" marker-end="url(#s1c)"/><text x="108" y="74">raw vector, length 10</text><text x="108" y="92" class="small">(not to scale)</text><path class="edge bad" d="M60 226H260" marker-end="url(#s1c)"/><text x="266" y="222" class="b">dot = 2.0</text><circle class="packet" r="6" style="offset-path:path('M60 226H258');--t:2.2s;--d:0s"/><text x="210" y="292" class="b" text-anchor="middle">0.20 should miss at 0.90. It hits at 1.00.</text></g><g data-step="2"><text x="10" y="20" class="b">2. Upsert leaves the old tags</text><text x="20" y="52" class="small">answer column</text><text x="228" y="52" class="small">tags column</text><rect class="box" x="10" y="60" width="400" height="40" rx="4"/><text x="20" y="85" class="small">"Ask the help desk."</text><text x="228" y="85" class="mono">doc:handbook</text><text x="400" y="85" class="small" text-anchor="end">first write</text><path class="edge" d="M210 102V122" marker-end="url(#s1n)"/><text x="222" y="118" class="small">same question, new answer</text><rect class="box bad" x="10" y="130" width="400" height="40" rx="4"/><text x="20" y="155" class="small">"Ask Pat, +1 555 0100."</text><text x="228" y="155" class="mono">doc:handbook</text><text x="228" y="190" class="small b">should be user:pat</text><rect class="box dark" x="10" y="214" width="230" height="34" rx="6"/><text class="mono on-dark" x="22" y="236">RemoveByTag("user:pat")</text><path class="edge bad" d="M150 214V178" marker-end="url(#s1c)"/><circle class="packet" r="6" style="offset-path:path('M150 214V180');--t:1.8s;--d:0s"/><text x="254" y="236" class="b">removed 0</text><text x="210" y="292" class="b" text-anchor="middle">The phone number is still served.</text></g><g data-step="3"><text x="10" y="20" class="b">3. Upsert leaves the old expiry</text><path class="axis" d="M20 150H400" marker-end="url(#s1n)"/><path class="axis" d="M40 144v12"/><path class="axis" d="M70 144v12"/><path class="axis" d="M210 144v12"/><path class="axis" d="M370 144v12"/><text x="40" y="176" class="small" text-anchor="middle">now</text><text x="84" y="196" class="small" text-anchor="middle">1 hour</text><text x="210" y="176" class="small" text-anchor="middle">day 2</text><text x="370" y="176" class="small" text-anchor="middle">day 30</text><text x="210" y="208" class="small" text-anchor="middle">(not to scale)</text><path class="edge" style="stroke-dasharray:3 4" d="M70 150V90"/><text x="62" y="62" class="b">wanted expiry</text><text x="62" y="80" class="small">"Yes, today only." for 1 hour</text><path class="edge bad" d="M370 150V110"/><text x="400" y="98" class="b" text-anchor="end">stored expiry: day 30</text><path class="edge bad" d="M40 130H366"/><circle class="packet" r="7" style="offset-path:path('M40 130H210');--t:2.4s;--d:0s"/><rect class="box bad" x="105" y="226" width="210" height="34" rx="6"/><text x="210" y="248" class="b" text-anchor="middle">day 2: still a hit</text><text x="210" y="292" class="b" text-anchor="middle">A 1 hour answer is served 2 days later.</text></g><g data-step="4"><text x="10" y="20" class="b">4. Expiry checked after LIMIT 1</text><text x="210" y="48" class="small" text-anchor="middle">cosine to the query, threshold 0.90</text><path class="axis" d="M20 130H400" marker-end="url(#s1n)"/><path class="edge" d="M130 110V150"/><text x="130" y="170" class="small" text-anchor="middle">0.90</text><circle class="hatch" cx="370" cy="130" r="14"/><text x="400" y="82" class="b" text-anchor="end">"expiring" 1.00</text><text x="400" y="100" class="small" text-anchor="end">expired</text><circle class="box good" cx="250" cy="130" r="12"/><text x="250" y="82" class="b" text-anchor="middle">"live" 0.95</text><text x="250" y="100" class="small" text-anchor="middle">still valid</text><path class="edge bad" d="M370 146V212H322" marker-end="url(#s1c)"/><circle class="packet" r="6" style="offset-path:path('M370 146V212H322');--t:2s;--d:0s"/><text x="400" y="190" class="mono" text-anchor="end">LIMIT 1</text><rect class="box bad" x="105" y="195" width="212" height="34" rx="6"/><text x="211" y="217" class="b" text-anchor="middle">expired, so drop it</text><text x="210" y="262" class="b" text-anchor="middle">Result: miss. "live" was never looked at.</text><text x="210" y="292" class="b" text-anchor="middle">A good answer exists and is not used.</text></g></svg><figcaption>What an application sees through the public facade with each store. Step through the four mistakes.</figcaption><ol class="steps"><li><b>Wrong answer.</b> "What are your opening hours?" gets "Account deletion is permanent. Click Delete."</li><li><b>Purged answer comes back.</b> "Forget this person" removes nothing.</li><li><b>Expired answer.</b> The new 1 hour limit never reached the row.</li><li><b>False miss.</b> The closest row is dead, and it hides a live one.</li></ol></figure>
+<p>The mistakes are injected on purpose. No real third-party store was surveyed. The first one bites a store that scores by inner product; a database with a true cosine operator may keep raw vectors.</p></section>
+<section><h2>Why the kit cannot see them</h2>
+<div class="tablewrap"><table><tr><th>Mistake</th><th>Gap in the kit</th></tr>
+<tr><td>Raw vector kept</td><td>Every kit vector is already unit length (<code>SemdisStoreConformanceTests.cs:103-124</code>)</td></tr>
+<tr><td>Old tags or old expiry kept</td><td>The replace test checks only the status and answer text (<code>SemdisStoreConformanceTests.Lookup.cs:83-95</code>)</td></tr>
+<tr><td>Expiry after top 1</td><td>No test puts an expired entry closer than a live one</td></tr></table></div>
+<p>The contract is already written down in <code>docs/extending/storage-providers.md</code>: the store keeps a unit-length copy, and a second store of the same key replaces the entry.</p></section>
+<section><h2>The fix: four small tests</h2>
+<p>They use only protected helpers the kit already has. The bodies, condensed from <code>KitTests/GapTests.cs</code> (each block is its own test):</p>
+<pre><code>// Raw vectors: same direction, length 10. Must still score 0.2.
+float[] unrelated = VectorAt(0.2f);
+for (int i = 0; i &lt; unrelated.Length; i++) { unrelated[i] *= 10f; }
+await PutAsync(store, ScopeFor(), "stored", unrelated);
+AssertMiss(await store.FindSimilarAsync(ScopeFor(), Axis(), cancellationToken: Token));
+
+// Replace overwrites tags.
+await PutAsync(store, ScopeFor(), "q", Axis(), new CacheEntryOptions { Tags = ["old"] });
+await PutAsync(store, ScopeFor(), "q", Axis(), new CacheEntryOptions { Tags = ["new"] });
+Assert.Equal(1, await store.RemoveByTagAsync(ScopeFor(), "new", Token));
+
+// Replace overwrites TTL.
+await PutAsync(store, ScopeFor(), "q", Axis(), new CacheEntryOptions { TimeToLive = TimeSpan.FromDays(30) });
+await PutAsync(store, ScopeFor(), "q", Axis(), new CacheEntryOptions { TimeToLive = TimeSpan.FromMinutes(1) });
+Clock.Advance(TimeSpan.FromMinutes(2));
+AssertMiss(await store.FindExactAsync(ScopeFor(), "q", Token));
+
+// An expired closer entry does not hide a live one.
+await PutAsync(store, ScopeFor(), "live", VectorAt(0.95f));
+await PutAsync(store, ScopeFor(), "expiring", Axis(), new CacheEntryOptions { TimeToLive = TimeSpan.FromMinutes(1) });
+Clock.Advance(TimeSpan.FromMinutes(2));
+Assert.Equal("live", (await store.FindSimilarAsync(ScopeFor(), Axis(), cancellationToken: Token)).Entry?.Question);</code></pre></section>
+<section><h2>Public API</h2>
+<p>Four new public <code>[Fact]</code> methods on <code>SemdisStoreConformanceTests</code>. No runtime API change. A provider author keeps writing this, and now fails if the store has one of these bugs:</p>
+<pre><code>public sealed class MyStoreTests : SemdisStoreConformanceTests
+{
+    public override ISemdisStoreFactory CreateFactory() =&gt; new MyStoreFactory();
+}</code></pre></section>
+<section><h2>Evidence from <code>run.sh</code></h2>
+<p>Shipped kit, then the application's view, then the kit with the new tests:</p>
+<pre><code>Correct:                 exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 4
+ForgetsToNormalize:      exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 4
+UpsertKeepsOldTags:      exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 4
+UpsertKeepsOldExpiry:    exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 4
+ExpiryFilteredAfterTop1: exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 4
+
+[ForgetsToNormalize] opening hours question -&gt; HIT similarity=1.00 answer="Account deletion is permanent. Click Delete."
+[UpsertKeepsOldTags] RemoveByTag(user:pat) removed 0 -&gt; still served: "Ask Pat, +1 555 0100."
+[UpsertKeepsOldExpiry] two days after a 1 hour TTL -&gt; still served: "Yes, today only."
+
+ShippedInMemory:         exit=0 failed=[]
+Correct:                 exit=0 failed=[]
+ForgetsToNormalize:      exit=1 failed=[Gap_VectorsThatAreNotUnitLengthAreScoredByCosine ]
+UpsertKeepsOldTags:      exit=1 failed=[Gap_ReplacingAnEntryReplacesItsTags ]
+UpsertKeepsOldExpiry:    exit=1 failed=[Gap_ReplacingAnEntryReplacesItsTimeToLive ]
+ExpiryFilteredAfterTop1: exit=1 failed=[Gap_AnExpiredCloserEntryDoesNotHideALiveOne ]
+RESULT: REPRODUCED</code></pre>
+<p><code>PgVectorStore</code> also passed all 57 tests against a throw-away pg16 pgvector container. That was run once by hand and is not part of <code>run.sh</code>.</p></section>
+<section><h2>Risks and limits</h2><ul>
+<li>Existing third-party providers may newly fail. That is the intent.</li>
+<li>Not covered: size limits on replace, and concurrent replace.</li></ul></section>
+<section><h2>Smallest first step</h2>
+<p>Move the four methods into <code>SemdisStoreConformanceTests.Lookup.cs</code> and <code>Lifecycle.cs</code>, guarded by <code>RequireCapability</code> for Tags and TimeToLive. Add matching broken stores to <code>tests/Semdis.Testing.Tests</code>. <code>BrokenStoreDetectionTests.cs</code> already proves many catches; none of these four is among them.</p></section>
+</main>
+<script src="assets/verdicts.js"></script>
+<script src="assets/hack.js"></script>
+</body>
+</html>

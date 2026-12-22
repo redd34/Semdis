@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>t4-e2: custom eviction policies keep removed answers in memory</title>
+<link rel="stylesheet" href="assets/hack.css">
+<style>
+.fig svg{max-width:37rem;margin:0 auto}
+.fig svg .b{font-weight:700}
+.fig svg .big{font-size:19px;font-weight:800}
+.fig .controls button[data-show]{font-size:.95rem}
+.js [data-stepper].swap [data-step]:not(.lit){opacity:0}
+html:not(.js) .swap [data-step]:not([data-step="1"]){display:none}
+.axis{stroke:var(--navy);stroke-width:1.5;fill:none}
+.hatch{fill:var(--coral-tint);stroke:var(--coral);stroke-width:2;stroke-dasharray:5 3}
+@media (max-width:30rem){.fig{padding:.75rem .5rem}.wrap{padding:0 1rem}}
+</style>
+</head>
+<body data-entry="t4-e2">
+<nav class="topbar"><div class="wrap"><a href="index.html">All hackathon entries</a><span>t4-e2</span></div></nav>
+<header class="hero"><div class="wrap">
+<p class="team">Team 4: Extension points</p>
+<h1>Removed answers that never leave memory</h1>
+<p class="lead">The eviction policy printed in the docs holds 200.1 MB for a cache that reports 1.0 MB, and keeps answers you removed with RemoveScope.</p>
+<ul class="chips"><li class="chip defect">Defect</li><li class="chip">Size S</li></ul>
+</div></header>
+<div class="verdict"></div>
+<main class="wrap">
+
+<section><h2>The sample in the guide leaks</h2>
+<p><code>IEvictionPolicy</code> has no removal notice. A policy that holds a <code>CacheEntry</code> keeps its question, answer and vector alive until <code>Compact()</code> runs, and that happens only when the application calls <code>CompactAsync</code>.</p>
+<p>This affects anyone writing a custom eviction policy, or copying the docs sample, who refreshes, invalidates or expires entries below the size limits.</p>
+<figure class="fig swap" data-stepper data-interval="4500"><svg viewBox="0 0 420 300" role="img" aria-label="The docs FIFO policy: the store drops replaced and removed entries, but the policy queue keeps a direct reference to each one."><defs><marker id="q0n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--navy)"/></marker><marker id="q0c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--coral)"/></marker><marker id="q0t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--teal)"/></marker></defs><g data-step="1"><text x="10" y="18" class="b">Store (what is live)</text><text x="142" y="183" class="b">FIFO queue (what the policy holds)</text><rect class="box good" x="10" y="32" width="96" height="44" rx="6"/><text x="58.0" y="51" class="b" text-anchor="middle">answer v1</text><text x="58.0" y="68" class="small" text-anchor="middle">live</text><rect class="box" x="10" y="162" width="56" height="32" rx="3"/><text x="38.0" y="183" class="small" text-anchor="middle">ref</text><path class="edge" d="M38 162V78" marker-end="url(#q0n)"/><circle class="packet" r="6" style="offset-path:path('M38 160V80');--t:2s;--d:0s"/><text x="210" y="280" class="b" text-anchor="middle">One entry, one reference. All fine.</text></g><g data-step="2"><text x="10" y="18" class="b">Store (what is live)</text><text x="142" y="183" class="b">FIFO queue (what the policy holds)</text><rect class="box good" x="10" y="32" width="96" height="44" rx="6"/><text x="58.0" y="51" class="b" text-anchor="middle">answer v2</text><text x="58.0" y="68" class="small" text-anchor="middle">live</text><text x="120" y="58" class="small">refresh replaced v1</text><rect class="box" x="10" y="162" width="56" height="32" rx="3"/><text x="38.0" y="183" class="small" text-anchor="middle">ref</text><rect class="box" x="72" y="162" width="56" height="32" rx="3"/><text x="100.0" y="183" class="small" text-anchor="middle">ref</text><rect class="box bad" x="10" y="212" width="96" height="44" rx="6"/><text x="58.0" y="231" class="b" text-anchor="middle">answer v1</text><text x="58.0" y="248" class="small" text-anchor="middle">removed, kept</text><path class="edge bad" d="M38 194V210" marker-end="url(#q0c)"/><path class="edge" d="M100 162V112H74V78" marker-end="url(#q0n)"/><circle class="packet" r="6" style="offset-path:path('M38 195V212');--t:1.8s;--d:0s"/><text x="210" y="286" class="b" text-anchor="middle">The store dropped v1. The queue did not.</text></g><g data-step="3"><text x="10" y="18" class="b">Store (what is live)</text><text x="10" y="148" class="b">FIFO queue (what the policy holds)</text><rect class="box good" x="10" y="32" width="96" height="44" rx="6"/><text x="58.0" y="51" class="b" text-anchor="middle">100 live</text><text x="58.0" y="68" class="small" text-anchor="middle">live</text><text x="120" y="52" class="small">store says</text><text x="120" y="72" class="big">1.0 MB</text><rect class="box bad" x="10" y="160" width="28" height="18" rx="2"/><rect class="box bad" x="43" y="160" width="28" height="18" rx="2"/><rect class="box bad" x="76" y="160" width="28" height="18" rx="2"/><rect class="box bad" x="109" y="160" width="28" height="18" rx="2"/><rect class="box bad" x="142" y="160" width="28" height="18" rx="2"/><rect class="box bad" x="175" y="160" width="28" height="18" rx="2"/><rect class="box bad" x="208" y="160" width="28" height="18" rx="2"/><rect class="box bad" x="241" y="160" width="28" height="18" rx="2"/><rect class="box bad" x="274" y="160" width="28" height="18" rx="2"/><rect class="box bad" x="307" y="160" width="28" height="18" rx="2"/><rect class="box bad" x="340" y="160" width="28" height="18" rx="2"/><rect class="box bad" x="373" y="160" width="28" height="18" rx="2"/><rect class="box bad" x="10" y="184" width="28" height="18" rx="2"/><rect class="box bad" x="43" y="184" width="28" height="18" rx="2"/><rect class="box bad" x="76" y="184" width="28" height="18" rx="2"/><rect class="box bad" x="109" y="184" width="28" height="18" rx="2"/><rect class="box bad" x="142" y="184" width="28" height="18" rx="2"/><rect class="box bad" x="175" y="184" width="28" height="18" rx="2"/><rect class="box bad" x="208" y="184" width="28" height="18" rx="2"/><rect class="box bad" x="241" y="184" width="28" height="18" rx="2"/><rect class="box bad" x="274" y="184" width="28" height="18" rx="2"/><rect class="box bad" x="307" y="184" width="28" height="18" rx="2"/><rect class="box bad" x="340" y="184" width="28" height="18" rx="2"/><rect class="box bad" x="373" y="184" width="28" height="18" rx="2"/><rect class="box bad" x="10" y="208" width="28" height="18" rx="2"/><rect class="box bad" x="43" y="208" width="28" height="18" rx="2"/><rect class="box bad" x="76" y="208" width="28" height="18" rx="2"/><rect class="box bad" x="109" y="208" width="28" height="18" rx="2"/><rect class="box bad" x="142" y="208" width="28" height="18" rx="2"/><rect class="box bad" x="175" y="208" width="28" height="18" rx="2"/><rect class="box bad" x="208" y="208" width="28" height="18" rx="2"/><rect class="box bad" x="241" y="208" width="28" height="18" rx="2"/><rect class="box bad" x="274" y="208" width="28" height="18" rx="2"/><rect class="box bad" x="307" y="208" width="28" height="18" rx="2"/><rect class="box bad" x="340" y="208" width="28" height="18" rx="2"/><rect class="box bad" x="373" y="208" width="28" height="18" rx="2"/><rect class="box bad" x="10" y="232" width="28" height="18" rx="2"/><rect class="box bad" x="43" y="232" width="28" height="18" rx="2"/><rect class="box bad" x="76" y="232" width="28" height="18" rx="2"/><rect class="box bad" x="109" y="232" width="28" height="18" rx="2"/><rect class="box bad" x="142" y="232" width="28" height="18" rx="2"/><rect class="box bad" x="175" y="232" width="28" height="18" rx="2"/><rect class="box bad" x="208" y="232" width="28" height="18" rx="2"/><rect class="box bad" x="241" y="232" width="28" height="18" rx="2"/><rect class="box bad" x="274" y="232" width="28" height="18" rx="2"/><rect class="box good" x="307" y="232" width="28" height="18" rx="2"/><rect class="box good" x="340" y="232" width="28" height="18" rx="2"/><rect class="box good" x="373" y="232" width="28" height="18" rx="2"/><text x="210" y="272" class="b" text-anchor="middle">20000 tracked entries, 200.1 MB on the heap</text><text x="210" y="292" class="small" text-anchor="middle">(each square stands for many entries)</text></g><g data-step="4"><text x="10" y="18" class="b">Store (what is live)</text><text x="142" y="183" class="b">FIFO queue (what the policy holds)</text><rect class="box" x="10" y="32" width="220" height="44" rx="6" style="stroke-dasharray:4 4"/><text x="120" y="59" class="small" text-anchor="middle">empty after RemoveScope</text><rect class="box" x="10" y="162" width="56" height="32" rx="3"/><text x="38.0" y="183" class="small" text-anchor="middle">ref</text><rect class="box bad" x="10" y="212" width="96" height="44" rx="6"/><text x="58.0" y="231" class="b" text-anchor="middle">private</text><text x="58.0" y="248" class="small" text-anchor="middle">removed, kept</text><path class="edge bad" d="M38 194V210" marker-end="url(#q0c)"/><circle class="packet" r="6" style="offset-path:path('M38 195V212');--t:1.8s;--d:0s"/><rect class="box dark" x="260" y="32" width="150" height="44" rx="6"/><text class="mono on-dark" x="335" y="59" text-anchor="middle">RemoveScope(..)</text><path class="edge" d="M260 54H232" marker-end="url(#q0n)"/><text x="210" y="286" class="b" text-anchor="middle">The removed answer is still reachable.</text></g></svg><figcaption>The policy printed in the docs, copied unchanged. Solid teal means live; dashed coral means removed but still held.</figcaption><ol class="steps"><li>An answer is stored. <code>OnAdded</code> puts the <code>CacheEntry</code> itself in the queue.</li><li>A refresh replaces it. There is no removal notice, so the queue still holds v1, with its answer and vector.</li><li>100 questions refreshed 200 times. Removed entries count towards no limit, so nothing triggers eviction.</li><li><code>RemoveScope</code> empties the store. The private answer stays in process memory.</li></ol></figure></section>
+<section><h2>Why the shipped policy is fine and yours is not</h2>
+<figure class="fig" data-toggle><div class="controls"><button type="button" data-show="before">Docs sample today</button><button type="button" data-show="after">With GetHandle()</button></div><div data-panel="before"><svg viewBox="0 0 420 300" role="img" aria-label="Docs sample: the policy queue points straight at the removed entry and the store cannot tell it."><defs><marker id="rl0n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--navy)"/></marker><marker id="rl0c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--coral)"/></marker><marker id="rl0t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--teal)"/></marker></defs><text x="10" y="18" class="b">Store</text><text x="175" y="18" class="b"></text><text x="410" y="18" class="b" text-anchor="end">Entry and answer</text><rect class="box dark" x="10" y="70" width="100" height="60" rx="6"/><text class="on-dark" x="60" y="96" text-anchor="middle">removes</text><text class="on-dark" x="60" y="116" text-anchor="middle">an entry</text><rect class="box" x="10" y="206" width="100" height="44" rx="6"/><text x="60" y="233" class="b" text-anchor="middle">Policy queue</text><rect class="box bad" x="300" y="160" width="110" height="44" rx="6"/><text x="355.0" y="179" class="b" text-anchor="middle">entry</text><text x="355.0" y="196" class="small" text-anchor="middle">removed, kept</text><path class="edge bad" d="M110 228H355V206" marker-end="url(#rl0c)"/><circle class="packet" r="6" style="offset-path:path('M112 228H355V208');--t:2.4s;--d:0s"/><text x="215" y="250" class="small" text-anchor="middle">direct reference</text><path class="edge" d="M112 100H194"/><path class="edge bad" d="M190 88l22 24M212 88l-22 24"/><text x="130" y="66" class="small">no way to tell the policy</text><text x="210" y="290" class="b" text-anchor="middle">The queue keeps the answer alive.</text></svg></div><div data-panel="after"><svg viewBox="0 0 420 300" role="img" aria-label="Proposed: GetHandle gives third parties the same kind of box, which the store empties on removal."><defs><marker id="rl2n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--navy)"/></marker><marker id="rl2c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--coral)"/></marker><marker id="rl2t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--teal)"/></marker></defs><text x="10" y="18" class="b">Store</text><text x="175" y="18" class="b">Box</text><text x="410" y="18" class="b" text-anchor="end">Entry and answer</text><rect class="box dark" x="10" y="70" width="100" height="60" rx="6"/><text class="on-dark" x="60" y="96" text-anchor="middle">removes</text><text class="on-dark" x="60" y="116" text-anchor="middle">an entry</text><rect class="box" x="10" y="206" width="100" height="44" rx="6"/><text x="60" y="233" class="b" text-anchor="middle">Policy queue</text><rect class="box" x="170" y="160" width="90" height="44" rx="6"/><text x="215" y="187" class="b" text-anchor="middle">empty</text><path class="edge good" d="M112 100H215V158" marker-end="url(#rl2t)"/><circle class="packet" r="6" style="offset-path:path('M112 100H215V156');--t:2.4s;--d:0s"/><text x="225" y="96" class="small">empties the box</text><path class="edge" d="M110 228H215V206" marker-end="url(#rl2n)"/><rect class="box" x="300" y="160" width="110" height="44" rx="6"/><text x="355.0" y="179" class="b" text-anchor="middle">entry</text><text x="355.0" y="196" class="small" text-anchor="middle">freed</text><path class="edge" style="stroke-dasharray:3 5" d="M262 182H298"/><text x="210" y="290" class="b" text-anchor="middle">Nothing holds the answer. It can be collected.</text></svg></div><figcaption>The shipped <code>ClockEvictionPolicy</code> already queues a box that the store empties (<code>TrackingBox</code> and <code>ReleaseTracking</code>). Both are <code>internal</code>. <code>GetHandle()</code> gives third-party policies a read-only view of the same box.</figcaption></figure></section>
+<section><h2>What it costs in memory</h2>
+<figure class="fig"><svg viewBox="0 0 420 290" role="img" aria-label="Heap held: CLOCK 1.1 MB, docs FIFO 200.1 MB, self-compacting FIFO 1.1 MB, FIFO with handle 1.0 MB. The removed answer is freed only by CLOCK and the handle version."><defs><marker id="barn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--navy)"/></marker><marker id="barc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--coral)"/></marker><marker id="bart" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--teal)"/></marker></defs><text x="10" y="24" class="b">CLOCK (shipped)</text><rect class="box good" x="10" y="32" width="4" height="22" rx="2"/><text x="22" y="48" class="mono">1.1 MB</text><text x="10" y="72" class="small">after RemoveScope the answer is freed</text><text x="10" y="94" class="b">FIFO (docs sample)</text><rect class="box bad" x="10" y="102" width="300.0" height="22" rx="2"/><text x="318.0" y="118" class="mono">200.1 MB</text><text x="10" y="142" class="small">after RemoveScope the answer is kept</text><text x="10" y="164" class="b">FIFO, self-compacting</text><rect class="box" x="10" y="172" width="4" height="22" rx="2"/><text x="22" y="188" class="mono">1.1 MB</text><text x="10" y="212" class="small">after RemoveScope the answer is kept</text><text x="10" y="234" class="b">FIFO with handle</text><rect class="box good" x="10" y="242" width="4" height="22" rx="2"/><text x="22" y="258" class="mono">1.0 MB</text><text x="10" y="282" class="small">after RemoveScope the answer is freed</text></svg><figcaption>Live heap bytes after 100 questions were each refreshed 200 times, with <code>MaxEntries</code> = 1000 never reached. These are memory sizes, not timings. The handle row needs <code>change.patch</code>.</figcaption></figure></section>
+<section><h2>The fix, in three parts</h2>
+<ol><li><b>Fix the docs sample.</b> Rebuild the queue in <code>OnAdded</code> when it grows past twice the live count. This bounds memory with today's API, but a removed answer stays until the next rebuild.</li>
+<li><b>Add <code>CacheEntry.GetHandle()</code></b>, in <code>Semdis.Abstractions</code> only, so removed answers are released at once. The rebuild is still needed, or empty queue nodes pile up.</li>
+<li><b>Optionally</b> add a <code>QueueEvictionPolicyBase</code> that does both, so authors write only the ordering rule.</li></ol>
+<h3>Part 1, public API only</h3>
+<pre><code>public override void OnAdded(CacheEntry entry, int liveCount)
+{
+    base.OnAdded(entry, liveCount);
+    if (Length &gt; (2 * liveCount) + 16) { Compact(); }
+}</code></pre></section>
+<section><h2>Public API</h2>
+<pre><code>// Added to Semdis.Abstractions
+public CacheEntryHandle CacheEntry.GetHandle();
+
+public readonly struct CacheEntryHandle
+{
+    public CacheEntry? Entry { get; }   // null once the store removes the entry
+}</code></pre>
+<p>In a policy:</p>
+<pre><code>public override void OnAdded(CacheEntry entry, int liveCount)
+{
+    lock (_gate)
+    {
+        _queue.Enqueue(entry.GetHandle());
+        if (_queue.Count &gt; (2 * liveCount) + 16) { Rebuild(); }
+    }
+}
+
+public override bool TryTakeVictim(ref CacheEntry? justAdded, ref int reprieveBudget,
+    [NotNullWhen(true)] out CacheEntry? victim)
+{
+    lock (_gate)
+    {
+        while (_queue.TryDequeue(out CacheEntryHandle handle))
+        {
+            victim = handle.Entry;
+            if (victim is { IsRemoved: false }) { return true; }
+        }
+    }
+    victim = null;
+    return false;
+}
+
+private void Rebuild() =&gt; _queue = new(_queue.Where(h =&gt; h.Entry is not null));</code></pre></section>
+<section><h2>Evidence from <code>run.sh</code></h2>
+<pre><code>A. 100 questions, each answer (8 KB) refreshed 200 times. MaxEntries = 1000, never reached.
+  ClockEvictionPolicy  live entries= 100 store says= 1.0 MB  policy tracks=   875  heap really held=   1.1 MB
+  FifoEvictionPolicy   live entries= 100 store says= 1.0 MB  policy tracks= 20000  heap really held= 200.1 MB
+  SelfCompactingFifo   live entries= 100 store says= 1.0 MB  policy tracks=   110  heap really held=   1.1 MB
+B. Store one private answer, call RemoveScope, collect garbage. Is the answer still in memory?
+  ClockEvictionPolicy  live entries=0  removed answer still in memory=False
+  FifoEvictionPolicy   live entries=0  removed answer still in memory=True
+  SelfCompactingFifo   live entries=0  removed answer still in memory=True
+== With change.patch (Semdis.Abstractions only) ==
+  HandleFifo           live entries= 100 store says= 1.0 MB  policy tracks=   110  heap really held=   1.0 MB
+  HandleFifo           live entries=0  removed answer still in memory=False
+RESULT: REPRODUCED</code></pre>
+<p><b>Partly known already.</b> <code>CHANGELOG.md:41</code> says custom policies should drop removed entries themselves, and the guide says to keep the backlog small. New here: the guide's own sample does not, and a third party cannot release anything at removal time.</p></section>
+<section><h2>Risks</h2><ul>
+<li>New public API on a type that is not marked experimental. It could be marked experimental.</li>
+<li>The handle only means something for the in-memory store.</li>
+<li>The handle alone does not stop empty queue nodes piling up; the rebuild is still needed.</li></ul></section>
+<section><h2>Smallest first step</h2>
+<p>Fix the docs sample: a few lines in <code>docs/extending/indexes-and-algorithms.md</code>, no code change to the packages.</p></section>
+</main>
+<script src="assets/verdicts.js"></script>
+<script src="assets/hack.js"></script>
+</body>
+</html>

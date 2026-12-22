@@ -1,0 +1,32 @@
+=== A. published 0.1.0-preview.2
+-- mode=Observe CaptureText=True: outcome WouldHitSemantic, similarity 0.96
+   outcome.MatchedEntryId = 01a29e09-ad6f-720a-8cc4-9419a8e36031
+   outcome.Question = I forgot my password, how do I change it?
+   stored question visible in: outcome=False, logs/tags(11 lines)=False
+=== B. current source (controls: Serve verifier, IMatchGuard workaround)
+-- mode=Observe CaptureText=True: outcome WouldHitSemantic, similarity 0.96
+   outcome.MatchedEntryId = 01a29e09-baee-7181-997c-9c2f68d118ee
+   outcome.Question = I forgot my password, how do I change it?
+   stored question visible in: outcome=False, logs/tags(11 lines)=False
+-- mode=Serve CaptureText=True: outcome ServedSemantic, similarity 0.96
+   outcome.MatchedEntryId = 01a29e09-bbc4-7a27-a614-ac108359cbb2
+   outcome.Question = I forgot my password, how do I change it?
+   stored question visible in: outcome=False, logs/tags(10 lines)=False
+   hit verifier received CachedQuestion = How do I reset my password?
+-- mode=Observe CaptureText=True: outcome WouldHitSemantic, similarity 0.96
+   outcome.MatchedEntryId = 01a29e09-bc91-7d2d-ab4e-503bce6c3da8
+   outcome.Question = I forgot my password, how do I change it?
+   stored question visible in: outcome=False, logs/tags(11 lines)=False
+   workaround, IMatchGuard map[MatchedEntryId] = How do I reset my password?
+=== C. current source + change.patch (bug absent)
+-- mode=Observe CaptureText=True: outcome WouldHitSemantic, similarity 0.96
+   outcome.MatchedEntryId = 01a29e09-c4b0-7797-b4ce-110be603517a
+   outcome.Question = I forgot my password, how do I change it?
+   outcome.MatchedQuestion = How do I reset my password?
+   stored question visible in: outcome=True, logs/tags(11 lines)=False
+-- mode=Observe CaptureText=False: outcome WouldHitSemantic, similarity 0.96
+   outcome.MatchedEntryId = 01a29e09-c584-7f74-9203-7816d6ac1bb0
+   outcome.Question = null
+   outcome.MatchedQuestion = null
+   stored question visible in: outcome=False, logs/tags(9 lines)=False
+RESULT: REPRODUCED

@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Semantic Kernel calls never reach the cache</title><style>/* Shared kit for the hackathon pages. Palette and type: docs/design/README.md. */
+@import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700;800&family=Atkinson+Hyperlegible+Mono:wght@400;600&display=swap");
+:root{--coral:#F7444E;--paper:#F7F8F3;--teal:#78BCC4;--navy:#002C3E;--white:#fff;--line:#D9DED6;--navy-70:#3D5F6E;--teal-tint:#E6F2F4;--coral-tint:#FDE9EA;
+--font-body:"Atkinson Hyperlegible Next","Segoe UI",system-ui,sans-serif;--font-mono:"Atkinson Hyperlegible Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--navy);font:400 1.0625rem/1.6 var(--font-body)}
+a{color:var(--navy);text-decoration-color:var(--coral);text-decoration-thickness:2px;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
+.wrap{max-width:68rem;margin:0 auto;padding:0 1.5rem}
+.topbar{background:var(--navy);color:var(--paper)}.topbar .wrap{display:flex;gap:1.5rem;justify-content:space-between;padding-block:.75rem;flex-wrap:wrap}.topbar a{color:var(--paper)}
+.hero{background:var(--navy);color:var(--paper);padding:3rem 0 3.5rem}.hero h1{font-size:clamp(2rem,4.5vw,3.25rem);line-height:1.1;font-weight:800;margin:.25rem 0 1rem;max-width:22ch;text-wrap:balance}
+.hero .lead{font-size:1.25rem;max-width:58ch;margin:0}.hero .team{color:var(--teal);font-weight:700;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.5rem 0 0;padding:0;list-style:none}.chip{border:1.5px solid currentColor;border-radius:4px;padding:.1rem .6rem;font-weight:700;font-size:.95rem}
+.chip.defect{background:var(--coral);border-color:var(--coral);color:var(--navy)}.chip.idea{background:var(--teal);border-color:var(--teal);color:var(--navy)}
+main section{padding:2.5rem 0 0}main section:last-child{padding-bottom:4rem}
+h2{font-size:1.65rem;line-height:1.2;font-weight:800;margin:0 0 1rem;text-wrap:balance}h3{font-size:1.2rem;margin:1.5rem 0 .5rem}
+p,li{max-width:68ch}
+code{font-family:var(--font-mono);font-size:.93em;background:var(--teal-tint);padding:.05em .3em;border-radius:3px;overflow-wrap:anywhere}
+pre{background:var(--navy);color:var(--paper);padding:1.1rem 1.25rem;border-radius:8px;overflow-x:auto;font:400 .92rem/1.55 var(--font-mono);margin:0 0 1.25rem}pre code{background:none;padding:0;font-size:1em;overflow-wrap:normal}
+.tablewrap{overflow-x:auto;margin:0 0 1.25rem}table{border-collapse:collapse;width:100%;background:var(--white)}th,td{text-align:left;vertical-align:top;padding:.6rem .8rem;border-bottom:1px solid var(--line)}th{background:var(--navy);color:var(--paper)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1.5rem}
+.note{background:var(--teal-tint);padding:1rem 1.25rem;border-radius:8px;margin:0 0 1.25rem}.note.warn{background:var(--coral-tint)}.note>:first-child{margin-top:0}.note>:last-child{margin-bottom:0}
+/* Verdict banner, filled by hack.js from verdicts.js once judging ends */
+.verdict{background:var(--white);border-bottom:2px solid var(--navy)}.verdict .wrap{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;padding-block:.9rem;align-items:baseline}.verdict strong{font-size:1.15rem}
+/* Diagrams: inline SVG in figure.fig */
+.fig{margin:0 0 1.5rem;background:var(--white);border:1px solid var(--line);border-radius:10px;padding:1.25rem}
+.fig svg{display:block;width:100%;height:auto;font-family:var(--font-body)}.fig svg text{fill:var(--navy);font-size:15px}.fig svg .mono{font-family:var(--font-mono);font-size:14px}.fig svg .on-dark{fill:var(--paper)}.fig svg .small{font-size:13px}
+.fig figcaption{margin-top:.9rem;color:var(--navy-70)}
+.box{fill:var(--white);stroke:var(--navy);stroke-width:2}.box.dark{fill:var(--navy)}.box.good{fill:var(--teal-tint);stroke:var(--teal);stroke-width:3}.box.bad{fill:var(--coral-tint);stroke:var(--coral);stroke-width:3;stroke-dasharray:7 4}
+.edge{fill:none;stroke:var(--navy);stroke-width:2}.edge.bad{stroke:var(--coral);stroke-width:3;stroke-dasharray:7 5}.edge.good{stroke:var(--teal);stroke-width:4}
+/* Animation: .run on an edge makes its dashes travel; .packet moves along style="offset-path:path('...')" */
+.edge.run{stroke-dasharray:8 7;animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-30}}
+.packet{fill:var(--coral);offset-rotate:0deg;animation:travel var(--t,2.6s) cubic-bezier(.45,0,.55,1) var(--d,0s) infinite}@keyframes travel{0%{offset-distance:0%;opacity:0}10%,88%{opacity:1}100%{offset-distance:100%;opacity:0}}
+/* Stepper: <figure class="fig" data-stepper> with SVG groups data-step="1 2" (shown lit in those steps) and <ol class="steps"> */
+.js [data-stepper] [data-step]{opacity:.16;transition:opacity .35s}.js [data-stepper] [data-step].lit{opacity:1}
+.steps{padding:0;margin:1rem 0 0;list-style:none;display:grid}.js .steps>li{grid-area:1/1;opacity:0;visibility:hidden;transition:opacity .3s}.js .steps>li.lit{opacity:1;visibility:visible}
+.controls{display:flex;gap:.6rem;align-items:center;margin-top:.9rem;flex-wrap:wrap}button{font:700 1rem var(--font-body);color:var(--navy);background:var(--white);border:2px solid var(--navy);border-radius:6px;padding:.4rem .9rem;cursor:pointer}button:hover{background:var(--teal-tint)}button[aria-pressed=true]{background:var(--navy);color:var(--paper)}
+/* Before and after: <figure data-toggle> with <div class="controls"> buttons data-show="before|after" and panels data-panel="before|after" */
+.js [data-toggle] [data-panel][hidden]{display:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.packet{offset-distance:100%}}
+@media print{.controls{display:none}.js .steps>li{grid-area:auto;opacity:1;visibility:visible}.js [data-stepper] [data-step]{opacity:1}}
+</style></head><body data-entry="team5-e1"><header class="hero"><div class="wrap"><p class="team">Team 5: integrations and reach</p><h1>Semantic Kernel calls never reach the cache</h1><p class="lead">Kernel prompt functions and SK agents bypass as unknown_options, so the hit rate is zero and nothing warns you.</p><ul class="chips"><li class="chip defect">Defect</li></ul></div></header><div class="verdict"></div><main class="wrap"><section><h2>What happens</h2><figure class="fig" data-toggle><div class="controls"><button type="button" data-show="before">Today</button><button type="button" data-show="after">Proposed</button></div><div data-panel="before"><svg viewBox="0 0 900 200" role="img" aria-label="Today every Semantic Kernel call bypasses the cache"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#002C3E"/></marker></defs><rect class="box" x="10" y="60" width="190" height="62" rx="8"/><text x="105.0" y="87" text-anchor="middle" font-weight="700">Semantic Kernel</text><text class="small" x="105.0" y="108" text-anchor="middle">prompt or agent</text><rect class="box bad" x="300" y="60" width="240" height="62" rx="8"/><text x="420.0" y="87" text-anchor="middle" font-weight="700">Semdis: eligibility</text><text class="small" x="420.0" y="108" text-anchor="middle">unknown_options</text><rect class="box" x="640" y="60" width="230" height="62" rx="8"/><text x="755.0" y="87" text-anchor="middle" font-weight="700">Model</text><text class="small" x="755.0" y="108" text-anchor="middle">called every time</text><path class="edge run" d="M200 91 L298 91" marker-end="url(#a)"/><circle class="packet" r="7" style="offset-path:path('M200 91 L298 91');--d:0s"/><path class="edge bad" d="M540 91 L638 91" marker-end="url(#a)"/><circle class="packet" r="7" style="offset-path:path('M540 91 L638 91');--d:1.3s"/><rect class="box" x="300" y="135" width="240" height="62" rx="8"/><text x="420.0" y="162" text-anchor="middle" font-weight="700">Cache</text><text class="small" x="420.0" y="183" text-anchor="middle">never read</text></svg></div><div data-panel="after"><svg viewBox="0 0 900 230" role="img" aria-label="With the adapter the second identical request is answered from the cache"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#002C3E"/></marker></defs><rect class="box" x="10" y="30" width="190" height="62" rx="8"/><text x="105.0" y="57" text-anchor="middle" font-weight="700">Semantic Kernel</text><text class="small" x="105.0" y="78" text-anchor="middle">prompt or agent</text><rect class="box good" x="300" y="30" width="240" height="62" rx="8"/><text x="420.0" y="57" text-anchor="middle" font-weight="700">Semdis + SK adapter</text><text class="small" x="420.0" y="78" text-anchor="middle">knows KernelChatOptions</text><rect class="box" x="640" y="30" width="230" height="62" rx="8"/><text x="755.0" y="57" text-anchor="middle" font-weight="700">Model</text><text class="small" x="755.0" y="78" text-anchor="middle">only on a miss</text><rect class="box" x="300" y="150" width="240" height="62" rx="8"/><text x="420.0" y="177" text-anchor="middle" font-weight="700">Cache</text><text class="small" x="420.0" y="198" text-anchor="middle">hit</text><path class="edge run" d="M200 61 L298 61" marker-end="url(#a)"/><circle class="packet" r="7" style="offset-path:path('M200 61 L298 61');--d:0s"/><path class="edge good" d="M420 92 L420 148" marker-end="url(#a)"/><circle class="packet" r="7" style="offset-path:path('M420 92 L420 148');--d:1.3s"/><path class="edge " d="M540 61 L638 61" marker-end="url(#a)"/></svg></div><figcaption>Dashed coral means blocked. Thick teal means served from the cache.</figcaption></figure></section><section><h2>Measured by run.sh (model calls for two identical requests)</h2><div class="tablewrap"><table><tr><th>Path</th><th>Calls</th></tr><tr><td>IChatClient (control)</td><td>1, served</td></tr><tr><td>SK chat service without a Kernel (control)</td><td>1, served</td></tr><tr><td>InvokePromptAsync</td><td>2, bypassed</td></tr><tr><td>Chat service with a Kernel</td><td>2, bypassed</td></tr><tr><td>ChatCompletionAgent</td><td>2, bypassed</td></tr></table></div></section><section><h2>Proposed API</h2><pre><code>// default member: existing adapters keep compiling
+bool TrustsOptionsProperty(ChatOptions options, string propertyName) => false;
+
+.UseSemdis("faq", c => c.AddProviderAdapter(new SemanticKernelChatAdapter()));</code></pre><p class="note warn">The adapter must fingerprint the execution settings, or answers from different settings could mix.</p></section></main><script src="../assets/verdicts.js"></script><script>// Shared behaviour for the hackathon pages: step-through diagrams, before/after toggles and the verdict banner.
+document.documentElement.classList.add('js');
+document.addEventListener('DOMContentLoaded', () => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const button = (label, onClick) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', onClick); return b; };
+
+  document.querySelectorAll('[data-stepper]').forEach(fig => {
+    const notes = [...fig.querySelectorAll('.steps > li')];
+    const parts = [...fig.querySelectorAll('[data-step]')];
+    const total = notes.length;
+    if (!total) return;
+    let now = 1, timer = null;
+    const count = document.createElement('span');
+    const show = n => {
+      now = (n - 1 + total) % total + 1;
+      notes.forEach((li, i) => li.classList.toggle('lit', i + 1 === now));
+      parts.forEach(p => p.classList.toggle('lit', p.dataset.step.split(/\s+/).includes(String(now))));
+      count.textContent = `Step ${now} of ${total}`;
+    };
+    const stop = () => { clearInterval(timer); timer = null; play.textContent = 'Play'; };
+    const start = () => { timer = setInterval(() => show(now + 1), Number(fig.dataset.interval) || 3500); play.textContent = 'Pause'; };
+    const play = button('Play', () => timer ? stop() : start());
+    const bar = document.createElement('div');
+    bar.className = 'controls';
+    bar.append(button('Back', () => { stop(); show(now - 1); }), play, button('Next', () => { stop(); show(now + 1); }), count);
+    fig.append(bar);
+    show(1);
+    if (!calm) new IntersectionObserver((seen, io) => { if (seen.some(s => s.isIntersecting)) { io.disconnect(); if (!timer) start(); } }, { threshold: 0.4 }).observe(fig);
+  });
+
+  document.querySelectorAll('[data-toggle]').forEach(fig => {
+    const buttons = [...fig.querySelectorAll('[data-show]')];
+    const pick = name => {
+      buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.show === name)));
+      fig.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== name; });
+    };
+    buttons.forEach(b => b.addEventListener('click', () => pick(b.dataset.show)));
+    if (buttons.length) pick(buttons[0].dataset.show);
+  });
+
+  const v = (window.VERDICTS || {})[document.body.dataset.entry];
+  const slot = document.querySelector('.verdict');
+  if (slot && v) {
+    const wrap = document.createElement('div'); wrap.className = 'wrap';
+    const strong = document.createElement('strong'); strong.textContent = v.headline;
+    const text = document.createElement('span'); text.textContent = v.detail;
+    wrap.append(strong, text); slot.replaceChildren(wrap);
+  } else if (slot) { slot.remove(); }
+});
+</script></body></html>

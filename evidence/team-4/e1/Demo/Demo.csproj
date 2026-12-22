@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../SampleStore.cs" />
+    <ProjectReference Include="../../../src/Semdis/Semdis.csproj" />
+  </ItemGroup>
+</Project>

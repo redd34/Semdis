@@ -1,0 +1,13 @@
+
+Build succeeded.
+    10 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.32
+served from cache: "Refunds are accepted for 90 days." (provider calls: 1, entry id 01a29e09-a20f-7796-bcc5-adf3e3cef98d)
+outcome has a tenant/scope/request-context to invalidate with: False
+InvalidateScope + RemoveByTag removed 0 entries; RemoveAsync(entryId) = False
+after invalidation: "Refunds are accepted for 90 days." (provider calls: 1)
+control (facade): InvalidateScope removed 1; lookup hit = False
+workaround, in-memory only: ((InMemoryStore)engine.Store).Remove(entryId) = True
+RESULT: REPRODUCED

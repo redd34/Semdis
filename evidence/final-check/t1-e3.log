@@ -1,0 +1,11 @@
+
+Build succeeded.
+    9 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.79
+control, no Semdis : got "answer to: How long do refunds take?"; provider calls 1
+Observe with Semdis: OperationCanceledException, answer lost; provider calls 1; entries stored 0
+Serve   with Semdis: OperationCanceledException, answer lost; provider calls 1; entries stored 0
+facade GetOrCreateAsync, caller token cancelled=True: got "paid answer"
+RESULT: REPRODUCED

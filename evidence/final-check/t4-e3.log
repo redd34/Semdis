@@ -1,0 +1,17 @@
+== Wrong answer from an index with a one-line mistake ==
+DEMO: asked about the password, got "Account closed." similarity=1.00
+== Shipped STORE kit, run over InMemoryStore with each index ==
+  None: exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 2
+  RemoveAtForgetsToMoveLast: exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 2
+  ReplaceIgnored: exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 2
+  IgnoresQueryNorm: exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 2
+  IgnoresExpiry: exit=0 Total: 53, Errors: 0, Failed: 0, Skipped: 2
+== Proposed INDEX kit (one differential test) ==
+  ShippedFlat: exit=0 
+  ShippedTwoStep: exit=0 
+  None: exit=0 
+  RemoveAtForgetsToMoveLast: exit=1 step 11: slot 1 reported 0.578, its vector scores -0.263
+  ReplaceIgnored: exit=1 step 13: found=False, best score should be 0.299, threshold 0.097
+  IgnoresQueryNorm: exit=1 step 4: slot 1 reported 1.000, its vector scores 0.498
+  IgnoresExpiry: exit=1 step 3: found=True, best score should be -0.105, threshold 0.322
+RESULT: SPIKE WORKS

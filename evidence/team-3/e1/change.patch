@@ -1,0 +1,66 @@
+diff --git a/src/Semdis.Extensions.AI/Observation/ChatCacheOutcome.cs b/src/Semdis.Extensions.AI/Observation/ChatCacheOutcome.cs
+index 1b748ce..532dcfe 100644
+--- a/src/Semdis.Extensions.AI/Observation/ChatCacheOutcome.cs
++++ b/src/Semdis.Extensions.AI/Observation/ChatCacheOutcome.cs
+@@ -75,4 +75,7 @@ public readonly record struct ChatCacheOutcome
+ 
+     /// <summary>Gets the question, only when <see cref="SemdisChatOptions.CaptureText"/> is on; truncated to <see cref="SemdisChatOptions.MaxCapturedChars"/>.</summary>
+     public string? Question { get; init; }
++
++    /// <summary>Gets the cached question a would-hit, served or rejected hit matched, only when <see cref="SemdisChatOptions.CaptureText"/> is on; truncated to <see cref="SemdisChatOptions.MaxCapturedChars"/>.</summary>
++    public string? MatchedQuestion { get; init; }
+ }
+diff --git a/src/Semdis.Extensions.AI/PublicAPI.Unshipped.txt b/src/Semdis.Extensions.AI/PublicAPI.Unshipped.txt
+index 8aba390..c6e3ea9 100644
+--- a/src/Semdis.Extensions.AI/PublicAPI.Unshipped.txt
++++ b/src/Semdis.Extensions.AI/PublicAPI.Unshipped.txt
+@@ -832,3 +832,5 @@ static Semdis.Extensions.AI.Verification.ChatHitVerifierBase.Reject(string? code
+ virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnHitRejected(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
+ virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnServed(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
+ virtual Semdis.Extensions.AI.Runtime.ObserveChatHandler.TryServeAsync(Semdis.Extensions.AI.Interfaces.IObserveSession! session, Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Runtime.ChatServedAnswer?>
++Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedQuestion.get -> string?
++Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedQuestion.init -> void
+diff --git a/src/Semdis.Extensions.AI/Runtime/ObserveSession.cs b/src/Semdis.Extensions.AI/Runtime/ObserveSession.cs
+index b2cad8a..abc6377 100644
+--- a/src/Semdis.Extensions.AI/Runtime/ObserveSession.cs
++++ b/src/Semdis.Extensions.AI/Runtime/ObserveSession.cs
+@@ -503,6 +503,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
+         CacheMatchKind? match = null;
+         float? similarity = null;
+         Guid? entryId = null;
++        string? matched = null;
+         TimeSpan probeDuration = TimeSpan.Zero;
+ 
+         if (bypass is not null)
+@@ -518,6 +519,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
+             match = probe.MatchKind;
+             similarity = probe.Similarity;
+             entryId = probe.EntryId;
++            matched = probe.Entry?.Question;
+             probeDuration = probe.Duration;
+             if (probe.CallerCanceled)
+             {
+@@ -561,6 +563,15 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
+             question = q.Length > options.MaxCapturedChars ? q[..options.MaxCapturedChars] : q;
+         }
+ 
++        if (!options.CaptureText)
++        {
++            matched = null;
++        }
++        else if (matched?.Length > options.MaxCapturedChars)
++        {
++            matched = matched[..options.MaxCapturedChars];
++        }
++
+         return new ChatCacheOutcome
+         {
+             CacheName = rt.CacheName,
+@@ -584,6 +595,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
+             ProbeDuration = probeDuration,
+             ProviderDuration = _providerDuration,
+             Question = question,
++            MatchedQuestion = matched,
+         };
+     }
+ }

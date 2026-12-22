@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Say which request field is splitting the chat cache</title><style>/* Shared kit for the hackathon pages. Palette and type: docs/design/README.md. */
+@import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700;800&family=Atkinson+Hyperlegible+Mono:wght@400;600&display=swap");
+:root{--coral:#F7444E;--paper:#F7F8F3;--teal:#78BCC4;--navy:#002C3E;--white:#fff;--line:#D9DED6;--navy-70:#3D5F6E;--teal-tint:#E6F2F4;--coral-tint:#FDE9EA;
+--font-body:"Atkinson Hyperlegible Next","Segoe UI",system-ui,sans-serif;--font-mono:"Atkinson Hyperlegible Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--navy);font:400 1.0625rem/1.6 var(--font-body)}
+a{color:var(--navy);text-decoration-color:var(--coral);text-decoration-thickness:2px;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
+.wrap{max-width:68rem;margin:0 auto;padding:0 1.5rem}
+.topbar{background:var(--navy);color:var(--paper)}.topbar .wrap{display:flex;gap:1.5rem;justify-content:space-between;padding-block:.75rem;flex-wrap:wrap}.topbar a{color:var(--paper)}
+.hero{background:var(--navy);color:var(--paper);padding:3rem 0 3.5rem}.hero h1{font-size:clamp(2rem,4.5vw,3.25rem);line-height:1.1;font-weight:800;margin:.25rem 0 1rem;max-width:22ch;text-wrap:balance}
+.hero .lead{font-size:1.25rem;max-width:58ch;margin:0}.hero .team{color:var(--teal);font-weight:700;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.5rem 0 0;padding:0;list-style:none}.chip{border:1.5px solid currentColor;border-radius:4px;padding:.1rem .6rem;font-weight:700;font-size:.95rem}
+.chip.defect{background:var(--coral);border-color:var(--coral);color:var(--navy)}.chip.idea{background:var(--teal);border-color:var(--teal);color:var(--navy)}
+main section{padding:2.5rem 0 0}main section:last-child{padding-bottom:4rem}
+h2{font-size:1.65rem;line-height:1.2;font-weight:800;margin:0 0 1rem;text-wrap:balance}h3{font-size:1.2rem;margin:1.5rem 0 .5rem}
+p,li{max-width:68ch}
+code{font-family:var(--font-mono);font-size:.93em;background:var(--teal-tint);padding:.05em .3em;border-radius:3px;overflow-wrap:anywhere}
+pre{background:var(--navy);color:var(--paper);padding:1.1rem 1.25rem;border-radius:8px;overflow-x:auto;font:400 .92rem/1.55 var(--font-mono);margin:0 0 1.25rem}pre code{background:none;padding:0;font-size:1em;overflow-wrap:normal}
+.tablewrap{overflow-x:auto;margin:0 0 1.25rem}table{border-collapse:collapse;width:100%;background:var(--white)}th,td{text-align:left;vertical-align:top;padding:.6rem .8rem;border-bottom:1px solid var(--line)}th{background:var(--navy);color:var(--paper)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1.5rem}
+.note{background:var(--teal-tint);padding:1rem 1.25rem;border-radius:8px;margin:0 0 1.25rem}.note.warn{background:var(--coral-tint)}.note>:first-child{margin-top:0}.note>:last-child{margin-bottom:0}
+/* Verdict banner, filled by hack.js from verdicts.js once judging ends */
+.verdict{background:var(--white);border-bottom:2px solid var(--navy)}.verdict .wrap{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;padding-block:.9rem;align-items:baseline}.verdict strong{font-size:1.15rem}
+/* Diagrams: inline SVG in figure.fig */
+.fig{margin:0 0 1.5rem;background:var(--white);border:1px solid var(--line);border-radius:10px;padding:1.25rem}
+.fig svg{display:block;width:100%;height:auto;font-family:var(--font-body)}.fig svg text{fill:var(--navy);font-size:15px}.fig svg .mono{font-family:var(--font-mono);font-size:14px}.fig svg .on-dark{fill:var(--paper)}.fig svg .small{font-size:13px}
+.fig figcaption{margin-top:.9rem;color:var(--navy-70)}
+.box{fill:var(--white);stroke:var(--navy);stroke-width:2}.box.dark{fill:var(--navy)}.box.good{fill:var(--teal-tint);stroke:var(--teal);stroke-width:3}.box.bad{fill:var(--coral-tint);stroke:var(--coral);stroke-width:3;stroke-dasharray:7 4}
+.edge{fill:none;stroke:var(--navy);stroke-width:2}.edge.bad{stroke:var(--coral);stroke-width:3;stroke-dasharray:7 5}.edge.good{stroke:var(--teal);stroke-width:4}
+/* Animation: .run on an edge makes its dashes travel; .packet moves along style="offset-path:path('...')" */
+.edge.run{stroke-dasharray:8 7;animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-30}}
+.packet{fill:var(--coral);offset-rotate:0deg;animation:travel var(--t,2.6s) cubic-bezier(.45,0,.55,1) var(--d,0s) infinite}@keyframes travel{0%{offset-distance:0%;opacity:0}10%,88%{opacity:1}100%{offset-distance:100%;opacity:0}}
+/* Stepper: <figure class="fig" data-stepper> with SVG groups data-step="1 2" (shown lit in those steps) and <ol class="steps"> */
+.js [data-stepper] [data-step]{opacity:.16;transition:opacity .35s}.js [data-stepper] [data-step].lit{opacity:1}
+.steps{padding:0;margin:1rem 0 0;list-style:none;display:grid}.js .steps>li{grid-area:1/1;opacity:0;visibility:hidden;transition:opacity .3s}.js .steps>li.lit{opacity:1;visibility:visible}
+.controls{display:flex;gap:.6rem;align-items:center;margin-top:.9rem;flex-wrap:wrap}button{font:700 1rem var(--font-body);color:var(--navy);background:var(--white);border:2px solid var(--navy);border-radius:6px;padding:.4rem .9rem;cursor:pointer}button:hover{background:var(--teal-tint)}button[aria-pressed=true]{background:var(--navy);color:var(--paper)}
+/* Before and after: <figure data-toggle> with <div class="controls"> buttons data-show="before|after" and panels data-panel="before|after" */
+.js [data-toggle] [data-panel][hidden]{display:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.packet{offset-distance:100%}}
+@media print{.controls{display:none}.js .steps>li{grid-area:auto;opacity:1;visibility:visible}.js [data-stepper] [data-step]{opacity:1}}
+</style></head>
+<body data-entry="t6e1"><header class="hero"><div class="wrap"><p class="team">Team 6: trust and insight, e1</p><h1>Say which request field is splitting the chat cache</h1><p class="lead">One changing value in a request drops the chat hit rate to zero, and Semdis says nothing. Count how often each field changes and name the culprit.</p>
+<ul class="chips"><li class="chip idea">Idea</li><li class="chip">Size S</li></ul></div></header><div class="verdict"></div><main><section><div class="wrap"><h2>The design</h2><figure class="fig" data-stepper><svg viewBox="0 0 900 450" role="img" aria-label="How one changing field splits the cache, and where the count goes."><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#002C3E"/></marker></defs><g><rect class="box" x="10" y="20" width="190" height="70" rx="8"/><text x="105.0" y="50.0" text-anchor="middle" class="">Request</text><text x="105.0" y="70.0" text-anchor="middle" class="">system + question</text></g><g data-step="1 2 3"><path class="edge run" d="M200 55H300" marker-end="url(#a)"/><circle class="packet" r="7" style="offset-path:path('M200 55H300');--d:0s"/></g><g data-step="1 2 3"><rect class="box" x="300" y="20" width="220" height="70" rx="8"/><text x="410.0" y="50.0" text-anchor="middle" class="">Fingerprint</text><text x="410.0" y="70.0" text-anchor="middle" class="">hash of every field</text></g><g data-step="1 2 3"><path class="edge run" d="M520 55H640" marker-end="url(#a)"/><circle class="packet" r="7" style="offset-path:path('M520 55H640');--d:1s"/></g><g data-step="1 2 3"><rect class="box dark" x="640" y="20" width="250" height="70" rx="8"/><text x="765.0" y="60.0" text-anchor="middle" class="on-dark">Cache scope</text></g><g data-step="1"><text x="450" y="140" class="small" text-anchor="middle">Fixed prompt: every request has the same hash</text></g><g data-step="1"><rect class="box good" x="300" y="160" width="300" height="60" rx="8"/><text x="450.0" y="195.0" text-anchor="middle" class="">One scope, 49 of 49 hit</text></g><g data-step="2"><text x="450" y="250" class="small" text-anchor="middle">Time in the prompt: a new hash, so a new and empty scope each time</text></g><g data-step="2"><rect class="box bad" x="60" y="270" width="140" height="56" rx="8"/><text x="130.0" y="293.0" text-anchor="middle" class="">scope 1</text><text x="130.0" y="313.0" text-anchor="middle" class="">empty</text></g><g data-step="2"><rect class="box bad" x="225" y="270" width="140" height="56" rx="8"/><text x="295.0" y="293.0" text-anchor="middle" class="">scope 2</text><text x="295.0" y="313.0" text-anchor="middle" class="">empty</text></g><g data-step="2"><rect class="box bad" x="390" y="270" width="140" height="56" rx="8"/><text x="460.0" y="293.0" text-anchor="middle" class="">scope 3</text><text x="460.0" y="313.0" text-anchor="middle" class="">empty</text></g><g data-step="2"><rect class="box bad" x="555" y="270" width="140" height="56" rx="8"/><text x="625.0" y="293.0" text-anchor="middle" class="">scope 4</text><text x="625.0" y="313.0" text-anchor="middle" class="">empty</text></g><g data-step="2"><rect class="box bad" x="720" y="270" width="140" height="56" rx="8"/><text x="790.0" y="293.0" text-anchor="middle" class="">scope 5</text><text x="790.0" y="313.0" text-anchor="middle" class="">empty</text></g><g data-step="3"><path class="edge run" d="M300 75H30V402H228" marker-end="url(#a)"/><circle class="packet" r="7" style="offset-path:path('M300 75H30V402H228');--d:0s"/></g><g data-step="3"><rect class="box good" x="230" y="372" width="440" height="60" rx="8"/><text x="450.0" y="397.0" text-anchor="middle" class="">Count new values per field</text><text x="450.0" y="417.0" text-anchor="middle" class="">system.text: 50 of 50</text></g></svg><ol class="steps"><li><b>Normal.</b> Same fields, same hash, one scope. Repeats hit.</li><li><b>The trap.</b> A time stamp or a computed token budget changes the hash on every request. Nothing can ever hit, and only the start-up line is logged.</li><li><b>The fix.</b> Keep a hash per field and count new values. A counter and one warning name the field. No text is kept.</li></ol><figcaption>How one changing field splits the cache, and where the count goes.</figcaption></figure></div></section><section><div class="wrap"><h2>What the spike showed</h2><div class="tablewrap"><table><tr><th>50 repeats of one question</th><th>Would hit</th><th>Entries stored</th><th>Field reported</th></tr><tr><td>Fixed prompt</td><td>49 of 49</td><td>1</td><td>nothing varies</td></tr><tr><td>Time in the system prompt</td><td>0 of 49</td><td>50</td><td>system.text = 50</td></tr><tr><td>Token budget per request</td><td>0 of 49</td><td>50</td><td>maxOutputTokens = 50</td></tr></table></div></div></section><section><div class="wrap"><h2>API and first step</h2><pre><code>semdis.chat.context.new_values{semdis.field="system.text"}
+// warn: system.text had a new value on 49 of the last 50 requests, so nothing can hit</code></pre><p>First step: count inside <code>Sha256ChatRequestFingerprinter</code>. The spike does it by subclassing, but a custom fingerprinter silently drops contributors, so it belongs in the library.</p></div></section><section><div class="wrap"><h2>Risks</h2><ul><li>A few values per field is normal (per feature, per tenant). Warn only when new values track the request count.</li><li>Contributor fields are not counted by the spike. Hashing cost is unmeasured.</li></ul></div></section></main>
+<script>// Shared behaviour for the hackathon pages: step-through diagrams, before/after toggles and the verdict banner.
+document.documentElement.classList.add('js');
+document.addEventListener('DOMContentLoaded', () => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const button = (label, onClick) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', onClick); return b; };
+
+  document.querySelectorAll('[data-stepper]').forEach(fig => {
+    const notes = [...fig.querySelectorAll('.steps > li')];
+    const parts = [...fig.querySelectorAll('[data-step]')];
+    const total = notes.length;
+    if (!total) return;
+    let now = 1, timer = null;
+    const count = document.createElement('span');
+    const show = n => {
+      now = (n - 1 + total) % total + 1;
+      notes.forEach((li, i) => li.classList.toggle('lit', i + 1 === now));
+      parts.forEach(p => p.classList.toggle('lit', p.dataset.step.split(/\s+/).includes(String(now))));
+      count.textContent = `Step ${now} of ${total}`;
+    };
+    const stop = () => { clearInterval(timer); timer = null; play.textContent = 'Play'; };
+    const start = () => { timer = setInterval(() => show(now + 1), Number(fig.dataset.interval) || 3500); play.textContent = 'Pause'; };
+    const play = button('Play', () => timer ? stop() : start());
+    const bar = document.createElement('div');
+    bar.className = 'controls';
+    bar.append(button('Back', () => { stop(); show(now - 1); }), play, button('Next', () => { stop(); show(now + 1); }), count);
+    fig.append(bar);
+    show(1);
+    if (!calm) new IntersectionObserver((seen, io) => { if (seen.some(s => s.isIntersecting)) { io.disconnect(); if (!timer) start(); } }, { threshold: 0.4 }).observe(fig);
+  });
+
+  document.querySelectorAll('[data-toggle]').forEach(fig => {
+    const buttons = [...fig.querySelectorAll('[data-show]')];
+    const pick = name => {
+      buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.show === name)));
+      fig.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== name; });
+    };
+    buttons.forEach(b => b.addEventListener('click', () => pick(b.dataset.show)));
+    if (buttons.length) pick(buttons[0].dataset.show);
+  });
+
+  const v = (window.VERDICTS || {})[document.body.dataset.entry];
+  const slot = document.querySelector('.verdict');
+  if (slot && v) {
+    const wrap = document.createElement('div'); wrap.className = 'wrap';
+    const strong = document.createElement('strong'); strong.textContent = v.headline;
+    const text = document.createElement('span'); text.textContent = v.detail;
+    wrap.append(strong, text); slot.replaceChildren(wrap);
+  } else if (slot) { slot.remove(); }
+});
+</script></body></html>

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <PropertyGroup Condition="'$(SemdisSrc)' == ''"><SemdisSrc>../../../src/</SemdisSrc></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../FifoEvictionPolicy.cs;../SelfCompactingFifo.cs" />
+    <ProjectReference Include="$(SemdisSrc)Semdis.InMemory/Semdis.InMemory.csproj" />
+  </ItemGroup>
+</Project>

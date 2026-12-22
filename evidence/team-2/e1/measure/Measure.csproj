@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><SrcRoot Condition="'$(SrcRoot)'==''">$(MSBuildThisFileDirectory)../../../src</SrcRoot></PropertyGroup>
+  <ItemGroup><ProjectReference Include="$(SrcRoot)/Semdis.InMemory/Semdis.InMemory.csproj" /></ItemGroup>
+</Project>

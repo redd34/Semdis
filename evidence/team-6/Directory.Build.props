@@ -1,0 +1,9 @@
+<Project>
+  <!-- Spike code: stops the repo's analyzers from applying here. src/ and eval/ keep their own settings. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>$(NoWarn);SEMDIS001</NoWarn>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,19 @@
+=== A. published 0.1.0-preview.2
+OpenAI text-embedding-3-small: metadata model=text-embedding-3-small dimensions=null
+  README one-liner SemdisCache.Create(generator, 0.9f): InvalidOperationException: Cache 'default': the embedding dimensions are unknown. Set Embedding:Dimensions.
+OllamaSharp all-minilm: metadata model=all-minilm dimensions=null
+  README one-liner SemdisCache.Create(generator, 0.9f): InvalidOperationException: Cache 'default': the embedding dimensions are unknown. Set Embedding:Dimensions.
+control, size given to the adapter:
+  Create(AsIEmbeddingGenerator(1536), 0.9f): OK
+proposed overload, sketched on today's public API:
+  SemdisCacheSketch.Create(generator, 0.9f, dimensions: 1536): OK
+=== B. current source
+OpenAI text-embedding-3-small: metadata model=text-embedding-3-small dimensions=null
+  README one-liner SemdisCache.Create(generator, 0.9f): InvalidOperationException: Cache 'default': the embedding dimensions are unknown. Set Embedding:Dimensions.
+OllamaSharp all-minilm: metadata model=all-minilm dimensions=null
+  README one-liner SemdisCache.Create(generator, 0.9f): InvalidOperationException: Cache 'default': the embedding dimensions are unknown. Set Embedding:Dimensions.
+control, size given to the adapter:
+  Create(AsIEmbeddingGenerator(1536), 0.9f): OK
+proposed overload, sketched on today's public API:
+  SemdisCacheSketch.Create(generator, 0.9f, dimensions: 1536): OK
+RESULT: REPRODUCED

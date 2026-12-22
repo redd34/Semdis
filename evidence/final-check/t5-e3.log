@@ -1,0 +1,22 @@
+Control: an entry stored through the cache API can be removed by tag
+  RemoveByTagAsync("doc:pricing") removed 1
+
+Chat middleware, Serve mode
+  first ask : answer #1
+  second ask: answer #1   (ServedExact)
+
+The answer is wrong. The application now tries to remove it.
+  RemoveByTagAsync("semdis:serve") removed 0
+  RemoveAsync(entry id from the observer) returned False
+  InvalidateScopeAsync removed 0
+  third ask : answer #1   (ServedExact)
+  ChatCacheOutcome members with a scope or fingerprint: none
+  served response properties: semdis.served, semdis.served.match   (no entry id, no scope)
+
+Workaround that exists for the in-memory store only (store-wide admin method, not on ISemdisStore)
+  InMemoryStore.Remove(id) returned True; next ask: answer #2
+
+Workaround on any store, and the control that shows the rest of the scope above is right: wrap the fingerprinter and record every fingerprint
+  recorded 1 fingerprint(s), InvalidateScopeAsync removed 1. The record is per process and lost on restart.
+
+RESULT: REPRODUCED

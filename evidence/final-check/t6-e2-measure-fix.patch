@@ -1,0 +1,19 @@
+--- <scratch>/team-6/hackathon/e2/app/Program.cs	2026-12-22 18:57:20
++++ hackathon/e2/app/Program.cs	2026-12-22 19:30:21
+@@ -164,12 +164,13 @@
+         await explaining.TryStoreAsync(cs, "q" + i, new CachedResponse("a"), Vectors.At(random.Next(0, 360000) / 1000.0));
+     }
+ 
+-    float[] probe = Vectors.At(12.3456);
++    float[] probe = Vectors.At(12.3456); probe[0] *= 0.8f; probe[1] *= 0.8f; probe[2] = 0.6f; // best match scores 0.80, so it really misses
++    Console.WriteLine($"probe hit at 0.90: {(await inner.FindSimilarAsync(cs, probe, 0.9f)).IsHit}, best similarity {(await inner.FindSimilarAsync(cs, probe, 0.000001f)).Similarity:F2}; old probe hit at 1: {(await inner.FindSimilarAsync(cs, Vectors.At(12.3456), 1f)).IsHit}");
+     foreach (ISemdisStore s in new ISemdisStore[] { inner, explaining, inner, explaining })
+     {
+         var watch = Stopwatch.StartNew();
+-        for (int i = 0; i < 500; i++) await s.FindSimilarAsync(cs, probe, 1f);
+-        Console.WriteLine($"{s.GetType().Name,-20} {watch.Elapsed.TotalMilliseconds / 500:F4} ms per missed lookup (100,000 entries, 384 dimensions)");
++        for (int i = 0; i < 200; i++) await s.FindSimilarAsync(cs, probe, 0.9f);
++        Console.WriteLine($"{s.GetType().Name,-20} {watch.Elapsed.TotalMilliseconds / 200:F4} ms per missed lookup (100,000 entries, 384 dimensions)");
+     }
+ }
+ 

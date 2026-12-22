@@ -1,0 +1,28 @@
+== before (unchanged source)
+control: slow semantic lookup running, no writer  -> exact lookup in same scope finished: True
+one Store() is now waiting for the write lock     -> writer finished: False
+slow lookup still running, one writer waiting     -> exact lookup in same scope finished: False
+control: same moment, another scope               -> exact lookup finished: True
+released the slow lookup; everything completed
+RESULT: REPRODUCED
+
+== after (change.patch: exact lookups no longer take the partition lock)
+control: slow semantic lookup running, no writer  -> exact lookup in same scope finished: True
+one Store() is now waiting for the write lock     -> writer finished: False
+slow lookup still running, one writer waiting     -> exact lookup in same scope finished: True
+control: same moment, another scope               -> exact lookup finished: True
+released the slow lookup; everything completed
+patched program says: NOT REPRODUCED
+
+== measure before
+writer=False exact lookups= 3981 p50=      0.6 us p99=      2.3 us max=     48.6 us
+writer=True  exact lookups= 3937 p50=      0.7 us p99=    398.6 us max=   5606.4 us
+writer=False exact lookups= 3872 p50=      0.7 us p99=      4.7 us max=   1117.2 us
+writer=True  exact lookups= 3006 p50=      2.3 us p99=   6928.6 us max=  42272.2 us
+== measure after
+writer=False exact lookups= 3637 p50=      2.3 us p99=     10.5 us max=    500.8 us
+writer=True  exact lookups= 3772 p50=      0.8 us p99=      5.0 us max=    432.9 us
+writer=False exact lookups= 3764 p50=      0.7 us p99=      4.7 us max=     28.2 us
+writer=True  exact lookups= 3973 p50=      0.9 us p99=      3.8 us max=     20.2 us
+
+RESULT: REPRODUCED

@@ -1,0 +1,2 @@
+dims=384 scopes=1 today (EXTERNAL) | lookup: Buffers: shared hit=32031 (Seq Scan) | table size 32 MB | count(*): Buffers: shared hit=32 read=52 written=52 | winner: question 1493
+dims=384 scopes=1 STORAGE MAIN     | lookup: Buffers: shared hit=2503 (Seq Scan) | table size 33 MB | count(*): Buffers: shared hit=52 | winner: question 1493

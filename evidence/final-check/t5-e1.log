@@ -1,0 +1,19 @@
+Controls: same cache setup, no Kernel on the request
+  IChatClient.GetResponseAsync                             model calls=1  last outcome=ServedExact
+  GetChatMessageContentAsync(history, settings)            model calls=1  last outcome=ServedExact
+
+Bug: Semantic Kernel with a Kernel
+  kernel.InvokePromptAsync                                 model calls=2  last outcome=Bypassed (unknown_options)
+  GetChatMessageContentAsync(history, settings, kernel)    model calls=2  last outcome=Bypassed (unknown_options)
+  ChatCompletionAgent.InvokeAsync (single turn)            model calls=2  last outcome=Bypassed (unknown_options)
+
+Why: the options Semantic Kernel passes are a ChatOptions subclass
+  type = Microsoft.Extensions.AI.KernelChatOptions
+  properties Semdis does not know = ChatMessageContent(null), Kernel(set), ExecutionSettings(set)
+
+Only workaround found: replace the whole eligibility policy (documented as 'Advanced and unsafe')
+  kernel.InvokePromptAsync                                 model calls=1  last outcome=ServedExact
+  GetChatMessageContentAsync(history, settings, kernel)    model calls=1  last outcome=ServedExact
+  ChatCompletionAgent.InvokeAsync (single turn)            model calls=1  last outcome=ServedExact
+
+RESULT: REPRODUCED

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../SampleStore.cs" />
+    <Using Include="Xunit" />
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+    <ProjectReference Include="../../../src/Semdis.Testing/Semdis.Testing.csproj" />
+    <ProjectReference Include="../../../src/Semdis/Semdis.csproj" />
+    <ProjectReference Include="../../../src/Semdis.Storage.PostgreSql/Semdis.Storage.PostgreSql.csproj" />
+  </ItemGroup>
+</Project>

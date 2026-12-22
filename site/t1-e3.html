@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A paid answer is thrown away if the caller's token fires during the cache write | Semdis hackathon</title>
+<link rel="stylesheet" href="assets/hack.css">
+<style>
+.fig svg text{font-size:16px}.fig svg .small{font-size:14px}.fig svg .mono{font-size:14px}.fig svg .b{font-weight:800}
+.fig .art{max-width:30rem;margin:0 auto;width:100%}
+.fig.side{display:grid;grid-template-columns:minmax(0,30rem) minmax(0,1fr);column-gap:2rem;align-content:start}
+.fig.side>.art{grid-column:1;grid-row:1/span 4;margin:0;align-self:start}
+.fig.side>:not(.art){grid-column:2;align-self:start}
+.fig.side>.steps{margin-top:2rem;font-size:1.15rem}.fig.side>figcaption{border-top:1px solid var(--line);padding-top:.9rem}
+.ghost{fill:none;stroke:var(--navy);stroke-width:1.5;stroke-dasharray:3 4}
+.packet.teal{fill:var(--teal);stroke:var(--navy);stroke-width:1.5}
+@media (max-width:52rem){.fig{padding:.75rem}.fig.side{display:block}.fig.side>.steps{margin-top:1rem;font-size:1.0625rem}}
+.js [data-stepper] [data-step="5"]:not(.lit){opacity:.16}</style>
+</head>
+<body data-entry="t1-e3">
+<nav class="topbar"><div class="wrap"><a href="index.html">&larr; All entries</a><span>Semdis hackathon</span></div></nav>
+<header class="hero"><div class="wrap"><p class="team">Team 1: Correctness and safety</p><h1>A paid answer is thrown away if the caller's token fires during the cache write</h1><p class="lead">The provider has answered, but a cancellation while Semdis stores the answer makes the call throw. A retry pays again.</p><ul class="chips"><li class="chip defect">Defect</li><li class="chip">Size S</li></ul></div></header>
+<div class="verdict"></div>
+<main class="wrap">
+<section><h2>The answer arrived, and you still got an exception</h2>
+<p>This affects chat middleware users with request timeouts or client disconnects, in Observe (the default) and in Serve. Without Semdis the same call returns the answer. The facade's <code>GetOrCreateAsync</code> returns it too.</p>
+<div class="note warn"><p><strong>This is deliberate today.</strong> A test asserts the exception and the chat docs say "Only your own cancellation token still cancels the request". This entry asks an owner to change that decision.</p></div>
+</section>
+<section><h2>Where the answer gets lost</h2>
+<figure class="fig side" data-stepper data-interval="4200"><div class="art"><svg viewBox="0 0 400 524" role="img" aria-label="Timeline. The provider returns a paid answer, the cache write starts, the caller token fires during the wait, the middleware rethrows and drops the answer, and a retry calls the provider again.">
+<defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#002C3E"/></marker></defs>
+<rect class="box dark" x="4" y="6" width="112" height="34" rx="8"/><text x="60" y="29" class="on-dark b" text-anchor="middle" xml:space="preserve">Your code</text><path class="ghost" d="M60 40V520"/><rect class="box dark" x="144" y="6" width="112" height="34" rx="8"/><text x="200" y="29" class="on-dark b" text-anchor="middle" xml:space="preserve">Middleware</text><path class="ghost" d="M200 40V520"/><rect class="box dark" x="284" y="6" width="112" height="34" rx="8"/><text x="340" y="29" class="on-dark b" text-anchor="middle" xml:space="preserve">Elsewhere</text><path class="ghost" d="M340 40V520"/><g data-step="1"><path class="edge run" d="M60 76H194" marker-end="url(#a3)"/><text x="130" y="68" class="small b" text-anchor="middle" xml:space="preserve">ask</text><path class="edge run" d="M200 104H334" marker-end="url(#a3)"/><text x="270" y="96" class="small b" text-anchor="middle" xml:space="preserve">call provider</text><circle class="packet teal" r="7" style="offset-path:path('M60 76H200V104H340');--t:2.4s;--d:0s"/></g><g data-step="2 3 4"><path class="edge good" d="M340 150H206" marker-end="url(#a3)"/><text x="270" y="142" class="small b" text-anchor="middle" xml:space="preserve">answer (paid)</text></g><g data-step="2 3 4"><rect class="box good" x="135" y="164" width="130" height="42" rx="8"/><text x="200" y="190" class="small b" text-anchor="middle" xml:space="preserve">answer in hand</text></g><g data-step="2"><circle class="packet teal" r="7" style="offset-path:path('M340 150H200V165');--t:1.8s;--d:0s"/></g><g data-step="3 4"><path class="edge run" d="M200 230H334" marker-end="url(#a3)"/><text x="270" y="222" class="mono" text-anchor="middle" xml:space="preserve">TryStore</text><rect class="box " x="286" y="238" width="108" height="74" rx="8"/><text x="340" y="260" class="small b" text-anchor="middle" xml:space="preserve">cache write</text><text x="340" y="281" class="small" text-anchor="middle" xml:space="preserve">100 ms</text><text x="340" y="300" class="small" text-anchor="middle" xml:space="preserve">deadline</text><rect class="box " x="134" y="240" width="132" height="54" rx="8"/><text x="200" y="262" class="small" text-anchor="middle" xml:space="preserve">WaitAsync with</text><text x="200" y="283" class="small b" text-anchor="middle" xml:space="preserve">your token</text></g><g data-step="3"><circle class="packet teal" r="7" style="offset-path:path('M200 230H340V250');--t:1.5s;--d:0s"/></g><g data-step="4"><path class="edge bad" d="M60 342H194" marker-end="url(#a3)"/><text x="100" y="333" class="small b" text-anchor="middle" xml:space="preserve">token fires</text><circle class="packet " r="7" style="offset-path:path('M60 342H194');--t:1.6s;--d:0s"/><rect class="box bad" x="128" y="354" width="144" height="56" rx="8"/><text x="200" y="377" class="small b" text-anchor="middle" xml:space="preserve">✗ rethrows</text><text x="200" y="398" class="small" text-anchor="middle" xml:space="preserve">answer dropped</text><path class="edge bad" d="M194 436H66" marker-end="url(#a3)"/><text x="130" y="427" class="small b" text-anchor="middle" xml:space="preserve">exception</text><path class="edge bad" d="M250 354L314 316" marker-end="url(#a3)"/><rect class="box bad" x="286" y="354" width="108" height="56" rx="8"/><text x="340" y="377" class="small" text-anchor="middle" xml:space="preserve">write told</text><text x="340" y="398" class="small b" text-anchor="middle" xml:space="preserve">to stop</text></g><g data-step="4"><text x="340" y="436" class="mono" text-anchor="middle" xml:space="preserve">0 stored</text></g><g data-step="5"><path class="edge run" d="M60 476H194" marker-end="url(#a3)"/><text x="130" y="468" class="small b" text-anchor="middle" xml:space="preserve">retry</text><path class="edge bad" d="M200 504H334" marker-end="url(#a3)"/><text x="270" y="496" class="small b" text-anchor="middle" xml:space="preserve">pay again</text><circle class="packet " r="7" style="offset-path:path('M60 476H200V504H340');--t:2.4s;--d:0s"/></g></svg></div><ol class="steps"><li>Time runs downward. Your code asks, and the middleware calls the provider with your token.</li><li>The provider answers. The middleware now holds a response you have paid for.</li><li>Before returning it, the middleware stores it. The write runs on its own task with a 100 ms deadline, and the middleware waits for it with <em>your</em> token.</li><li>Your timeout or disconnect fires during that wait. The cancellation is rethrown: the answer is lost, the write is told to stop, and nothing is cached.</li><li>A retry finds no entry, so the provider is called and paid again.</li></ol><figcaption>The dangerous window starts after the provider has finished: the wait for the probe, then the admission write. Its length in practice is unmeasured; it is wider with a database store.</figcaption></figure>
+</section>
+<section><h2>One rule changes</h2>
+<figure class="fig" data-toggle><div class="controls art"><button type="button" data-show="before">Today</button><button type="button" data-show="after">Proposed</button></div>
+<div class="art" data-panel="before"><svg viewBox="0 0 400 372" role="img" aria-label="Today: cancellation during the wait is rethrown and the response is lost.">
+<defs><marker id="a3n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#002C3E"/></marker></defs>
+<rect class="box dark" x="100" y="6" width="200" height="44" rx="8"/><text x="200" y="34" class="on-dark b" text-anchor="middle" xml:space="preserve">provider succeeded</text><path class="edge " d="M200 50V76" marker-end="url(#a3n)"/><rect class="box " x="60" y="78" width="280" height="58" rx="8"/><text x="200" y="102" class="small b" text-anchor="middle" xml:space="preserve">waiting on probe or cache write</text><text x="200" y="123" class="small" text-anchor="middle" xml:space="preserve">your token fires</text><path class="edge bad" d="M200 136V166" marker-end="url(#a3n)"/><rect class="box bad" x="60" y="168" width="280" height="62" rx="8"/><text x="200" y="192" class="small" text-anchor="middle" xml:space="preserve">catch, then</text><text x="200" y="216" class="mono" text-anchor="middle" xml:space="preserve">throw;</text><path class="edge bad" d="M200 230V262" marker-end="url(#a3n)"/><rect class="box bad" x="60" y="264" width="280" height="54" rx="8"/><text x="200" y="288" class="small b" text-anchor="middle" xml:space="preserve">✗ OperationCanceledException</text><text x="200" y="308" class="small" text-anchor="middle" xml:space="preserve">the response is gone</text><circle class="packet " r="7" style="offset-path:path('M200 50V168');--t:2.6s;--d:0s"/></svg></div><div class="art" data-panel="after"><svg viewBox="0 0 400 372" role="img" aria-label="Proposed: cancellation ends the waiting, the admission is recorded as timed out and the response is returned.">
+<defs><marker id="a3y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#002C3E"/></marker></defs>
+<rect class="box dark" x="100" y="6" width="200" height="44" rx="8"/><text x="200" y="34" class="on-dark b" text-anchor="middle" xml:space="preserve">provider succeeded</text><path class="edge " d="M200 50V76" marker-end="url(#a3y)"/><rect class="box " x="60" y="78" width="280" height="58" rx="8"/><text x="200" y="102" class="small b" text-anchor="middle" xml:space="preserve">waiting on probe or cache write</text><text x="200" y="123" class="small" text-anchor="middle" xml:space="preserve">your token fires</text><path class="edge good" d="M200 136V166" marker-end="url(#a3y)"/><rect class="box good" x="60" y="168" width="280" height="62" rx="8"/><text x="200" y="192" class="b" text-anchor="middle" xml:space="preserve">stop waiting only</text><text x="200" y="216" class="mono" text-anchor="middle" xml:space="preserve">admission = TimedOut</text><path class="edge good" d="M200 230V262" marker-end="url(#a3y)"/><rect class="box good" x="60" y="264" width="280" height="54" rx="8"/><text x="200" y="297" class="b" text-anchor="middle" xml:space="preserve">✓ you get the response</text><circle class="packet teal" r="7" style="offset-path:path('M200 50V264');--t:2.6s;--d:0s"/><path class="edge run" d="M340 199H370V338" marker-end="url(#a3y)"/><text x="390" y="362" class="small" text-anchor="end" xml:space="preserve">write keeps its own 100 ms deadline</text></svg></div><figcaption class="art">Proposed rule: once the provider has succeeded, a caller cancellation ends the waiting, not the call. The facade's <code>GetOrCreateAsync</code> already returns the answer.</figcaption></figure>
+</section>
+<section><h2>What the public API looks like</h2>
+<p>No API change. Only behaviour changes: <code>GetResponseAsync</code> returns the response instead of throwing when cancellation arrives after the provider returned.</p><pre><code>ChatResponse r = await chat.GetResponseAsync(
+    "How long do refunds take?", new ChatOptions { Temperature = 0 }, caller.Token);
+// today:    throws OperationCanceledException if the token fires during the write
+// proposed: r is the provider's answer</code></pre><p>The rethrow today, in <code>src/Semdis.Extensions.AI/Runtime/ObserveSession.cs</code>:</p><pre><code>result = await run.WaitAsync(Left(start, deadline), rt.TimeProvider, cancellationToken).ConfigureAwait(false);
+...
+catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+{
+    throw;
+}</code></pre>
+</section>
+<section><h2>Evidence</h2>
+<p>The repro uses a store with a slow <code>TryStoreAsync</code> and cancels the caller's token during the write. Streaming was not run.</p><pre><code>run.sh
+control, no Semdis : got "answer to: How long do refunds take?"; provider calls 1
+Observe with Semdis: OperationCanceledException, answer lost; provider calls 1; entries stored 0
+Serve   with Semdis: OperationCanceledException, answer lost; provider calls 1; entries stored 0
+facade GetOrCreateAsync, caller token cancelled=True: got "paid answer"
+RESULT: REPRODUCED</code></pre><p>It contradicts <code>docs/decisions/0004</code> line 14 (in Observe the response is returned as is) and the promise on <code>ISemdisScopedCache.GetOrCreateAsync</code>. The existing test is <code>tests/Semdis.Extensions.AI.Tests/StoreDeadlineTests.cs:359</code>.</p>
+</section>
+<section><h2>Risks</h2>
+<ul><li>Some callers may expect cancellation to win at any point.</li><li>The existing test must be rewritten.</li><li>The call may return up to the admission deadline (100 ms) after cancellation, unless the wait is dropped at once. That is the configured limit, not a measured time.</li></ul>
+</section>
+<section><h2>Smallest first step</h2>
+<p class="note">Decide the rule. Then change the three rethrow or <code>WaitAsync</code> points after <code>ProviderSucceeded</code>, and update the one test.</p>
+</section>
+</main>
+<script src="assets/verdicts.js"></script>
+<script src="assets/hack.js"></script>
+</body>
+</html>

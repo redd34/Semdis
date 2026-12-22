@@ -1,0 +1,26 @@
+--- a/src/Semdis.Abstractions/Results/CacheEntry.cs	2026-12-22 18:55:13
++++ b/src/Semdis.Abstractions/Results/CacheEntry.cs	2026-12-22 18:55:13
+@@ -182,5 +182,23 @@
+     /// <summary>Empties <see cref="TrackingBox"/>. Called once, when the entry is unlinked.</summary>
+     internal void ReleaseTracking() => _trackingBox?.Value = null;
+ 
++    /// <summary>
++    /// Gets a handle an eviction policy can keep instead of the entry. Once the store removes the entry the handle is empty,
++    /// so the question, answer and vector are not kept alive by the policy. Call it from <c>OnAdded</c>.
++    /// </summary>
++    /// <returns>The handle.</returns>
++    public CacheEntryHandle GetHandle() => new(TrackingBox);
++
+     internal bool IsExpired(long now) => now >= ExpiresAtTimestamp;
+ }
++
++/// <summary>A reference to an entry that becomes empty when the store removes the entry.</summary>
++public readonly struct CacheEntryHandle
++{
++    private readonly StrongBox<CacheEntry?> _box;
++
++    internal CacheEntryHandle(StrongBox<CacheEntry?> box) => _box = box;
++
++    /// <summary>Gets the entry, or <see langword="null"/> once it has been removed.</summary>
++    public CacheEntry? Entry => _box.Value;
++}

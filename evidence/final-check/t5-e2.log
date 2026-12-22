@@ -1,0 +1,35 @@
+--- mode Observe
+  sk-team-a: 'How do I reset my password?'
+      -> WouldMiss: upstream answer #1 to: How do I reset my password?
+  sk-team-a: 'Reset password how?'
+      -> WouldHitSemantic: upstream answer #2 to: Reset password how?
+  [ok] Observe never changes an answer: the reworded question reached the upstream
+  [ok] ...but it is counted as a would-hit
+  /stats for team-a: {"mode":"Observe","upstreamCalls":2,"outcomes":{"WouldHitSemantic":1,"WouldMiss":1}}
+--- mode Serve
+  sk-team-a: 'How do I reset my password?'
+      -> WouldMiss: upstream answer #1 to: How do I reset my password?
+  sk-team-a: 'Reset password how?'
+      -> ServedSemantic: upstream answer #1 to: How do I reset my password?
+  [ok] Serve: a reworded question is answered from the cache
+  sk-team-b: 'How do I reset my password?'
+      -> WouldMiss: upstream answer #2 to: How do I reset my password?
+  [ok] another tenant's key never sees that answer
+  sk-team-a: 'How do I reset my password?' {'stream': True}
+      -> (streamed): upstream answer #1 to: How do I reset my password?
+  [ok] a streaming request gets the cached answer as SSE chunks
+  sk-team-a: 'How do I reset my password?' {'tools': [{'type': 'function', 'function': {'name': 'f', 'parameters': {'type': 'object'}}}]}
+      -> Bypassed:unknown_properties: upstream answer #3 to: How do I reset my password?
+  [ok] a field the gateway does not translate (tools) bypasses
+  sk-team-a: 'How do I reset my password?' {'n': 2}
+      -> Bypassed:unknown_properties: upstream answer #4 to: How do I reset my password?
+  [ok] a field the gateway does not translate (n) bypasses
+  sk-team-a: 'How do I reset my password?' {'logprobs': True}
+      -> Bypassed:unknown_properties: upstream answer #5 to: How do I reset my password?
+  [ok] a field the gateway does not translate (logprobs) bypasses
+  [ok] unknown key is refused with 401
+  /stats for team-a: {"mode":"Serve","upstreamCalls":5,"outcomes":{"Bypassed:unknown_properties":3,"ServedExact":1,"ServedSemantic":1,"WouldMiss":1}}
+  same thing with curl:
+x-semdis: ServedExact
+{"id":"chatcmpl-53153a5d135447b8b1759e542dd65038","object":"chat.completion","created":1797947810,"model":"gpt-test","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"upstream answer #1 to: How do I reset my password?"}}]}
+RESULT: SPIKE WORKS

@@ -1,0 +1,15 @@
+== Today's public API ==
+A. A cache of 100 questions, each answer (8 KB) refreshed 200 times. MaxEntries = 1000, never reached.
+  ClockEvictionPolicy  live entries= 100 store says=   1.0 MB  policy tracks=   875  heap really held=   1.1 MB
+  FifoEvictionPolicy   live entries= 100 store says=   1.0 MB  policy tracks= 20000  heap really held= 200.1 MB
+  SelfCompactingFifo   live entries= 100 store says=   1.0 MB  policy tracks=   110  heap really held=   1.1 MB
+B. Store one private answer, call RemoveScope, collect garbage. Is the answer still in memory?
+  ClockEvictionPolicy  live entries=0  removed answer still in memory=False
+  FifoEvictionPolicy   live entries=0  removed answer still in memory=True
+  SelfCompactingFifo   live entries=0  removed answer still in memory=True
+== With change.patch (Semdis.Abstractions only) ==
+A. A cache of 100 questions, each answer (8 KB) refreshed 200 times. MaxEntries = 1000, never reached.
+  HandleFifo           live entries= 100 store says=   1.0 MB  policy tracks=   110  heap really held=   1.0 MB
+B. Store one private answer, call RemoveScope, collect garbage. Is the answer still in memory?
+  HandleFifo           live entries=0  removed answer still in memory=False
+RESULT: REPRODUCED

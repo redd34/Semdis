@@ -1,0 +1,26 @@
+diff --git a/src/Semdis.Storage.PostgreSql/Constants/PostgreSqlConstants.cs b/src/Semdis.Storage.PostgreSql/Constants/PostgreSqlConstants.cs
+index c874dbe..9d194c1 100644
+--- a/src/Semdis.Storage.PostgreSql/Constants/PostgreSqlConstants.cs
++++ b/src/Semdis.Storage.PostgreSql/Constants/PostgreSqlConstants.cs
+@@ -99,6 +99,9 @@ internal static class PostgreSqlConstants
+             + "embedding vector({4}) NOT NULL, tags text[] NOT NULL, expires_at timestamptz, created_at timestamptz NOT NULL, "
+             + "CONSTRAINT \"{3}" + Names.PrimaryKeySuffix + "\" PRIMARY KEY (id), CONSTRAINT \"{3}" + Names.UniqueKeySuffix + "\" UNIQUE (scope, key_hash))";
+ 
++        /// <summary>Keeps each vector in its row when it fits a page, so a scan does not fetch it from TOAST. Wider vectors still move out.</summary>
++        internal const string KeepVectorsInline = "ALTER TABLE {1} ALTER COLUMN embedding SET STORAGE MAIN";
++
+         /// <summary>Creates the HNSW index. Embeddings are stored at unit length, so inner product orders like cosine.</summary>
+         internal const string CreateVectorIndex = "CREATE INDEX IF NOT EXISTS \"{3}" + Names.VectorIndexSuffix + "\" ON {1} USING hnsw (embedding vector_ip_ops)";
+ 
+diff --git a/src/Semdis.Storage.PostgreSql/PgVectorStore.cs b/src/Semdis.Storage.PostgreSql/PgVectorStore.cs
+index b2e0e77..dbcd9ee 100644
+--- a/src/Semdis.Storage.PostgreSql/PgVectorStore.cs
++++ b/src/Semdis.Storage.PostgreSql/PgVectorStore.cs
+@@ -372,6 +372,7 @@ public class PgVectorStore : ISemdisStore
+                 Sql.CreateExtension,
+                 Format(Sql.CreateSchema),
+                 Format(Sql.CreateEntries),
++                Format(Sql.KeepVectorsInline),
+                 .. _useHnswIndex ? [Format(Sql.CreateVectorIndex)] : Array.Empty<string>(),
+                 Format(Sql.CreateTagIndex),
+                 Format(Sql.CreateExpiryIndex),

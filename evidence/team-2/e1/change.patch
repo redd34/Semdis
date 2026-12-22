@@ -1,0 +1,98 @@
+--- a/src/Semdis.InMemory/InMemoryStore.cs
++++ b/src/Semdis.InMemory/InMemoryStore.cs
+@@ -606,17 +606,9 @@
+             }
+ 
+             long now = _time.GetTimestamp();
+-            partition.Lock.EnterReadLock();
+-            try
+-            {
+-                return !partition.Dead && partition.SpanIndex.TryGetValue(buffer[..length], out int slot)
+-                    ? HitIfLive(partition.Entries[slot], now)
+-                    : CacheLookupResult.Miss;
+-            }
+-            finally
+-            {
+-                partition.Lock.ExitReadLock();
+-            }
++            return partition.SpanExact.TryGetValue(buffer[..length], out CacheEntry? entry)
++                ? HitIfLive(entry, now)
++                : CacheLookupResult.Miss;
+         }
+         finally
+         {
+@@ -629,17 +621,9 @@
+ 
+     private CacheLookupResult LookupExact(Partition partition, string key, long now)
+     {
+-        partition.Lock.EnterReadLock();
+-        try
+-        {
+-            return !partition.Dead && partition.IndexByKey.TryGetValue(key, out int slot)
+-                ? HitIfLive(partition.Entries[slot], now)
+-                : CacheLookupResult.Miss;
+-        }
+-        finally
+-        {
+-            partition.Lock.ExitReadLock();
+-        }
++        return partition.Exact.TryGetValue(key, out CacheEntry? entry)
++            ? HitIfLive(entry, now)
++            : CacheLookupResult.Miss;
+     }
+ 
+     private CacheLookupResult HitIfLive(CacheEntry entry, long now)
+--- a/src/Semdis.InMemory/Partitioning/Partition.cs
++++ b/src/Semdis.InMemory/Partitioning/Partition.cs
+@@ -14,6 +14,10 @@
+     public readonly Dictionary<string, int> IndexByKey;
+     public readonly Dictionary<string, int>.AlternateLookup<ReadOnlySpan<char>> SpanIndex;
+     public readonly List<CacheEntry> Entries = [];
++
++    // Exact-match map read without the partition lock. Writers keep it in step under the write lock.
++    public readonly System.Collections.Concurrent.ConcurrentDictionary<string, CacheEntry> Exact;
++    public readonly System.Collections.Concurrent.ConcurrentDictionary<string, CacheEntry>.AlternateLookup<ReadOnlySpan<char>> SpanExact;
+     public readonly IVectorIndex Index;
+     public long Version;
+     public bool Dead;
+@@ -24,6 +28,8 @@
+         IndexByKey = new Dictionary<string, int>(comparer);
+         SpanIndex = IndexByKey.GetAlternateLookup<ReadOnlySpan<char>>();
+         Index = index;
++        Exact = new(comparer);
++        SpanExact = Exact.GetAlternateLookup<ReadOnlySpan<char>>();
+         Version = version;
+     }
+ 
+@@ -49,6 +55,7 @@
+         }
+ 
+         Entries.Add(entry);
++        Exact[entry.CanonicalKey] = entry;
+         _expiresAt[slot] = entry.ExpiresAtTimestamp;
+     }
+ 
+@@ -57,6 +64,7 @@
+     {
+         Index.Replace(slot, entry.Vector); // fallible plug-in call first; a throw leaves the old entry in place
+         Entries[slot] = entry;
++        Exact[entry.CanonicalKey] = entry;
+         _expiresAt[slot] = entry.ExpiresAtTimestamp;
+     }
+ 
+@@ -75,6 +83,7 @@
+         }
+ 
+         IndexByKey.Remove(entry.CanonicalKey);
++        Exact.TryRemove(entry.CanonicalKey, out _);
+         if (slot != last)
+         {
+             CacheEntry moved = Entries[last];
+@@ -94,6 +103,7 @@
+     {
+         Entries.Clear();
+         IndexByKey.Clear();
++        Exact.Clear();
+     }
+ 
+     /// <summary>Checks that every parallel structure agrees. For tests.</summary>
