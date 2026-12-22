@@ -1,6 +1,6 @@
 namespace Semdis.Abstractions.Matching;
 
-/// <summary>Trims, collapses white space and applies Unicode NFC; optionally compares ignoring case.</summary>
+/// <summary>Cleans up white space and applies Unicode NFC, as <see cref="ExactMatchMode.Normalized"/> describes; optionally compares ignoring case.</summary>
 /// <param name="ignoreCase">Whether keys compare ignoring case.</param>
 public class UnicodeQuestionNormalizer(bool ignoreCase) : QuestionNormalizerBase
 {

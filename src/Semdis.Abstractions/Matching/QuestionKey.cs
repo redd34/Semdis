@@ -6,12 +6,19 @@ using Semdis.Abstractions.Constants;
 namespace Semdis.Abstractions.Matching;
 
 /// <summary>
-/// Builds the canonical form of question text used as the exact-match key: trimmed, runs of white
-/// space collapsed to one space, Unicode NFC.
+/// Builds the canonical form of question text used as the exact-match key, in Unicode NFC.
+/// Text on one line (after trimming) is trimmed and its runs of white space become one space.
+/// Text on several lines keeps what can carry meaning, such as the indentation of code: each line
+/// break becomes a line feed, white space at the end of each line and blank lines before and after
+/// the text are removed, and everything else is kept, including the first line's indentation.
 /// </summary>
 internal static class QuestionKey
 {
     private static readonly SearchValues<char> s_whiteSpaceExceptSpace = SearchValues.Create(BuildWhiteSpaceExceptSpace());
+
+    private static readonly SearchValues<char> s_lineBreaks = SearchValues.Create(AbstractionsConstants.Text.LineBreaks);
+
+    private static readonly SearchValues<char> s_otherLineBreaks = SearchValues.Create(AbstractionsConstants.Text.OtherLineBreaks);
 
     // Characters whose presence means the text might not be NFC: characters NFC changes on their own
     // (decompositions, composition exclusions), characters that can combine with the one before them
@@ -101,22 +108,55 @@ internal static class QuestionKey
             return true;
         }
 
-        if (text[0] == AbstractionsConstants.Text.Space || text[^1] == AbstractionsConstants.Text.Space)
-        {
-            return false;
-        }
-
-        if (text.IndexOfAny(s_whiteSpaceExceptSpace) >= 0)
-        {
-            return false;
-        }
-
-        if (text.Length > 1 && text.IndexOf(AbstractionsConstants.Text.DoubleSpace.AsSpan()) >= 0)
+        // Only text with white space other than a space can be on several lines.
+        if (text.IndexOfAny(s_whiteSpaceExceptSpace) >= 0 ? !IsCanonicalLines(text) : !IsCanonicalLine(text))
         {
             return false;
         }
 
         return !text.ContainsAny(s_mayNeedComposition) || IsNfcOrUnnormalizable(text);
+    }
+
+    // One line with no white space other than spaces: no space at either end and no run of them.
+    private static bool IsCanonicalLine(ReadOnlySpan<char> text) =>
+        text[0] != AbstractionsConstants.Text.Space
+        && text[^1] != AbstractionsConstants.Text.Space
+        && text.IndexOf(AbstractionsConstants.Text.DoubleSpace.AsSpan()) < 0;
+
+    // Canonical text with other white space has several lines: line feeds are its only line breaks, no line ends in
+    // white space, and neither the first nor the last line is blank.
+    private static bool IsCanonicalLines(ReadOnlySpan<char> text)
+    {
+        if (char.IsWhiteSpace(text[^1]) || text.ContainsAny(s_otherLineBreaks))
+        {
+            return false;
+        }
+
+        int content = 0;
+        while (char.IsWhiteSpace(text[content]))
+        {
+            content++;
+        }
+
+        int lineFeed = text.IndexOf(AbstractionsConstants.Text.LineFeed);
+        if (lineFeed < content)
+        {
+            return false; // one line (no line feed at all), or a blank first line
+        }
+
+        while (lineFeed >= 0)
+        {
+            char before = text[lineFeed - 1];
+            if (before != AbstractionsConstants.Text.LineFeed && char.IsWhiteSpace(before))
+            {
+                return false;
+            }
+
+            int next = text[(lineFeed + 1)..].IndexOf(AbstractionsConstants.Text.LineFeed);
+            lineFeed = next < 0 ? next : lineFeed + 1 + next;
+        }
+
+        return true;
     }
 
     /// <summary>Returns the canonical form, reusing <paramref name="text"/> when it is already canonical.</summary>
@@ -131,7 +171,7 @@ internal static class QuestionKey
         char[] buffer = ArrayPool<char>.Shared.Rent(nfc.Length);
         try
         {
-            int length = CollapseWhiteSpace(nfc, buffer);
+            int length = CleanWhiteSpace(nfc, buffer);
             return new string(buffer, 0, length);
         }
         finally
@@ -152,16 +192,18 @@ internal static class QuestionKey
     {
         if (text.ContainsAny(s_mayNeedComposition) && !IsNfcOrUnnormalizable(text))
         {
-            if (!text.TryNormalize(destination, out int written, NormalizationForm.FormC))
+            // NFC cannot write over its own input, so overlapping text is copied first.
+            ReadOnlySpan<char> source = text.Overlaps(destination) ? text.ToString() : text;
+            if (!source.TryNormalize(destination, out int written, NormalizationForm.FormC))
             {
                 return -1;
             }
 
             Span<char> composed = destination[..written];
-            return CollapseWhiteSpace(composed, composed);
+            return CleanWhiteSpace(composed, composed);
         }
 
-        return CollapseWhiteSpace(text, destination);
+        return CleanWhiteSpace(text, destination);
     }
 
     private static string ToNfc(string text) =>
@@ -183,6 +225,63 @@ internal static class QuestionKey
         {
             return true;
         }
+    }
+
+    // Picks the rule by whether a line break is left once the text is trimmed. The helpers never write ahead of what
+    // they have read, so <paramref name="source"/> and <paramref name="destination"/> may start at the same place.
+    private static int CleanWhiteSpace(ReadOnlySpan<char> source, Span<char> destination)
+    {
+        int start = 0;
+        while (start < source.Length && char.IsWhiteSpace(source[start]))
+        {
+            start++;
+        }
+
+        int end = source.Length;
+        while (end > start && char.IsWhiteSpace(source[end - 1]))
+        {
+            end--;
+        }
+
+        if (!source[start..end].ContainsAny(s_lineBreaks))
+        {
+            return CollapseWhiteSpace(source, destination);
+        }
+
+        // From the start of the first line with content, so that its indentation is kept.
+        int firstLine = source[..start].LastIndexOfAny(s_lineBreaks) + 1;
+        return CleanLines(source[firstLine..end], destination);
+    }
+
+    // Writes each line break as a line feed and drops the white space at the end of each line.
+    private static int CleanLines(ReadOnlySpan<char> source, Span<char> destination)
+    {
+        int written = 0;
+        int lineEnd = 0; // just after the last character of the current line that is not white space
+        for (int i = 0; i < source.Length; i++)
+        {
+            char c = source[i];
+            if (s_lineBreaks.Contains(c))
+            {
+                if (c == AbstractionsConstants.Text.CarriageReturn && i + 1 < source.Length && source[i + 1] == AbstractionsConstants.Text.LineFeed)
+                {
+                    continue; // the line feed of this CRLF writes the break
+                }
+
+                written = lineEnd;
+                destination[written++] = AbstractionsConstants.Text.LineFeed;
+                lineEnd = written;
+                continue;
+            }
+
+            destination[written++] = c;
+            if (!char.IsWhiteSpace(c))
+            {
+                lineEnd = written;
+            }
+        }
+
+        return written; // the source ends with a character that is not white space
     }
 
     /// <summary>Trims and collapses white space; <paramref name="source"/> and <paramref name="destination"/> may overlap.</summary>

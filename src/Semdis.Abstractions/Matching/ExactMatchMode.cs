@@ -8,8 +8,11 @@ namespace Semdis.Abstractions.Matching;
 public enum ExactMatchMode
 {
     /// <summary>
-    /// Trim, collapse runs of white space to one space and apply Unicode NFC before comparing
-    /// ordinally. Letter case still matters. This is the default.
+    /// Apply Unicode NFC and clean up white space before comparing ordinally. Text on one line is
+    /// trimmed and its runs of white space become one space. Text on several lines keeps its line
+    /// breaks (CRLF, CR and the Unicode line and paragraph separators count as LF), its indentation
+    /// and the spaces inside each line; white space at the end of each line and blank lines before
+    /// and after the text are removed. Letter case still matters. This is the default.
     /// </summary>
     Normalized = 0,
 

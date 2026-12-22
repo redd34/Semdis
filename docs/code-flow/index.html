@@ -126,7 +126,7 @@
         <li><strong>Embedding happens before the store call, outside any lock.</strong> It is the slow, paid step, so no cache lock is ever held during it.</li>
         <li><strong>The store keeps its own copy of the vector,</strong> normalized to length one. Your array is never kept or changed, and lookups can rank by a plain dot product.</li>
         <li><strong>A store is almost always admitted.</strong> Only two things refuse it: it is bigger than the per-entry cap, or the scope version is stale. Going over the total limits is fixed after the insert by eviction.</li>
-        <li><strong>The question text is kept as you wrote it;</strong> only the lookup key is canonical (trimmed, spaces collapsed, Unicode NFC, with case rules from <code>ExactMatchMode</code>).</li>
+        <li><strong>The question text is kept as you wrote it;</strong> only the lookup key is canonical (trimmed, spaces collapsed on one line, line breaks and indentation kept on several, Unicode NFC, with case rules from <code>ExactMatchMode</code>).</li>
         <li>Plain <code>StoreAsync</code> (and <code>InMemoryStore.Store</code>) refuses <code>ExpectedScopeVersion</code> because it cannot report staleness. Use <code>TryStoreAsync</code> when you need the version check.</li>
       </ul>
 

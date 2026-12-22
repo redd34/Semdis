@@ -419,7 +419,7 @@ The store is built from replaceable components. Each has an allocation-free defa
 | Component | Interface | Default |
 |---|---|---|
 | Vector search | `IVectorIndex`, `IVectorIndexFactory` | `FlatVectorIndex<CosineUnitScorer>` (SIMD scan); opt-in: `UseTwoStepIndex()` |
-| Question normalization | `IQuestionNormalizer` | Unicode normalizer (trim, collapse white space, NFC) |
+| Question normalization | `IQuestionNormalizer` | Unicode normalizer (NFC; trims and collapses white space on one line, keeps line breaks and indentation) |
 | Eviction | `IEvictionPolicy` | `ClockEvictionPolicy` (second-chance CLOCK) |
 | Size accounting | `ISizeEstimator` | `DefaultSizeEstimator` |
 | Match veto | `IMatchGuard` | none |
@@ -515,7 +515,7 @@ store-wide `Remove(Guid)` as its own admin method.
   vectors across scopes, so the same question or vector in another scope always misses.
   `CacheScope.Fingerprint` is a stable identifier for a scope across processes.
 - **Exact first, then semantic.** Exact matching normalizes text by default (trimmed, repeated white
-  space collapsed, Unicode NFC); letter case still matters. Semantic matching returns the most similar
+  space in one-line text collapsed, line breaks and indentation of longer text kept, Unicode NFC); letter case still matters. Semantic matching returns the most similar
   live entry if its cosine similarity reaches the threshold (inclusive; scores within 1e-5 of 1 count
   as 1).
 - **Thread safety.** Every member is safe to call from many threads. Lookups of one scope run side by side, but

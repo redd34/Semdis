@@ -82,6 +82,18 @@ internal static class AbstractionsConstants
 
         /// <summary>Two consecutive spaces.</summary>
         internal const string DoubleSpace = "  ";
+
+        /// <summary>The line break of canonical text.</summary>
+        internal const char LineFeed = '\n';
+
+        /// <summary>A carriage return; followed by a line feed it is one line break.</summary>
+        internal const char CarriageReturn = '\r';
+
+        /// <summary>The line breaks that canonical text writes as a line feed: CR, next line, line separator and paragraph separator.</summary>
+        internal const string OtherLineBreaks = "\r\u0085\u2028\u2029";
+
+        /// <summary>Every line break: the line feed and <see cref="OtherLineBreaks"/>.</summary>
+        internal const string LineBreaks = "\n" + OtherLineBreaks;
     }
 
     /// <summary>Unicode ranges.</summary>

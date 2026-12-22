@@ -138,9 +138,17 @@ Exact lookup works on a **canonical key**, so "How do I  reset?" and " How do I 
 
 | Mode | Normalizer | Key rule | Key comparer |
 |---|---|---|---|
-| `Normalized` (default) | `UnicodeQuestionNormalizer(false)` | Trim, collapse any run of Unicode white space to one space, Unicode NFC | Ordinal |
+| `Normalized` (default) | `UnicodeQuestionNormalizer(false)` | One line: trim, collapse any run of Unicode white space to one space. Several lines: keep line breaks and indentation (see below). Both: Unicode NFC | Ordinal |
 | `NormalizedIgnoreCase` | `UnicodeQuestionNormalizer(true)` | Same as above | OrdinalIgnoreCase |
 | `Ordinal` | `OrdinalQuestionNormalizer` | Text as given | Ordinal |
+
+Text counts as several lines when a line break is left after the white space around it is trimmed, so a trailing newline does not change a one-line question. On several lines:
+
+- CRLF, CR, U+0085, U+2028 and U+2029 become a line feed.
+- White space at the end of each line, and blank lines before and after the text, are removed.
+- Indentation (the first line's too), spaces and tabs inside a line, and blank lines inside the text are kept.
+
+So two programs that differ only in indentation have different keys ([ADR 0019](../../decisions/0019-multi-line-text-keeps-its-layout.md)).
 
 Notes:
 
@@ -153,7 +161,8 @@ Notes:
 
 `QuestionKey` (`src/Semdis.Abstractions/Matching/QuestionKey.cs`) answers "is this text already canonical?" without allocating:
 
-- It checks the ends, any white space other than a single space, and double spaces.
+- Text whose only white space is spaces is one line: it checks the ends and double spaces.
+- Text with other white space is canonical only if it has several lines: line feeds as its only line breaks, no white space at the end of a line, and no blank first or last line.
 - For NFC, it uses a `SearchValues<char>` built once over all 65,536 chars: surrogates, combining marks, Hangul Jamo, characters that are not NFC alone, and characters that follow in a decomposition. If the text has none of them it is already NFC and the allocating `IsNormalized` call is skipped. Ordinary text with curly quotes, dashes and Latin accents stays on the fast path.
 - `CanonicalizeInto(span, destination)` writes into a caller buffer. It returns `-1` if NFC composition would not fit (for example U+0958 gets longer), and the caller then falls back to `Canonicalize`, which allocates.
 

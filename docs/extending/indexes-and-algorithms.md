@@ -266,7 +266,7 @@ public class PunctuationFreeNormalizer : QuestionNormalizerBase
 // .UseNormalizer(_ => new PunctuationFreeNormalizer())
 ```
 
-Built-ins for comparison: `UnicodeQuestionNormalizer` (trim, collapse whitespace, Unicode NFC, optional ignore-case) and `OrdinalQuestionNormalizer` (no change), both in `src/Semdis.Abstractions/Matching/`, so a store provider can reuse them. `ExactMatchMode` (`Normalized`, `NormalizedIgnoreCase`, `Ordinal`) picks between them through `IQuestionNormalizerFactory`.
+Built-ins for comparison: `UnicodeQuestionNormalizer` (Unicode NFC; trims and collapses white space on one line, keeps line breaks and indentation on several; optional ignore-case) and `OrdinalQuestionNormalizer` (no change), both in `src/Semdis.Abstractions/Matching/`, so a store provider can reuse them. `ExactMatchMode` (`Normalized`, `NormalizedIgnoreCase`, `Ordinal`) picks between them through `IQuestionNormalizerFactory`.
 
 ## Eviction policies
 

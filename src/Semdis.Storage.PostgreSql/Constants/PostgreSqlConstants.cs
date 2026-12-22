@@ -43,6 +43,9 @@ internal static class PostgreSqlConstants
     /// </summary>
     internal static class Names
     {
+        /// <summary>The line breaks of question text, as the shared normalizer knows them.</summary>
+        internal const string LineBreaks = "\n\r\u0085\u2028\u2029";
+
         /// <summary>The prefix of every table, constraint and index name.</summary>
         internal const string TablePrefix = "semdis_";
 

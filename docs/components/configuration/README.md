@@ -32,7 +32,7 @@ Config path: `Semdis:Defaults:<name>` (all caches) or `Semdis:Caches:{cacheName}
 
 The three `ExactMatch` values (`src/Semdis.Abstractions/Matching/ExactMatchMode.cs`):
 
-- `Normalized`: trim, collapse runs of white space to one space, apply Unicode NFC, compare ordinally. Case still matters.
+- `Normalized`: apply Unicode NFC and compare ordinally. Text on one line is trimmed and its runs of white space become one space. Text on several lines keeps its line breaks and indentation ([details](../cache-engine/README.md#normalization-and-exact-keys)). Case still matters.
 - `NormalizedIgnoreCase`: the same normalization, compared ignoring letter case.
 - `Ordinal`: compare the text exactly as given.
 

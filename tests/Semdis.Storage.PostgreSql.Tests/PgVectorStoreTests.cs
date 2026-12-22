@@ -49,6 +49,22 @@ public sealed partial class PgVectorStoreTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task ARowKeyedByItsLinesJoinedIntoOne_IsNotAnExactHitForTheOneLineQuestion()
+    {
+        database.RequireDatabase();
+        string schema = database.NewSchema();
+        ISemdisStore store = Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = schema }), "orders");
+        await store.StoreAsync(s_scope, "a: b: 1", s_answer, Axis(), cancellationToken: Ct);
+        Assert.True((await store.FindExactAsync(s_scope, "a: b: 1", Ct)).IsHit);
+
+        // What an older version wrote for the two-line question: the key of the joined line, with the question as given.
+        await using NpgsqlCommand update = database.DataSource.CreateCommand($"UPDATE \"{schema}\".semdis_orders SET question = E'a:\\n  b: 1'");
+        Assert.Equal(1, await update.ExecuteNonQueryAsync(Ct));
+
+        Assert.False((await store.FindExactAsync(s_scope, "a: b: 1", Ct)).IsHit);
+    }
+
+    [Fact]
     public async Task TwoCacheNames_DoNotShareRowsOrVersions()
     {
         database.RequireDatabase();

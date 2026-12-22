@@ -30,7 +30,7 @@ public abstract partial class SemdisStoreConformanceTests
         Assert.Equal(SemdisTestingConstants.Texts.Answer, result.Entry.Response.Text);
     }
 
-    /// <summary>With normalized exact matching, extra white space does not change the question.</summary>
+    /// <summary>With normalized exact matching, extra spaces in a one-line question do not change it.</summary>
     [Fact]
     public async Task ExactLookupIgnoresExtraWhiteSpace()
     {
