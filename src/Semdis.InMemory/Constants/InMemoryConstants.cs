@@ -131,7 +131,10 @@ internal static class InMemoryConstants
         /// <summary>The measurements kept for each vector: step, error and length, as floats, for the slice and the rest.</summary>
         internal const long MeasurementBytes = 24;
 
-        /// <summary>The objects around one block: the block itself 88, eight array headers 192, its slot in the list 8 (up to 16 after growth), rounded up.</summary>
+        /// <summary>
+        /// The objects around one block: the block itself 96, eight array headers 192, and up to four slots in the list 32. The list object and the
+        /// slots of a list of up to <see cref="SmallBlockList"/> are not counted: about 200 bytes for each scope, like the scope's other bookkeeping.
+        /// </summary>
         internal const long BlockOverheadBytes = 320;
 
         /// <summary>The largest code. Never 128, whose absolute value does not fit a signed byte.</summary>

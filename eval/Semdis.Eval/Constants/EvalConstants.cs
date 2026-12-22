@@ -100,7 +100,7 @@ internal static class EvalConstants
         internal static readonly float[] s_searchThresholds = [0.80f, 0.90f, 0.95f];
         internal const string TableHeader = "| Vectors | Threshold | Hits | Flat scan, us (p99) | Two-step, us (p99) | Speed-up | Different answers |\n|---|---:|---:|---:|---:|---:|---:|\n";
         internal const string NotSupported = "This processor has no fast byte instructions, so the two-step index falls back to the flat scan. Nothing to compare.";
-        internal const string TooFew = "--search needs at least 1000 different questions, both asked for and in the data.";
+        internal const string TooFew = "--search N needs N different questions in the data, and at least 1000.";
         internal const int MinQuestions = 1000;
     }
 

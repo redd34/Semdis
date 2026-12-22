@@ -174,8 +174,10 @@ public class TwoStepVectorIndex : IVectorIndex
     {
         Span<float> sliceMaximums = stackalloc float[_layout.RowsPerBlock];
 
-        // Scores this close to 1 are reported as 1, so they satisfy every threshold.
-        float limit = MathF.Min(minScore, 1f - InMemoryConstants.Scoring.NearIdenticalTolerance) - _layout.Margin;
+        // The scorer reports scores this close to 1 as 1, and any score below -1 as -1, so those satisfy a threshold their raw score misses.
+        float limit = minScore <= -1f
+            ? float.NegativeInfinity
+            : MathF.Min(minScore, 1f - InMemoryConstants.Scoring.NearIdenticalTolerance) - _layout.Margin;
         var best = new Candidate(-1, float.NegativeInfinity);
         for (int first = 0; first < _count; first += _layout.RowsPerBlock)
         {
@@ -199,7 +201,9 @@ public class TwoStepVectorIndex : IVectorIndex
                 if (next.Slot != best.Slot)
                 {
                     best = next;
-                    limit = MathF.Max(limit, (best.Raw / queryNorm) - _layout.Margin);
+
+                    // Never above 1, so a stored vector that is not unit length, whose maximum is unbounded, always gets its full comparison.
+                    limit = MathF.Max(limit, MathF.Min(best.Raw / queryNorm, 1f) - _layout.Margin);
                 }
             }
         }

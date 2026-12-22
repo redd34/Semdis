@@ -118,7 +118,7 @@ return 0;
 async Task<int> CompareSearchAsync(int count)
 {
     string[] questions = [.. allPairs.SelectMany(p => new[] { p.Question1, p.Question2 }).Distinct(StringComparer.Ordinal).Take(count)];
-    if (questions.Length < EvalConstants.SearchGate.MinQuestions || !TwoStepVectorIndexFactory.IsHardwareSupported)
+    if (questions.Length < Math.Max(count, EvalConstants.SearchGate.MinQuestions) || !TwoStepVectorIndexFactory.IsHardwareSupported)
     {
         await Console.Error.WriteLineAsync(TwoStepVectorIndexFactory.IsHardwareSupported ? EvalConstants.SearchGate.TooFew : EvalConstants.SearchGate.NotSupported).ConfigureAwait(false);
         return 1;

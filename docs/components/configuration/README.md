@@ -111,6 +111,8 @@ Semdis__Caches__faq__Components__TwoStepIndex__Enabled=false
 - With the same `MaxBytes`, a full cache holds fewer entries than before.
 - `MaxEntryBytes` can reject an entry that it accepted before. If you set it tightly, raise it by the amount above.
 
+These amounts are for the default slice. With your own `SliceDimensions` they can differ by a few bytes; `TwoStepVectorIndexFactory.EstimateBytesPerVector(dimensions)` returns the exact one.
+
 So "the same answers" means for the same stored entries: when a limit is reached, the two indexes can hold different ones.
 
 **Not counted:** copies are kept in blocks of up to 64 vectors, and the empty end of the last block is not part of any entry. That is less than 26 KB at 384 dimensions and 100 KB at 1,536 for each scope that has copies: every scope that reached `MinEntries` and has not shrunk below half of it since. With 1,000 such scopes, allow up to 26 or 100 MB on top of `MaxBytes`.

@@ -72,7 +72,7 @@ step 2:  score <= slice_max + rest_max
 Both follow from the Cauchy-Schwarz inequality. Seven details must be right:
 
 - **Rounding.** Float rounding can push the computed score above the computed maximum, and the error grows with the number of dimensions. **A fixed margin is not safe:** with `1e-5`, constructed vectors gave a different answer in 2 of 3,000 cases at 3,072 dimensions and 8 of 3,000 at 4,096. `2 * dimensions / 2^24` gave none. The code uses twice that, `(dimensions + 64) * 2^-22`, which costs nothing measurable.
-- **Starting limit.** Today's scorer reports a score within `1e-5` of 1 as exactly 1. Start the limit at the threshold, or at `1 - 1e-5` when the threshold is higher, minus the margin.
+- **Starting limit.** Today's scorer reports a score within `1e-5` of 1 as exactly 1. Start the limit at the threshold, or at `1 - 1e-5` when the threshold is higher, minus the margin. A raised limit never passes 1 minus the margin. A threshold of -1 rules nothing out, because the scorer raises lower scores to -1.
 - **Query length.** The index receives a query that is not unit length, plus its norm. The query's step, error and length are divided by that norm, so the limit stays in terms of the similarity.
 - **Wrong lengths.** The margin assumes that both vectors have length 1. The compressed parts are measured precisely, so check it: a query whose measured length is not 1 gets the flat scan, and a stored vector whose length is not 1 is never ruled out.
 - **Very small queries.** In float, the squares of a query with a norm near `1e-19` underflow to zero and real matches are lost. Measure everything relative to the largest value of the part, and add up the squares in double. The margin covers the final rounding to float. The store rejects queries shorter than that; if the index is called directly with one, it uses the full comparison.
@@ -209,7 +209,7 @@ Settings that may follow, each only when somebody needs it: a low-memory mode (s
 |---|---|
 | No `unsafe` blocks, and `AllowUnsafeBlocks` stays off | Project settings |
 | Bounds-checked code by default. `Unsafe` or `LoadUnsafe` only inside the byte comparison, only if a benchmark shows more than 10% to gain, and only after checking lengths | Review, and tests at every length and block edge |
-| A lookup allocates nothing | Allocation test |
+| A lookup allocates nothing. Vectors over about 4,096 dimensions use a buffer from the shared array pool, which allocates one when it has none free | Allocation test |
 | Lookups share no changing state, so many can run at once | Stress test with readers and a writer |
 | Nothing keeps a removed vector or an emptied block reachable, so the next garbage collection can free it | Weak-reference and heap tests that force a collection |
 | Counted memory is at least what the compressed copies use, apart from one partly filled block per scope | Heap test at several sizes |

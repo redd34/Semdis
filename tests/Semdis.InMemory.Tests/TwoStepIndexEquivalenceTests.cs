@@ -104,6 +104,23 @@ public sealed class TwoStepIndexEquivalenceTests
         pair.AssertSameResult(longQuery ? best : Normalized([.. best]), 0.9f, mustHit: true, queryNorm: 1f);
     }
 
+    [Theory]
+    [InlineData(2e30f, 3e30f, 1f)] // the first match must not raise the limit past the "never ruled out" mark
+    [InlineData(-1.002f, -1.001f, -1f)] // the scorer raises both to -1, which satisfies the threshold
+    public void Scores_Outside_The_Cosine_Range_Give_The_Flat_Result(float first, float others, float threshold)
+    {
+        const int dimensions = 192;
+        float[] axis = new float[dimensions];
+        axis[0] = 1f;
+        var pair = new IndexPair(dimensions);
+        for (int i = 0; i < MinEntries; i++)
+        {
+            pair.Add(Scaled(axis, i == 0 ? first : others));
+        }
+
+        pair.AssertSameResult(axis, threshold, mustHit: true);
+    }
+
     [Fact]
     public void Invalid_Calls_Are_Rejected_And_Change_Nothing()
     {
