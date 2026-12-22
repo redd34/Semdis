@@ -11,7 +11,7 @@ public interface IChatEntryHandle
 
     /// <summary>Removes this one entry from the store.</summary>
     /// <param name="cancellationToken">A cancellation token.</param>
-    /// <returns><see langword="true"/> when removed; <see langword="false"/> when the entry is no longer there (removed, replaced, evicted or expired).</returns>
+    /// <returns><see langword="true"/> when removed; <see langword="false"/> when the store no longer holds the entry (removed, replaced or evicted). An expired entry that the store has not cleaned up yet still counts as removed.</returns>
     /// <remarks>A store failure is thrown to the caller.</remarks>
     ValueTask<bool> RemoveAsync(CancellationToken cancellationToken = default);
 }

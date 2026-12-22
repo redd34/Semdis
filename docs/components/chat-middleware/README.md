@@ -351,7 +351,7 @@ A user reports a wrong or personal answer. The outcome carries two handles (`ICh
 
 The answer your user saw is behind `MatchedEntry` for a served answer and behind `StoredEntry` for a fresh one. In Observe mode, and after a rejected hit, `MatchedEntry` is a cached answer the user did **not** see; remove it too if it is wrong.
 
-The outcome goes to observers, not to your calling code. One way to bring the handle back is an object per request:
+The outcome goes to observers, not to your calling code. One way to bring the handle back is an object per chat call:
 
 ```csharp
 public sealed class AnswerFeedback
@@ -377,7 +377,15 @@ public sealed class KeepHandle : SemdisChatObserverBase
 // Around one call:
 var feedback = new AnswerFeedback();
 AnswerFeedback.Current.Value = feedback;
-ChatResponse response = await client.GetResponseAsync(messages, options, cancellationToken);
+ChatResponse response;
+try
+{
+    response = await client.GetResponseAsync(messages, options, cancellationToken);
+}
+finally
+{
+    AnswerFeedback.Current.Value = null; // or a later chat call would replace this answer's handle
+}
 
 // Later, on "this answer is wrong":
 if (feedback.Entry is { } entry)
@@ -386,11 +394,13 @@ if (feedback.Entry is { } entry)
 }
 ```
 
+Use a new object for every chat call, also for a second call in the same request, such as one that writes a title. For a streamed answer, clear `Current` after you have read the whole stream: the outcome is published when the stream ends.
+
 Limits:
 
 - **A handle lives in this process.** You cannot save it, send it to another instance or use it after a restart, even when the entry itself is in PostgreSQL. Keep handles only as long as you need them, for example in a bounded map by your message id.
 - **It removes one entry.** The same wrong answer may also be cached under another wording, model or system prompt, so the next request can still hit a close entry; remove that one through its own `MatchedEntry`. When the next request does call the provider, the provider can give the same answer again.
-- `RemoveAsync` returns `false` when the entry is already gone (removed, replaced, evicted or expired). A store failure is thrown.
+- `RemoveAsync` returns `false` when the store no longer holds the entry (removed, replaced or evicted). An expired entry is never served, but until the store cleans it up it can still be removed, with `true`. A store failure is thrown.
 - `StoredEntry` is `null` when a write was given up at its deadline, although the write may still reach the store.
 - **There is no tenant-wide erase for chat entries.** See [privacy and isolation](../../guides/privacy-and-isolation.md#removing-cached-answers).
 
