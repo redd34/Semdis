@@ -13,15 +13,18 @@ namespace Semdis.Composition;
 /// <param name="embedderResolver">Resolves the embedder of a cache.</param>
 /// <param name="defaultStoreFactory">The store factory used when a cache does not choose one. <see langword="null"/> means the in-memory store.</param>
 /// <param name="capabilityValidator">Checks that the store supports the cache settings. <see langword="null"/> means <see cref="StoreCapabilityValidator"/>.</param>
+/// <param name="storeDecorators">Wrap each new store, in this order. <see langword="null"/> or empty leaves every store as its factory made it.</param>
 public class CacheComposer(
     IQuestionNormalizerFactory? normalizerFactory = null,
     IEmbedderResolver? embedderResolver = null,
     ISemdisStoreFactory? defaultStoreFactory = null,
-    IStoreCapabilityValidator? capabilityValidator = null) : ICacheComposer
+    IStoreCapabilityValidator? capabilityValidator = null,
+    IEnumerable<ISemdisStoreDecorator>? storeDecorators = null) : ICacheComposer
 {
     private readonly IEmbedderResolver _embedderResolver = embedderResolver ?? new EmbedderResolver();
     private readonly ISemdisStoreFactory _defaultStoreFactory = defaultStoreFactory ?? new InMemoryStoreFactory(normalizerFactory);
     private readonly IStoreCapabilityValidator _capabilityValidator = capabilityValidator ?? new StoreCapabilityValidator();
+    private readonly ISemdisStoreDecorator[] _storeDecorators = storeDecorators?.ToArray() ?? [];
 
     /// <inheritdoc/>
     public virtual SemdisCache Compose(CacheBuildContext context)
@@ -46,7 +49,14 @@ public class CacheComposer(
             : _defaultStoreFactory;
         _capabilityValidator.Validate(context.Name, options, registry, storeFactory);
 
-        ISemdisStore store = storeFactory.Create(new ComposedStoreCreationContext(context.Name, settings, embedder.Identity, context.Services, context.TimeProvider, component));
+        var storeContext = new ComposedStoreCreationContext(context.Name, settings, embedder.Identity, context.Services, context.TimeProvider, component);
+        ISemdisStore store = storeFactory.Create(storeContext);
+        foreach (ISemdisStoreDecorator decorator in _storeDecorators)
+        {
+            store = decorator.Decorate(storeContext, storeFactory.Capabilities, store)
+                ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.StoreDecoratorReturnedNull, context.Name, decorator.GetType().Name));
+        }
+
         return new SemdisCache(context.Name, store, embedder);
     }
 }

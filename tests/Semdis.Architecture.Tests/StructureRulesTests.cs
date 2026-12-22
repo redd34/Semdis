@@ -103,6 +103,7 @@ public sealed class StructureRulesTests
         "Microsoft.Extensions.DependencyInjection.SemdisServiceCollectionExtensions",
         "Microsoft.Extensions.DependencyInjection.SemdisChatServiceCollectionExtensions",
         "Microsoft.Extensions.AI.SemdisChatClientBuilderExtensions",
+        "Microsoft.Extensions.DependencyInjection.SemdisMetricsBuilderExtensions",
     };
 
     // (f) The template base classes and the interface each must implement.

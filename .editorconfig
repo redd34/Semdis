@@ -139,6 +139,10 @@ resharper_suspicious_type_conversion_global_highlighting = none
 [tests/Semdis.Extensions.AI.Tests/FailureIsolationTests.cs]
 dotnet_diagnostic.S1215.severity = none
 
+# This test deliberately forces GC.Collect to prove that metrics do not keep dropped caches alive.
+[tests/Semdis.Tests/Metrics/SizeGaugeTests.cs]
+dotnet_diagnostic.S1215.severity = none
+
 # ---- ReSharper (jb inspectcode) rules turned off for the whole repo ----
 [*.cs]
 # Duplicate of IDE1006 / the naming rules above, which stay the single source of truth for naming.
