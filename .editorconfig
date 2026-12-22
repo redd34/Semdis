@@ -140,7 +140,7 @@ resharper_suspicious_type_conversion_global_highlighting = none
 dotnet_diagnostic.S1215.severity = none
 
 # This test deliberately forces GC.Collect to prove that metrics do not keep dropped caches alive.
-[tests/Semdis.Tests/Metrics/SizeGaugeTests.cs]
+[tests/{Semdis.Tests/Metrics/SizeGaugeTests,Semdis.Dashboard.Tests/MetricsCollectorTests}.cs]
 dotnet_diagnostic.S1215.severity = none
 
 # ---- ReSharper (jb inspectcode) rules turned off for the whole repo ----

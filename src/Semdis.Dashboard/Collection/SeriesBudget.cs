@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Semdis.Dashboard.Constants;
 
 namespace Semdis.Dashboard.Collection;
@@ -5,20 +6,19 @@ namespace Semdis.Dashboard.Collection;
 /// <summary>Shares one limit on the number of series between all instruments, and counts the series that found no room.</summary>
 internal sealed class SeriesBudget
 {
-    private readonly HashSet<int> _dropped = [];
+    private readonly ConcurrentDictionary<int, bool> _dropped = new();
+    private int _droppedCount;
     private int _used;
 
     /// <summary>Gets how many different series were dropped. It stops at <see cref="DashboardConstants.Limits.MaxDroppedSeriesCounted"/>.</summary>
-    public int Dropped
-    {
-        get
-        {
-            lock (_dropped)
-            {
-                return _dropped.Count;
-            }
-        }
-    }
+    public int Dropped => Math.Min(Volatile.Read(ref _droppedCount), DashboardConstants.Limits.MaxDroppedSeriesCounted);
+
+    /// <summary>Returns whether a series has no room and is counted already. It takes no lock, so a flood of series does not slow lookups down.</summary>
+    /// <param name="identity">A hash of the series.</param>
+    /// <returns><see langword="true"/> when there is nothing left to do for it.</returns>
+    public bool IsDropped(int identity) =>
+        Volatile.Read(ref _used) >= DashboardConstants.Limits.MaxSeries
+        && (Volatile.Read(ref _droppedCount) >= DashboardConstants.Limits.MaxDroppedSeriesCounted || _dropped.ContainsKey(identity));
 
     /// <summary>Takes room for one series.</summary>
     /// <param name="identity">A hash of the series, so a series that is dropped again is counted once.</param>
@@ -31,12 +31,9 @@ internal sealed class SeriesBudget
         }
 
         Interlocked.Decrement(ref _used);
-        lock (_dropped)
+        if (Volatile.Read(ref _droppedCount) < DashboardConstants.Limits.MaxDroppedSeriesCounted && _dropped.TryAdd(identity, value: true))
         {
-            if (_dropped.Count < DashboardConstants.Limits.MaxDroppedSeriesCounted)
-            {
-                _dropped.Add(identity);
-            }
+            Interlocked.Increment(ref _droppedCount);
         }
 
         return false;

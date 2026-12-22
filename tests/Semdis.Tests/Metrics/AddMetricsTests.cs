@@ -99,6 +99,9 @@ public sealed class AddMetricsTests
     [InlineData(true)]
     public async Task Lookups_Allocate_Nothing(bool listening)
     {
+#if DEBUG
+        Assert.Skip("A Debug build allocates for every async method. CI runs Release.");
+#endif
         using MeterListener? listener = listening ? CountingListener() : null;
         using ServiceProvider services = Build(b => b.AddMetrics().AddCache("allocations"));
         ISemdisStore store = StoreOf(services, "allocations");

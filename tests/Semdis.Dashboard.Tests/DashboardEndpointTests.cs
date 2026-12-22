@@ -43,13 +43,15 @@ public sealed partial class DashboardEndpointTests
     }
 
     [Fact]
-    public async Task AllowRemoteRequests_Turns_Both_Checks_Off()
+    public async Task AllowRemoteRequests_Admits_Any_Machine_And_Name_But_No_Other_Website()
     {
         await using DashboardApp app = await DashboardApp.StartAsync(configure: o => o.AllowRemoteRequests = true);
 
-        (HttpContext context, _) = await app.GetAsync("/semdis/feed", "203.0.113.9", "caches.example");
+        (HttpContext direct, _) = await app.GetAsync("/semdis/feed", "203.0.113.9", "caches.example");
+        (HttpContext fromElsewhere, _) = await app.GetAsync("/semdis/feed", "203.0.113.9", "caches.example", [("Sec-Fetch-Site", "cross-site")]);
 
-        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, direct.Response.StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, fromElsewhere.Response.StatusCode);
     }
 
     [Fact]

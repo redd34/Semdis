@@ -1,8 +1,12 @@
 using System.Diagnostics.Metrics;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.Extensions.Time.Testing;
+using Semdis.Abstractions.Stores;
 using Semdis.Dashboard.Collection;
+using Semdis.InMemory;
+using Semdis.Telemetry;
 
 namespace Semdis.Dashboard.Tests;
 
@@ -144,6 +148,19 @@ public sealed class MetricsCollectorTests : IDisposable
     }
 
     [Fact]
+    public void A_Dropped_Cache_Is_Collected_And_Leaves_The_Feed()
+    {
+        WeakReference store = ShowAndDrop();
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.False(store.IsAlive);
+        Assert.DoesNotContain(Feed.Read(_collector).Series("semdis.cache.entries"), IsShortLived);
+    }
+
+    [Fact]
     public void Series_Past_The_Limit_Are_Dropped_And_Counted_Once_Each()
     {
         Counter<long> counter = _meter.CreateCounter<long>("t.many");
@@ -249,4 +266,14 @@ public sealed class MetricsCollectorTests : IDisposable
     }
 
     private static KeyValuePair<string, object?> Tag(string key, object? value) => new(key, value);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference ShowAndDrop()
+    {
+        var store = new MeteredStore(new InMemoryStore(new InMemoryStoreOptions { SimilarityThreshold = 0.9f }), "short-lived", StoreCapabilities.Baseline | StoreCapabilities.SizeLimits);
+        Assert.Contains(Feed.Read(_collector).Series("semdis.cache.entries"), IsShortLived);
+        return new WeakReference(store);
+    }
+
+    private static bool IsShortLived(JsonElement series) => series.GetProperty("tags").GetProperty("semdis.cache.name").GetString() == "short-lived";
 }

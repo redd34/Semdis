@@ -37,7 +37,7 @@ Then open `http://localhost:5210/semdis`. It runs three caches: `faq`, `product-
 
 ## The views
 
-The page asks for the feed every two seconds and keeps the last 15 minutes in the browser tab. Reloading the page starts the charts again.
+The page asks for the feed every two seconds and keeps the last 15 minutes in the browser tab. Reloading the page starts the charts again. Until it has seen a whole window, the page says how much it has seen, for example "in the last 36 s".
 
 | View | What it shows |
 |---|---|
@@ -54,7 +54,7 @@ How to read the numbers:
 - **Expired** counts only what `CompactAsync` removes, and evicted entries are not counted. See [removals](../telemetry/README.md#removals-and-evictions).
 - **Process memory** is the whole app, not only Semdis.
 
-Every line has its own colour, dash and marker, and every status its own shape and word, so nothing depends on telling colours apart. Each chart can also be shown as a table.
+Every line has its own colour and dash, and the main lines a marker, and every status its own shape and word, so nothing depends on telling colours apart. Each chart can also be shown as a table.
 
 ## Who may see it
 
@@ -220,6 +220,7 @@ Category `Semdis.Dashboard`. Ids 3001 to 3099 are reserved.
 | **No cache yet** | No cache has reported anything. A cache with the in-memory store appears as soon as it is built, which a host does at startup. Others appear after their first use | Check that the app registers a cache with `AddCache`, then send it a request |
 | **Nothing from this cache yet** | The address names a cache that has not reported since the start | Check the name, or choose **Show all caches** |
 | **No traffic yet** | The cache exists but nobody has asked it anything | Send your app a request |
+| **Calls are failing** | The store throws before a lookup can run, as when a database is down | Look at **Errors by operation** on the same page, and at the log of your app |
 | **Not available for this store** | The store does not track its own size | Nothing: this is normal for PostgreSQL |
 | **Can't read the feed** | The app stopped, sits at a breakpoint, did not answer within 5 seconds, or answered with something else, such as a sign-in page. The old numbers stay, marked as stale | The page keeps trying, waiting longer each time, up to 30 seconds. **Try now** asks at once |
 | **The app restarted** | The feed has a new `instance.id`, so the charts started again | Nothing |

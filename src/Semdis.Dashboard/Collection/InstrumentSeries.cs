@@ -174,6 +174,12 @@ internal sealed class InstrumentSeries
             return known;
         }
 
+        int identity = HashCode.Combine(_name, hash);
+        if (!IsObservable && _budget.IsDropped(identity))
+        {
+            return null;
+        }
+
         lock (_adding)
         {
             MetricSeries? head = _series.GetValueOrDefault(hash);
@@ -186,7 +192,7 @@ internal sealed class InstrumentSeries
             {
                 _reserved--;
             }
-            else if (!_budget.TryTake(HashCode.Combine(_name, hash)))
+            else if (!_budget.TryTake(identity))
             {
                 return null;
             }

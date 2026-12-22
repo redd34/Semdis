@@ -100,6 +100,7 @@ function setAttr(el, name, value) {
 function reconcile(parent, items, keyOf, create, update) {
   const known = (parent.semdisRows ??= new Map());
   const keep = new Set();
+  const focused = parent.contains(document.activeElement) ? document.activeElement : null;
   let cursor = parent.firstChild;
   for (const item of items) {
     const key = keyOf(item);
@@ -118,6 +119,8 @@ function reconcile(parent, items, keyOf, create, update) {
     row.el.remove();
     known.delete(key);
   }
+  // Moving a row takes the keyboard focus away from whatever is inside it.
+  if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
 }
 
 const saved = {
@@ -362,26 +365,34 @@ function createFrame(minutes) {
   const n = store.tick - from;
   const history = n ? (end - store.at[from % POINTS]) / 60000 : 0;
   const span = Object.keys(AXIS_STEPS).map(Number).find((length) => length >= Math.min(history, minutes)) ?? minutes;
-  const frame = { minutes, span, start: end - span * 60000, end, from, n, smooth: SMOOTHING[minutes], slots: new Int32Array(n), at: new Float64Array(n), dt: new Float64Array(n), gap: new Uint8Array(n), counted: new Uint8Array(n) };
+  const frame = { minutes, span, start: end - span * 60000, end, from, n, smooth: SMOOTHING[minutes], slots: new Int32Array(n), at: new Float64Array(n), dt: new Float64Array(n), gap: new Uint8Array(n), long: new Uint8Array(n), counted: new Uint8Array(n), seen: 0 };
   for (let i = 0; i < n; i++) {
     const slot = (from + i) % POINTS;
     frame.slots[i] = slot;
     frame.at[i] = store.at[slot];
     frame.dt[i] = store.dt[slot];
     frame.gap[i] = i === 0 ? 1 : store.gap[slot];
+    frame.long[i] = store.gap[slot] && store.dt[slot] > 0 ? 1 : 0;
     // An increase counts towards the window's totals when its whole interval lies inside the window.
     frame.counted[i] = store.at[slot] - store.dt[slot] * 1000 >= start - 500 ? 1 : 0;
+    if (frame.counted[i]) frame.seen += store.dt[slot] * 1000;
   }
   return frame;
 }
 
-/** Sums over the last `frame.smooth` readings, never across a gap. What arrived during a gap has no known time, so it is left out. */
+/** How much of the window the page has really seen: "5 min", or "36 s" when it was opened 36 seconds ago. */
+const seenText = (frame) => (frame.seen >= frame.minutes * 60000 - GAP_SECONDS * 1000 ? `${frame.minutes} min` : duration(frame.seen));
+
+/**
+ * Sums over the last `frame.smooth` readings, never across a gap. A reading after a gap stands alone, as the average of that long interval:
+ * a browser may slow a hidden tab down to one reading a minute, and those minutes must not come out blank.
+ */
 function trailing(frame, perReading) {
   const out = new Float64Array(frame.n);
   let sum = 0;
   let begin = 0;
   for (let i = 0; i < frame.n; i++) {
-    if (frame.gap[i]) { sum = 0; begin = i + 1; continue; }
+    if (frame.gap[i]) { out[i] = frame.long[i] ? perReading[i] : 0; sum = 0; begin = i + 1; continue; }
     sum += perReading[i];
     if (i - begin >= frame.smooth) sum -= perReading[begin++];
     out[i] = sum;
@@ -574,8 +585,8 @@ const PANELS = [
       return {
         value: percent(rate.value),
         note: !(rate.requests > 0) ? 'No lookups yet.'
-          : rate.sinceStart ? `Since start, ${asked}. None in the last ${q.frame.minutes} min.`
-          : `${asked} in the last ${q.frame.minutes} min. Since start: ${percent(rate.ever.value)}.`,
+          : rate.sinceStart ? `Since start, ${asked}.${q.frame.seen > 0 ? ` None in the last ${seenText(q.frame)}.` : ''}`
+          : `${asked} in the last ${seenText(q.frame)}. Since start: ${percent(rate.ever.value)}.`,
         extra: rate.uneven ? 'Some semantic lookups ran without an exact one first, so read each stage on its own.' : 'A hit means an answer was found, not that it was served.',
         parts: [
           { name: 'Exact hit', style: 1, value: rate.fromExact },
@@ -599,7 +610,8 @@ const PANELS = [
       const list = (stage) => q.pick(LOOKUP_TIME, { ...(stage && { [STAGE]: stage }), [RESULT]: FINISHED });
       const ever = q.sum(list()) === 0;
       const p95 = (stage) => describe(q.quantile(list(stage), 0.95, ever), seconds);
-      return { value: p95(), note: `Exact ${p95('exact')}`, extra: `Semantic ${p95('semantic')}` };
+      const past = ever && q.ever(q.pick(LOOKUPS, { [RESULT]: FINISHED })) > 0;
+      return { value: p95(), note: `${past ? 'Since start. ' : ''}Exact ${p95('exact')}`, extra: `Semantic ${p95('semantic')}` };
     },
   },
   {
@@ -607,11 +619,13 @@ const PANELS = [
     read: (q) => {
       const size = currentGauge(q, SIZE);
       const limit = limitOf(q, SIZE, SIZE_LIMIT);
+      const caches = new Set(q.pick(SIZE).filter((x) => x.seen === store.tick).map((x) => x.tags[CACHE])).size;
+      const some = q.cache === null && caches < store.caches.size ? `, in the ${caches} of ${store.caches.size} caches that report it` : '';
       if (!Number.isFinite(size)) return { value: NONE, note: store.caches.size ? 'Not available for this store.' : 'No cache yet.' };
       return {
         value: bytes(size),
         note: Number.isFinite(limit) ? `${percent(size / limit)} of ${bytes(limit)}` : 'No size limit',
-        extra: plural(currentGauge(q, ENTRIES), 'entry', 'entries'),
+        extra: plural(currentGauge(q, ENTRIES), 'entry', 'entries') + some,
         meter: Number.isFinite(limit) && limit > 0 ? size / limit : undefined,
       };
     },
@@ -1121,7 +1135,7 @@ class Breakdown {
   }
 
   update(q) {
-    setText(this.windowHead, `Last ${q.frame.minutes} min`);
+    setText(this.windowHead, `Last ${seenText(q.frame)}`);
     const rows = this.panel.rows(q).map((row) => ({ ...row, recent: q.sum(row.list), ever: q.ever(row.list) })).filter((row) => row.ever > 0);
     rows.sort((a, b) => b.ever - a.ever || a.key.localeCompare(b.key));
     const most = Math.max(...rows.map((row) => row.ever));
@@ -1172,12 +1186,18 @@ const overview = {
     }
   },
   showBlank(known, q) {
-    const quiet = known && q.ever(q.pick(LOOKUPS)) === 0;
+    const never = (...names) => names.every((name) => q.ever(q.pick(name)) === 0);
+    // A database that is down fails the first call of a request, which is not a lookup. That must not look like an idle cache.
+    const failing = known && never(LOOKUPS) && !never(ERRORS);
+    const quiet = failing || (known && never(LOOKUPS, WRITES, REMOVALS));
     this.blank.hidden = known && !quiet;
     this.blank.classList.toggle('is-small', quiet);
     this.blankLink.hidden = known || state.cache === null;
     this.blankCode.hidden = known || state.cache !== null;
-    if (quiet) {
+    if (failing) {
+      setText(this.blankTitle, 'Calls are failing');
+      setText(this.blankText, 'The store throws before a lookup can run, so there are errors but no lookups. A database that is down looks like this. Errors by operation, below, shows which calls fail and why.');
+    } else if (quiet) {
       setText(this.blankTitle, 'No traffic yet');
       setText(this.blankText, 'The cache is ready but nobody has asked it anything. Send your app a request and the numbers appear within two seconds.');
     } else if (!known && state.cache !== null) {
@@ -1244,7 +1264,7 @@ const caches = {
     };
   },
   update(frame) {
-    setText(this.note, `Hit rate and p95 cover the last ${frame.minutes} min, or everything since start when a cache was idle. Errors are since start.`);
+    setText(this.note, `Hit rate and p95 cover the last ${seenText(frame)}, or everything since start when a cache was idle. Errors are since start.`);
     this.empty.hidden = store.caches.size > 0;
     this.box.hidden = store.caches.size === 0;
     const { id, down } = this.sort;
@@ -1423,7 +1443,7 @@ function currentNotices() {
   }
   if (state.connection === 'lost') {
     const age = store.tick ? ` Showing the numbers from ${clock.format(latestAt())}.` : '';
-    list.push({ id: 'lost', strong: 'Can’t read the feed.', text: state.problem + age, action: 'Try now', run: () => poll() });
+    list.push({ id: 'lost', strong: 'Can’t read the feed.', text: state.problem + age, action: 'Try now', run: () => (state.paused ? setPaused(false) : poll()) });
   }
   if (state.restartedAt && performance.now() - state.restartedAt < RESTART_NOTICE_MS) {
     list.push({ id: 'restart', strong: 'The app restarted.', text: 'Its counters began again from zero, so the charts did too.', action: 'Dismiss', run: () => { state.restartedAt = 0; invalidate(); } });
