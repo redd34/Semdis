@@ -104,7 +104,7 @@ When a cache stage fails, an event named `semdis.stage_failed` (tags `semdis.sta
 
 ## Logs
 
-Category `Semdis.Chat`. Event ids 2001 to 2099 are reserved for the chat middleware; 2001 to 2016 are in use. Messages are source-generated with `LoggerMessage` (`src/Semdis.Extensions.AI/Telemetry/SemdisChatLog.cs`). Repeating warnings are throttled per key (default one per 30 seconds, `LogThrottle` option), with a count of suppressed repeats.
+Category `Semdis.Chat`. Event ids 2001 to 2099 are reserved for the chat middleware; 2001 to 2017 are in use. Messages are source-generated with `LoggerMessage` (`src/Semdis.Extensions.AI/Telemetry/SemdisChatLog.cs`). Repeating warnings are throttled per key (default one per 30 seconds, `LogThrottle` option), with a count of suppressed repeats.
 
 | Id | Name | Level | Meaning |
 |---|---|---|---|
@@ -124,6 +124,7 @@ Category `Semdis.Chat`. Event ids 2001 to 2099 are reserved for the chat middlew
 | 2014 | `ChatClientStarted` | Information | A chat client was created |
 | 2015 | `EngineAccessUnavailable` | Warning | The cache lacks the engine interface, so the degraded path is used |
 | 2016 | `ProviderUnknown` | Warning | Provider identity could not be determined (once per client) |
+| 2017 | `NothingCached` | Warning | The setup keeps requests from being cached (temperature unset, scope unresolved, unknown fields, or a provider-side conversation), with the remedy. Once per reason and client |
 
 ## Wiring OpenTelemetry
 

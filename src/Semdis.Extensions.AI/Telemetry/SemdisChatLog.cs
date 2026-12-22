@@ -53,4 +53,7 @@ internal static partial class SemdisChatLog
 
     [LoggerMessage(EventId = ChatConstants.Logging.EventIds.ProviderUnknown, EventName = ChatConstants.Logging.EventNames.ProviderUnknown, Level = LogLevel.Warning, Message = ChatConstants.Logging.MessageTemplates.ProviderUnknown)]
     public static partial void ProviderUnknown(ILogger logger, string cache);
+
+    [LoggerMessage(EventId = ChatConstants.Logging.EventIds.NothingCached, EventName = ChatConstants.Logging.EventNames.NothingCached, Level = LogLevel.Warning, Message = ChatConstants.Logging.MessageTemplates.NothingCached)]
+    public static partial void NothingCached(ILogger logger, string cache, string reason, string remedy);
 }

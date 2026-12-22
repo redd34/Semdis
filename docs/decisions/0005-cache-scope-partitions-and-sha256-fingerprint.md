@@ -17,7 +17,7 @@ A semantic cache can leak data in a way a normal cache cannot: a similar questio
 - **Fingerprint:** `CacheScope.Fingerprint` is `"v1:"` plus 64 lowercase hex characters of a SHA-256 over every field, with fields hashed individually so separators in values cannot collide. It is the same in every process and on every machine. It is lazily computed and cached.
 - The fingerprint is an identifier, **not a secret and not authorization**. The in-process engine does not use it.
 - **Late-response protection:** `GetScopeVersion` plus the `ExpectedScopeVersion` option lets a caller refuse to store an answer if the scope was invalidated while the provider was working.
-- In the chat middleware, the request fingerprint (`chatctx-v1:` plus SHA-256, from `Sha256ChatRequestFingerprinter`) becomes the `RequestContext` field. The tenant, authorization and knowledge revision are deliberately not hashed into it, because they are separate scope fields and can be invalidated per scope. If the scope cannot be resolved, there is no default scope: the request bypasses.
+- In the chat middleware, the request fingerprint (`chatctx-v2:` plus SHA-256, from `Sha256ChatRequestFingerprinter`) becomes the `RequestContext` field. The tenant, authorization and knowledge revision are deliberately not hashed into it, because they are separate scope fields and can be invalidated per scope. If the scope cannot be resolved, there is no default scope: the request bypasses.
 
 ## Consequences
 

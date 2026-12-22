@@ -45,6 +45,7 @@ public class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
         }
 
         Positive(failures, prefix, nameof(options.MaxQuestionChars), options.MaxQuestionChars);
+        Positive(failures, prefix, nameof(options.MaxSemanticQuestionChars), options.MaxSemanticQuestionChars);
         Positive(failures, prefix, nameof(options.MaxAdmitChars), options.MaxAdmitChars);
         Positive(failures, prefix, nameof(options.MaxStreamBufferChars), options.MaxStreamBufferChars);
         if (options.MaxCapturedChars is < ChatConstants.Limits.MinCapturedChars or > ChatConstants.Limits.MaxCapturedChars)

@@ -48,13 +48,18 @@ In Observe the chat middleware never changes an answer. In Serve it returns a ca
 2. **Answers are cached per question text.** The balance example above is exactly what Serve would do. Never serve personal or stateful questions.
 3. **Add a check.** Register a hit verifier, and set `ServeSimilarityThreshold` higher than the cache's own threshold, which was tuned for Observe.
 4. **Refusals are cached too.** A refusal that finishes with `Stop` is served like any other answer.
-5. **Long questions can collide.** Questions longer than the embedding model's input window are cut, so two of them with the same start can match.
+5. **Long questions can collide.** Shared text, such as a pasted document, outweighs the question in the vector. Questions over `MaxSemanticQuestionChars` (512) hit only on an exact match; still, put shared context in a system message or in the instructions.
+6. **Anyone who can ask can write.** The first answer in a scope is served to everyone in that scope. A user who gets the model to say something false with an innocent-looking question plants that answer for the others. Keep scopes narrow, set a time to live, and use a verifier where that matters.
 
 Details: [Serve mode](../components/chat-middleware/README.md#serve-mode).
 
 ## What is stored, and how
 
-Everything is held in memory in your process. Nothing is encrypted at rest, and nothing is written to disk or sent over a network by Semdis.
+Where the data lives depends on the store. Semdis encrypts nothing itself.
+
+- **In-memory store:** everything stays in your process. Semdis writes nothing to disk and sends nothing over a network.
+- **PostgreSQL store:** questions, answers, tags and vectors are written to your database **in plain text** and sent over the connection you configure. Encryption in transit and at rest is the job of your connection string (`SSL Mode=VerifyFull`) and your database. Entries have no expiry unless you set one, and they are in your database backups: leave the cache tables out of backups, or an entry you erased comes back on restore.
+- **Your embedding provider** receives the question text, if the embedding generator calls a remote service.
 
 | What | Stored as | Notes |
 |---|---|---|
@@ -62,7 +67,7 @@ Everything is held in memory in your process. Nothing is encrypted at rest, and 
 | The cached answer text | Plain text | Returned on a hit. |
 | Tags | Plain text | Used to remove groups of entries. |
 | The vector | Floats | An embedding can leak some meaning of the text. Treat it like the text. |
-| The scope | Plain strings on the entry | Four strings plus the model and dimensions. |
+| The scope | In memory: plain strings on the entry. PostgreSQL: only the fingerprint below | Four strings plus the model and dimensions. |
 | Scope fingerprint | SHA-256 hash | An **unkeyed** hash: anyone who can read it can try guesses. A low-entropy value such as a tenant id `1` or `acme` can be recovered by guessing. Do not treat the fingerprint as secret. |
 
 Logs, metrics and traces do not include question text, vectors, credentials, tenant ids or fingerprint values by default. If you set `CaptureText = true` in the chat options, a truncated question is added to the outcome, one activity tag and a debug log. Leave it off in production. Details: [telemetry](../components/telemetry/README.md) and [chat middleware](../components/chat-middleware/README.md).

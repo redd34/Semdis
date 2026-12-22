@@ -25,13 +25,13 @@ public interface ISemdisChatBuilder
     /// <returns>This builder.</returns>
     ISemdisChatBuilder UseScopeResolver(ISemdisChatScopeResolver resolver);
 
-    /// <summary>Uses a scope resolver created by dependency injection (or activated) when the pipeline is built.</summary>
+    /// <summary>Uses a scope resolver created by dependency injection (or activated). A client built from the root provider creates it again for each request, in a new service scope: register it as a singleton if it keeps state.</summary>
     /// <typeparam name="T">The resolver type.</typeparam>
     /// <returns>This builder.</returns>
     ISemdisChatBuilder UseScopeResolver<T>()
         where T : class, ISemdisChatScopeResolver;
 
-    /// <summary>Uses a scope resolver created from the service provider when the pipeline is built.</summary>
+    /// <summary>Uses a scope resolver created from the service provider. For a client built from the root provider the factory runs for each request, with a new service scope.</summary>
     /// <param name="factory">The factory.</param>
     /// <returns>This builder.</returns>
     ISemdisChatBuilder UseScopeResolver(Func<IServiceProvider, ISemdisChatScopeResolver> factory);

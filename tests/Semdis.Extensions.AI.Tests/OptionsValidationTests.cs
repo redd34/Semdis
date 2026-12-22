@@ -96,6 +96,7 @@ public sealed class OptionsValidationTests
                 break;
             case "question_zero":
                 options.MaxQuestionChars = 0;
+                options.MaxSemanticQuestionChars = 0;
                 break;
             case "admit_zero":
                 options.MaxAdmitChars = 0;

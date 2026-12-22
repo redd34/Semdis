@@ -351,7 +351,7 @@
         <li><strong>Why admit only on a would-miss?</strong> A fresh response for a would-hit would replace a good cached one with a possibly different answer. The expected-version token also stops admission after an invalidation.</li>
         <li><strong>Tenant isolation is never guessed.</strong> There is no default scope resolver; you give one (or use <code>UseSingleTenantScope</code>), or the pipeline fails to build.</li>
         <li><strong>Privacy by default.</strong> The outcome has no tenant, scope, fingerprint or vector. Question text is captured only if <code>CaptureText</code> is turned on.</li>
-        <li><strong>The fingerprint</strong> (<code>chatctx-v1:</code> plus SHA-256) covers provider, model, instructions, sampling options, response format and more, so answers for different settings never mix. It becomes the scope's request context.</li>
+        <li><strong>The fingerprint</strong> (<code>chatctx-v2:</code> plus SHA-256) covers provider, model, instructions, sampling options, response format and more, so answers for different settings never mix. It becomes the scope's request context.</li>
       </ul>
 
       <div class="callout note">

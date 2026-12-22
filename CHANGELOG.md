@@ -4,8 +4,24 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Security
+
+- Chat: a response that carries a `ConversationId` is never stored. Before, Serve mode replayed it without the id, so the caller's next turn reached the provider without its history, and that answer could be stored and served to others. Requests to a provider that keeps conversations (the OpenAI Responses API stores output by default) are therefore no longer cached unless you make them stateless.
+- Chat: a scoped or transient `ISemdisChatScopeResolver` behind a singleton client is taken from a new service scope for every request. Before, the first instance was kept, so a resolver that read the tenant when constructed gave every later request the first tenant's scope.
+- Chat: with `Bypass.Tools` off, a request with a hosted tool (web search, file search, MCP server) bypasses as `fingerprint_unavailable`. Before, tools that differed only in their settings shared answers.
+- Chat: the request fingerprint is now `chatctx-v2`, so entries stored by earlier previews, which may be affected by the problems above, are never matched again. Chat caches start cold after the upgrade. Old rows stay in PostgreSQL until they expire or you delete them.
+
+### Added
+
+- `SemdisChatOptions.MaxSemanticQuestionChars` (512): a longer question hits only on an exact match, because text shared between long prompts makes different questions look alike.
+- `ChatAdmissionCandidate.HasConversationId` and `IStreamAccumulator.HasConversationId`.
+- Chat: one warning per reason (event 2017) when the setup keeps requests from being cached, with the remedy. The most common one is an unset temperature.
+
 ### Fixed
 
+- Chat: the fresh answer is stored after a semantic hit below `ServeSimilarityThreshold`. Before, the same question went to the provider every time.
+- Chat: text with annotations, such as citations, is not stored, because a replay would lose them.
+- The privacy guide said nothing is written to disk; the PostgreSQL store writes questions and answers in plain text.
 - The in-memory store releases the question, answer and vector of a removed entry at once. Before, the eviction queue and the expiry heap kept replaced, invalidated and (with a time to live) evicted entries alive until they were rebuilt, so memory could grow far past `MaxBytes` and data stayed in memory after `RemoveScope`, `RemoveByTag` or `Remove`. Custom `IEvictionPolicy` implementations that keep their own references should drop removed entries themselves.
 
 ## [0.1.0-preview.2] - 2026-12-21

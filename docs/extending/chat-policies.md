@@ -142,11 +142,11 @@ Rules for contributors: be **deterministic** (the same request gives the same fi
 
 ## Admission policy
 
-After the provider answers, `IChatAdmissionPolicy.Evaluate(ChatAdmissionCandidate, SemdisChatOptions)` decides whether to save it. The result is `ChatAdmissionDecision(bool Admit, string Code)`, built with `Allow` or `Reject(code)`. The candidate carries `FinishReason`, `HasNonTextContent`, `HasContinuationToken`, `BackgroundRequested`, `TextLength`, `Truncated` and `HasAssistantMessage`.
+After the provider answers, `IChatAdmissionPolicy.Evaluate(ChatAdmissionCandidate, SemdisChatOptions)` decides whether to save it. The result is `ChatAdmissionDecision(bool Admit, string Code)`, built with `Allow` or `Reject(code)`. The candidate carries `FinishReason`, `HasNonTextContent`, `HasContinuationToken`, `BackgroundRequested`, `TextLength`, `Truncated`, `HasAssistantMessage` and `HasConversationId`.
 
 The abstract `ChatAdmissionPolicyBase` (`src/Semdis.Extensions.AI/Admission/ChatAdmissionPolicyBase.cs`) is the template. Its `Evaluate` runs five protected virtual checks in a fixed order, and the first non-null decision wins. If all return null, the answer is allowed: `CheckFinishReason`, `CheckAssistantMessage`, `CheckContent`, `CheckSize`, `CheckEmpty`. Every check returns null by default, so a policy derived directly from the base **allows everything** unless you override the checks.
 
-The shipped `DefaultChatAdmissionPolicy` (`src/Semdis.Extensions.AI/Admission/DefaultChatAdmissionPolicy.cs`) derives from the base and overrides all five. It rejects a finish reason other than `Stop` (or a missing one when `RequireFinishReasonStop` is on), a missing single assistant message, non-text content, continuation tokens, background requests, truncated or too-long text (`MaxAdmitChars`) and empty text. It is a public, non-sealed class, so the easiest way to add a rule is to derive from it and call `base`:
+The shipped `DefaultChatAdmissionPolicy` (`src/Semdis.Extensions.AI/Admission/DefaultChatAdmissionPolicy.cs`) derives from the base and overrides all five. It rejects a finish reason other than `Stop` (or a missing one when `RequireFinishReasonStop` is on), a missing single assistant message, non-text or annotated content, continuation tokens, conversation ids, background requests, truncated or too-long text (`MaxAdmitChars`) and empty text. It is a public, non-sealed class, so the easiest way to add a rule is to derive from it and call `base`:
 
 ```csharp
 using Semdis.Extensions.AI.Admission;

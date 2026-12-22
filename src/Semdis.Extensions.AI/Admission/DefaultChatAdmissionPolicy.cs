@@ -48,6 +48,11 @@ public class DefaultChatAdmissionPolicy : ChatAdmissionPolicyBase
             return ChatAdmissionDecision.Reject(ChatConstants.Codes.Admission.ContinuationToken);
         }
 
+        if (candidate.HasConversationId)
+        {
+            return ChatAdmissionDecision.Reject(ChatConstants.Codes.Admission.ConversationId);
+        }
+
         return candidate.BackgroundRequested ? ChatAdmissionDecision.Reject(ChatConstants.Codes.Admission.Background) : null;
     }
 

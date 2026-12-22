@@ -43,6 +43,12 @@ public class SemdisChatOptions
     /// <summary>Gets or sets the longest eligible question, in characters.</summary>
     public int MaxQuestionChars { get; set; } = ChatConstants.Defaults.Options.MaxQuestionChars;
 
+    /// <summary>
+    /// Gets or sets the longest question matched by meaning, in characters. A longer question is still cached, but only an identical one hits.
+    /// In a long prompt the shared text (a pasted document, say) outweighs the question in the vector, so different questions about it look alike. Put shared text in a system message or in the instructions instead.
+    /// </summary>
+    public int MaxSemanticQuestionChars { get; set; } = ChatConstants.Defaults.Options.MaxSemanticQuestionChars;
+
     /// <summary>Gets or sets the longest response admitted, in characters. A longer response is not admitted.</summary>
     public int MaxAdmitChars { get; set; } = ChatConstants.Defaults.Options.MaxAdmitChars;
 
@@ -97,6 +103,7 @@ public class SemdisChatOptions
             MaxTemperature = MaxTemperature,
             UnsetTemperature = UnsetTemperature,
             MaxQuestionChars = MaxQuestionChars,
+            MaxSemanticQuestionChars = MaxSemanticQuestionChars,
             MaxAdmitChars = MaxAdmitChars,
             MaxStreamBufferChars = MaxStreamBufferChars,
             RequireFinishReasonStop = RequireFinishReasonStop,

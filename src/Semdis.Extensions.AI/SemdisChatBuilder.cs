@@ -211,11 +211,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     /// <inheritdoc/>
     public SemdisChatDependencies Build(IServiceProvider? services, IOptionsMonitor<SemdisChatOptions>? monitor, IReadOnlyList<Action<SemdisChatOptions>> localOptionsActions)
     {
-        ISemdisChatScopeResolver resolver = _resolver?.Invoke(services ?? EmptyServices.Instance)
-            ?? (services as IKeyedServiceProvider)?.GetKeyedService<ISemdisChatScopeResolver>(CacheName)
-            ?? services?.GetService<ISemdisChatScopeResolver>()
-            ?? throw new InvalidOperationException(
-                $"No scope resolver is configured for the Semdis chat middleware of cache '{CacheName}'. Call UseScopeResolver(...) to resolve the tenant, authorization scope and knowledge revision per request, or UseSingleTenantScope(...) for a single-tenant app.");
+        ISemdisChatScopeResolver resolver = CreateScopeResolver(services ?? EmptyServices.Instance);
 
         IChatProviderAdapter[] adapters = [.. Distinct([.. _adapters, .. All<IChatProviderAdapter>(services)])];
         IChatBypassRule[] rules = [.. All<IChatBypassRule>(services), .. _rules];
@@ -243,6 +239,29 @@ public class SemdisChatBuilder : ISemdisChatBuilder
         };
     }
 
+    // A client built from the root provider outlives every request, so a resolver taken once would keep the first request's tenant: it is taken from a new service scope for each request.
+    // A client built inside a scope keeps that scope, where the application may already have filled in the tenant.
+    // In Microsoft's container the scope factory is the root provider itself; any other provider counts as a scope.
+    private ISemdisChatScopeResolver CreateScopeResolver(IServiceProvider services)
+    {
+        if (services.GetService<IServiceScopeFactory>() is not { } scopes || !ReferenceEquals(scopes, services.GetService<IServiceProvider>()))
+        {
+            return ResolveScopeResolver(services);
+        }
+
+        // Taken once now, so a missing or broken registration fails when the client is built and not on the first request.
+        using IServiceScope scope = scopes.CreateScope();
+        _ = ResolveScopeResolver(scope.ServiceProvider);
+        return new PerRequestScopeResolver(scopes, ResolveScopeResolver);
+    }
+
+    private ISemdisChatScopeResolver ResolveScopeResolver(IServiceProvider services) =>
+        _resolver?.Invoke(services)
+        ?? (services as IKeyedServiceProvider)?.GetKeyedService<ISemdisChatScopeResolver>(CacheName)
+        ?? services.GetService<ISemdisChatScopeResolver>()
+        ?? throw new InvalidOperationException(
+            $"No scope resolver is configured for the Semdis chat middleware of cache '{CacheName}'. Call UseScopeResolver(...) to resolve the tenant, authorization scope and knowledge revision per request, or UseSingleTenantScope(...) for a single-tenant app.");
+
     // One instance registered through several routes (adapter and contributor) must contribute once; distinct instances sharing a name still throw in the fingerprinter.
     private static IEnumerable<T> Distinct<T>(IEnumerable<T> items)
         where T : class => items.Distinct((IEqualityComparer<T>)ReferenceEqualityComparer.Instance);
@@ -253,6 +272,18 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     private sealed class DelegateScopeResolver(Func<ChatRequestView, CancellationToken, ValueTask<ChatScopeResolution>> resolve) : ISemdisChatScopeResolver
     {
         public ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken) => resolve(request, cancellationToken);
+    }
+
+    private sealed class PerRequestScopeResolver(IServiceScopeFactory scopes, Func<IServiceProvider, ISemdisChatScopeResolver> resolve) : ISemdisChatScopeResolver
+    {
+        public async ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken)
+        {
+            AsyncServiceScope scope = scopes.CreateAsyncScope();
+            await using (scope.ConfigureAwait(false))
+            {
+                return await resolve(scope.ServiceProvider).ResolveAsync(request, cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 
     private sealed class EmptyServices : IServiceProvider

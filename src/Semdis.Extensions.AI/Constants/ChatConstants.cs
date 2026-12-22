@@ -23,6 +23,7 @@ internal static class ChatConstants
             internal const float MaxTemperature = 0.2f;
             internal const UnsetTemperaturePolicy UnsetTemperature = UnsetTemperaturePolicy.Bypass;
             internal const int MaxQuestionChars = 4_096;
+            internal const int MaxSemanticQuestionChars = 512;
             internal const int MaxAdmitChars = 16_384;
             internal const int MaxStreamBufferChars = 16_384;
             internal const bool RequireFinishReasonStop = true;
@@ -119,6 +120,7 @@ internal static class ChatConstants
             internal const string NoSingleAssistantMessage = "no_single_assistant_message";
             internal const string NonText = "non_text";
             internal const string ContinuationToken = "continuation_token";
+            internal const string ConversationId = "conversation_id";
             internal const string Background = "background";
             internal const string TooLarge = "too_large";
             internal const string Empty = "empty";
@@ -418,9 +420,9 @@ internal static class ChatConstants
     /// <summary>The request fingerprint: version, prefix, domain text, canonical-stream tags and values.</summary>
     internal static class Fingerprint
     {
-        internal const int Version = 1;
-        internal const string Prefix = "chatctx-v1:";
-        internal const string DomainText = "Semdis.ChatRequestContext\0v1\0";
+        internal const int Version = 2;
+        internal const string Prefix = "chatctx-v2:";
+        internal const string DomainText = "Semdis.ChatRequestContext\0v2\0";
 
         /// <summary>Field tags.</summary>
         internal static class Tags
@@ -560,6 +562,7 @@ internal static class ChatConstants
         {
             internal const string Separator = "|";
             internal const string ObserverSegment = "|observer|";
+            internal const string NothingCachedSegment = "|nothing-cached|";
         }
 
         /// <summary>Source-generated log event ids.</summary>
@@ -581,6 +584,7 @@ internal static class ChatConstants
             internal const int ChatClientStarted = 2014;
             internal const int EngineAccessUnavailable = 2015;
             internal const int ProviderUnknown = 2016;
+            internal const int NothingCached = 2017;
         }
 
         /// <summary>Source-generated log event names.</summary>
@@ -602,6 +606,7 @@ internal static class ChatConstants
             internal const string ChatClientStarted = "ChatClientStarted";
             internal const string EngineAccessUnavailable = "EngineAccessUnavailable";
             internal const string ProviderUnknown = "ProviderUnknown";
+            internal const string NothingCached = "NothingCached";
         }
 
         /// <summary>Source-generated log message templates.</summary>
@@ -623,6 +628,16 @@ internal static class ChatConstants
             internal const string ChatClientStarted = "Semdis chat middleware started on cache {Cache}: mode {Mode}, probe {ProbeStrategy}";
             internal const string EngineAccessUnavailable = "Semdis cache {Cache} does not implement ISemdisCacheEngine: the chat middleware uses a degraded path (one combined lookup deadline, the question is embedded twice on admission)";
             internal const string ProviderUnknown = "Semdis chat requests on cache {Cache} are bypassed because the inner client reports no provider or model identity. Set ChatOptions.ModelId or SemdisChatOptions.ProviderIdentityOverride";
+            internal const string NothingCached = "Semdis did not cache a request on cache {Cache}: {Reason}. {Remedy} Logged once per reason; the semdis.chat.requests and semdis.chat.admissions metrics count every request";
+        }
+
+        /// <summary>What to change when a setup never caches.</summary>
+        internal static class Remedies
+        {
+            internal const string TemperatureUnset = "Set ChatOptions.Temperature to 0, or set SemdisChatOptions.UnsetTemperature if the model's default is acceptable.";
+            internal const string ScopeUnresolved = "The scope resolver returned no tenant, authorization scope or knowledge revision; check what it reads.";
+            internal const string UnknownFields = "The request carries fields Semdis does not understand, so they might change the answer; see the bypass rules in the documentation for how to trust them.";
+            internal const string ConversationId = "The provider keeps the conversation and returned its id, which a cached answer cannot replace; use a stateless request (for the OpenAI Responses API, turn stored output off).";
         }
     }
 

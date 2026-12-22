@@ -150,7 +150,7 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
 
     private static ChatAdmissionCandidate CandidateOf(ChatResponse response, ChatOptions? options)
     {
-        bool nonText = response.Messages.Any(message => message.Contents.Any(content => content is not (TextContent or TextReasoningContent or UsageContent)));
+        bool nonText = response.Messages.Any(message => message.Contents.Any(content => content is not (TextContent { Annotations: null or { Count: 0 } } or TextReasoningContent or UsageContent)));
 
         bool single = response.Messages.Count == 1 && response.Messages[0].Role == ChatRole.Assistant;
         string text = response.Text;
@@ -162,7 +162,10 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
             options?.AllowBackgroundResponses == true,
             length,
             Truncated: false,
-            single);
+            single)
+        {
+            HasConversationId = response.ConversationId is not null,
+        };
     }
 
     private async IAsyncEnumerable<ChatResponseUpdate> StreamAsync(
@@ -239,7 +242,10 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
                     options?.AllowBackgroundResponses == true,
                     accumulator.TextLength,
                     accumulator.Truncated,
-                    accumulator.HasAssistantMessage),
+                    accumulator.HasAssistantMessage)
+                {
+                    HasConversationId = accumulator.HasConversationId,
+                },
                 accumulator.Text).ConfigureAwait(false);
             session.Emit();
         }
