@@ -1,5 +1,7 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Semdis.Extensions.AI.Verification;
 
 namespace Semdis.Extensions.AI.Tests;
@@ -471,9 +473,11 @@ public sealed class ServeWrongAnswerTests
 
     // Such a provider cannot give the keyed setup of AddSemdisChat. Serve mode comes from the same setup, so it must not apply without the rest.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Setup_of_AddSemdisChat_applies_with_a_provider_without_keyed_services(bool streaming)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Setup_of_AddSemdisChat_applies_with_a_provider_without_keyed_services(bool streaming, bool decorated)
     {
         var inner = new CountingChatClient();
         var observer = new RecordingObserver();
@@ -484,6 +488,12 @@ public sealed class ServeWrongAnswerTests
             .UseHitVerifier(rejecting)
             .AddObserver(observer)
             .Configure(o => o.CaptureText = true));
+        if (decorated)
+        {
+            ServiceDescriptor original = services.Single(d => d.ServiceType == typeof(IConfigureOptions<SemdisChatOptions>));
+            services.Replace(ServiceDescriptor.Singleton<IConfigureOptions<SemdisChatOptions>>(new ForwardingConfigurer((IConfigureNamedOptions<SemdisChatOptions>)original.ImplementationInstance!)));
+        }
+
         await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
         using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(new WrappingProvider(provider, new LoggingResolver([])));
 
@@ -509,6 +519,38 @@ public sealed class ServeWrongAnswerTests
         _ = byType ? builder.UseHitVerifier<AsyncDisposableVerifier>() : builder;
 
         Assert.Throws<InvalidOperationException>(() => builder.Build(wrapper, null, []));
+    }
+
+    // Options that do not come from AddSemdisChat do not bring its setup. The client must not be built without it.
+    [Fact]
+    public async Task Setup_of_AddSemdisChat_that_cannot_be_found_fails_the_build()
+    {
+        await using ServiceProvider provider = Services().BuildServiceProvider(validateScopes: true);
+        var wrapper = new WrappingProvider(provider, new MutableOptionsMonitor(new SemdisChatOptions { Mode = SemdisChatMode.Serve }));
+        ChatClientBuilder pipeline = new ChatClientBuilder(new CountingChatClient()).UseSemdis("faq", chat => chat.UseSingleTenantScope("staff", "kb-1"));
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => pipeline.Build(wrapper));
+
+        Assert.Contains("AddSemdisChat", error.Message, StringComparison.Ordinal);
+    }
+
+    // The provider reports the verifier but has no way to give it. Without an error, hits would be served unchecked.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Keyed_verifier_behind_a_provider_without_keyed_services_fails_the_build(bool scoped)
+    {
+        ServiceCollection services = Services();
+        services.AddKeyedSingleton<IChatHitVerifier>("faq", ScriptedVerifier.Rejecting("no"));
+        services.AddSemdisChat("faq", configure: chat => chat.UseSingleTenantScope("staff", "kb-1"));
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        await using AsyncServiceScope scope = provider.CreateAsyncScope();
+        IServiceProvider container = scoped ? scope.ServiceProvider : provider;
+        ChatClientBuilder pipeline = new ChatClientBuilder(new CountingChatClient()).UseSemdis("faq");
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => pipeline.Build(new DelegateProvider(container.GetService)));
+
+        Assert.Contains("UseHitVerifier", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -610,6 +652,13 @@ public sealed class ServeWrongAnswerTests
     private sealed class DelegateProvider(Func<Type, object?> get) : IServiceProvider
     {
         public object? GetService(Type serviceType) => get(serviceType);
+    }
+
+    private sealed class ForwardingConfigurer(IConfigureNamedOptions<SemdisChatOptions> inner) : IConfigureNamedOptions<SemdisChatOptions>
+    {
+        public void Configure(SemdisChatOptions options) => inner.Configure(options);
+
+        public void Configure(string? name, SemdisChatOptions options) => inner.Configure(name, options);
     }
 
     private sealed class WrappingRoot(IServiceProvider container, params object[] added) : IServiceProvider, IServiceScopeFactory

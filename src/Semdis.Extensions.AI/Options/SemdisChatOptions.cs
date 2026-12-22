@@ -1,4 +1,5 @@
 using Semdis.Extensions.AI.Constants;
+using Semdis.Extensions.AI.Interfaces;
 
 namespace Semdis.Extensions.AI.Options;
 
@@ -91,6 +92,9 @@ public class SemdisChatOptions
     /// <summary>Gets or sets a binding failure recorded by the configuration layer; it makes the options invalid without throwing inside the options monitor.</summary>
     internal string? ConfigurationError { get; set; }
 
+    // The setup of AddSemdisChat that these options belong to, so that they never apply without its resolver, verifier and rules.
+    internal ISemdisChatRegistration? Registration { get; set; }
+
     internal SemdisChatOptions Clone()
     {
         var copy = new SemdisChatOptions
@@ -116,6 +120,7 @@ public class SemdisChatOptions
             MaxCapturedChars = MaxCapturedChars,
             LogThrottle = LogThrottle,
             ConfigurationError = ConfigurationError,
+            Registration = Registration,
         };
         CopyInto(Timeouts, copy.Timeouts);
         CopyInto(Bypass, copy.Bypass);

@@ -270,7 +270,11 @@ public class SemdisChatBuilder : ISemdisChatBuilder
         IServiceScopeFactory? scopes = string.Equals(services.GetType().Assembly.GetName().Name, ChatConstants.Defaults.ContainerAssembly, StringComparison.Ordinal) ? RootScopes(services) : null;
         if (Find(_verifier, services, scopes) is not { } source)
         {
-            return null;
+            // Known but out of reach: serving hits without it would be a silent loss of the check.
+            return services is not IKeyedServiceProvider && services.GetService<IServiceProviderIsKeyedService>()?.IsKeyedService(typeof(IChatHitVerifier), CacheName) == true
+                ? throw new InvalidOperationException(
+                    $"A hit verifier is registered for cache '{CacheName}' as a keyed service, but the given service provider does not implement {nameof(IKeyedServiceProvider)}. Call UseHitVerifier(...), or build the client with a provider that supports keyed services.")
+                : null;
         }
 
         return scopes is null && !source.Owned ? source.GetRequired(services) : new PerRequestVerifier(source, services, scopes);
