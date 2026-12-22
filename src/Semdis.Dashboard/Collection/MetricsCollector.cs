@@ -161,7 +161,7 @@ public class MetricsCollector : IMetricsCollector, IDisposable
         }
 
         // The name means something else already, or there is no room. Without a limit, made-up names would grow the feed for ever.
-        _budget.Drop(HashCode.Combine(instrument.Name, instrument.GetType(), instrument.Unit));
+        _budget.Drop(created.Identity());
         return null;
     }
 

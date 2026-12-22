@@ -165,16 +165,18 @@ public sealed class MetricsCollectorTests : IDisposable
     public void An_Instrument_With_The_Name_Of_Another_Kind_Is_Left_Out()
     {
         using var other = new Meter("Semdis");
+        using var third = new Meter("Semdis");
         _meter.CreateCounter<long>("t.shared").Add(2);
         other.CreateCounter<int>("t.shared").Add(3); // the same meaning, from another container
         other.CreateObservableCounter("t.shared", () => 100L);
-        other.CreateHistogram<double>("t.shared").Record(1);
+        other.CreateHistogram("t.shared", null, null, null, new InstrumentAdvice<double> { HistogramBucketBoundaries = [1] }).Record(1);
+        third.CreateHistogram("t.shared", null, null, null, new InstrumentAdvice<double> { HistogramBucketBoundaries = [2] }).Record(1); // counted apart
 
         _ = Feed.Read(_collector);
         Feed feed = Feed.Read(_collector);
 
         Assert.Equal(5, feed.Total("t.shared"));
-        Assert.Equal(2, feed.Root.GetProperty("droppedSeries").GetInt32());
+        Assert.Equal(3, feed.Root.GetProperty("droppedSeries").GetInt32());
     }
 
     [Fact]

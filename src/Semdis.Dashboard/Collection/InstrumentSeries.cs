@@ -82,6 +82,23 @@ internal sealed class InstrumentSeries
         && IsObservable == other.IsObservable
         && _bounds.AsSpan().SequenceEqual(other._bounds);
 
+    /// <summary>Gets a hash of all that <see cref="IsCompatibleWith"/> compares, and the name, to tell refused instruments apart.</summary>
+    /// <returns>The hash.</returns>
+    public int Identity()
+    {
+        var hash = new HashCode();
+        hash.Add(_name, StringComparer.Ordinal);
+        hash.Add(_kind, StringComparer.Ordinal);
+        hash.Add(_unit, StringComparer.Ordinal);
+        hash.Add(IsObservable);
+        foreach (double bound in _bounds.AsSpan())
+        {
+            hash.Add(bound);
+        }
+
+        return hash.ToHashCode();
+    }
+
     /// <summary>Records one measurement. It is dropped when its series is new and there is no room.</summary>
     /// <param name="value">The value.</param>
     /// <param name="tags">The tags.</param>
