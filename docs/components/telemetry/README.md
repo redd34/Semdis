@@ -111,7 +111,7 @@ Exact lookups stand for requests, because the cache and the chat middleware both
 - **Only stores that report `StoreCapabilities.SizeLimits`** have these four gauges, because only those know their size cheaply. The in-memory store does. The PostgreSQL store does not: its `GetStatsAsync` scans the whole table, so it is never asked.
 - **Caches that share a name are added up**, for example several made with `SemdisCache.Create(generator, threshold)`, which are all called `default`. A value is left out unless every one of them has it, so one cache without a limit hides the limit for that name.
 - **A dropped cache counts until it is garbage collected.** Metrics do not keep it alive, but its entries stay in the sum until the collector gets to it.
-- A gauge cannot wait. A store that does not answer at once is never asked again. One that fails is asked again at the next reading.
+- A gauge cannot wait. A store that does not answer at once has its query cancelled and is never asked again. One that fails is asked again at the next reading.
 
 ### Cost
 

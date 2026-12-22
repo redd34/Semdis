@@ -155,9 +155,10 @@ public class MeteredStore : ISemdisStore
             return false;
         }
 
+        CancellationTokenSource? cancellation = new();
         try
         {
-            ValueTask<StoreStats> pending = Inner.GetStatsAsync(CancellationToken.None);
+            ValueTask<StoreStats> pending = Inner.GetStatsAsync(cancellation.Token);
             if (pending.IsCompletedSuccessfully)
             {
 #pragma warning disable VSTHRD103 // The task already completed successfully (checked above), so Result does not block.
@@ -167,25 +168,34 @@ public class MeteredStore : ISemdisStore
             }
 
             _statsUnavailable = !pending.IsCompleted;
-            _ = DiscardAsync(pending);
+            _ = CancelAsync(pending, cancellation);
+            cancellation = null; // disposed there
             return false;
         }
         catch (Exception ex) when (ex is not (OutOfMemoryException or InsufficientExecutionStackException))
         {
             return false;
         }
+        finally
+        {
+            cancellation?.Dispose();
+        }
     }
 
-    // Awaits an answer nobody needs, so that a late failure is not reported as an unobserved exception.
-    private static async Task DiscardAsync(ValueTask<StoreStats> pending)
+    // Stops a query whose answer nobody needs, and awaits it so that a late failure is not reported as an unobserved exception.
+    private static async Task CancelAsync(ValueTask<StoreStats> pending, CancellationTokenSource cancellation)
     {
         try
         {
-            _ = await pending.ConfigureAwait(false);
+            await Task.WhenAll(cancellation.CancelAsync(), pending.AsTask()).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OutOfMemoryException or InsufficientExecutionStackException))
         {
             // Deliberately ignored: reading metrics must never disturb the application.
+        }
+        finally
+        {
+            cancellation.Dispose();
         }
     }
 

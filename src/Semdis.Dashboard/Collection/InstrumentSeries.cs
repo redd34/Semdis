@@ -70,6 +70,18 @@ internal sealed class InstrumentSeries
         return definition == typeof(Histogram<>) ? new InstrumentSeries(instrument, DashboardConstants.Feed.Histogram, isAdditive: true, budget) : null;
     }
 
+    /// <summary>
+    /// Returns whether another instrument with this name means the same thing. If not, sharing the series would mix, for example, totals that
+    /// are added up with totals that are replaced.
+    /// </summary>
+    /// <param name="other">The series that the other instrument would get.</param>
+    /// <returns><see langword="true"/> when kind, unit and buckets are the same.</returns>
+    public bool IsCompatibleWith(InstrumentSeries other) =>
+        string.Equals(_kind, other._kind, StringComparison.Ordinal)
+        && string.Equals(_unit, other._unit, StringComparison.Ordinal)
+        && IsObservable == other.IsObservable
+        && _bounds.AsSpan().SequenceEqual(other._bounds);
+
     /// <summary>Records one measurement. It is dropped when its series is new and there is no room.</summary>
     /// <param name="value">The value.</param>
     /// <param name="tags">The tags.</param>

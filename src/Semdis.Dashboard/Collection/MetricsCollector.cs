@@ -140,28 +140,29 @@ public class MetricsCollector : IMetricsCollector, IDisposable
 
     private InstrumentSeries? FindOrAdd(Instrument instrument)
     {
+        if (InstrumentSeries.TryCreate(instrument, _budget) is not { } created)
+        {
+            return null;
+        }
+
         lock (_publishing)
         {
             if (_instruments.TryGetValue(instrument.Name, out InstrumentSeries? known))
             {
-                return known;
+                if (created.IsCompatibleWith(known))
+                {
+                    return known;
+                }
             }
-
-            // Without this, instruments with made-up names would grow the feed for ever, even when none of them has a series.
-            if (_instruments.Count >= DashboardConstants.Limits.MaxInstruments)
+            else if (_instruments.Count < DashboardConstants.Limits.MaxInstruments)
             {
-                _budget.Drop(instrument.Name.GetHashCode(StringComparison.Ordinal));
-                return null;
+                return _instruments[instrument.Name] = created;
             }
-
-            InstrumentSeries? created = InstrumentSeries.TryCreate(instrument, _budget);
-            if (created is not null)
-            {
-                _instruments[instrument.Name] = created;
-            }
-
-            return created;
         }
+
+        // The name means something else already, or there is no room. Without a limit, made-up names would grow the feed for ever.
+        _budget.Drop(HashCode.Combine(instrument.Name, instrument.GetType(), instrument.Unit));
+        return null;
     }
 
     private void ReadGauges()

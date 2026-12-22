@@ -162,6 +162,22 @@ public sealed class MetricsCollectorTests : IDisposable
     }
 
     [Fact]
+    public void An_Instrument_With_The_Name_Of_Another_Kind_Is_Left_Out()
+    {
+        using var other = new Meter("Semdis");
+        _meter.CreateCounter<long>("t.shared").Add(2);
+        other.CreateCounter<int>("t.shared").Add(3); // the same meaning, from another container
+        other.CreateObservableCounter("t.shared", () => 100L);
+        other.CreateHistogram<double>("t.shared").Record(1);
+
+        _ = Feed.Read(_collector);
+        Feed feed = Feed.Read(_collector);
+
+        Assert.Equal(5, feed.Total("t.shared"));
+        Assert.Equal(2, feed.Root.GetProperty("droppedSeries").GetInt32());
+    }
+
+    [Fact]
     public void Dropped_Series_That_Differ_Only_In_A_Tag_Key_Are_Told_Apart()
     {
         Counter<long> counter = _meter.CreateCounter<long>("t.keys");

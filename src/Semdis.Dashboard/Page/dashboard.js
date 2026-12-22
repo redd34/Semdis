@@ -242,6 +242,7 @@ function createSeries(key, metric, reading) {
   const kind = Array.isArray(reading.counts) ? 'histogram' : metric.kind === 'counter' ? 'counter' : 'gauge';
   const series = {
     key, kind,
+    label: metric.kind === 'updowncounter' ? 'up-down counter' : kind, // it goes both ways, so it is kept and drawn like a gauge
     name: metric.name,
     unit: metric.unit ?? '',
     tags: reading.tags ?? {},
@@ -1368,7 +1369,7 @@ const metrics = {
       shown += list.length;
       // A fixed order is easier to watch. Only a list that gets cut short puts its biggest series first.
       list.sort((a, b) => (list.length > ROWS_PER_GROUP ? b.latest - a.latest : 0) || a.key.localeCompare(b.key));
-      groups.push({ name, list, kind: list[0].kind, unit: list[0].unit });
+      groups.push({ name, list, kind: list[0].kind, label: list[0].label, unit: list[0].unit });
     }
     setText(this.total, wanted.length ? `${count(shown)} of ${plural(all, 'series', 'series')}` : plural(all, 'series', 'series'));
     this.empty.hidden = groups.length > 0;
@@ -1381,7 +1382,7 @@ const metrics = {
     const body = h('tbody');
     const more = h('button', { type: 'button', class: 'button', hidden: true, onclick: () => { this.full.add(group.name); invalidate(); } });
     const el = h('details', { class: 'panel group', open: !this.closed.has(group.name), ontoggle: () => { this.closed[el.open ? 'delete' : 'add'](group.name); invalidate(); } },
-      h('summary', null, h('code', null, group.name), h('span', { class: 'group-kind' }, group.kind + (group.unit ? `, ${group.unit}` : '')), size),
+      h('summary', null, h('code', null, group.name), h('span', { class: 'group-kind' }, group.label + (group.unit ? `, ${group.unit}` : '')), size),
       h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': group.name }, h('table', null,
         h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Tags'), h('th', { scope: 'col' }, 'Trend'), ...heads.map((head) => h('th', { scope: 'col', class: 'number' }, head)))), body)),
       more);
@@ -1458,7 +1459,7 @@ function currentNotices() {
   }
   const missing = store.dropped + store.notKept;
   if (missing > 0) {
-    list.push({ id: 'dropped', strong: `${plural(missing, 'series is', 'series are')} missing.`, text: `The collector keeps at most ${count(MAX_SERIES)}, so some numbers here are too low. Look for a tag with too many different values in Metrics.` });
+    list.push({ id: 'dropped', strong: `${count(missing)} series or instruments missing.`, text: `The collector keeps at most ${count(MAX_SERIES)} series and 500 instruments, so some numbers here are too low or not there. In Metrics, look for a tag with too many different values, or for too many instrument names.` });
   }
   return list;
 }

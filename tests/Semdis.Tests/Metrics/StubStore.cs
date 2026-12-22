@@ -17,11 +17,14 @@ internal sealed class StubStore : ISemdisStore
 
     public int StatsReads { get; private set; }
 
+    public CancellationToken StatsToken { get; private set; }
+
     public float SimilarityThreshold => 0.9f;
 
     public ValueTask<StoreStats> GetStatsAsync(CancellationToken cancellationToken = default)
     {
         StatsReads++;
+        StatsToken = cancellationToken;
         return After(Stats);
     }
 

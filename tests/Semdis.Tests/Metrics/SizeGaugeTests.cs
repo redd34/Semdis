@@ -41,13 +41,14 @@ public sealed class SizeGaugeTests : IDisposable
     }
 
     [Fact]
-    public void A_Store_That_Does_Not_Answer_At_Once_Is_Asked_Only_Once()
+    public void A_Store_That_Does_Not_Answer_At_Once_Is_Cancelled_And_Never_Asked_Again()
     {
         var gate = new TaskCompletionSource();
         var inner = new StubStore { Behaviour = () => new ValueTask(gate.Task) };
         var store = new MeteredStore(inner, "slow", Sized, Settings(maxEntries: 10, maxBytes: 10));
 
         _metrics.ReadGauges();
+        Assert.True(inner.StatsToken.IsCancellationRequested); // or a slow query would go on for nobody
         gate.SetResult();
         _metrics.ReadGauges();
 

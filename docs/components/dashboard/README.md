@@ -133,7 +133,7 @@ For a rule of your own, derive from `DashboardRequestHandler`, override `IsAllow
 | `schema` | Goes up only for a breaking change. A new field is not one, so ignore fields you do not know. |
 | `instance.id` | New for every start. When it changes, the totals began again from zero. |
 | `instance.startedAt` | When the dashboard started counting, not when the process started. |
-| `droppedSeries` | How many different series found no room (see [limits](#limits)). It stops at 10,000. |
+| `droppedSeries` | How many different series and instruments were left out: there was no room (see [limits](#limits)), or an instrument has the name of another one but a different kind, unit or buckets. It stops at 10,000. |
 | `kind` | `counter`, `updowncounter`, `gauge` or `histogram`. |
 | `unit` | The instrument's unit, or `null` if it has none. |
 | `tags` | Values are always strings. Numbers are written the same way in every culture, and booleans are `"true"` or `"false"`. |
@@ -224,7 +224,7 @@ Category `Semdis.Dashboard`. Ids 3001 to 3099 are reserved.
 | **Not available for this store** | The store does not track its own size | Nothing: this is normal for PostgreSQL |
 | **Can't read the feed** | The app stopped, sits at a breakpoint, did not answer within 5 seconds, or answered with something else, such as a sign-in page. The old numbers stay, marked as stale | The page keeps trying, waiting longer each time, up to 30 seconds. **Try now** asks at once |
 | **The app restarted** | The feed has a new `instance.id`, so the charts started again | Nothing |
-| **N series are missing** | More than 2,000 series or 500 instruments, so some numbers are too low or not there | Look in Metrics for a tag with too many different values, often a custom bypass reason or a cache name made at run time |
+| **N series or instruments missing** | More than 2,000 series or 500 instruments, so some numbers are too low or not there | Look in Metrics for a tag with too many different values, often a custom bypass reason or a cache name made at run time, or for instrument names made at run time |
 | **This page is out of date** | The app now sends a newer feed version than the open page can read | Reload |
 
 If chat requests show up but lookups do not, the cache was not built by the container, or a custom `ICacheComposer` does not apply [store decorators](../hosting-and-di/README.md#store-decorators).
