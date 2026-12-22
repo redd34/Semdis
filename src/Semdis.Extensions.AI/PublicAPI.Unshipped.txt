@@ -832,3 +832,5 @@ static Semdis.Extensions.AI.Verification.ChatHitVerifierBase.Reject(string? code
 virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnHitRejected(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
 virtual Semdis.Extensions.AI.Observation.SemdisChatObserverBase.OnServed(in Semdis.Extensions.AI.Observation.ChatCacheOutcome outcome) -> void
 virtual Semdis.Extensions.AI.Runtime.ObserveChatHandler.TryServeAsync(Semdis.Extensions.AI.Interfaces.IObserveSession! session, Semdis.Extensions.AI.Runtime.PreparedChatRequest! prepared, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Runtime.ChatServedAnswer?>
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedQuestion.get -> string?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedQuestion.init -> void

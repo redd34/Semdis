@@ -249,7 +249,7 @@ Two options widen that, both **off** by default (`src/Semdis.Extensions.AI/Optio
 
 | Option | Adds | Where | Limits |
 |---|---|---|---|
-| `CaptureText` | The question, truncated | `ChatCacheOutcome.Question`, activity tag `semdis.question`, debug log 2013 | `MaxCapturedChars`, default 256, allowed 1 to 4096 |
+| `CaptureText` | The question, truncated | `ChatCacheOutcome.Question`, activity tag `semdis.question`, debug log 2013. After a hit, also the matched cached question (an earlier request from the same scope) in `ChatCacheOutcome.MatchedQuestion`, and nowhere else | `MaxCapturedChars`, default 256, allowed 1 to 4096 |
 | `CaptureFailureDetail` | The full exception (message and stack) | Debug log 2012 | Independent of `CaptureText` |
 
 Why they are separate: a stack trace may contain connection strings or user data, so you can turn on question capture for debugging without also capturing exceptions, and the reverse.

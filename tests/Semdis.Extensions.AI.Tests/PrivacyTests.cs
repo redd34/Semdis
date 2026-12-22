@@ -55,6 +55,21 @@ public sealed class PrivacyTests
     }
 
     [Fact]
+    public async Task The_matched_question_reaches_observers_only_never_logs_traces_or_metrics()
+    {
+        using Rig rig = CreateRig(captureText: false);
+        await rig.SendAsync(CanaryQuestion + " asked"); // stored while nothing is captured
+        rig.Options.Set(new SemdisChatOptions { CaptureText = true }, rig.Name);
+
+        await rig.SendAsync("another wording"); // the sentinel vector is identical, so this is a semantic would-hit
+
+        Assert.Equal(CanaryQuestion + " asked", rig.Observer.Outcomes[1].MatchedQuestion);
+        Assert.Contains(rig.Logs.GetSnapshot(), r => r.Id.Id == 2013); // capture is really on
+        string[] tags = [.. rig.Activities.Stopped.SelectMany(a => a.TagObjects).Select(t => Convert.ToString(t.Value, System.Globalization.CultureInfo.InvariantCulture)!)];
+        Assert.DoesNotContain(Harvest(rig).Concat(tags), text => text.Contains(CanaryQuestion, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Warning_logs_have_exception_type_not_message()
     {
         using Rig rig = CreateRig(captureText: false);

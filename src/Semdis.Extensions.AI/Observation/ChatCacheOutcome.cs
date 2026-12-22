@@ -75,4 +75,10 @@ public readonly record struct ChatCacheOutcome
 
     /// <summary>Gets the question, only when <see cref="SemdisChatOptions.CaptureText"/> is on; truncated to <see cref="SemdisChatOptions.MaxCapturedChars"/>.</summary>
     public string? Question { get; init; }
+
+    /// <summary>
+    /// Gets the cached question that a would-hit, served or rejected hit matched, only when <see cref="SemdisChatOptions.CaptureText"/> is on; truncated to <see cref="SemdisChatOptions.MaxCapturedChars"/>.
+    /// It is the text of an earlier request from the same scope, so it may have been written by another user. It is never added to metrics, traces or logs.
+    /// </summary>
+    public string? MatchedQuestion { get; init; }
 }

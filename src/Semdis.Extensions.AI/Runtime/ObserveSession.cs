@@ -555,11 +555,8 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
 
         TimeSpan total = rt.TimeProvider.GetElapsedTime(_start);
         TimeSpan overhead = total > _providerDuration ? total - _providerDuration : TimeSpan.Zero;
-        string? question = null;
-        if (options.CaptureText && prepared.View.Question is { } q)
-        {
-            question = q.Length > options.MaxCapturedChars ? q[..options.MaxCapturedChars] : q;
-        }
+        bool matched = kind is ChatOutcomeKind.WouldHitExact or ChatOutcomeKind.WouldHitSemantic
+            or ChatOutcomeKind.ServedExact or ChatOutcomeKind.ServedSemantic or ChatOutcomeKind.HitRejected;
 
         return new ChatCacheOutcome
         {
@@ -583,7 +580,19 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             OverheadDuration = overhead,
             ProbeDuration = probeDuration,
             ProviderDuration = _providerDuration,
-            Question = question,
+            Question = Captured(prepared.View.Question, options),
+            MatchedQuestion = matched ? Captured(_probe?.Entry?.Question, options) : null,
         };
+    }
+
+    // Question text leaves the middleware only with CaptureText, and never longer than the cap.
+    private static string? Captured(string? text, SemdisChatOptions options)
+    {
+        if (!options.CaptureText || text is null)
+        {
+            return null;
+        }
+
+        return text.Length > options.MaxCapturedChars ? text[..options.MaxCapturedChars] : text;
     }
 }

@@ -79,7 +79,7 @@ public class SemdisChatOptions
     /// <summary>Gets the <c>AdditionalProperties</c> keys that are safe to ignore for isolation: their values are mixed into the fingerprint.</summary>
     public ISet<string> TrustedAdditionalProperties { get; } = new HashSet<string>(StringComparer.Ordinal);
 
-    /// <summary>Gets or sets a value indicating whether question text may be captured into the outcome, an activity tag and a debug log. Off by default. It does not enable exception detail logging (see <see cref="CaptureFailureDetail"/>).</summary>
+    /// <summary>Gets or sets a value indicating whether question text may be captured into the outcome, an activity tag and a debug log. The question a hit matched is added to the outcome only (<see cref="Observation.ChatCacheOutcome.MatchedQuestion"/>). Off by default. It does not enable exception detail logging (see <see cref="CaptureFailureDetail"/>).</summary>
     public bool CaptureText { get; set; }
 
     /// <summary>Gets or sets the longest captured question, in characters, in [1, 4096].</summary>

@@ -360,7 +360,7 @@ fingerprinter, rules, observers) are read once, so changing them needs a restart
 
 **Telemetry and privacy.** Meter and `ActivitySource` named `Semdis` (`AddMeter("Semdis")`, `AddSource("Semdis")`), `Semdis.Chat` log category (event ids 2001-2099).
 No question text, vectors, credentials, tenant ids or fingerprint values appear in default logs, metrics or activity tags, and there is no network telemetry.
-`CaptureText = true` adds the (truncated) question to the outcome, an activity tag and a debug log, and nowhere else. Estimate savings from the
+`CaptureText = true` adds the (truncated) question to the outcome, an activity tag and a debug log, and nowhere else. After a hit the outcome also carries the matched cached question. Estimate savings from the
 `WouldHit*` outcomes plus `semdis.chat.tokens{outcome=would_hit}`.
 
 **Pipeline order.** `UseOpenTelemetry`, then `UseSemdis`, then logging, then the provider. Put it after middleware that changes messages or options and before function

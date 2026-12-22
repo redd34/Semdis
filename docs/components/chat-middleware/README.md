@@ -273,6 +273,8 @@ To receive outcomes, implement `ISemdisChatObserver.OnOutcome(in ChatCacheOutcom
 
 The outcome intentionally has **no** tenant, scope, fingerprint or vector fields. The question is included only when `CaptureText` is on (see [telemetry](../telemetry/README.md)).
 
+With `CaptureText` on, a would-hit, served or rejected hit also carries `MatchedQuestion`: the cached question it matched, cut to `MaxCapturedChars`. Read it next to `Question` to judge whether the two ask the same thing before you turn Serve on. **It is the text of an earlier request from the same scope, so another user may have written it.** It is on the outcome only, never in metrics, traces or logs; if your observer writes it somewhere, protect that place like the cache itself.
+
 To estimate savings before you serve: count the `WouldHit*` outcomes and read `semdis.chat.tokens` with `semdis.outcome=would_hit`. Once you serve, count the `Served*` outcomes (`semdis.outcome=served`); a served request carries no token counts, so the saving is an estimate from your Observe data.
 
 ## Failure isolation
