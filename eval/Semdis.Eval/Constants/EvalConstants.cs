@@ -82,6 +82,23 @@ internal static class EvalConstants
         internal const string Data = "--data";
         internal const string Out = "--out";
         internal const string Cache = "--cache";
+        internal const string Search = "--search";
+    }
+
+    /// <summary>The comparison of the vector indexes.</summary>
+    internal static class SearchGate
+    {
+        internal const int Queries = 200;
+        internal const int Rounds = 3;
+
+        /// <summary>The go/no-go gate of the two-step index: this much faster at the median in every row.</summary>
+        internal const double RequiredSpeedup = 3;
+
+        internal static readonly float[] s_searchThresholds = [0.80f, 0.90f, 0.95f];
+        internal const string TableHeader = "| Vectors | Threshold | Hits | Flat scan, us (p99) | Two-step, us (p99) | Speed-up | Different answers |\n|---|---:|---:|---:|---:|---:|---:|\n";
+        internal const string NotSupported = "This processor has no fast byte instructions, so the two-step index falls back to the flat scan. Nothing to compare.";
+        internal const string TooFew = "--search needs at least 1000 questions.";
+        internal const int MinQuestions = 1000;
     }
 
     /// <summary>The scope fields the runs use. Each pair in experiment 1 gets its own request context.</summary>
@@ -116,6 +133,6 @@ internal static class EvalConstants
         internal const string PairsHeader = "threshold,duplicate_hits,duplicates,recall,false_hits,non_duplicates,false_hit_rate,precision";
         internal const string PairsScoresHeader = "qid1,qid2,is_duplicate,similarity";
         internal const string PopulatedHeader = "threshold,correct_hits,paraphrase_wrong,paraphrase_miss,paraphrases,related_wrong,related,unrelated_wrong,unrelated,precision";
-        internal const string Usage = "Usage: dotnet run -c Release --project eval/Semdis.Eval -- [--model minilm|bge-small] [--pairs N] [--populated N] [--seed N] [--data file.tsv] [--out dir] [--cache dir]";
+        internal const string Usage = "Usage: dotnet run -c Release --project eval/Semdis.Eval -- [--model minilm|bge-small] [--pairs N] [--populated N] [--seed N] [--data file.tsv] [--out dir] [--cache dir] [--search N]";
     }
 }
