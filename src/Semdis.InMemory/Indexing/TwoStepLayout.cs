@@ -30,7 +30,7 @@ internal readonly record struct TwoStepLayout(int Dimensions, int SliceLength, i
     /// <param name="dimensions">The vector length.</param>
     /// <param name="sliceDimensions">The wanted slice size, or <see langword="null"/> for one third. Ignored when it leaves no rest.</param>
     /// <param name="layout">The layout.</param>
-    /// <returns><see langword="false"/> when the vectors are too short to gain anything.</returns>
+    /// <returns><see langword="false"/> when the vectors are too short to gain anything, or too long for small blocks.</returns>
     public static bool TryCreate(int dimensions, int? sliceDimensions, out TwoStepLayout layout)
     {
         const int alignment = InMemoryConstants.TwoStepIndex.CodeAlignment;
@@ -45,12 +45,19 @@ internal readonly record struct TwoStepLayout(int Dimensions, int SliceLength, i
             : (int)MathF.Round((float)dimensions / InMemoryConstants.TwoStepIndex.SliceDivisor / alignment) * alignment;
         int rest = (dimensions - slice + alignment - 1) / alignment * alignment;
         int rows = InMemoryConstants.TwoStepIndex.MaxRowsPerBlock;
-        while (rows > InMemoryConstants.TwoStepIndex.MinRowsPerBlock && (long)rows * Math.Max(slice, rest) > InMemoryConstants.TwoStepIndex.MaxArrayBytes)
+        while (rows >= InMemoryConstants.TwoStepIndex.MinRowsPerBlock)
         {
+            if ((long)rows * Math.Max(slice, rest) <= InMemoryConstants.TwoStepIndex.MaxArrayBytes
+                && rows * ((long)slice + rest) <= InMemoryConstants.TwoStepIndex.MaxBlockBytes)
+            {
+                layout = new TwoStepLayout(dimensions, slice, rest, rows);
+                return true;
+            }
+
             rows /= 2;
         }
 
-        layout = new TwoStepLayout(dimensions, slice, rest, rows);
-        return true;
+        layout = default;
+        return false;
     }
 }

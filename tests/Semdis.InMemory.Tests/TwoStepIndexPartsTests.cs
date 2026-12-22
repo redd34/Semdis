@@ -15,7 +15,7 @@ public sealed class TwoStepIndexPartsTests
     {
         Assert.SkipUnless(IsSupported(version), "This processor lacks the instructions.");
         var random = new Random(5);
-        foreach (int length in new[] { 0, 64, 128, 192, 1024, 4096 })
+        foreach (int length in new[] { 0, 64, 128, 192, 1024, 4096, 24_960 })
         {
             foreach (Func<int, int> value in new Func<int, int>[] { _ => 127, i => i % 2 == 0 ? 127 : -127, _ => random.Next(-127, 128) })
             {

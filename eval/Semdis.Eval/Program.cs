@@ -117,13 +117,14 @@ return 0;
 
 async Task<int> CompareSearchAsync(int count)
 {
-    if (count < EvalConstants.SearchGate.MinQuestions || !TwoStepVectorIndexFactory.IsHardwareSupported)
+    string[] questions = [.. allPairs.SelectMany(p => new[] { p.Question1, p.Question2 }).Distinct(StringComparer.Ordinal).Take(count)];
+    if (questions.Length < EvalConstants.SearchGate.MinQuestions || !TwoStepVectorIndexFactory.IsHardwareSupported)
     {
-        await Console.Error.WriteLineAsync(count < EvalConstants.SearchGate.MinQuestions ? EvalConstants.SearchGate.TooFew : EvalConstants.SearchGate.NotSupported).ConfigureAwait(false);
+        await Console.Error.WriteLineAsync(TwoStepVectorIndexFactory.IsHardwareSupported ? EvalConstants.SearchGate.TooFew : EvalConstants.SearchGate.NotSupported).ConfigureAwait(false);
         return 1;
     }
 
-    float[][] vectors = [.. allPairs.SelectMany(p => new[] { p.Question1, p.Question2 }).Distinct(StringComparer.Ordinal).Take(count).Select(embedder.Embed)];
+    float[][] vectors = [.. questions.Select(embedder.Embed)];
     embedder.Dispose(); // its worker threads would disturb the timing
     (string table, bool passed) = SearchComparison.Run(vectors);
     Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"""

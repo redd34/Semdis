@@ -16,11 +16,16 @@ namespace Semdis.Eval;
 public static class SearchComparison
 {
     /// <summary>Runs the comparison and renders a Markdown table.</summary>
-    /// <param name="vectors">Unit-length vectors. Some are held out as queries; the rest are stored.</param>
+    /// <param name="vectors">At least 1,000 unit-length vectors. Some are held out as queries; the rest are stored.</param>
     /// <returns>The table, and whether every row passes: the same answers, the wanted speed-up at the median, and no slower at the 99th percentile.</returns>
     public static (string Markdown, bool Passed) Run(IReadOnlyList<float[]> vectors)
     {
         ArgumentNullException.ThrowIfNull(vectors);
+        if (vectors.Count < EvalConstants.SearchGate.MinQuestions)
+        {
+            throw new ArgumentException(EvalConstants.SearchGate.TooFew, nameof(vectors));
+        }
+
         int every = vectors.Count / EvalConstants.SearchGate.Queries;
         float[][] queries = [.. vectors.Where((_, i) => i % every == 0).Take(EvalConstants.SearchGate.Queries)];
 
@@ -45,7 +50,7 @@ public static class SearchComparison
                 && Percentile(twoStepTimes, 0.99) <= Percentile(flatTimes, 0.99);
             table.AppendLine(string.Create(
                 CultureInfo.InvariantCulture,
-                $"| {stored.Length:N0} x {dimensions} | {threshold:F2} | {expected.Count(match => match is not null)} | {Percentile(flatTimes, 0.5):N0} ({Percentile(flatTimes, 0.99):N0}) | {Percentile(twoStepTimes, 0.5):N0} ({Percentile(twoStepTimes, 0.99):N0}) | {speedup:F1}x | {different} |"));
+                $"| {stored.Length:N0} x {dimensions} | {threshold:F2} | {expected.Take(queries.Length).Count(match => match is not null)} | {Percentile(flatTimes, 0.5):N0} ({Percentile(flatTimes, 0.99):N0}) | {Percentile(twoStepTimes, 0.5):N0} ({Percentile(twoStepTimes, 0.99):N0}) | {speedup:F1}x | {different} |"));
         }
 
         return (table.ToString(), passed);
@@ -62,10 +67,10 @@ public static class SearchComparison
         return index;
     }
 
-    /// <summary>Microseconds per lookup, sorted, and the answer to each query. The first round warms up and is not counted.</summary>
+    /// <summary>Microseconds per lookup, sorted, and the answer to every lookup in order. The first round warms up and is not counted.</summary>
     private static (double[] Times, VectorMatch?[] Answers) Time(IVectorIndex index, float[][] queries, float threshold, long[] expiresAt)
     {
-        var answers = new VectorMatch?[queries.Length];
+        var answers = new List<VectorMatch?>();
         var times = new List<double>();
         for (int round = 0; round <= EvalConstants.SearchGate.Rounds; round++)
         {
@@ -75,15 +80,15 @@ public static class SearchComparison
                 long start = Stopwatch.GetTimestamp();
                 bool found = index.TryFindBest(queries[i], norm, threshold, expiresAt, now: 0, out VectorMatch best);
                 double elapsed = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
-                answers[i] = found ? best : null;
                 if (round > 0)
                 {
+                    answers.Add(found ? best : null);
                     times.Add(elapsed);
                 }
             }
         }
 
-        return ([.. times.Order()], answers);
+        return ([.. times.Order()], [.. answers]);
     }
 
     private static double Percentile(double[] sorted, double share) => sorted[(int)((sorted.Length - 1) * share)];

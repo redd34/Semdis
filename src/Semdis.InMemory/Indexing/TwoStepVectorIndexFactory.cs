@@ -5,7 +5,7 @@ namespace Semdis.InMemory.Indexing;
 
 /// <summary>
 /// Creates <see cref="TwoStepVectorIndex"/> instances, or a flat index where two steps cannot help: when switched off, for vectors under
-/// 192 dimensions, and on processors without fast byte instructions. The answers are the same either way.
+/// 192 or over about 25,000 dimensions, and on processors without fast byte instructions. The answers are the same either way.
 /// </summary>
 public class TwoStepVectorIndexFactory : IVectorIndexFactory
 {

@@ -11,6 +11,11 @@ namespace Semdis.InMemory.Sizing;
 public class IndexAwareSizeEstimator(ISizeEstimator inner, IVectorIndexFactory indexFactory) : ISizeEstimator
 {
     /// <inheritdoc/>
-    public long Estimate(string question, string canonicalKey, string response, int dimensions, string[] tags, bool hasExpiry) =>
-        inner.Estimate(question, canonicalKey, response, dimensions, tags, hasExpiry) + indexFactory.EstimateBytesPerVector(dimensions);
+    /// <remarks>A sum too large for a <see cref="long"/> gives <see cref="long.MaxValue"/>, never a negative size that would pass the byte limits.</remarks>
+    public long Estimate(string question, string canonicalKey, string response, int dimensions, string[] tags, bool hasExpiry)
+    {
+        long entry = inner.Estimate(question, canonicalKey, response, dimensions, tags, hasExpiry);
+        long index = Math.Max(0, indexFactory.EstimateBytesPerVector(dimensions));
+        return entry > long.MaxValue - index ? long.MaxValue : entry + index;
+    }
 }

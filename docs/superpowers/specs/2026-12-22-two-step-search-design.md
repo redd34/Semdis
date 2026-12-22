@@ -74,7 +74,7 @@ Both follow from the Cauchy-Schwarz inequality. Six details must be right:
 - **Rounding.** Float rounding can push the computed score above the computed maximum, and the error grows with the number of dimensions. **A fixed margin is not safe:** with `1e-5`, constructed vectors gave a different answer in 2 of 3,000 cases at 3,072 dimensions and 8 of 3,000 at 4,096. `2 * dimensions / 2^24` gave none. The code uses twice that, `(dimensions + 64) * 2^-22`, which costs nothing measurable.
 - **Starting limit.** Today's scorer reports a score within `1e-5` of 1 as exactly 1. Start the limit at the threshold, or at `1 - 1e-5` when the threshold is higher, minus the margin.
 - **Query length.** The index receives a query that is not unit length, plus its norm. The query's step, error and length are divided by that norm, so the limit stays in terms of the similarity.
-- **Very small queries.** In float, the squares of a query with a norm near `1e-19` underflow to zero and real matches are lost. Measure everything relative to the largest value of the part, and add up the squares in double. The margin covers the final rounding to float.
+- **Very small queries.** In float, the squares of a query with a norm near `1e-19` underflow to zero and real matches are lost. Measure everything relative to the largest value of the part, and add up the squares in double. The margin covers the final rounding to float. The store rejects queries shorter than that; if the index is called directly with one, it uses the full comparison.
 - **Order.** Visit slots in order, and replace the best only when the new score is strictly higher. That picks the same entry as today when scores tie.
 - **Expiry.** Check it in step 3, before raising the limit. An expired entry must never hide a live one.
 
@@ -157,14 +157,14 @@ All new code sits in `src/Semdis.InMemory/Indexing/`, next to the flat index, wh
 
 - Per vector: one byte per dimension, plus six floats (step, error and length of each part) and 5 bytes of block overhead. That is 413 bytes at 384 dimensions and 1,565 at 1,536.
 - Slices sit together in memory, and so do the rests, because step 1 reads only slices. The rest is padded to a multiple of 64 bytes, so the byte comparison needs no code for left-overs.
-- **Fixed-size blocks, not one growing array.** Doubling one large array copies everything while the scope's write lock is held, and briefly needs both copies. A block holds 64 vectors, halved until its largest array is at most 80,000 bytes: 64 up to about 1,800 dimensions, 32 at 3,072. Every array stays out of .NET's large object heap, which is only cleaned up by a full garbage collection. More than 64 rows would not help: step 1 answers with one bit per row in a 64-bit mask.
+- **Fixed-size blocks, not one growing array.** Doubling one large array copies everything while the scope's write lock is held, and briefly needs both copies. A block holds 64 vectors, halved until its largest array is at most 80,000 bytes and its codes together at most 100,000: 64 up to 1,536 dimensions, 32 at 3,072. Every array stays out of .NET's large object heap, which is only cleaned up by a full garbage collection. More than 64 rows would not help: step 1 answers with one bit per row in a 64-bit mask.
 - Drop a block as soon as it is empty. Keep no spare: allocating it again at a block boundary is cheap.
 - **Small scopes stay on the flat scan** and keep no compressed copies, because there is nothing to gain. When a scope reaches the minimum size, compress all its vectors in that one write. Go back only below half the minimum, so a scope near the limit does not switch back and forth.
 - Removing a slot moves the last vector into it, in every array, as the contract requires.
 
 ### Slice size
 
-One third of the dimensions, rounded to a multiple of 64: 128 for 384, 256 for 768, 512 for 1,536. This was the best single rule across the three models. Vectors under 192 dimensions stay on the flat scan.
+One third of the dimensions, rounded to a multiple of 64: 128 for 384, 256 for 768, 512 for 1,536. This was the best single rule across the three models. Vectors under 192 dimensions stay on the flat scan. So do vectors over about 25,000 dimensions, where even four rows make a large block. That also rules out overflow in the 32-bit sums of the byte comparison, which starts at 133,144 values.
 
 ### Processor support
 
@@ -185,7 +185,7 @@ One third of the dimensions, rounded to a multiple of 64: 128 for 384, 256 for 7
 - `IVectorIndexFactory` gets a member with a default body, `long EstimateBytesPerVector(int dimensions) => 0`, so existing implementations keep working.
 - `InMemoryStoreFactory`, which is outside the frozen engine, adds that amount to the size estimator's result, including for a custom estimator.
 - Code that builds an `InMemoryStore` by hand must pass an estimator that counts it. The docs must say so.
-- The amount counts from the first entry, even while a small scope is on the flat scan. That overcounts slightly.
+- The amount counts from the first entry, even while a small scope is on the flat scan. That overcounts slightly, and means `MaxEntryBytes` can reject an entry it accepted before. The docs must say so. A sum too large for a `long` saturates, so it can never look small.
 - The empty part of a scope's last block is not counted, because the estimator only sees single entries. It is less than one block, which is about 26 KB at 384 dimensions and 100 KB at 1,536 and 3,072, for each scope large enough to have compressed copies. With 1,000 such scopes that is up to 26 or 100 MB, and the docs say so.
 
 Separately, today's estimate is 2 to 8% below the real heap size (measured at 384 and 1,536 dimensions). That gap exists without this change and is not fixed here.

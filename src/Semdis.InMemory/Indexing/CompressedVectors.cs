@@ -1,4 +1,5 @@
 using System.Runtime.Intrinsics;
+using Semdis.InMemory.Constants;
 
 namespace Semdis.InMemory.Indexing;
 
@@ -12,6 +13,9 @@ internal sealed class CompressedVectors(TwoStepLayout layout)
 
     /// <summary>Gets the number of blocks held.</summary>
     public int BlockCount => _blocks.Count;
+
+    /// <summary>Gets the number of blocks the list has room for.</summary>
+    public int BlockCapacity => _blocks.Capacity;
 
     /// <summary>Gets a block. Row <c>i</c> of block <c>b</c> is slot <c>b * RowsPerBlock + i</c>.</summary>
     /// <param name="index">The block number.</param>
@@ -42,12 +46,23 @@ internal sealed class CompressedVectors(TwoStepLayout layout)
         _blocks[toBlock].CopyRow(toRow, _blocks[fromBlock], fromRow);
     }
 
-    /// <summary>Releases the blocks that <paramref name="count"/> vectors do not need.</summary>
+    /// <summary>Releases the blocks that <paramref name="count"/> vectors do not need, and most of the list that held them.</summary>
     /// <param name="count">The number of vectors held.</param>
     public void Trim(int count)
     {
         int needed = (count + layout.RowsPerBlock - 1) / layout.RowsPerBlock;
         _blocks.RemoveRange(needed, _blocks.Count - needed);
+        if (_blocks.Capacity > InMemoryConstants.TwoStepIndex.SmallBlockList && needed < _blocks.Capacity / 4)
+        {
+            try
+            {
+                _blocks.Capacity /= 2;
+            }
+            catch (OutOfMemoryException)
+            {
+                // Removing must not fail. The larger list still works, and the next removal tries again.
+            }
+        }
     }
 
     /// <summary>A fixed number of rows. Each kind of value sits together, because the first step reads little of a row and compares many rows at once.</summary>

@@ -119,6 +119,15 @@ internal static class InMemoryConstants
         /// <summary>Blocks of long vectors get fewer rows, so no array reaches the large object heap (85,000 bytes), which only a full collection cleans up.</summary>
         internal const int MaxArrayBytes = 80_000;
 
+        /// <summary>
+        /// The most code bytes in one block, which bounds what a scope can leave unused. Vectors too long for even <see cref="MinRowsPerBlock"/> rows
+        /// stay on the flat scan. That also keeps every part far below the 133,144 bytes at which a 32-bit sum of code products could overflow.
+        /// </summary>
+        internal const int MaxBlockBytes = 100_000;
+
+        /// <summary>The list of blocks gives memory back only while it has room for more than this many.</summary>
+        internal const int SmallBlockList = 16;
+
         /// <summary>The measurements kept for each vector: step, error and length, as floats, for the slice and the rest.</summary>
         internal const long MeasurementBytes = 24;
 
@@ -188,6 +197,9 @@ internal static class InMemoryConstants
 
         /// <summary>Message for a two-step index with an unusable slice.</summary>
         internal const string TwoStepSliceDimensions = "SliceDimensions of the two-step index must be a positive multiple of 64, or unset.";
+
+        /// <summary>A vector given to the two-step index has the wrong length.</summary>
+        internal const string TwoStepVectorLength = "The vector must have as many components as the index has dimensions.";
 
         /// <summary>Message for a stale scope reported to a plain store call.</summary>
         internal const string StoreCannotReportStaleScope = "Store cannot report a stale scope. Use TryStore with ExpectedScopeVersion.";

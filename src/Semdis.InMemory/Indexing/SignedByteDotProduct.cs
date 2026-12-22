@@ -12,6 +12,7 @@ namespace Semdis.InMemory.Indexing;
 /// <remarks>
 /// The query and each row have the same length, a multiple of <see cref="Constants.InMemoryConstants.TwoStepIndex.CodeAlignment"/>, so no version needs a tail loop.
 /// Values stay within -127 to 127: the AVX-VNNI version takes absolute values, and -128 has none.
+/// The sums are 32 bits wide, which is exact up to 133,144 values per row; <see cref="TwoStepLayout.TryCreate"/> keeps rows far shorter.
 /// </remarks>
 internal static class SignedByteDotProduct
 {

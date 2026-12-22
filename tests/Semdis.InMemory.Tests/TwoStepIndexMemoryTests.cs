@@ -14,16 +14,18 @@ public sealed class TwoStepIndexMemoryTests
     public TwoStepIndexMemoryTests() =>
         Assert.SkipUnless(TwoStepVectorIndexFactory.IsHardwareSupported, "This processor always uses the flat scan.");
 
-    [Fact]
-    public void Compressed_Copies_Start_At_The_Minimum_And_End_Below_Half_Of_It()
+    [Theory]
+    [InlineData(256, 128)]
+    [InlineData(257, 129)]
+    public void Compressed_Copies_Start_At_The_Minimum_And_End_Below_Half_Of_It(int minEntries, int smallestKept)
     {
-        TwoStepVectorIndex index = Filled(MinEntries - 1);
+        TwoStepVectorIndex index = Filled(minEntries - 1, minEntries: minEntries);
         Assert.Equal(0, index.CompressedBlockCount);
 
         index.Add(Vector(0));
-        Assert.Equal(MinEntries / RowsPerBlock, index.CompressedBlockCount);
+        Assert.NotEqual(0, index.CompressedBlockCount);
 
-        RemoveDownTo(index, MinEntries / 2);
+        RemoveDownTo(index, smallestKept);
         Assert.NotEqual(0, index.CompressedBlockCount);
 
         index.RemoveAt(0);
@@ -38,6 +40,27 @@ public sealed class TwoStepIndexMemoryTests
         RemoveDownTo(index, 6 * RowsPerBlock);
 
         Assert.Equal(6, index.CompressedBlockCount);
+    }
+
+    [Fact]
+    public void A_Scope_That_Shrinks_A_Lot_Gives_Back_Its_Block_List()
+    {
+        TwoStepVectorIndex index = Filled(200 * RowsPerBlock, 192);
+        Assert.InRange(index.CompressedBlockCapacity, 200, 400);
+
+        RemoveDownTo(index, 2 * RowsPerBlock);
+
+        Assert.InRange(index.CompressedBlockCapacity, 2, InMemoryConstants.TwoStepIndex.SmallBlockList);
+    }
+
+    [Theory]
+    [InlineData(1000, 1413)]
+    [InlineData(long.MaxValue, long.MaxValue)] // a wrapped sum would be negative and pass every byte limit
+    public void The_Index_Memory_Is_Added_Without_Overflow(long entry, long expected)
+    {
+        var estimator = new IndexAwareSizeEstimator(new FixedSizeEstimator(entry), new TwoStepVectorIndexFactory());
+
+        Assert.Equal(expected, estimator.Estimate("question", "question", "answer", Dimensions, [], hasExpiry: false));
     }
 
     [Theory]
@@ -116,9 +139,9 @@ public sealed class TwoStepIndexMemoryTests
         return vectors;
     }
 
-    private static TwoStepVectorIndex Filled(int count, int dimensions = Dimensions)
+    private static TwoStepVectorIndex Filled(int count, int dimensions = Dimensions, int minEntries = MinEntries)
     {
-        var index = (TwoStepVectorIndex)new TwoStepVectorIndexFactory(new TwoStepIndexOptions { MinEntries = MinEntries }).Create(dimensions);
+        var index = (TwoStepVectorIndex)new TwoStepVectorIndexFactory(new TwoStepIndexOptions { MinEntries = minEntries }).Create(dimensions);
         for (int i = 0; i < count; i++)
         {
             index.Add(Vector(i, dimensions));
@@ -152,5 +175,10 @@ public sealed class TwoStepIndexMemoryTests
         float[] vector = [.. Enumerable.Range(0, dimensions).Select(_ => random.NextSingle() - 0.5f)];
         TensorPrimitives.Divide(vector, TensorPrimitives.Norm(vector), vector);
         return vector;
+    }
+
+    private sealed class FixedSizeEstimator(long bytes) : ISizeEstimator
+    {
+        public long Estimate(string question, string canonicalKey, string response, int dimensions, string[] tags, bool hasExpiry) => bytes;
     }
 }

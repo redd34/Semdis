@@ -7,7 +7,7 @@ namespace Semdis.Tests;
 /// <summary><c>UseTwoStepIndex</c>: its settings come from configuration and code, and its memory counts against the limits.</summary>
 public sealed class TwoStepIndexRegistrationTests
 {
-    private const int Dimensions = 384;
+    private const int Dimensions = 1536; // long enough that the slice size changes the bytes per vector
     private const string Section = "Semdis:Caches:faq:Components:TwoStepIndex:";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -55,7 +55,7 @@ public sealed class TwoStepIndexRegistrationTests
     }
 
     private static ISemdisCacheBuilder Configure(ISemdisCacheBuilder builder) =>
-        builder.Configure(o => o.SimilarityThreshold = 0.9f).UseEmbeddingGenerator(new FakeEmbeddingGenerator("fake-384d", Dimensions));
+        builder.Configure(o => o.SimilarityThreshold = 0.9f).UseEmbeddingGenerator(new FakeEmbeddingGenerator("fake-1536d", Dimensions));
 
     private static long ExpectedBytes(TwoStepIndexOptions options) => new TwoStepVectorIndexFactory(options).EstimateBytesPerVector(Dimensions);
 

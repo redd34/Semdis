@@ -58,6 +58,44 @@ public sealed class TwoStepIndexEquivalenceTests
         }
     }
 
+    // The store rejects such queries, but the index can be called directly. Scaling their values to bytes would overflow or divide by zero.
+    [Theory]
+    [InlineData(1e-37f)]
+    [InlineData(float.Epsilon)]
+    public void A_Query_Too_Short_To_Compress_Gives_The_Flat_Result(float value)
+    {
+        const int dimensions = 192;
+        var pair = new IndexPair(dimensions);
+        float[] axis = new float[dimensions];
+        axis[0] = 1f;
+        for (int i = 0; i < MinEntries; i++)
+        {
+            pair.Add(axis);
+        }
+
+        float[] query = new float[dimensions];
+        query[0] = value;
+        pair.AssertSameResult(query, 1f, queryNorm: value, mustHit: true);
+    }
+
+    [Fact]
+    public void A_Vector_Of_The_Wrong_Length_Is_Rejected_And_Changes_Nothing()
+    {
+        const int dimensions = 192;
+        var random = new Random(3);
+        var pair = new IndexPair(dimensions);
+        float[] first = Normalized(Noise(random, dimensions));
+        for (int i = 0; i < MinEntries; i++)
+        {
+            pair.Add(i == 0 ? first : Noise(random, dimensions));
+        }
+
+        Assert.Throws<ArgumentException>(() => pair.TwoStep.Replace(0, first[..64]));
+        Assert.Throws<ArgumentException>(() => pair.TwoStep.Add(first[..64]));
+
+        Assert.Equal(new VectorMatch(0, 1f), pair.AssertSameResult(first, 1f, mustHit: true));
+    }
+
     // Both vectors compress without error, so nothing but the limit itself makes up for the score being reported as 1.
     [Fact]
     public void A_Nearly_Identical_Vector_Satisfies_A_Threshold_Of_One()
@@ -164,8 +202,10 @@ public sealed class TwoStepIndexEquivalenceTests
     private sealed class IndexPair(int dimensions)
     {
         private readonly IVectorIndex _flat = new FlatVectorIndexFactory().Create(dimensions);
-        private readonly IVectorIndex _twoStep = new TwoStepVectorIndexFactory(new TwoStepIndexOptions { MinEntries = MinEntries }).Create(dimensions);
+        private readonly TwoStepVectorIndex _twoStep = (TwoStepVectorIndex)new TwoStepVectorIndexFactory(new TwoStepIndexOptions { MinEntries = MinEntries }).Create(dimensions);
         private readonly List<long> _expiresAt = [];
+
+        public TwoStepVectorIndex TwoStep => _twoStep;
 
         public void Add(float[] vector, long expiresAt = long.MaxValue)
         {
@@ -204,9 +244,9 @@ public sealed class TwoStepIndexEquivalenceTests
             _expiresAt.Clear();
         }
 
-        public VectorMatch AssertSameResult(float[] query, float threshold, bool mustHit = false)
+        public VectorMatch AssertSameResult(float[] query, float threshold, bool mustHit = false, float? queryNorm = null)
         {
-            float norm = TensorPrimitives.Norm(query);
+            float norm = queryNorm ?? TensorPrimitives.Norm(query);
             long[] expiresAt = [.. _expiresAt];
             bool expectedFound = _flat.TryFindBest(query, norm, threshold, expiresAt, Now, out VectorMatch expected);
             bool found = _twoStep.TryFindBest(query, norm, threshold, expiresAt, Now, out VectorMatch actual);

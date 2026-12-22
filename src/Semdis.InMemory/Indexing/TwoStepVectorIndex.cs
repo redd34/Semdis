@@ -47,9 +47,14 @@ public class TwoStepVectorIndex : IVectorIndex
     /// <summary>Gets the number of compressed blocks held; 0 while the scope is scanned directly.</summary>
     internal int CompressedBlockCount => _compressed?.BlockCount ?? 0;
 
+    /// <summary>Gets the number of compressed blocks there is room for without growing the list.</summary>
+    internal int CompressedBlockCapacity => _compressed?.BlockCapacity ?? 0;
+
     /// <inheritdoc/>
     public int Add(float[] unitVector)
     {
+        ThrowIfWrongLength(unitVector);
+
         // Everything that allocates comes first, so running out of memory leaves the index as it was.
         int slot = _count;
         if (slot == _vectors.Length)
@@ -73,6 +78,7 @@ public class TwoStepVectorIndex : IVectorIndex
     /// <inheritdoc/>
     public void Replace(int slot, float[] unitVector)
     {
+        ThrowIfWrongLength(unitVector);
         _compressed?.Write(slot, unitVector);
         _vectors[slot] = unitVector;
     }
@@ -91,7 +97,7 @@ public class TwoStepVectorIndex : IVectorIndex
 
         _vectors[last] = null!;
         _count = last;
-        if (last < _minEntries / 2)
+        if (2L * last < _minEntries)
         {
             _compressed = null;
         }
@@ -112,7 +118,9 @@ public class TwoStepVectorIndex : IVectorIndex
     public bool TryFindBest(ReadOnlySpan<float> query, float queryNorm, float minScore, ReadOnlySpan<long> expiresAtTimestamps, long now, out VectorMatch best)
     {
         var candidate = new Candidate(-1, float.NegativeInfinity);
-        if (_compressed is { } compressed)
+
+        // The store never sends a query whose squared length is not a normal number, but another caller could, and its values cannot be scaled safely.
+        if (_compressed is { } compressed && float.IsNormal(queryNorm * queryNorm))
         {
             candidate = FindCompressed(compressed, query, queryNorm, minScore, expiresAtTimestamps, now);
         }
@@ -190,6 +198,15 @@ public class TwoStepVectorIndex : IVectorIndex
     {
         float raw = CosineUnitScorer.Score(query, _vectors[slot]);
         return raw > best.Raw && now < expiresAtTimestamps[slot] ? new Candidate(slot, raw) : best;
+    }
+
+    /// <summary>Stops a vector of another length before anything changes; half of it could already be compressed when the rest fails.</summary>
+    private void ThrowIfWrongLength(float[] unitVector)
+    {
+        if (unitVector.Length != Dimensions)
+        {
+            throw new ArgumentException(InMemoryConstants.Messages.TwoStepVectorLength, nameof(unitVector));
+        }
     }
 
     private CompressedVectors CompressAll()
