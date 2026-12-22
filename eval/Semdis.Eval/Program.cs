@@ -6,6 +6,7 @@ using Semdis;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Eval;
 using Semdis.Eval.Constants;
+using Semdis.InMemory.Indexing;
 
 // Measures, with a real embedding model, how often Semdis hits true paraphrases and wrongly hits different questions at each threshold.
 // See docs/guides/choosing-a-threshold.md. Never run by CI or the tests: it downloads a model and a dataset.
@@ -68,6 +69,12 @@ if (publishedMismatch || resetForgot <= resetWeather || weatherSunny <= weatherS
     return 1;
 }
 
+// --search N compares the vector indexes on N questions instead of running the threshold experiments.
+if (options.TryGetValue(EvalConstants.Options.Search, out string? searchCount))
+{
+    return await CompareSearchAsync(int.Parse(searchCount, CultureInfo.InvariantCulture)).ConfigureAwait(false);
+}
+
 // 3. A fixed-seed sample. The two experiments draw from one seeded source, in a fixed order.
 #pragma warning disable S2245, CA5394 // A seeded sample for reproducible runs, not security.
 var random = new Random(seed);
@@ -107,6 +114,28 @@ await File.WriteAllTextAsync(Path.Combine(outputFolder, EvalConstants.Output.Pai
 await File.WriteAllTextAsync(Path.Combine(outputFolder, EvalConstants.Output.PopulatedCsv), populatedCsv).ConfigureAwait(false);
 Console.WriteLine($"CSV files written to {Path.GetFullPath(outputFolder)}");
 return 0;
+
+async Task<int> CompareSearchAsync(int count)
+{
+    string[] questions = [.. allPairs.SelectMany(p => new[] { p.Question1, p.Question2 }).Distinct(StringComparer.Ordinal).Take(count)];
+    if (questions.Length < Math.Max(count, EvalConstants.SearchGate.MinQuestions) || !TwoStepVectorIndexFactory.IsHardwareSupported)
+    {
+        await Console.Error.WriteLineAsync(TwoStepVectorIndexFactory.IsHardwareSupported ? EvalConstants.SearchGate.TooFew : EvalConstants.SearchGate.NotSupported).ConfigureAwait(false);
+        return 1;
+    }
+
+    float[][] vectors = [.. questions.Select(embedder.Embed)];
+    embedder.Dispose(); // its worker threads would disturb the timing
+    (string table, bool passed) = SearchComparison.Run(vectors);
+    Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"""
+
+        Model: {model.Id}. Machine: {RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture}, {RuntimeInformation.FrameworkDescription}
+
+        {table}
+        {(passed ? "PASS" : "FAIL")}: at least {EvalConstants.SearchGate.RequiredSpeedup}x at the median, no slower at the 99th percentile, no different answers.
+        """));
+    return passed ? 0 : 1;
+}
 
 static Dictionary<string, string> ParseOptions(string[] args)
 {

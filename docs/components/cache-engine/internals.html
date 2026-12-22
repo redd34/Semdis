@@ -51,7 +51,7 @@
       </ul>
       <div class="callout planned">
         <span class="callout-title">Not built yet</span>
-        <p>Other index algorithms (HNSW, IVF, quantization) would replace the flat scan behind <code>IVectorIndexFactory</code>. Today only the flat index exists.</p>
+        <p>Approximate indexes (HNSW, IVF) would replace the scan behind <code>IVectorIndexFactory</code>. Today there are two exact indexes: this one and the opt-in <a href="../../extending/indexes-and-algorithms.md#the-two-step-index">two-step index</a>.</p>
       </div>
 
       <h2 id="lookup">3. Lookup decision tree</h2>

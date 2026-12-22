@@ -12,6 +12,7 @@ Defaults on this page come from the constants files, so they are the real values
 | `SemdisLimitsOptions` | `Semdis` | Size limits, at `SemdisCacheOptions.Limits` | `src/Semdis/SemdisLimitsOptions.cs` |
 | `SemdisEmbeddingOptions` | `Semdis` | Embedding model identity, at `SemdisCacheOptions.Embedding` | `src/Semdis/SemdisEmbeddingOptions.cs` |
 | `InMemoryStoreOptions` | `Semdis.InMemory` | The engine itself. You set it directly only when you build an `InMemoryStore` by hand. `CacheComposer` fills it from `SemdisCacheOptions`. | `src/Semdis.InMemory/InMemoryStoreOptions.cs` |
+| `TwoStepIndexOptions` | `Semdis.InMemory` | The two-step vector index of one cache, turned on with `UseTwoStepIndex()` | `src/Semdis.InMemory/Indexing/TwoStepIndexOptions.cs` |
 | `SemdisChatOptions` | `Semdis.Extensions.AI` | The chat middleware of one cache, with `Timeouts` and `Bypass` inside | `src/Semdis.Extensions.AI/Options/SemdisChatOptions.cs` |
 | `SemdisDashboardOptions` | `Semdis.Dashboard` | Who may open the dashboard | `src/Semdis.Dashboard/SemdisDashboardOptions.cs` |
 
@@ -81,6 +82,45 @@ Set by `CacheComposer` from the cache options. Setters are `init`-only and **thr
 | `TimeProvider` | `TimeProvider` | `TimeProvider.System` | Clock used for expiry. Replace it in tests. | not null |
 
 The engine has more internal tuning numbers (buffer sizes, size-estimator constants, slack values). They are engine bookkeeping, are not options, and live in `src/Semdis.InMemory/Constants/InMemoryConstants.cs`. The engine is frozen pending a redesign, so this page does not document them one by one.
+
+## TwoStepIndexOptions
+
+A faster semantic lookup for the in-memory store, with the same answers and scores, for about a quarter more vector memory. It is off until you call `UseTwoStepIndex()` on the cache. How it works: [the two-step index](../../extending/indexes-and-algorithms.md#the-two-step-index).
+
+```csharp
+services.AddSemdis(builder.Configuration.GetSection("Semdis"))
+    .AddCache("faq", c => c.UseTwoStepIndex());                                // defaults, or configuration
+    // .AddCache("faq", c => c.UseTwoStepIndex(o => o.MinEntries = 1024));     // in code
+```
+
+Settings bind from `Semdis:Caches:{name}:Components:TwoStepIndex`. There is no `Defaults` layer for them. They are read once, when the cache is built.
+
+| Name | Type | Default | Meaning | Valid range |
+|---|---|---|---|---|
+| `Enabled` | `bool` | `true` | `false` returns to the flat scan and keeps no compressed copies. The answers do not change. | |
+| `MinEntries` | `int` | 256 | Entries in a scope at which compressed copies start. They are dropped again below half of it. | at least 128 |
+| `SliceDimensions` | `int?` | `null` (about a third) | Leading dimensions the first step compares. A larger slice can help a model whose scores sit close to the threshold, and costs a little when they do not. Measure before you change it. Ignored for a scope whose vectors are not longer. | a positive multiple of 64 |
+
+**Switch it off on one server** without a code change, for example with an environment variable:
+
+```sh
+Semdis__Caches__faq__Components__TwoStepIndex__Enabled=false
+```
+
+> **Careful:** code runs after configuration. Leave `Enabled` out of the code, or configuration can no longer switch the index off.
+
+`MaxBytes` and `MaxEntryBytes` include the compressed copies: 413 bytes per entry at 384 dimensions, 1,565 at 1,536. **Every entry is charged from the first one**, also in scopes that never reach `MinEntries` and so have no copies, because an entry's size is fixed when it is stored. Two things follow:
+
+- With the same `MaxBytes`, a full cache holds fewer entries than before.
+- `MaxEntryBytes` can reject an entry that it accepted before. If you set it tightly, raise it by the amount above.
+
+These amounts are for the default slice. With your own `SliceDimensions` they can differ by a few bytes; `TwoStepVectorIndexFactory.EstimateBytesPerVector(dimensions)` returns the exact one.
+
+So "the same answers" means for the same stored entries: when a limit is reached, the two indexes can hold different ones.
+
+**Not counted:** copies are kept in blocks of up to 64 vectors, and the empty end of the last block is not part of any entry. That is less than 26 KB at 384 dimensions and 100 KB at 1,536 for each scope that has copies: every scope that reached `MinEntries` and has not shrunk below half of it since. With 1,000 such scopes, allow up to 26 or 100 MB on top of `MaxBytes`.
+
+Vectors under 192 or over about 25,000 dimensions, and processors without the needed instructions (`TwoStepVectorIndexFactory.IsHardwareSupported` is `false`) always use the flat scan. Only the in-memory store has this index: with another store, startup fails, as for every in-memory component.
 
 ## SemdisChatOptions
 
@@ -203,6 +243,9 @@ Pass `builder.Configuration.GetSection("Semdis")` to `AddSemdis` (and to `AddSem
           "Dimensions": 1536,
           "GeneratorKey": "openai-embeddings"
         },
+        "Components": {
+          "TwoStepIndex": { "Enabled": true, "MinEntries": 256 }
+        },
         "Chat": {
           "Mode": "Serve",
           "ReplayChunkChars": 32,
@@ -229,13 +272,14 @@ Notes:
 - `SimilarityThreshold` must be set for every cache, here or in `Defaults`.
 - `TimeToLive` uses the .NET `TimeSpan` text format: `d.hh:mm:ss`.
 - `ExactMatch` accepts `Normalized`, `NormalizedIgnoreCase` or `Ordinal`.
+- `Components:TwoStepIndex` has an effect only when the code calls `UseTwoStepIndex()`.
 - The `Embedding` values are optional when the generator reports its metadata; they must not conflict with it.
 - The matching code registers a keyed generator under `"openai-embeddings"`:
 
 ```csharp
 services.AddKeyedSingleton<IEmbeddingGenerator<string, Embedding<float>>>("openai-embeddings", generator);
 services.AddSemdis(builder.Configuration.GetSection("Semdis"))
-    .AddCache("faq")
+    .AddCache("faq", c => c.UseTwoStepIndex())
     .AddCache("docs");
 ```
 
@@ -280,6 +324,7 @@ When the same value is set in several places, the later layer wins: config `Defa
 | `SemdisCacheOptionsValidator` | missing threshold, undefined `ExactMatch`, bad TTL, non-positive limits, `MaxEntryBytes` above `MaxBytes` | all failures listed together, each naming the cache |
 | `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, `ReplayChunkChars` outside 1 to 4096, `ServeSimilarityThreshold` outside (0, 1] or below the cache's threshold (only when the middleware can read it), negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
 | `InMemoryStoreOptions` setters and `InMemoryStore` constructor | a bad value, or `MaxEntryBytes` above `MaxBytes` | `ArgumentOutOfRangeException` / `ArgumentException` at construction |
+| `TwoStepIndexOptions` | `MinEntries` below 128, `SliceDimensions` not a positive multiple of 64 | `OptionsValidationException` when the cache is first composed (at startup with a host); `ValidationException` from `SemdisCache.Create`; `ArgumentException` from the `TwoStepVectorIndexFactory` constructor |
 | Embedder resolution | blank model id, missing dimensions, config versus metadata conflict | `InvalidOperationException` when the cache is first composed |
 
 A configuration value that cannot be converted (for example `"MaxTemperature": "hot"`) does not throw inside the options monitor. The chat configurer records the binding error and the validator reports it, so a live reload with a typo keeps the last good options instead of crashing a running service.

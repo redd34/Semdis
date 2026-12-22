@@ -11,9 +11,9 @@ All of them use xUnit v3 on the Microsoft Testing Platform (package `xunit.v3.mt
 | Project | Methods | What it covers | Main helpers |
 |---|---|---|---|
 | `tests/Semdis.InMemory.Tests` | 281 | The engine in `Semdis.InMemory`: exact and normalized lookup, cosine lookup, scope isolation, expiry, limits, eviction, removal and tags, late-response protection, immutability, embedding validation, concurrency, allocation. | `TestData` (synthetic 8-dimension vectors for a return-policy FAQ), `GatedVectorIndexFactory` (a vector index that runs a callback while the store holds its read lock) |
-| `tests/Semdis.Tests` | 125 (22 December) | The `Semdis` package: the `SemdisCache` facade, dependency injection, options layering (defaults, per-cache, code), the composer, store selection and capability checks, embedder precedence, provider lookup, component invocation, and the cache metrics: every instrument and tag, store decorators, size gauges, and that metrics add no allocations and keep no dropped cache alive. | `FakeEmbeddingGenerator` (deterministic bag-of-words embeddings with a call counter), `CoverageHelpers`, `CountingEvictionPolicy` |
+| `tests/Semdis.Tests` | 129 (22 December) | The `Semdis` package: the `SemdisCache` facade, dependency injection, options layering (defaults, per-cache, code), the composer, store selection and capability checks, embedder precedence, provider lookup, component invocation, and the cache metrics: every instrument and tag, store decorators, size gauges, and that metrics add no allocations and keep no dropped cache alive. | `FakeEmbeddingGenerator` (deterministic bag-of-words embeddings with a call counter), `CoverageHelpers`, `CountingEvictionPolicy` |
 | `tests/Semdis.Extensions.AI.Tests` | 240 | The `IChatClient` middleware: Observe and Bypass behaviour, bypass rules, fingerprinting, scope resolution, tenant isolation, privacy of logs and metrics, cancellation, failure isolation, streaming, telemetry, option validation, DI. No network. | `Support/Rig` (a fully wired middleware over a real in-memory cache with spies, a fake clock, logs, metrics and activity capture), `CountingChatClient`, `SpyCache`, `MutableOptionsMonitor` |
-| `tests/Semdis.Testing.Tests` | 18 (plus the 53 kit tests, inherited three times) | The store conformance kit in `Semdis.Testing`: runs it against the real in-memory store, the same store with metrics on, and the reference provider in `tests/Semdis.Testing.SampleProvider` (all pass) and against deliberately broken stores (each must fail the kit tests that cover its bug). See [the store conformance kit](#the-store-conformance-kit). | `DelegatingStore`, `BrokenStoreFactory`, `ConformanceRunner` |
+| `tests/Semdis.Testing.Tests` | 18 (plus the 53 kit tests, inherited four times) | The store conformance kit in `Semdis.Testing`: runs it against the real in-memory store, the same store with metrics on, and the reference provider in `tests/Semdis.Testing.SampleProvider` (all pass) and against deliberately broken stores (each must fail the kit tests that cover its bug). See [the store conformance kit](#the-store-conformance-kit). | `DelegatingStore`, `BrokenStoreFactory`, `ConformanceRunner` |
 | `tests/Semdis.Storage.PostgreSql.Tests` | 59 (plus the 53 kit tests it inherits) | The PostgreSQL store against a real PostgreSQL with pgvector: the whole conformance kit, then what the kit cannot see (entries and versions survive a new data source, two caches do not share tables, cache names that look like derived names, identical questions in other scopes never hide a match, the optional HNSW index, a role with only row rights, processes creating the schema together, a missing index, batched compaction racing invalidations, a changed vector length fails clearly, missing tables, late writes racing invalidations on many connections, cancelling a command that waits on the database, cache and schema names that are not plain identifiers, long questions, wide vectors, text PostgreSQL cannot hold, a lost connection, the facade with and without dependency injection). | `PostgresFixture` (one database for the run, a new schema per test) |
 | `tests/Semdis.Dashboard.Tests` | 29 (22 December) | The dashboard: who gets an answer (remote address, host name, environment, requests from other websites), response headers and the content security policy, that conventions such as `RequireAuthorization()` reach both endpoints, when the collector starts and stops, the feed for every kind of instrument, the limits on series and instruments, concurrent recording, and that no caller text reaches the feed. No browser: the page's script is not run. | `DashboardApp` (an app on ASP.NET Core's in-memory test server), `Feed` |
 | `tests/Semdis.Architecture.Tests` | 27 (22 December) | The repository's structure and layering rules (see [engineering overview](README.md#the-owners-rules)). `StructureRulesTests` uses reflection; `ArchitectureRulesTests` uses ArchUnitNET. | Allowlists inside the test files |
@@ -30,6 +30,7 @@ How the kit is tested (`tests/Semdis.Testing.Tests`):
 
 - `InMemoryStoreConformanceTests` runs the whole kit against `InMemoryStoreFactory`. Every test passes (two refusal tests are skipped because the in-memory store reports every capability).
 - `MeteredStoreConformanceTests` runs it against the in-memory store wrapped in a `MeteredStore`: metrics must not change how a store behaves.
+- `TwoStepIndexConformanceTests` runs it with the [two-step index](../extending/indexes-and-algorithms.md#the-two-step-index). An adapter spreads the kit's 8 dimensions over 192 and compresses from the first entry, because the index would otherwise fall back to the flat scan.
 - `SampleStoreConformanceTests` runs the whole kit against the reference provider in `tests/Semdis.Testing.SampleProvider`, an asynchronous store built only on `Semdis.Abstractions`. Every test passes or is skipped for a capability it does not report.
 - `BrokenStoreDetectionTests` proves the kit has teeth. `ConformanceRunner` runs every `[Fact]` of the kit by reflection against a factory, in the same process, and returns the names of the failing ones (xUnit has no way to run a derived suite and expect it to fail). Ten deliberately broken stores are checked:
   - `ScopeIgnoringStore` puts every scope in one partition, including on a scoped remove.
@@ -63,6 +64,7 @@ How the kit is tested (`tests/Semdis.Testing.Tests`):
 
 - `C3_TenThousandConcurrentRequests_NoCrossBoundaryResults`: 10,000 operations on 16 threads across 600 scopes (50 tenants, 4 permission groups, 3 revisions). No result may cross a scope boundary.
 - `Count_Is_Exact_When_Quiescent_And_Never_Negative_Under_Contention`.
+- `Two_Step_Lookups_Find_Every_Stable_Entry_While_A_Writer_Changes_The_Scope`: readers of the two-step index beside a writer that keeps moving rows between its blocks.
 
 Tests use a 30 second timeout so a deadlock fails instead of hanging the run.
 
@@ -73,9 +75,16 @@ Lookups on the cache hot path must allocate nothing. These tests read `GC.GetAll
 | Test | Proves |
 |---|---|
 | `ComponentAllocationTests.Lookups_Allocate_Zero_Bytes_With_Guard_Observing_Policy_And_Gated_Index` (InMemory.Tests) | Exact and similar lookups allocate zero bytes even when every replaceable component is plugged in. |
+| `TwoStepIndexMemoryTests.A_Lookup_Allocates_Nothing` (InMemory.Tests) | The two-step index allocates nothing, with the query buffer on the stack and from the pool. |
 | `CoverageComponentInvocationTests.Injected_Components_Are_Invoked_And_Lookups_Stay_Allocation_Free` (Tests) | The same through the dependency-injection facade, and the injected components really ran. |
 | `SemdisTests.An_Exact_Hit_Through_The_Facade_Allocates_Nothing` (Tests) | A facade exact hit allocates nothing. |
 | `BypassZeroWorkTests` (Extensions.AI.Tests) | A bypassed chat request does zero cache, embedding and resolver work, and a bypass is allocation-checked. |
+
+### The two-step index
+
+Its promise is "the same answer as the flat scan", so `TwoStepIndexEquivalenceTests` makes the same random changes to both and compares slot and score exactly. `TwoStepIndexPartsTests` checks the two things that promise rests on: every version of the byte comparison equals a plain loop, and the computed maximum is never below the real score.
+
+> **Careful:** the versions for processors other than yours are **skipped**, not passed. An ARM Mac never runs the x64 versions, and few x64 machines have AVX-VNNI and AVX-512 both.
 
 ### Why the chat tests run one at a time
 

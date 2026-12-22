@@ -1,6 +1,7 @@
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Stores;
 using Semdis.InMemory;
+using Semdis.InMemory.Sizing;
 
 namespace Semdis.Stores;
 
@@ -39,12 +40,14 @@ public class InMemoryStoreFactory(IQuestionNormalizerFactory? normalizerFactory 
             return new InMemoryStore(storeOptions, new InMemoryStoreComponents { Normalizer = normalizerFactory?.Create(settings.ExactMatch) });
         }
 
+        IVectorIndexFactory? vectorIndex = registry.VectorIndex?.Invoke(component);
+        ISizeEstimator? sizeEstimator = registry.SizeEstimator?.Invoke(component);
         var components = new InMemoryStoreComponents
         {
             Normalizer = registry.Normalizer?.Invoke(component) ?? normalizerFactory?.Create(settings.ExactMatch),
-            VectorIndexFactory = registry.VectorIndex?.Invoke(component),
+            VectorIndexFactory = vectorIndex,
             EvictionPolicy = registry.EvictionPolicy?.Invoke(component),
-            SizeEstimator = registry.SizeEstimator?.Invoke(component),
+            SizeEstimator = vectorIndex is null ? sizeEstimator : new IndexAwareSizeEstimator(sizeEstimator ?? new DefaultSizeEstimator(), vectorIndex),
             MatchGuard = registry.MatchGuard?.Invoke(component),
         };
 

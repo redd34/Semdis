@@ -1,6 +1,6 @@
 # Indexes and algorithms
 
-**What this is:** the guide to the parts that decide *which cached entry matches a question*: the vector index (how the nearest neighbour is found), the similarity scorer (the math), the match guard (a last veto), the question normalizer (exact-match keys) and the eviction policy (what to drop when full). Read it when you want a faster or smarter matcher, such as HNSW, IVF or quantization, or a simple custom rule. All of these plug into `Semdis.InMemory` today.
+**What this is:** the guide to the parts that decide *which cached entry matches a question*: the vector index (how the nearest neighbour is found), the similarity scorer (the math), the match guard (a last veto), the question normalizer (exact-match keys) and the eviction policy (what to drop when full). Read it when you want a faster or smarter matcher, such as HNSW or IVF, or a simple custom rule. All of these plug into `Semdis.InMemory` today.
 
 > **Experimental:** `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IQuestionNormalizer`, `QuestionNormalizerBase`, `IEvictionPolicy`, `EvictionPolicyBase`, `ISizeEstimator` and `IQuestionNormalizerFactory` carry `[Experimental("SEMDIS001")]`. Add `<NoWarn>SEMDIS001</NoWarn>` to your project to use them. They may change before 1.0. `ISimilarityScorer` is not experimental.
 
@@ -12,7 +12,7 @@ Lookup order for a semantic hit: normalizer (exact key, no embedding) then, on a
 
 ## The vector index
 
-`IVectorIndex` is in `src/Semdis.Abstractions/Interfaces/IVectorIndex.cs`. The default is `FlatVectorIndex<CosineUnitScorer>`, an exhaustive scan (`src/Semdis.InMemory/Indexing/FlatVectorIndex.cs`).
+`IVectorIndex` is in `src/Semdis.Abstractions/Interfaces/IVectorIndex.cs`. The default is `FlatVectorIndex<CosineUnitScorer>`, an exhaustive scan (`src/Semdis.InMemory/Indexing/FlatVectorIndex.cs`). `UseTwoStepIndex()` switches to a [faster one with the same answers](#the-two-step-index).
 
 | Member | Contract |
 |---|---|
@@ -34,7 +34,40 @@ Rules the store relies on (from the XML docs and `tests/Semdis.InMemory.Tests`):
 - **The store does not trust you.** A slot out of range, an expired entry, a NaN or a score under the threshold is treated as a miss.
 - **No async, no persistence.**
 
-`IVectorIndexFactory.Create(int dimensions)` is called once per scope partition.
+`IVectorIndexFactory` has two members:
+
+- `Create(int dimensions)` is called once per scope partition.
+- `EstimateBytesPerVector(int dimensions)` is the memory your index keeps per vector *besides* the vector itself. The default is 0. The `Semdis` package adds it to every entry's estimated size, so it counts against `MaxBytes`. A factory that wraps another one should forward the call. If you build an `InMemoryStore` by hand, wrap the size estimator yourself:
+
+```csharp
+var index = new TwoStepVectorIndexFactory();
+var store = new InMemoryStore(
+    new InMemoryStoreOptions { SimilarityThreshold = 0.9f, MaxBytes = 256 * 1024 * 1024 },
+    new InMemoryStoreComponents
+    {
+        VectorIndexFactory = index,
+        SizeEstimator = new IndexAwareSizeEstimator(new DefaultSizeEstimator(), index),
+    });
+```
+
+### The two-step index
+
+`TwoStepVectorIndex` (`src/Semdis.InMemory/Indexing/TwoStepVectorIndex.cs`) returns the same slot and score as the flat scan, much sooner. Turn it on with `UseTwoStepIndex()`; the [settings](../components/configuration/README.md#twostepindexoptions) are on the configuration page.
+
+It also keeps each vector as one signed byte per dimension, split in a *slice* (the first third) and the *rest*. For each vector, a lookup works out the **most** it could score:
+
+1. From the slice alone, assuming the rest matches perfectly. Below the threshold? Skip it. Most vectors stop here.
+2. From the slice and the rest. Below the threshold, or below the best so far? Skip it. Nearly all others stop here.
+3. What is left gets the full comparison, exactly as in the flat scan.
+
+The maximum includes the error made by compressing and by rounding, so a vector that could win is never skipped. Compression decides what to skip, never what to return.
+
+| Use it when | Stay with the flat scan when |
+|---|---|
+| a scope holds more than a few hundred entries | scopes are small (under `MinEntries` it scans directly anyway) |
+| vectors have 192 to about 25,000 dimensions | memory matters more than lookup time: it adds about a quarter to the vectors |
+
+How much faster depends on the processor, the model and the threshold: about 6x to 12x in [our measurements](../engineering/benchmarks.md#flat-scan-against-two-step-index), on ARM only. **It has not been measured on x64.** Measure on your own server with `dotnet run -c Release --project eval/Semdis.Eval -- --search 29200`.
 
 ### Sketch: wrap the flat index (compiles)
 
@@ -67,6 +100,8 @@ public class CountingIndexFactory : IVectorIndexFactory
 {
     public IVectorIndex Create(int dimensions) =>
         new CountingIndex(new FlatVectorIndex<CosineUnitScorer>(dimensions));
+
+    // Wrapping an index that keeps extra memory? Forward EstimateBytesPerVector too.
 }
 
 // Plug it in:
@@ -114,15 +149,15 @@ public class PlainDotIndexFactory : IVectorIndexFactory
 
 The shipped `CosineUnitScorer` does the same with `TensorPrimitives.Dot` and snaps near-1 results to 1 (`src/Semdis.InMemory/Indexing/CosineUnitScorer.cs`). Copy its `Finish`, because the store re-checks the score against the threshold. The metric is assumed to be cosine over unit vectors. A different metric (L2, say) must still report a value comparable with a cosine threshold, or the threshold loses its meaning.
 
-## Adding HNSW, IVF or quantization (PLANNED)
+## Adding HNSW, IVF or another quantization (PLANNED)
 
-> **PLANNED - not built yet:** no approximate index ships. The flat scan is exact and fine for thousands of entries per scope; it is linear in the number of entries. The notes below say how to add one *today* through `IVectorIndexFactory`, and where the contract fights you.
+> **PLANNED - not built yet:** no approximate index ships. The flat scan and the two-step index are exact; both are linear in the number of entries. The notes below say how to add one *today* through `IVectorIndexFactory`, and where the contract fights you.
 
 | Algorithm | Idea | Fit with the contract | Watch out for |
 |---|---|---|---|
 | **HNSW** (graph) | Layered proximity graph, greedy search | Good: search is read-only. Keep a `slot -> node` map | `RemoveAt` swap-with-last renumbers one slot, so update the map and graph edges. Deleting from a graph needs a repair or tombstone strategy. Inserts happen under the write lock, so a slow insert blocks readers of that scope |
 | **IVF** (clusters) | Cluster vectors, search only the nearest clusters | Good for large scopes | Needs training data to build centroids. Start flat, train after N entries, rebuild when the data drifts. A rebuild must not break the "mutators must not throw" rule |
-| **Quantization** (scalar, product, binary) | Store smaller vectors, score faster | Good as an inner step | The index receives the full `float[]` and may keep it. Keep a compact copy for the scan, then **re-score the best few with the exact vector** so the reported score is a true cosine. The store re-checks the threshold on what you return |
+| **Quantization** (product, binary) | Store smaller vectors, score faster. The two-step index already does this with signed bytes, without approximating | Good as an inner step | The index receives the full `float[]` and may keep it. Keep a compact copy for the scan, then **re-score the best few with the exact vector** so the reported score is a true cosine. The store re-checks the threshold on what you return |
 | **Flat with SIMD or GPU** | Same search, faster math | Use `ISimilarityScorer` | Only the scoring step changes |
 
 Constraints that apply to all of them (from the contract above):
@@ -131,10 +166,10 @@ Constraints that apply to all of them (from the contract above):
 2. Slots are dense. If your structure uses its own ids, keep a map and honour swap-remove.
 3. Return only live results. Check `expiresAtTimestamps[slot]` and keep searching if the best candidate is expired.
 4. Only one result. If your algorithm finds top-k internally, re-rank and return the best.
-5. Keep memory in mind: the in-memory size budget (`ISizeEstimator`) counts the entry, not your index structure. A graph index adds memory the budget cannot see. Provide your own `ISizeEstimator` if that matters.
+5. Keep memory in mind: the in-memory size budget (`ISizeEstimator`) counts the entry, not your index structure. Return what your index adds per vector from `EstimateBytesPerVector`, so the budget sees it.
 6. Add tests in the style of `tests/Semdis.InMemory.Tests` (`EngineHardeningTests` covers misbehaving indexes): a result with a bad slot, an expired entry and a result below the threshold must each be a miss.
 
-> **PLANNED:** a recall test harness (compare an approximate index to the flat index on the same data) would be the right gate for any approximate index. It does not exist yet.
+> **PLANNED:** a recall test harness for approximate indexes does not exist yet. For an exact index, copy `tests/Semdis.InMemory.Tests/TwoStepIndexEquivalenceTests.cs`, which makes the same random changes to both indexes and compares every answer.
 
 ## The match guard and hybrid lexical matching
 
@@ -296,7 +331,7 @@ The default `ClockEvictionPolicy` (`src/Semdis.InMemory/Eviction/ClockEvictionPo
 
 ## Size estimators
 
-`ISizeEstimator.Estimate(question, canonicalKey, response, dimensions, tags, hasExpiry)` returns the byte count that becomes `CacheEntry.EstimatedBytes` and is counted against `MaxBytes` and `MaxEntryBytes`. It runs with no lock held. The default, `DefaultSizeEstimator` (`src/Semdis.InMemory/Sizing/DefaultSizeEstimator.cs`), assumes 64-bit .NET object layout. Replace it only if you add structures (like a graph index) that use memory the default cannot see.
+`ISizeEstimator.Estimate(question, canonicalKey, response, dimensions, tags, hasExpiry)` returns the byte count that becomes `CacheEntry.EstimatedBytes` and is counted against `MaxBytes` and `MaxEntryBytes`. It runs with no lock held. The default, `DefaultSizeEstimator` (`src/Semdis.InMemory/Sizing/DefaultSizeEstimator.cs`), assumes 64-bit .NET object layout. Memory that belongs to the vector index does not need a new estimator: report it from `IVectorIndexFactory.EstimateBytesPerVector`. Replace the estimator only if something else uses memory the default cannot see.
 
 ## Putting it together
 

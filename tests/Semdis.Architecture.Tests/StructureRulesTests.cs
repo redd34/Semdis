@@ -79,6 +79,7 @@ public sealed class StructureRulesTests
         // Internal engine types (exceptions and equality records are exempt by rule and need no entry).
         "Semdis.InMemory.Partitioning.Partition",
         "Semdis.InMemory.Expiry.ExpiryTracker",
+        "Semdis.InMemory.Indexing.CompressedVectors",
         // Internal bookkeeping of the dashboard's metrics collector, on the path of every measurement.
         "Semdis.Dashboard.Collection.InstrumentSeries",
         "Semdis.Dashboard.Collection.MetricSeries",
@@ -93,6 +94,12 @@ public sealed class StructureRulesTests
         // The internal InMemory engine types.
         "Semdis.InMemory.Partitioning.Partition",
         "Semdis.InMemory.Expiry.ExpiryTracker",
+        // The parts of the two-step index: its storage, split, measurements and byte comparison.
+        "Semdis.InMemory.Indexing.CompressedVectors",
+        "Semdis.InMemory.Indexing.CompressedPart",
+        "Semdis.InMemory.Indexing.CompressedQuery",
+        "Semdis.InMemory.Indexing.TwoStepLayout",
+        "Semdis.InMemory.Indexing.SignedByteDotProduct",
         // Internal bookkeeping of the dashboard's metrics collector.
         "Semdis.Dashboard.Collection.InstrumentSeries",
         "Semdis.Dashboard.Collection.MetricSeries",

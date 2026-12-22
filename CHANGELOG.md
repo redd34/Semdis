@@ -4,7 +4,7 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
-Cache metrics, and a local dashboard to look at them. Both are off until you turn them on.
+Cache metrics, a local dashboard to look at them, and a faster vector index for the in-memory store. All are off until you turn them on.
 
 ### Added
 
@@ -13,6 +13,9 @@ Cache metrics, and a local dashboard to look at them. Both are off until you tur
 - `ISemdisStoreDecorator` (experimental): wraps the store of every cache in the container, for example to log or measure it. See [store decorators](docs/components/hosting-and-di/README.md#store-decorators).
 - `Semdis.Dashboard`, a new package: `AddSemdisDashboard()` and `MapSemdisDashboard()` add a read-only page at `/semdis` that shows hit rate, lookup time, size, errors and chat outcomes live, and the same numbers as JSON at `/semdis/feed`. By default it is mapped only in Development and answers only requests from the same machine. See [dashboard](docs/components/dashboard/README.md).
 - `samples/Semdis.DashboardSample`: a web app with made-up traffic that shows the dashboard. It needs no API key.
+- `UseTwoStepIndex()`: an opt-in vector index for the in-memory store that gives the same entries and scores as the default scan, faster: about 6x to 12x at the median over 29,000 real embeddings on an Apple M4 Max. Its speed on x64 is not measured yet. It adds about a quarter to the vector memory, which counts against `MaxBytes`. Settings (`Enabled`, `MinEntries`, `SliceDimensions`) bind from `Semdis:Caches:{name}:Components:TwoStepIndex`. See [the two-step index](docs/extending/indexes-and-algorithms.md#the-two-step-index).
+- `IVectorIndexFactory.EstimateBytesPerVector`: the memory an index keeps per vector, added to the size estimate of each entry. The default is 0, so existing factories keep working. `IndexAwareSizeEstimator` does the adding for a store you build by hand.
+- `eval/Semdis.Eval --search N`: times both indexes on real embeddings and checks that their answers are equal.
 
 ### Changed
 
