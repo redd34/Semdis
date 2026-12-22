@@ -4,6 +4,30 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
+Fixes for defects found by trying Semdis the way a new user would. Two can change behaviour after an upgrade: exact matching of text on several lines, and a stricter store conformance kit.
+
+### Added
+
+- `ChatCacheOutcome.MatchedEntry` and `StoredEntry`: handles (`IChatEntryHandle`) that remove one cached chat answer without showing its scope. A handle works only in the process that created it, and there is still no tenant-wide erase. See [removing a cached answer](docs/components/chat-middleware/README.md#removing-a-cached-answer).
+- `ChatCacheOutcome.MatchedQuestion`: with `CaptureText` on, the cached question a hit matched, cut to `MaxCapturedChars`, so you can review matches in Observe mode. It comes from an earlier request in the same scope, so it may be another user's text. It is never added to metrics, traces or logs.
+- `IChatProviderAdapter.TrustsOptionsProperty`: an adapter can vouch for a property of a derived `ChatOptions` type that it covers in the fingerprint. The default is `false`. The chat middleware guide has [an adapter for Semantic Kernel](docs/components/chat-middleware/README.md#an-adapter-for-semantic-kernel), so calls that carry a `Kernel` can use the cache.
+
+### Changed
+
+- **Exact matching keeps the layout of text on several lines.** Line breaks, indentation and the spaces inside each line now count, so a multi-line question no longer matches its one-line form. Line endings (CRLF, CR, LF), white space at the end of each line and blank lines around the text are still ignored, and text on one line matches as before. Multi-line entries that older versions stored in PostgreSQL miss on exact lookup. See [ADR 0019](docs/decisions/0019-multi-line-text-keeps-its-layout.md).
+- `Semdis.Testing`: four new conformance tests (57 in all) fail a store that scores vectors without making them unit length, keeps the old tags or time to live when an entry is replaced, or lets an expired entry hide a live one. A third-party store that passed before may newly fail.
+- The `NothingCached` warning (event 2017) for `unknown_options` names the options type and the unknown properties, never their values.
+- When an embedding generator reports no vector size, as the common OpenAI and Ollama adapters do, the error names the model and says how to give the size.
+
+### Fixed
+
+- Two texts that differ only in line breaks or indentation, such as two Python programs, were an exact hit, so one got the other's answer.
+- The privacy guide said that `RemoveByTagAsync` and `InvalidateScopeAsync` remove chat entries. They do not reach them; the guide now gives steps that work and their limits.
+- The README quickstart did not compile as written. It is now one complete `Program.cs`, and a test keeps it identical to `samples/Semdis.Quickstart`.
+- The sample eviction policy in the docs kept removed answers in memory and grew without limit.
+- The docs said lookups never wait for each other. A lookup can wait while a write to its scope waits behind a long lookup.
+- `CanonicalizeInto` of the built-in Unicode normalizer threw when the text needed NFC composition and the source and destination overlapped.
+
 ## [0.1.0-preview.4] - 2026-12-22
 
 Cache metrics, a local dashboard to look at them, and a faster vector index for the in-memory store. All are off until you turn them on.
