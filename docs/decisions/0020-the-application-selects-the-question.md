@@ -11,9 +11,9 @@ Many prompts put retrieved context and the question into one user message. The c
 ## Decision
 
 - `UseQuestionSelector(Func<string, Range?>)` is opt-in. It returns **where** the question is, not a string. The middleware then knows exactly which text is left over, so none can be lost without notice.
-- The text before and after the question is hashed and joined to the request fingerprint. `ChatRuntime` does this, not the fingerprinter, so a custom fingerprinter cannot leave it out. The hash also covers where each part of the message starts, because the provider sees that and the joined text does not show it. Source: `src/Semdis.Extensions.AI/Runtime/ChatRuntime.cs`.
+- The text before and after the question is hashed and joined to the request fingerprint. `ChatRuntime` does this, not the fingerprinter, so a custom fingerprinter cannot leave it out. The hash also covers where each part of the message starts, because the provider sees that and the joined text does not show it. A question that is itself split over parts also has its exact text in the hash, because matching ignores extra spaces. Source: `src/Semdis.Extensions.AI/Runtime/ChatRuntime.cs`.
 - The hash is added whenever a selector is set, also when nothing surrounds the question. Entries from before hold whole prompts, and a selected question must not match them.
-- It fails closed. `null` bypasses as `question_not_selected`; an exception or a range outside the text bypasses as `eligibility_error`. Another bypass rule that applies is reported first, except the length rule, which then measured the whole message. Nothing is captured when no question was selected.
+- It fails closed. `null` bypasses as `question_not_selected`; an exception or a range outside the text bypasses as `eligibility_error`. Another bypass rule that applies is reported first, except the length rule, which then measured the whole message, and the rules after it. `CaptureText` records no question when none was selected.
 - The default stays: with no selector the whole text is the question. Fingerprints then do not change, so existing entries still match.
 
 Not chosen: guessing the context from line breaks or length. A wrong guess either brings the wrong matches back or drops hits, and nobody would see why.

@@ -290,7 +290,7 @@ public partial class ChatRuntime : IChatRuntime
     }
 
     // The provider sees where each part of the message starts, and the joined text does not show it. Positions are counted from the nearest end of the question,
-    // so a question of another length keeps them.
+    // so a question of another length keeps them. A question that is split itself is matched as written only: matching ignores extra spaces, which moves the split.
     private static void WriteParts(ChatRequestView view, int before, int after, CanonicalWriter writer)
     {
         int questionEnd = before + view.Question!.Length;
@@ -304,6 +304,7 @@ public partial class ChatRuntime : IChatRuntime
             else if (position < questionEnd)
             {
                 writer.WriteInt64(ChatConstants.Fingerprint.Tags.PartInsideQuestion, position - before);
+                writer.WriteString(ChatConstants.Fingerprint.Tags.SplitQuestion, view.Question);
             }
             else
             {

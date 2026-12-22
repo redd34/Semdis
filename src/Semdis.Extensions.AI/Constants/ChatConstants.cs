@@ -436,6 +436,7 @@ internal static class ChatConstants
             internal const string AfterQuestion = "question.after";
             internal const string PartBeforeQuestion = "part.before";
             internal const string PartInsideQuestion = "part.inside";
+            internal const string SplitQuestion = "question.split";
             internal const string PartAfterQuestion = "part.after";
             internal const string PartIsText = "part.text";
             internal const string Provider = "provider";

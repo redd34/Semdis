@@ -98,6 +98,7 @@ public sealed class QuestionSelectorTests
     [InlineData("before |#|after Question: which", "before after |#|Question: which")]
     [InlineData("Question: which| is first", "Question: which is| first")]
     [InlineData("context Question: which", "context |Question: which")]
+    [InlineData("Question: x a|  b first", "Question: x  |a b first")] // same offsets, and the same question once extra spaces are ignored
     public async Task Text_split_into_other_parts_is_never_served(string first, string second)
     {
         using Rig rig = Serve(

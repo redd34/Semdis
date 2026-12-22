@@ -8,7 +8,7 @@ Fixes for defects found by trying Semdis the way a new user would, and for two w
 
 ### Security
 
-- Chat: a scoped or transient `IChatHitVerifier` behind a singleton client is taken from a new service scope for every check. Before, the first instance was kept, so a verifier that read the user when constructed checked every later request as the first user. A type passed to `UseHitVerifier<T>()` without being registered is also created for each check. Register a verifier that is slow to create or shares state between requests as a singleton, and then read the user inside the check.
+- Chat: a scoped or transient `IChatHitVerifier` behind a singleton client is taken from a new service scope for every check. Before, the first instance was kept, so a verifier that read the user when constructed checked every later request as the first user. A type passed to `UseHitVerifier<T>()` without being registered is also created for each check, with every client. Register a verifier that is slow to create or shares state between requests as a singleton, and then read the user inside the check.
 - Chat: a registered `IChatHitVerifier` that resolves to `null` now rejects the hit. Before, it meant that hits were not verified.
 
 ### Added
@@ -20,7 +20,7 @@ Fixes for defects found by trying Semdis the way a new user would, and for two w
 
 ### Changed
 
-- Building a chat client from the root provider no longer creates a scope resolver to try it. A missing registration still fails at that point; one that cannot be created now shows as `scope_error` on each request.
+- Building a chat client no longer creates a scope resolver or hit verifier to try it. A missing resolver still fails at that point. One that cannot be created now shows as `scope_error` on each request, and a verifier that cannot be created rejects each hit as `verifier_error`.
 - **Breaking for your own `ISemdisChatBuilder` implementations:** the interface has a new member, `UseQuestionSelector`. Code that only calls the builder is not affected.
 - **Exact matching keeps the layout of text on several lines.** Line breaks, indentation and the spaces inside each line now count, so a multi-line question no longer matches its one-line form. Line endings (CRLF, CR, LF), white space at the end of each line and blank lines around the text are still ignored, and text on one line matches as before. Multi-line entries that older versions stored in PostgreSQL miss on exact lookup. See [ADR 0019](docs/decisions/0019-multi-line-text-keeps-its-layout.md).
 - `Semdis.Testing`: four new conformance tests (57 in all) fail a store that scores vectors without making them unit length, keeps the old tags or time to live when an entry is replaced, or lets an expired entry hide a live one. The exact-match test now also covers text on several lines, so a store that joins lines fails. A third-party store that passed before may newly fail.
@@ -30,7 +30,7 @@ Fixes for defects found by trying Semdis the way a new user would, and for two w
 ### Fixed
 
 - Building a chat client from the root provider failed when the scope resolver was scoped or transient and implemented only `IAsyncDisposable`.
-- A scope resolver type that was not registered was created for each request and never disposed.
+- A scope resolver type that was not registered was never disposed. It is now created for each request and disposed after it, also for a client built in a service scope or without dependency injection.
 - Calling `UseScopeResolver` on a `SemdisChatBuilder` again changed the clients that it had already built.
 - Two texts that differ only in line breaks or indentation, such as two Python programs, were an exact hit, so one got the other's answer.
 - The privacy guide said that `RemoveByTagAsync` and `InvalidateScopeAsync` remove chat entries. They do not reach them; the guide now gives steps that work and their limits.

@@ -312,6 +312,110 @@ public sealed class ServeWrongAnswerTests
         Assert.Equal(2, inner.Calls);
     }
 
+    // A provider that wraps the container and adds services of its own: the container says that they are not registered, but the provider gives them.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Services_that_a_wrapping_provider_adds_are_used(bool scoped)
+    {
+        var inner = new CountingChatClient();
+        await using ServiceProvider provider = Services().BuildServiceProvider(validateScopes: true);
+        await using AsyncServiceScope scope = provider.CreateAsyncScope();
+        ScriptedVerifier verifier = ScriptedVerifier.Rejecting("no");
+        var wrapper = new WrappingProvider(scoped ? scope.ServiceProvider : provider, verifier, new LoggingResolver([]));
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(wrapper);
+
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+
+        Assert.Equal((2, 1), (inner.Calls, verifier.Calls));
+    }
+
+    // Falling back to a new instance would use one that the application did not configure.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Registered_type_that_resolves_to_null_is_not_replaced_by_a_new_instance(bool verifier)
+    {
+        var inner = new CountingChatClient();
+        ServiceCollection services = Services();
+        services.AddSingleton(new List<string>());
+        services.AddTransient<LoggingVerifier>(_ => null!);
+        services.AddTransient<LoggingResolver>(_ => null!);
+        services.AddSemdisChat("faq", configure: chat => _ = verifier
+            ? chat.UseSingleTenantScope("staff", "kb-1").UseHitVerifier<LoggingVerifier>()
+            : chat.UseScopeResolver<LoggingResolver>());
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(provider);
+
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, inner.Calls);
+        Assert.Empty(provider.GetRequiredService<List<string>>());
+    }
+
+    // Such a provider cannot say what is registered, so the instance it gives when asked is the one that is used.
+    [Fact]
+    public void Minimal_provider_is_asked_once()
+    {
+        int asked = 0;
+        ScriptedVerifier rejecting = ScriptedVerifier.Rejecting("no");
+        var provider = new DelegateProvider(type =>
+        {
+            if (type != typeof(IChatHitVerifier))
+            {
+                return null;
+            }
+
+            asked++;
+            return asked == 1 ? rejecting : ScriptedVerifier.Accepting();
+        });
+
+        SemdisChatDependencies built = new SemdisChatBuilder("faq").UseSingleTenantScope("staff", "kb-1").Build(provider, null, []);
+
+        Assert.Same(rejecting, built.Verifier);
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
+    public async Task Provider_that_hides_the_registration_check_still_gets_a_scope_per_request()
+    {
+        var inner = new CountingChatClient();
+        ServiceCollection services = Services();
+        services.AddScoped<ISemdisChatScopeResolver>(_ => new ConstructedForTenant());
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        var hiding = new DelegateProvider(type => type == typeof(IServiceProviderIsService) || type == typeof(IServiceProviderIsKeyedService) ? null : provider.GetService(type));
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(hiding);
+
+        await AssertTenantsAreIsolated(client, inner);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Unregistered_types_are_created_and_released_for_every_use_outside_the_root_provider_too(bool scoped)
+    {
+        var log = new List<string>();
+        ServiceCollection services = Services();
+        services.AddSingleton(log);
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        await using AsyncServiceScope scope = provider.CreateAsyncScope();
+        IServiceProvider given = scoped ? scope.ServiceProvider : new DelegateProvider(type => type == typeof(List<string>) ? log : null);
+        SemdisChatDependencies built = new SemdisChatBuilder("faq").UseScopeResolver<LoggingResolver>().UseHitVerifier<LoggingVerifier>().Build(given, null, []);
+        var view = new ChatRequestView("faq", [], null, null, false, new SemdisChatOptions());
+
+        Assert.Empty(log);
+        for (int i = 0; i < 2; i++)
+        {
+            await built.ScopeResolver.ResolveAsync(view, TestContext.Current.CancellationToken);
+            await built.Verifier!.VerifyAsync(new ChatHitCandidate(view, "q", "a", CacheMatchKind.Exact, 1f), TestContext.Current.CancellationToken);
+        }
+
+        string[] one = ["resolver", "resolver released", "verifier", "verifier released"];
+        Assert.Equal([.. one, .. one], log);
+    }
+
     [Fact]
     public async Task Changing_the_builder_later_does_not_change_a_client_that_was_built()
     {
@@ -401,6 +505,16 @@ public sealed class ServeWrongAnswerTests
 
         protected override ValueTask<ChatHitVerdict> VerifyCoreAsync(ChatHitCandidate candidate, CancellationToken cancellationToken) =>
             new(string.Equals(_user, "alice-corp", StringComparison.Ordinal) ? Accept() : Reject("not_alice"));
+    }
+
+    private sealed class DelegateProvider(Func<Type, object?> get) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => get(serviceType);
+    }
+
+    private sealed class WrappingProvider(IServiceProvider container, params object[] added) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => Array.Find(added, a => serviceType != typeof(object) && serviceType.IsInstanceOfType(a)) ?? container.GetService(serviceType);
     }
 
     public sealed class LoggingVerifier : ChatHitVerifierBase, IAsyncDisposable
