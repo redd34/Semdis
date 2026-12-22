@@ -82,6 +82,110 @@ internal static class SemdisConstants
         internal const string UseMatchGuard = "UseMatchGuard";
     }
 
+    /// <summary>Metric names, units, tags and values. The meter name and the shared tag keys match the chat middleware's.</summary>
+    internal static class Telemetry
+    {
+        /// <summary>The meter name.</summary>
+        internal const string MeterName = "Semdis";
+
+        /// <summary>The bucket boundaries of every duration histogram, in seconds: 1 microsecond to 1 second.</summary>
+        internal static readonly double[] DurationBuckets =
+        [
+            0.000001,
+            0.000005,
+            0.00001,
+            0.000025,
+            0.00005,
+            0.0001,
+            0.00025,
+            0.0005,
+            0.001,
+            0.0025,
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            1,
+        ];
+
+        /// <summary>Instrument names.</summary>
+        internal static class Metrics
+        {
+            internal const string Lookups = "semdis.cache.lookups";
+            internal const string LookupDuration = "semdis.cache.lookup.duration";
+            internal const string Writes = "semdis.cache.writes";
+            internal const string WriteDuration = "semdis.cache.write.duration";
+            internal const string Removals = "semdis.cache.removals";
+            internal const string Errors = "semdis.cache.errors";
+            internal const string Entries = "semdis.cache.entries";
+            internal const string Size = "semdis.cache.size";
+            internal const string EntriesLimit = "semdis.cache.entries.limit";
+            internal const string SizeLimit = "semdis.cache.size.limit";
+        }
+
+        /// <summary>Instrument units.</summary>
+        internal static class Units
+        {
+            internal const string Lookup = "{lookup}";
+            internal const string Write = "{write}";
+            internal const string Entry = "{entry}";
+            internal const string Error = "{error}";
+            internal const string Seconds = "s";
+            internal const string Bytes = "By";
+        }
+
+        /// <summary>Instrument descriptions.</summary>
+        internal static class Descriptions
+        {
+            internal const string Lookups = "Store lookups by stage and result. A hit means found, not served.";
+            internal const string LookupDuration = "Store lookup duration.";
+            internal const string Writes = "Store writes by result.";
+            internal const string WriteDuration = "Store write duration.";
+            internal const string Removals = "Entries removed on request or by compaction. Evictions are not counted.";
+            internal const string Errors = "Store calls that threw, by operation. Cancelled calls are not errors.";
+            internal const string Entries = "Entries held, for stores that track their size.";
+            internal const string Size = "Estimated bytes held, for stores that track their size.";
+            internal const string EntriesLimit = "The configured entry limit.";
+            internal const string SizeLimit = "The configured byte limit.";
+        }
+
+        /// <summary>Tag keys.</summary>
+        internal static class Tags
+        {
+            internal const string CacheName = "semdis.cache.name";
+            internal const string Stage = "semdis.stage";
+            internal const string Result = "semdis.result";
+            internal const string Reason = "semdis.reason";
+            internal const string Operation = "semdis.operation";
+            internal const string ErrorType = "error.type";
+        }
+
+        /// <summary>The bounded tag values.</summary>
+        internal static class Values
+        {
+            internal const string Exact = "exact";
+            internal const string Semantic = "semantic";
+            internal const string Hit = "hit";
+            internal const string Miss = "miss";
+            internal const string Cancelled = "cancelled";
+            internal const string Error = "error";
+            internal const string Stored = "stored";
+            internal const string Replaced = "replaced";
+            internal const string RejectedTooLarge = "rejected_too_large";
+            internal const string RejectedStaleScope = "rejected_stale_scope";
+            internal const string ReasonEntry = "entry";
+            internal const string ReasonTag = "tag";
+            internal const string ReasonScope = "scope";
+            internal const string ReasonExpired = "expired";
+            internal const string OperationVersion = "version";
+            internal const string OperationWrite = "write";
+            internal const string OperationRemove = "remove";
+            internal const string OperationCompact = "compact";
+        }
+    }
+
     /// <summary>Fixed message texts.</summary>
     internal static class Messages
     {
@@ -111,6 +215,9 @@ internal static class SemdisConstants
 
         /// <summary>Composite format for a UseStore selector that returned no store factory: cache name.</summary>
         internal static readonly CompositeFormat StoreFactorySelectorReturnedNull = CompositeFormat.Parse("Cache '{0}': the UseStore selector returned null. Return a store factory, or remove the UseStore call to use the default store.");
+
+        /// <summary>Composite format for a store decorator that returned no store: cache name, decorator type name.</summary>
+        internal static readonly CompositeFormat StoreDecoratorReturnedNull = CompositeFormat.Parse("Cache '{0}': store decorator '{1}' returned null. Return the store it was given to leave it unchanged.");
 
         /// <summary>Reported when the startup check cannot find the cache provider.</summary>
         internal const string ProviderNotRegistered = "ISemdisCacheProvider is not registered.";

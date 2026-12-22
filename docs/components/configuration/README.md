@@ -1,8 +1,8 @@
 # Configuration reference
 
-**What this is:** every option you can set in Semdis, with its type, its default, what it means and what values are valid. It covers the cache options, the embedding settings, the limits, the in-memory store options and the chat middleware options (including timeouts and bypass switches). It ends with a full `appsettings.json` example, the same settings in code, and the reason constants live in one file per package. Read it when you tune a cache or when a startup validation message tells you a value is wrong.
+**What this is:** every option you can set in Semdis, with its type, its default, what it means and what values are valid. It covers the cache options, the embedding settings, the limits, the in-memory store options, the chat middleware options (including timeouts and bypass switches) and the dashboard options. It ends with a full `appsettings.json` example, the same settings in code, and the reason constants live in one file per package. Read it when you tune a cache or when a startup validation message tells you a value is wrong.
 
-Defaults on this page come from the constants files, so they are the real values: `src/Semdis/Constants/SemdisConstants.cs`, `src/Semdis.InMemory/Constants/InMemoryConstants.cs` and `src/Semdis.Extensions.AI/Constants/ChatConstants.cs`. How layers combine is explained in [hosting-and-di](../hosting-and-di/README.md#options-layering).
+Defaults on this page come from the constants files, so they are the real values: `src/Semdis/Constants/SemdisConstants.cs`, `src/Semdis.InMemory/Constants/InMemoryConstants.cs` and `src/Semdis.Extensions.AI/Constants/ChatConstants.cs`. (The two dashboard options are plain switches that default to `false`.) How layers combine is explained in [hosting-and-di](../hosting-and-di/README.md#options-layering).
 
 ## Which options class is for what
 
@@ -14,6 +14,9 @@ Defaults on this page come from the constants files, so they are the real values
 | `InMemoryStoreOptions` | `Semdis.InMemory` | The engine itself. You set it directly only when you build an `InMemoryStore` by hand. `CacheComposer` fills it from `SemdisCacheOptions`. | `src/Semdis.InMemory/InMemoryStoreOptions.cs` |
 | `TwoStepIndexOptions` | `Semdis.InMemory` | The two-step vector index of one cache, turned on with `UseTwoStepIndex()` | `src/Semdis.InMemory/Indexing/TwoStepIndexOptions.cs` |
 | `SemdisChatOptions` | `Semdis.Extensions.AI` | The chat middleware of one cache, with `Timeouts` and `Bypass` inside | `src/Semdis.Extensions.AI/Options/SemdisChatOptions.cs` |
+| `SemdisDashboardOptions` | `Semdis.Dashboard` | Who may open the dashboard | `src/Semdis.Dashboard/SemdisDashboardOptions.cs` |
+
+Cache metrics have no options: they are on when you call `AddMetrics()` and off when you do not. See [telemetry](../telemetry/README.md#turn-cache-metrics-on).
 
 ## SemdisCacheOptions
 
@@ -196,6 +199,19 @@ Serve mode is configured with `Mode = Serve` (live reloadable), `ServeSimilarity
 
 > **PLANNED - not built yet:** a configurable staleness policy for served hits and built-in verifiers. Only the verifier hook exists.
 
+## SemdisDashboardOptions
+
+Set in code only: `AddSemdisDashboard(o => ...)`. The dashboard does not read the `Semdis` configuration section, so a settings file cannot open it by accident. Both options are read once, at startup.
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `AllowOutsideDevelopment` | `bool` | `false` | Maps the dashboard in every environment, not only Development. |
+| `AllowRemoteRequests` | `bool` | `false` | Answers other machines and other host names, not only requests from this machine for a local name. |
+
+> **Warning:** with either one on, add `RequireAuthorization()` to `MapSemdisDashboard()`. Behind a reverse proxy on the same machine every visitor looks local. See [who may see it](../dashboard/README.md#who-may-see-it).
+
+The address is not an option. It is the argument of `MapSemdisDashboard`, by default `/semdis`.
+
 ## A full appsettings.json
 
 Pass `builder.Configuration.GetSection("Semdis")` to `AddSemdis` (and to `AddSemdisChat`). Declare each cache in code too, because config alone does not create a cache.
@@ -323,8 +339,9 @@ The rule (see [engineering](../../engineering/README.md)): **one `Constants/<Nam
 |---|---|---|
 | `Semdis.Abstractions` | `src/Semdis.Abstractions/Constants/AbstractionsConstants.cs` | limits on tags, the scope fingerprint domain and prefix, buffer growth numbers, fixed messages, the experimental diagnostic id |
 | `Semdis.InMemory` | `src/Semdis.InMemory/Constants/InMemoryConstants.cs` | store defaults, buffer and size-estimator numbers, scoring tolerance, validation messages |
-| `Semdis` | `src/Semdis/Constants/SemdisConstants.cs` | limits, defaults, configuration section names, fixed messages |
+| `Semdis` | `src/Semdis/Constants/SemdisConstants.cs` | limits, defaults, configuration section names, fixed messages, cache metric names and buckets |
 | `Semdis.Extensions.AI` | `src/Semdis.Extensions.AI/Constants/ChatConstants.cs` | option defaults, timeouts, limits, bypass and admission codes, telemetry names, log templates |
+| `Semdis.Dashboard` | `src/Semdis.Dashboard/Constants/DashboardConstants.cs` | series limits, routes, response headers, feed property names, log ids and templates |
 
 Why this way:
 
@@ -341,5 +358,6 @@ When you add an option, add its default to the package's constants file first, r
 - [Hosting and DI](../hosting-and-di/README.md): how layers combine, startup checks
 - [Cache engine](../cache-engine/README.md): what the store options do at run time
 - [Chat middleware](../chat-middleware/README.md): what the chat options control
-- [Telemetry](../telemetry/README.md): the telemetry names live in `ChatConstants`
+- [Telemetry](../telemetry/README.md): the telemetry names live in `SemdisConstants` and `ChatConstants`
+- [Dashboard](../dashboard/README.md): what the dashboard options protect
 - [Engineering rules](../../engineering/README.md): the constants rule and the other repo rules

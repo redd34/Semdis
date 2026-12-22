@@ -22,23 +22,23 @@ Sources: `.editorconfig`, `.globalconfig`, `tests/Semdis.Architecture.Tests/Stru
 
 ### How the structure tests work
 
-`StructureRulesTests` loads the five shipped assemblies by reflection and checks every top-level type. Each rule has a short **allowlist** written in the test file, and every allowlist entry carries a comment saying why. Several more tests (names ending `_Has_No_Redundant_Entries`, `_Has_No_Stale_Entries` or `_Is_Not_Stale`) fail when an allowlist entry is no longer needed, so the lists cannot silently grow stale.
+`StructureRulesTests` loads the seven shipped assemblies by reflection and checks every top-level type. Each rule has a short **allowlist** written in the test file, and every allowlist entry carries a comment saying why. Several more tests (names ending `_Has_No_Redundant_Entries`, `_Has_No_Stale_Entries` or `_Is_Not_Stale`) fail when an allowlist entry is no longer needed, so the lists cannot silently grow stale.
 
 | Allowlist in the test | What it holds today |
 |---|---|
 | Public classes without an interface or base class | Data types: `CacheEntry`, `CachedResponse`, `CacheScope`, the options classes, `ChatRequestView`, `ChatProbe`, `ChatRuntimeSettings`, `PreparedChatRequest`, `SemdisChatDependencies`, and the two startup-check marker types. |
-| Sealed classes | `CacheEntry`, `CachedResponse`, `CacheScope`, and the internal engine types `Partition` and `ExpiryTracker`. Exceptions and records are exempt by rule. |
-| Non-public top-level types | `QuestionKey`, `Partition`, `ExpiryTracker`, the five `*Constants` classes and `SemdisChatLog`. |
-| Namespaces outside the assembly name | The three discoverability extensions (`AddSemdis`, `AddSemdisChat`, `UseSemdis`). |
+| Sealed classes | `CacheEntry`, `CachedResponse`, `CacheScope`, the internal engine types `Partition` and `ExpiryTracker`, and the dashboard collector's internal types `InstrumentSeries`, `MetricSeries` and `SeriesBudget`. Exceptions and records are exempt by rule. |
+| Non-public top-level types | `QuestionKey`, `Partition`, `ExpiryTracker`, the three dashboard collector types above, the `*Constants` classes, and the log holders `SemdisChatLog` and `DashboardLog`. |
+| Namespaces outside the assembly name | The six discoverability extensions (`AddSemdis`, `AddMetrics`, `AddSemdisChat`, `UseSemdis`, `AddSemdisDashboard`, `MapSemdisDashboard`). |
 | Template base classes | `QuestionNormalizerBase`, `EvictionPolicyBase`, `SemdisStoreFactoryBase`, `ChatAdmissionPolicyBase`, `ChatEligibilityPolicyBase`, `ChatRequestFingerprinterBase`, `SemdisChatObserverBase`. |
 
 One more check: a public static class may only hold extension methods, constants, properties and fields. Real work belongs in an injectable service. The two exceptions are the telemetry tag holder `ChatTags` and `EmbeddingValidator`, whose checks every store must apply identically (see [ADR 0014](../decisions/0014-async-store-contract.md)).
 
-> **Note:** the three extension files that keep a `Microsoft.Extensions.*` namespace use `#pragma warning disable IDE0130` with a comment. This is the usual .NET convention: `services.AddSemdis()` should be discoverable without an extra `using`. The files are `src/Semdis/DependencyInjection/SemdisServiceCollectionExtensions.cs`, `src/Semdis.Extensions.AI/SemdisChatServiceCollectionExtensions.cs` and `src/Semdis.Extensions.AI/SemdisChatClientBuilderExtensions.cs`.
+> **Note:** the six extension files that keep a `Microsoft.*` namespace use `#pragma warning disable IDE0130` with a comment. This is the usual .NET convention: `services.AddSemdis()` should be discoverable without an extra `using`. The files are `SemdisServiceCollectionExtensions.cs` and `SemdisMetricsBuilderExtensions.cs` in `src/Semdis/DependencyInjection/`, `SemdisChatServiceCollectionExtensions.cs` and `SemdisChatClientBuilderExtensions.cs` in `src/Semdis.Extensions.AI/`, and `SemdisDashboardServiceCollectionExtensions.cs` and `SemdisDashboardEndpointRouteBuilderExtensions.cs` in `src/Semdis.Dashboard/Hosting/`.
 
 ### Constants: what the rule means exactly
 
-Each package has one `internal static class` in `Constants/`: `AbstractionsConstants`, `InMemoryConstants`, `SemdisConstants`, `ChatConstants`, `SemdisTestingConstants`. Inside, nested classes group the values (for example `Limits`, `Defaults`, `Messages`). Option default values live there too, so the default for a setting is never typed in two places.
+Each package has one `internal static class` in `Constants/`: `AbstractionsConstants`, `InMemoryConstants`, `SemdisConstants`, `ChatConstants`, `PostgreSqlConstants`, `DashboardConstants`, `SemdisTestingConstants`. Inside, nested classes group the values (for example `Limits`, `Defaults`, `Messages`). Option default values live there too, so the default for a setting is never typed in two places.
 
 Two details that surprise people:
 
@@ -49,9 +49,9 @@ Two details that surprise people:
 
 ![Four runtime packages stacked, each depending only on those below](../assets/images/engineering/package-layers.svg)
 
-*Figure 1. Dependencies point down. The picture shows four packages. Two more reference only `Semdis.Abstractions`: `Semdis.Testing` (the store conformance kit) and `Semdis.Storage.PostgreSql` (the PostgreSQL store, which also uses Npgsql); no other package references either of them.*
+*Figure 1. Dependencies point down. The picture shows four packages. Three more are not in it. `Semdis.Dashboard` (the local dashboard) references `Semdis` and ASP.NET Core. Two reference only `Semdis.Abstractions`: `Semdis.Testing` (the store conformance kit) and `Semdis.Storage.PostgreSql` (the PostgreSQL store, which also uses Npgsql); no other package references any of the three.*
 
-The layering is checked in two ways: the project references in each `.csproj`, and five ArchUnitNET rules (`Abstractions_Depends_On_No_Other_Semdis_Assembly`, `InMemory_Depends_Only_On_Abstractions`, `Semdis_Does_Not_Depend_On_Extensions_AI`, `Semdis_Does_Not_Depend_On_Testing`, `Testing_Depends_Only_On_Abstractions`). Note that `Semdis` references both `Semdis.Abstractions` and `Semdis.InMemory`.
+The layering is checked in two ways: the project references in each `.csproj`, and the ArchUnitNET rules in `ArchitectureRulesTests` (among them `Abstractions_Depends_On_No_Other_Semdis_Assembly`, `InMemory_Depends_Only_On_Abstractions`, `Semdis_Does_Not_Depend_On_Extensions_AI`, `Semdis_Does_Not_Depend_On_Testing`, `Testing_Depends_Only_On_Abstractions`, `Nothing_Depends_On_The_Dashboard`, `Dashboard_Depends_Only_On_The_Core_Package`). Note that `Semdis` references both `Semdis.Abstractions` and `Semdis.InMemory`.
 
 ## Public API tracking
 
@@ -74,7 +74,7 @@ All of these come from `Directory.Build.props` unless noted.
 | `Deterministic`, `ContinuousIntegrationBuild` | true (the second only when `CI=true`) | Reproducible packages. |
 | Central package management | `Directory.Packages.props` | One version per package. Libraries floor at 10.0.x so .NET 10 hosts are not forced onto 11.x; tests and the sample use 11.x. |
 | Package validation | `EnablePackageValidation` | Catches breaking changes between releases once there is a baseline. |
-| AOT | `IsAotCompatible` true by default; false in `Semdis` and `Semdis.Extensions.AI` | Their options binding uses reflection. Abstractions and InMemory stay AOT-clean. |
+| AOT | `IsAotCompatible` true by default; false in `Semdis`, `Semdis.Extensions.AI`, `Semdis.Dashboard` and `Semdis.Testing` | Options binding in `Semdis` and `Semdis.Extensions.AI` uses reflection, and the dashboard builds on `Semdis`. Abstractions and InMemory stay AOT-clean. |
 | Banned APIs | `BannedSymbols.txt` (all packages) and `BannedSymbols.Engine.txt` (InMemory only) | See [quality tools](quality-tools.md#banned-apis). |
 
 ## Versioning and packages

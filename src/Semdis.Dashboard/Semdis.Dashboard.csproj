@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Builds on the DI package, which is not trim/AOT clean. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <Description>Semdis, the semantic dictionary server for .NET: a local, read-only dashboard that shows hit rate, lookup time and size of the caches in the app you are debugging.</Description>
+    <PackageTags>$(PackageTags);dashboard;metrics;aspnetcore</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Semdis.Dashboard.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\Semdis\Semdis.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The page is put together from these when the app starts, so one request loads all of it. -->
+    <EmbeddedResource Include="Page\dashboard.html" LogicalName="Semdis.Dashboard.Page.dashboard.html" />
+    <EmbeddedResource Include="Page\dashboard.css" LogicalName="Semdis.Dashboard.Page.dashboard.css" />
+    <EmbeddedResource Include="Page\dashboard.js" LogicalName="Semdis.Dashboard.Page.dashboard.js" />
+  </ItemGroup>
+
+</Project>

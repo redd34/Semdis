@@ -30,3 +30,5 @@ This is a small open-source project, so these are best-effort goals and not prom
 ## Scope notes
 
 The most serious class of bug for a cache like this is data leaking between scopes (one user receiving another user's answer). Read [privacy and data isolation](docs/guides/privacy-and-isolation.md) to see what Semdis guarantees and what is your job as the caller.
+
+The [dashboard](docs/components/dashboard/README.md#who-may-see-it) (`Semdis.Dashboard`) answers only in Development and only requests from the same machine, unless you change that. A way around those defaults, or a question, answer, tenant or scope showing up on the page or in its feed, is a vulnerability: please report it. A dashboard opened with `AllowOutsideDevelopment` or `AllowRemoteRequests` and no `RequireAuthorization()` is a setup problem in the app.

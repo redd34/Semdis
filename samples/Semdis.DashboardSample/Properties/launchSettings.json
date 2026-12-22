@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "Semdis.DashboardSample": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "semdis",
+      "applicationUrl": "http://localhost:5210",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

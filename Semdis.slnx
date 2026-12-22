@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Semdis.Abstractions/Semdis.Abstractions.csproj" />
+    <Project Path="src/Semdis.Dashboard/Semdis.Dashboard.csproj" />
     <Project Path="src/Semdis.Extensions.AI/Semdis.Extensions.AI.csproj" />
     <Project Path="src/Semdis.InMemory/Semdis.InMemory.csproj" />
     <Project Path="src/Semdis.Storage.PostgreSql/Semdis.Storage.PostgreSql.csproj" />
@@ -9,6 +10,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Semdis.Architecture.Tests/Semdis.Architecture.Tests.csproj" />
+    <Project Path="tests/Semdis.Dashboard.Tests/Semdis.Dashboard.Tests.csproj" />
     <Project Path="tests/Semdis.Extensions.AI.Tests/Semdis.Extensions.AI.Tests.csproj" />
     <Project Path="tests/Semdis.InMemory.Tests/Semdis.InMemory.Tests.csproj" />
     <Project Path="tests/Semdis.Storage.PostgreSql.Tests/Semdis.Storage.PostgreSql.Tests.csproj" />
@@ -17,6 +19,7 @@
     <Project Path="tests/Semdis.Tests/Semdis.Tests.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/Semdis.DashboardSample/Semdis.DashboardSample.csproj" />
     <Project Path="samples/Semdis.Quickstart/Semdis.Quickstart.csproj" />
     <Project Path="samples/Semdis.Sample/Semdis.Sample.csproj" />
   </Folder>

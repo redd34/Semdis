@@ -28,6 +28,7 @@ Component subfolders:
 | [`components/hosting-and-di/`](components/hosting-and-di/README.md) | `Semdis`: dependency injection, builders, composition |
 | [`components/chat-middleware/`](components/chat-middleware/README.md) | `Semdis.Extensions.AI`: `IChatClient` middleware |
 | [`components/telemetry/`](components/telemetry/README.md) | Traces, metrics, logs |
+| [`components/dashboard/`](components/dashboard/README.md) | `Semdis.Dashboard`: a local page that shows the metrics |
 | [`components/configuration/`](components/configuration/README.md) | Options and configuration layering |
 
 There is also a visual landing page: open [`index.html`](index.html) in a browser.
@@ -40,7 +41,8 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 2. [Hosting and DI](components/hosting-and-di/README.md) to register a cache.
 3. [Configuration](components/configuration/README.md) for the settings.
 4. [Chat middleware](components/chat-middleware/README.md) if you cache `IChatClient` calls.
-5. The runnable sample: `samples/Semdis.Sample/Program.cs`.
+5. [Dashboard](components/dashboard/README.md) to see what the cache is doing while you debug.
+6. The runnable samples: `samples/Semdis.Sample/Program.cs`, and `samples/Semdis.DashboardSample` for the dashboard.
 
 ### I want to understand the engine
 
@@ -76,7 +78,8 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 | [components/cache-engine/internals.html](components/cache-engine/internals.html) | Pictures of a partition, the flat index scan and the lookup decision |
 | [components/hosting-and-di/README.md](components/hosting-and-di/README.md) | `Semdis`: `AddSemdis`, builders, composition, embedders, replaceable services |
 | [components/chat-middleware/README.md](components/chat-middleware/README.md) | `Semdis.Extensions.AI`: `IChatClient` middleware, modes, fingerprinting, scopes |
-| [components/telemetry/README.md](components/telemetry/README.md) | Metrics, traces and logs and their tags |
+| [components/telemetry/README.md](components/telemetry/README.md) | Metrics, traces and logs and their tags, for the cache and the chat middleware |
+| [components/dashboard/README.md](components/dashboard/README.md) | `Semdis.Dashboard`: the local page, its feed, its safety defaults and troubleshooting |
 | [components/configuration/README.md](components/configuration/README.md) | Options, defaults and how configuration layers |
 | [extending/README.md](extending/README.md) | Extension points and the PLANNED work |
 | [extending/extension-points.html](extending/extension-points.html) | One picture of every seam, with planned work dashed |
@@ -108,6 +111,8 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 | [decisions/0010-lint-and-quality-tooling.md](decisions/0010-lint-and-quality-tooling.md) | ADR 0010: lint and quality tooling |
 | [decisions/0013-versioning-from-tags-and-trusted-publishing.md](decisions/0013-versioning-from-tags-and-trusted-publishing.md) | ADR 0013: versioning from tags and trusted publishing |
 | [decisions/0014-async-store-contract.md](decisions/0014-async-store-contract.md) | ADR 0014: the store contract is asynchronous |
+| [decisions/0016-cache-metrics-as-an-opt-in-store-decorator.md](decisions/0016-cache-metrics-as-an-opt-in-store-decorator.md) | ADR 0016: cache metrics are an opt-in store decorator |
+| [decisions/0017-dashboard-safety-defaults.md](decisions/0017-dashboard-safety-defaults.md) | ADR 0017: the dashboard's safety defaults |
 | [assets/images/README.md](assets/images/README.md) | Diagram style guide for SVG authors |
 | [assets/images/_template/example.svg](assets/images/_template/example.svg) | Example diagram that follows the guide |
 | [assets/css/docs.css](assets/css/docs.css) | The one shared stylesheet |

@@ -6,13 +6,14 @@ The project is `benchmarks/Semdis.Benchmarks` (BenchmarkDotNet). The solution bu
 
 ## What is measured
 
-All runs use a store with **10,000 entries and 1536-dimension vectors** (the size of a common embedding model). The data is made up from a fixed random seed, so every run uses the same data. No network and no embedding calls are involved: it calls `InMemoryStore` directly, so the numbers are the engine only.
+Except for the metrics benchmark, all runs use a store with **10,000 entries and 1536-dimension vectors** (the size of a common embedding model). The data is made up from a fixed random seed, so every run uses the same data. No network and no embedding calls are involved: it calls `InMemoryStore` directly, so the numbers are the engine only, except in [metrics overhead](#metrics-overhead).
 
 | Benchmark class | Cases | Question it answers |
 |---|---|---|
 | `ExactMatchBenchmarks` | exact hit, exact miss | How fast is a lookup by question text? |
 | `SemanticLookupBenchmarks` | semantic hit (cosine 0.95), semantic miss, each with the flat scan and with the [two-step index](../extending/indexes-and-algorithms.md#the-two-step-index) | How fast is a lookup by vector among 10,000 entries? |
 | `NormalizationOverheadBenchmarks` | normalized vs ordinal matching: clean text, text that needs normalizing, miss | What does normalized exact matching cost compared with ordinal? ([ADR 0006](../decisions/0006-normalized-exact-matching-no-added-latency.md) says it adds no latency; this checks it.) |
+| `MetricsOverheadBenchmarks` | exact hit with metrics off, on with nothing listening, on with the dashboard listening | What does `AddMetrics()` cost? One entry in the store, because the work around the lookup is what counts. |
 
 ## Run it again
 
@@ -92,6 +93,18 @@ The command prints PASS when every row is at least 3x faster at the median, no s
 | Ordinal, miss | 17.91 ns | 18.00 ns | 0.52 |
 | Normalized, miss | 42.23 ns | 42.80 ns | 1.22 |
 
+### Metrics overhead
+
+What `AddMetrics()` adds to an exact hit in the in-memory store. The calls go through the asynchronous `ISemdisStore` contract and the store holds one entry, so compare these rows with each other and not with the tables above. The goals are at most 10 ns when nothing listens, and at most 250 ns when the dashboard does. Same machine as above, on 22 December 2026, with `--filter '*MetricsOverhead*' --warmupCount 6 --iterationCount 20`.
+
+| Case | Mean | Added by metrics | Allocated |
+|---|---:|---:|---:|
+| Exact hit, metrics off | 55.1 ns | - | 0 B |
+| Exact hit, metrics on, nothing listening | 53.4 ns | none measurable (below the noise of about 2 ns) | 0 B |
+| Exact hit, metrics on, dashboard listening | 120.4 ns | 65 ns | 0 B |
+
+An exact hit is the hardest case, because it is the fastest call. A semantic lookup makes the same few measurements and takes far longer, so there the difference disappears. See [cache metrics](../components/telemetry/README.md#cache-metrics).
+
 ## Does p95 below 5 ms hold?
 
 **Yes, on this machine.** The p95 of a semantic lookup over 10,000 x 1536 entries is about 1.7 ms, and an exact lookup is well under a microsecond. Both are far under 5 ms.
@@ -107,4 +120,5 @@ Read this with care:
 
 - [Engineering overview](README.md)
 - [Cache engine](../components/cache-engine/README.md)
+- [Telemetry](../components/telemetry/README.md)
 - [Roadmap](../roadmap.md)

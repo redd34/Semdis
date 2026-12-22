@@ -4,11 +4,24 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.1.0-preview.4] - 2026-12-22
+
+Cache metrics, a local dashboard to look at them, and a faster vector index for the in-memory store. All are off until you turn them on.
+
 ### Added
 
+- `AddMetrics()` on the `AddSemdis` builder: every cache of the container, on any store, reports lookups, lookup and write times, writes, removals and errors on the `Semdis` meter. Stores that track their own size, like the in-memory one, also report entries, size and limits. The instruments are named `semdis.cache.*`; `AddMeter("Semdis")` finds them together with the chat metrics. No question, answer, tenant or scope is recorded. See [cache metrics](docs/components/telemetry/README.md#cache-metrics).
+- `MeteredStore`: the `ISemdisStore` that does the measuring. With metrics on, `SemdisCache.Store` returns it, and the real store is its `Inner`. Wrap a store by hand to measure a cache built without dependency injection.
+- `ISemdisStoreDecorator` (experimental): wraps the store of every cache in the container, for example to log or measure it. See [store decorators](docs/components/hosting-and-di/README.md#store-decorators).
+- `Semdis.Dashboard`, a new package: `AddSemdisDashboard()` and `MapSemdisDashboard()` add a read-only page at `/semdis` that shows hit rate, lookup time, size, errors and chat outcomes live, and the same numbers as JSON at `/semdis/feed`. By default it is mapped only in Development and answers only requests from the same machine. See [dashboard](docs/components/dashboard/README.md).
+- `samples/Semdis.DashboardSample`: a web app with made-up traffic that shows the dashboard. It needs no API key.
 - `UseTwoStepIndex()`: an opt-in vector index for the in-memory store that gives the same entries and scores as the default scan, faster: about 6x to 12x at the median over 29,000 real embeddings on an Apple M4 Max. Its speed on x64 is not measured yet. It adds about a quarter to the vector memory, which counts against `MaxBytes`. Settings (`Enabled`, `MinEntries`, `SliceDimensions`) bind from `Semdis:Caches:{name}:Components:TwoStepIndex`. See [the two-step index](docs/extending/indexes-and-algorithms.md#the-two-step-index).
 - `IVectorIndexFactory.EstimateBytesPerVector`: the memory an index keeps per vector, added to the size estimate of each entry. The default is 0, so existing factories keep working. `IndexAwareSizeEstimator` does the adding for a store you build by hand.
 - `eval/Semdis.Eval --search N`: times both indexes on real embeddings and checks that their answers are equal.
+
+### Changed
+
+- The `CacheComposer` constructor has a new optional last argument, `storeDecorators`. No source change is needed, but code compiled against an older preview must be rebuilt.
 
 ## [0.1.0-preview.3] - 2026-12-22
 
@@ -108,7 +121,8 @@ First preview. Nothing is guaranteed to stay the same; see [STABILITY.md](STABIL
 - `CONTRIBUTING.md`, `SECURITY.md`, `STABILITY.md`, issue forms and a pull request template.
 - Offline quickstart sample, a privacy and data isolation guide, a roadmap and a benchmark project.
 
-[Unreleased]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.3...HEAD
+[Unreleased]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.4...HEAD
+[0.1.0-preview.4]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.3...v0.1.0-preview.4
 [0.1.0-preview.3]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.2...v0.1.0-preview.3
 [0.1.0-preview.2]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.1...v0.1.0-preview.2
 [0.1.0-preview.1]: https://github.com/redd34/Semdis/releases/tag/v0.1.0-preview.1

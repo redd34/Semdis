@@ -52,10 +52,11 @@ A **scope** says who may see an entry. `SemdisScope` has four required strings: 
 | `Semdis` | The easy front door: `SemdisCache`, `AddSemdis`, builders, options, embedder lookup. Most apps reference this one. | Abstractions, InMemory, Microsoft.Extensions.* | `src/Semdis/` |
 | `Semdis.Extensions.AI` | Middleware for `IChatClient` from Microsoft.Extensions.AI: `UseSemdis`, request fingerprint, bypass rules, telemetry. | Semdis (and so the other two) | `src/Semdis.Extensions.AI/` |
 | `Semdis.Storage.PostgreSql` | A store provider: `PgVectorStoreFactory` puts a cache on PostgreSQL with pgvector, durable and shared by every process. Optional; select it with `UseStore`. See [PostgreSQL with pgvector](../extending/storage-providers.md#postgresql-with-pgvector). | Abstractions, Npgsql | `src/Semdis.Storage.PostgreSql/` |
+| `Semdis.Dashboard` | A local, read-only page that shows hit rate, lookup time, size and errors of the caches in an ASP.NET Core app. Optional, for debugging. See [dashboard](../components/dashboard/README.md). | Semdis, ASP.NET Core | `src/Semdis.Dashboard/` |
 
 `Semdis.Testing` is not a runtime package. It is the store conformance kit: provider authors derive from it in their own test project to check a store against the `ISemdisStore` contract (see [the store conformance kit](../engineering/testing.md#the-store-conformance-kit)). It references only `Semdis.Abstractions`, and no runtime package references it.
 
-These references come from the `.csproj` files in each folder. The direction is enforced by tests in `tests/Semdis.Architecture.Tests/ArchitectureRulesTests.cs`: Abstractions depends on no other Semdis assembly, InMemory and Storage.PostgreSql depend only on Abstractions, and Semdis does not depend on Extensions.AI.
+These references come from the `.csproj` files in each folder. The direction is enforced by tests in `tests/Semdis.Architecture.Tests/ArchitectureRulesTests.cs`: Abstractions depends on no other Semdis assembly, InMemory and Storage.PostgreSql depend only on Abstractions, Semdis does not depend on Extensions.AI, and nothing depends on Dashboard.
 
 ![Four packages stacked, each pointing to the package it references, with the NuGet packages they use and a dashed planned box for store providers](../assets/images/overview/package-dependencies.svg)
 
@@ -71,6 +72,7 @@ These references come from the `.csproj` files in each folder. The direction is 
 - **InMemory knows only the contracts.** It implements the asynchronous `ISemdisStore`. Nothing above it reaches into its internals.
 - **Semdis wires parts together.** It builds a `SemdisCache` from one store and one embedder. `CacheComposer` asks an `ISemdisStoreFactory` for the store, and the default factory builds an `InMemoryStore`, so another store plugs in with `UseStore(...)` (see [storage providers](../extending/storage-providers.md)). `Semdis` still references `Semdis.InMemory`.
 - **Extensions.AI sits on top.** The chat middleware only needs the cache, so it depends on Semdis and nothing depends on it.
+- **Dashboard stands beside it.** It reads the `Semdis` meter, not the packages that write to it, so it works with any store and with or without the chat middleware. It is its own package because it brings ASP.NET Core, which an app that only caches should not have to load. It is not in the figures.
 
 ## How a lookup works
 
@@ -101,12 +103,19 @@ src/
   Semdis.InMemory/              in-memory engine
   Semdis/                       facade, DI, composition, embeddings
   Semdis.Extensions.AI/         IChatClient middleware
+  Semdis.Storage.PostgreSql/    PostgreSQL store with pgvector
+  Semdis.Dashboard/             local dashboard for ASP.NET Core apps
+  Semdis.Testing/               store conformance kit
 tests/
   Semdis.InMemory.Tests/        engine tests
   Semdis.Tests/                 facade, DI and options tests
   Semdis.Extensions.AI.Tests/   middleware tests (fakes only, no network)
+  Semdis.Storage.PostgreSql.Tests/  PostgreSQL store tests
+  Semdis.Dashboard.Tests/       dashboard tests
+  Semdis.Testing.Tests/         tests of the conformance kit
   Semdis.Architecture.Tests/    rules about structure and dependencies
 samples/Semdis.Sample/          runnable example
+samples/Semdis.DashboardSample/  web app with made-up traffic that shows the dashboard
 docs/                           this documentation
 ```
 
@@ -126,13 +135,16 @@ A type's namespace is the assembly name plus the folder path. So `src/Semdis.Abs
 
 Why: if you can see a type, you can guess its folder, and the other way round. There is no giant `Semdis` namespace holding everything.
 
-There are three deliberate exceptions. They are extension methods placed in Microsoft namespaces so they show up with the usual `using` lines:
+There are six deliberate exceptions. They are extension methods placed in Microsoft namespaces so they show up with the usual `using` lines:
 
 | Method | Namespace | File |
 |---|---|---|
 | `AddSemdis` | `Microsoft.Extensions.DependencyInjection` | `src/Semdis/DependencyInjection/SemdisServiceCollectionExtensions.cs` |
+| `AddMetrics` | `Microsoft.Extensions.DependencyInjection` | `src/Semdis/DependencyInjection/SemdisMetricsBuilderExtensions.cs` |
 | `AddSemdisChat`, `AddSemdisOutcomeObserver<T>` | `Microsoft.Extensions.DependencyInjection` | `src/Semdis.Extensions.AI/SemdisChatServiceCollectionExtensions.cs` |
 | `UseSemdis` | `Microsoft.Extensions.AI` | `src/Semdis.Extensions.AI/SemdisChatClientBuilderExtensions.cs` |
+| `AddSemdisDashboard` | `Microsoft.Extensions.DependencyInjection` | `src/Semdis.Dashboard/Hosting/SemdisDashboardServiceCollectionExtensions.cs` |
+| `MapSemdisDashboard` | `Microsoft.AspNetCore.Builder` | `src/Semdis.Dashboard/Hosting/SemdisDashboardEndpointRouteBuilderExtensions.cs` |
 
 ## Engineering rules in one list
 
@@ -143,7 +155,7 @@ These are project rules. The full version lives in the [engineering section](../
 - Public types are used through interfaces, and those interfaces live in each package's `Interfaces/` folder.
 - Extension points come with an abstract `<Concept>Base` template class (for example `QuestionNormalizerBase`, `EvictionPolicyBase`).
 - `sealed` is only for value-like and result types, exceptions, equality records, and the internal engine bookkeeping types on an allowlist (enforced in `tests/Semdis.Architecture.Tests/StructureRulesTests.cs`).
-- `internal` is only for engine bookkeeping, the constants classes and the `LoggerMessage` holder.
+- `internal` is only for bookkeeping in the engine and the dashboard's collector, the constants classes and the `LoggerMessage` holders.
 - Core engine logic in `Semdis.InMemory` is frozen until the owner's redesign. This is a project policy; nothing in the code marks it.
 
 ## Key entry points
@@ -243,6 +255,7 @@ services.AddChatClient(sp => openAiChatClient)
 | Storage | `InMemoryStore` (data lives in the process and is lost on restart) and the PostgreSQL store with pgvector (`Semdis.Storage.PostgreSql`, durable and shared) | Store providers for more databases through `ISemdisStore`: Azure Cosmos DB, MongoDB, Redis, Qdrant and others |
 | Vector search | `FlatVectorIndex`, an exact brute-force scan, and the opt-in `TwoStepVectorIndex`, faster with the same answers | Approximate algorithms: HNSW, IVF |
 | Match quality | Exact plus cosine similarity; an optional `IMatchGuard` veto exists but no default guard ships | Hybrid lexical guard and sparse matching |
+| Seeing what happens | Metrics for every cache with `AddMetrics()`, chat metrics, traces and logs, and a [local dashboard](../components/dashboard/README.md) | A count of evicted entries |
 | Deployment | A library inside your app | A standalone, dockerized Semdis server that exposes the cache over the network |
 | Chat middleware | `Bypass`, `Observe` and `Serve` modes (Serve includes streaming replay and an optional hit verifier) | A per-hit staleness policy and token-savings metrics for served hits |
 

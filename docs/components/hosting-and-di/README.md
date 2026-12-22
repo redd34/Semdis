@@ -2,7 +2,7 @@
 
 **What this is:** how the `Semdis` package plugs into a .NET application: `AddSemdis`, named caches, the two builders, how options are layered, how a cache is composed from its parts, how the embedder is chosen, which services you can replace, and what is checked at startup. Read it when you wire Semdis into `Program.cs`, when you want to swap a part (embedder, eviction policy, and so on), or before you add a new storage provider.
 
-All code is in `src/Semdis/`. The folders follow the namespaces: `DependencyInjection/`, `Composition/`, `Embeddings/`, `Interfaces/` and `Constants/`. (The separate `Semdis.Testing` kit has its own namespaces `Semdis.Testing.Conformance`, `Semdis.Testing.Constants` and `Semdis.Testing.Interfaces`.) The one exception is `src/Semdis/DependencyInjection/SemdisServiceCollectionExtensions.cs`, which uses the namespace `Microsoft.Extensions.DependencyInjection` so that `AddSemdis` shows up in IntelliSense next to every other `AddX` method (a documented, suppressed IDE0130 warning).
+All code is in `src/Semdis/`. The folders follow the namespaces: `DependencyInjection/`, `Composition/`, `Stores/`, `Embeddings/`, `Telemetry/`, `Interfaces/` and `Constants/`. (The separate `Semdis.Testing` kit has its own namespaces `Semdis.Testing.Conformance`, `Semdis.Testing.Constants` and `Semdis.Testing.Interfaces`.) The exceptions are `SemdisServiceCollectionExtensions.cs` (`AddSemdis`) and `SemdisMetricsBuilderExtensions.cs` (`AddMetrics`) in `src/Semdis/DependencyInjection/`, which use the namespace `Microsoft.Extensions.DependencyInjection` so that both show up in IntelliSense next to every other `AddX` method (a documented, suppressed IDE0130 warning).
 
 ## Quick start
 
@@ -60,6 +60,8 @@ Two builder interfaces, both in `src/Semdis/Interfaces/`, with public non-sealed
 | `Services` | The `IServiceCollection`. |
 | `ConfigureDefaults(Action<SemdisCacheOptions>)` | Adds an action applied to **every** cache's options, whether called before or after `AddCache`. |
 | `AddCache(string name, Action<ISemdisCacheBuilder>? configure = null)` | Registers a named cache. A null or empty name throws `ArgumentException`. A duplicate name throws `InvalidOperationException`. |
+
+The extension method `AddMetrics()` turns on [cache metrics](../telemetry/README.md#cache-metrics) for every cache of the container.
 
 For each `AddCache` the builder also registers `AddOptions<SemdisCacheOptions>(name)` with `ValidateDataAnnotations()` and `ValidateOnStart()`, and a **keyed singleton** `ISemdisCache` under the cache name.
 
@@ -136,7 +138,8 @@ The full list of options and defaults is on the [configuration](../configuration
 6. **Store choice.** It uses the factory from `UseStore`/`UseInMemory` (`IComponentRegistry.StoreFactory`) or, if the cache did not choose one, the container's default `ISemdisStoreFactory`. That default is `InMemoryStoreFactory` unless you replaced it.
 7. **Capability check.** `IStoreCapabilityValidator` compares what the cache settings need with `ISemdisStoreFactory.Capabilities` and throws one plain `InvalidOperationException` that names the cache, each setting and each missing capability. Startup validation (below) reports it as "Semdis cache 'x' failed to start: ...".
 8. **Create the store.** `factory.Create(new ComposedStoreCreationContext(...))` builds the store. For `InMemoryStoreFactory` this is the same code that used to live in the composer: it builds `InMemoryStoreOptions` from the settings and the optional components (normalizer, vector index, eviction policy, size estimator, match guard). The normalizer defaults to `IQuestionNormalizerFactory.Create(options.ExactMatch)`, a registered and replaceable service, so the `ExactMatch` option decides which normalizer you get. The other four are passed as `null` and the engine picks its own default.
-9. It returns `new SemdisCache(name, store, embedder)`.
+9. **Wrap the store.** Every registered `ISemdisStoreDecorator` gets the store in turn (see [store decorators](#store-decorators)). With none registered, the store stays as its factory made it.
+10. It returns `new SemdisCache(name, store, embedder)`.
 
 The two context records, both `sealed record`, are the parts you see in your factory lambdas:
 
@@ -147,9 +150,32 @@ The two context records, both `sealed record`, are the parts you see in your fac
 
 `GetComponentOptions<TOptions>()` only works while the cache is being composed. Calling it later throws `InvalidOperationException`.
 
-`CacheComposer`'s constructor takes four optional parameters (normalizer factory, embedder resolver, default store factory, capability validator). With none given it builds the in-memory store, so the non-DI path behaves as before. `ICacheComposer.Compose` still returns the concrete `SemdisCache`.
+`CacheComposer`'s constructor takes five optional parameters (normalizer factory, embedder resolver, default store factory, capability validator, store decorators). With none given it builds the in-memory store, so the non-DI path behaves as before. `ICacheComposer.Compose` still returns the concrete `SemdisCache`.
 
 > **Not built yet (PLANNED):** a real database provider, and choosing the store from `appsettings.json`. Only code registration (`UseStore`) exists, because a store type cannot safely be named from configuration yet. See the [storage providers guide](../../extending/storage-providers.md).
+
+### Store decorators
+
+An `ISemdisStoreDecorator` (`Semdis.Abstractions`, experimental) wraps the store of **every** cache in the container, whatever store each one uses. `AddMetrics()` is built on it. Use it for anything that should sit between a cache and its store, such as logging or fault injection in tests.
+
+```csharp
+public class SlowCallLogging(ILogger<SlowCallLogging> logger) : ISemdisStoreDecorator
+{
+    public ISemdisStore Decorate(StoreCreationContext context, StoreCapabilities capabilities, ISemdisStore store) =>
+        new SlowCallLoggingStore(store, context.CacheName, logger);   // your ISemdisStore that passes every call on
+}
+
+services.AddSingleton<ISemdisStoreDecorator, SlowCallLogging>();   // before or after AddSemdis
+```
+
+- Writing one reports `SEMDIS001` until you [opt in](../abstractions/README.md#experimental-semdis001).
+- **Order:** decorators apply in registration order, so the last one registered is the outermost. With `AddMetrics()` first and `SlowCallLogging` second, a call goes through the logging, then the metrics, then the real store.
+- `context` is what the store was created from, and `capabilities` is what its factory reports.
+- To leave a cache alone, return the `store` you were given. Returning `null` throws an `InvalidOperationException` that names the cache and the decorator.
+- `SemdisCache.Store` returns the outermost wrapper.
+- Decorators work only through the container. `SemdisCache.Create` ignores them, and an `ICacheComposer` of your own must apply them itself.
+
+Why it exists and why it has no base class: [ADR 0016](../../decisions/0016-cache-metrics-as-an-opt-in-store-decorator.md).
 
 ### Without dependency injection
 
@@ -207,6 +233,8 @@ Not replaceable through `TryAdd` (they use plain `Add`): `IConfigureOptions<Semd
 
 The default implementation classes (`SemdisBuilder`, `SemdisCacheBuilder`, `SemdisCacheFactory`, `SemdisCacheProvider`, `SemdisRegistrations`, `SemdisStartupValidator`, `CacheComposer`, `ComponentRegistry`, `EmbedderResolver`, `MeaiEmbedder`, `InMemoryStoreFactory`, `StoreCapabilityValidator`) are public and not sealed, and their key methods are virtual, so subclassing is an option. `SemdisCacheOptionsValidator.Validate` is not virtual.
 
+`ISemdisStoreDecorator` is different: it adds to the store instead of replacing it, and you can register several. See [store decorators](#store-decorators).
+
 Per-cache swaps (embedder, store, normalizer, vector index, eviction policy, size estimator, match guard) need no DI replacement. Use the builder's `Use*` methods.
 
 ## Startup validation
@@ -223,10 +251,11 @@ Mistakes should surface when the app starts, not on the first user request. Thre
 
 | Folder in `src/Semdis/` | Namespace | Holds |
 |---|---|---|
-| `DependencyInjection/` | `Semdis.DependencyInjection` | builders, registrations, factory, provider, startup validator |
+| `DependencyInjection/` | `Semdis.DependencyInjection` | builders, registrations, factory, provider, startup validator, `AddMetrics` |
 | `Composition/` | `Semdis.Composition` | `CacheComposer`, `ComponentRegistry`, the two context records |
 | `Stores/` | `Semdis.Stores` | `InMemoryStoreFactory`, `ComposedStoreCreationContext`, `StoreCapabilityValidator` |
 | `Embeddings/` | `Semdis.Embeddings` | `EmbedderResolver`, `MeaiEmbedder` |
+| `Telemetry/` | `Semdis.Telemetry` | `MeteredStore`, `MetricsStoreDecorator`, `SemdisCacheTelemetry` |
 | `Interfaces/` | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ICacheComposer`, `IComponentRegistry`, `IStoreCapabilityValidator`, `IEmbedderResolver`, `ISemdisCacheFactory`, `ISemdisRegistrations`, `IRegisteredCacheBuilder` |
 | `Constants/` | `Semdis.Constants` | `SemdisConstants` (the one constants file) |
 | root | `Semdis` | `SemdisCache`, `SemdisScopedCache`, the options classes, `SemdisCacheOptionsValidator` |
@@ -238,6 +267,7 @@ Mistakes should surface when the app starts, not on the first user request. Thre
 - [Abstractions](../abstractions/README.md): the interfaces named on this page
 - [Cache engine](../cache-engine/README.md): the `InMemoryStore` that the composer builds
 - [Chat middleware](../chat-middleware/README.md): `AddSemdisChat` and `UseSemdis`
+- [Telemetry](../telemetry/README.md) and [Dashboard](../dashboard/README.md): what `AddMetrics()` records and where to see it
 - [Code flow](../../code-flow/README.md): the runtime path of a lookup
 - [Extending Semdis](../../extending/README.md): adding embedders, stores and other parts
 - [Engineering rules](../../engineering/README.md): why interfaces, constants and namespaces are laid out this way

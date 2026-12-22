@@ -1,0 +1,30 @@
+#nullable enable
+Microsoft.AspNetCore.Builder.SemdisDashboardEndpointRouteBuilderExtensions
+Microsoft.Extensions.DependencyInjection.SemdisDashboardServiceCollectionExtensions
+Semdis.Dashboard.Collection.MetricsCollector
+Semdis.Dashboard.Collection.MetricsCollector.Dispose() -> void
+Semdis.Dashboard.Collection.MetricsCollector.MetricsCollector(System.TimeProvider? timeProvider = null, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null) -> void
+Semdis.Dashboard.Hosting.DashboardRequestHandler
+Semdis.Dashboard.Hosting.DashboardRequestHandler.DashboardRequestHandler(Semdis.Dashboard.Interfaces.IMetricsCollector! collector, Microsoft.Extensions.Options.IOptions<Semdis.Dashboard.SemdisDashboardOptions!>! options) -> void
+Semdis.Dashboard.Interfaces.IDashboardRequestHandler
+Semdis.Dashboard.Interfaces.IDashboardRequestHandler.GetFeedAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
+Semdis.Dashboard.Interfaces.IDashboardRequestHandler.GetPageAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
+Semdis.Dashboard.Interfaces.IMetricsCollector
+Semdis.Dashboard.Interfaces.IMetricsCollector.Start() -> void
+Semdis.Dashboard.Interfaces.IMetricsCollector.Stop() -> void
+Semdis.Dashboard.Interfaces.IMetricsCollector.Write(System.Text.Json.Utf8JsonWriter! writer) -> void
+Semdis.Dashboard.SemdisDashboardOptions
+Semdis.Dashboard.SemdisDashboardOptions.AllowOutsideDevelopment.get -> bool
+Semdis.Dashboard.SemdisDashboardOptions.AllowOutsideDevelopment.set -> void
+Semdis.Dashboard.SemdisDashboardOptions.AllowRemoteRequests.get -> bool
+Semdis.Dashboard.SemdisDashboardOptions.AllowRemoteRequests.set -> void
+Semdis.Dashboard.SemdisDashboardOptions.SemdisDashboardOptions() -> void
+static Microsoft.AspNetCore.Builder.SemdisDashboardEndpointRouteBuilderExtensions.MapSemdisDashboard(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! pattern = "/semdis") -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
+static Microsoft.Extensions.DependencyInjection.SemdisDashboardServiceCollectionExtensions.AddSemdisDashboard(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Semdis.Dashboard.SemdisDashboardOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+virtual Semdis.Dashboard.Collection.MetricsCollector.Dispose(bool disposing) -> void
+virtual Semdis.Dashboard.Collection.MetricsCollector.Start() -> void
+virtual Semdis.Dashboard.Collection.MetricsCollector.Stop() -> void
+virtual Semdis.Dashboard.Collection.MetricsCollector.Write(System.Text.Json.Utf8JsonWriter! writer) -> void
+virtual Semdis.Dashboard.Hosting.DashboardRequestHandler.GetFeedAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
+virtual Semdis.Dashboard.Hosting.DashboardRequestHandler.GetPageAsync(Microsoft.AspNetCore.Http.HttpContext! context) -> System.Threading.Tasks.Task!
+virtual Semdis.Dashboard.Hosting.DashboardRequestHandler.IsAllowed(Microsoft.AspNetCore.Http.HttpContext! context) -> bool

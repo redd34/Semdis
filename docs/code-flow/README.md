@@ -17,6 +17,8 @@ You get an `ISemdisCache` from DI and call `ForScope(...)` to get an `ISemdisSco
 `AddSemdis` and `AddCache` register services and named options. Options are layered (config `Defaults`, config `Caches:{name}`, `ConfigureDefaults`, the cache's own `Configure`; later wins). Validators run at host start and force each cache to be composed. Composing a cache picks its store factory (the one from `UseStore`/`UseInMemory`, else the container's default, which is `InMemoryStoreFactory`), checks that the store supports what the cache settings need (for example `TimeToLive`), and only then asks the factory to create the store. A missing capability stops the host with a plain message naming the cache, the setting and the capability. The first resolve builds a `SemdisCache` around the store (an `InMemoryStore` by default).
 Source: `src/Semdis/DependencyInjection/`, `src/Semdis/Composition/CacheComposer.cs`, `src/Semdis/Stores/`.
 
+When the container has [store decorators](../components/hosting-and-di/README.md#store-decorators), such as the one `AddMetrics()` registers, the composer wraps the new store in them before it builds the cache. Every store call in the flows below then passes through them.
+
 ## 2. Write path (`SetAsync`)
 
 ![Sequence diagram: caller, SemdisScopedCache, IEmbedder and InMemoryStore. SetAsync reads the scope version, embeds, then TryStoreAsync validates, inserts under a write lock and runs housekeeping.](../assets/images/code-flow/write-path.svg)

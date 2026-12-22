@@ -54,6 +54,16 @@ for nupkg in "${nupkgs[@]}"; do
   grep -qx "lib/net10.0/$id.dll" <<<"$listing" || err "$id: lib/net10.0/$id.dll missing"
   grep -qx "lib/net10.0/$id.xml" <<<"$listing" || err "$id: XML documentation file missing"
   grep -qx "lib/net10.0/$id.pdb" <<<"$symbols" || err "$id: pdb missing in symbol package"
+  if [ "$id" = "Semdis.Dashboard" ]; then
+    # The page is embedded in the assembly, so look for the resource names there. grep -a reads the binary as text.
+    dll="$(mktemp)"
+    unzip -p "$nupkg" "lib/net10.0/$id.dll" >"$dll"
+    for part in html css js; do
+      grep -aq "Semdis.Dashboard.Page.dashboard.$part" "$dll" || err "$id: dashboard.$part is not embedded"
+    done
+    rm -f "$dll"
+    grep -q '<frameworkReference name="Microsoft.AspNetCore.App"' <<<"$nuspec" || err "$id: ASP.NET Core framework reference missing"
+  fi
   echo "ok  $id $version"
 done
 

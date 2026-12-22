@@ -57,6 +57,7 @@ jobs:
           - { project: Semdis.InMemory, break: 76 }
           - { project: Semdis, break: 63 }
           - { project: Semdis.Extensions.AI, break: 66 }
+          - { project: Semdis.Dashboard, break: 65 } # the default of stryker-config.json; raise it after the first measured run
           - { project: Semdis.Storage.PostgreSql, break: 83 } # measured 87.60% on 2026-12-22
     env:
       SEMDIS_REQUIRE_DOCKER: "true" # the PostgreSQL store tests must run (Docker is available on ubuntu-latest), not skip

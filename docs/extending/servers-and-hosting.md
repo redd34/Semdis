@@ -133,7 +133,7 @@ One server process with the in-memory store works, but it forgets everything on 
 1. A shared store provider ([storage providers](storage-providers.md)), with durable scope versions.
 2. Sticky or shared state for anything else per-process.
 3. Health and readiness endpoints, and graceful shutdown (stop taking requests, then dispose).
-4. Metrics and traces for hit rate and latency. The chat package has telemetry (`src/Semdis.Extensions.AI/Telemetry/`); a server would need equivalents around the core API. See [components: telemetry](../components/telemetry/README.md).
+4. Metrics and traces for hit rate and latency. The cache has metrics with `AddMetrics()`, and the chat package has metrics, traces and logs; a server would need request metrics and traces of its own. See [components: telemetry](../components/telemetry/README.md).
 
 ## Hosting shapes
 

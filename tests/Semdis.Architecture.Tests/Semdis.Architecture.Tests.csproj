@@ -21,6 +21,7 @@
     <ProjectReference Include="..\..\src\Semdis\Semdis.csproj" />
     <ProjectReference Include="..\..\src\Semdis.Extensions.AI\Semdis.Extensions.AI.csproj" />
     <ProjectReference Include="..\..\src\Semdis.Testing\Semdis.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Semdis.Dashboard\Semdis.Dashboard.csproj" />
     <ProjectReference Include="..\..\src\Semdis.Storage.PostgreSql\Semdis.Storage.PostgreSql.csproj" />
   </ItemGroup>
 

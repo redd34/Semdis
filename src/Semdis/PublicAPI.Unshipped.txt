@@ -220,7 +220,6 @@ virtual Semdis.DependencyInjection.SemdisCacheProvider.GetCache(string! name) ->
 virtual Semdis.DependencyInjection.SemdisCacheProvider.TryGetCache(string! name, out Semdis.Abstractions.Interfaces.ISemdisCache? cache) -> bool
 virtual Semdis.DependencyInjection.SemdisStartupValidator.Validate(string? name, Semdis.DependencyInjection.SemdisStartupCheck! options) -> Microsoft.Extensions.Options.ValidateOptionsResult!
 virtual Semdis.Embeddings.EmbedderResolver.Resolve(Semdis.Composition.CacheBuildContext! context, Semdis.Composition.ComponentContext! component) -> Semdis.Abstractions.Interfaces.IEmbedder!
-Semdis.Composition.CacheComposer.CacheComposer(Semdis.Abstractions.Interfaces.IQuestionNormalizerFactory? normalizerFactory = null, Semdis.Interfaces.IEmbedderResolver? embedderResolver = null, Semdis.Abstractions.Interfaces.ISemdisStoreFactory? defaultStoreFactory = null, Semdis.Interfaces.IStoreCapabilityValidator? capabilityValidator = null) -> void
 Semdis.Composition.ComponentRegistry.StoreFactory.get -> System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.ISemdisStoreFactory!>?
 Semdis.Composition.ComponentRegistry.StoreFactory.set -> void
 Semdis.Interfaces.IComponentRegistry.StoreFactory.get -> System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.ISemdisStoreFactory!>?
@@ -257,3 +256,25 @@ virtual Semdis.DependencyInjection.SemdisCacheBuilder.UseStore(Semdis.Abstractio
 virtual Semdis.DependencyInjection.SemdisCacheBuilder.UseStore(System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.ISemdisStoreFactory!>! factory) -> Semdis.Interfaces.ISemdisCacheBuilder!
 virtual Semdis.DependencyInjection.SemdisCacheBuilder.UseStore<TFactory>() -> Semdis.Interfaces.ISemdisCacheBuilder!
 virtual Semdis.Stores.StoreCapabilityValidator.Validate(string! cacheName, Semdis.SemdisCacheOptions! options, Semdis.Interfaces.IComponentRegistry! registry, Semdis.Abstractions.Interfaces.ISemdisStoreFactory! factory) -> void
+Microsoft.Extensions.DependencyInjection.SemdisMetricsBuilderExtensions
+Semdis.Composition.CacheComposer.CacheComposer(Semdis.Abstractions.Interfaces.IQuestionNormalizerFactory? normalizerFactory = null, Semdis.Interfaces.IEmbedderResolver? embedderResolver = null, Semdis.Abstractions.Interfaces.ISemdisStoreFactory? defaultStoreFactory = null, Semdis.Interfaces.IStoreCapabilityValidator? capabilityValidator = null, System.Collections.Generic.IEnumerable<Semdis.Abstractions.Interfaces.ISemdisStoreDecorator!>? storeDecorators = null) -> void
+Semdis.Telemetry.MeteredStore
+Semdis.Telemetry.MeteredStore.CompactAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Telemetry.MeteredStore.FindExactAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
+Semdis.Telemetry.MeteredStore.FindSimilarAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlyMemory<float> embedding, float? threshold = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
+Semdis.Telemetry.MeteredStore.GetScopeVersionAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<long>
+Semdis.Telemetry.MeteredStore.GetStatsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreStats>
+Semdis.Telemetry.MeteredStore.Inner.get -> Semdis.Abstractions.Interfaces.ISemdisStore!
+Semdis.Telemetry.MeteredStore.MeteredStore(Semdis.Abstractions.Interfaces.ISemdisStore! inner, string! cacheName, Semdis.Abstractions.Stores.StoreCapabilities capabilities, Semdis.Abstractions.Stores.StoreSettings? settings = null) -> void
+Semdis.Telemetry.MeteredStore.RemoveAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Guid entryId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+Semdis.Telemetry.MeteredStore.RemoveByTagAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! tag, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Telemetry.MeteredStore.RemoveScopeAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Telemetry.MeteredStore.SimilarityThreshold.get -> float
+Semdis.Telemetry.MeteredStore.StoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheEntry!>
+Semdis.Telemetry.MeteredStore.TryStoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreResult>
+Semdis.Telemetry.MetricsStoreDecorator
+Semdis.Telemetry.MetricsStoreDecorator.MetricsStoreDecorator() -> void
+Semdis.Telemetry.SemdisCacheTelemetry
+const Semdis.Telemetry.SemdisCacheTelemetry.SourceName = "Semdis" -> string!
+static Microsoft.Extensions.DependencyInjection.SemdisMetricsBuilderExtensions.AddMetrics(this Semdis.Interfaces.ISemdisBuilder! builder) -> Semdis.Interfaces.ISemdisBuilder!
+virtual Semdis.Telemetry.MetricsStoreDecorator.Decorate(Semdis.Abstractions.Stores.StoreCreationContext! context, Semdis.Abstractions.Stores.StoreCapabilities capabilities, Semdis.Abstractions.Interfaces.ISemdisStore! store) -> Semdis.Abstractions.Interfaces.ISemdisStore!

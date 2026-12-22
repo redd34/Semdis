@@ -2,17 +2,18 @@
 
 **What this is:** an index of the parts of Semdis. Each part has its own folder with a page that says what it is, why it exists, how it works and where the code lives. Read this page first to find the right folder, then follow the link.
 
-Semdis ships as five runtime NuGet packages, plus `Semdis.Testing`, a test kit for store providers (see [the store conformance kit](../engineering/testing.md#the-store-conformance-kit)). Each package maps to one or more of the components below. The dependency direction is one way, as set by the project references: `Semdis.InMemory` depends on `Semdis.Abstractions`; `Semdis` depends on `Semdis.Abstractions` and `Semdis.InMemory`; `Semdis.Extensions.AI` depends on `Semdis`; `Semdis.Storage.PostgreSql` depends only on `Semdis.Abstractions` (and Npgsql). Nothing depends on `Semdis.Extensions.AI` or `Semdis.Storage.PostgreSql` except your application.
+Semdis ships as six runtime NuGet packages, plus `Semdis.Testing`, a test kit for store providers (see [the store conformance kit](../engineering/testing.md#the-store-conformance-kit)). Each package maps to one or more of the components below. The dependency direction is one way, as set by the project references: `Semdis.InMemory` depends on `Semdis.Abstractions`; `Semdis` depends on `Semdis.Abstractions` and `Semdis.InMemory`; `Semdis.Extensions.AI` depends on `Semdis`; `Semdis.Storage.PostgreSql` depends only on `Semdis.Abstractions` (and Npgsql); `Semdis.Dashboard` depends on `Semdis` (and ASP.NET Core). Nothing depends on `Semdis.Extensions.AI`, `Semdis.Storage.PostgreSql` or `Semdis.Dashboard` except your application.
 
 | Package | Folder | Component page |
 |---|---|---|
 | `Semdis.Abstractions` | `src/Semdis.Abstractions/` | [abstractions](abstractions/README.md) |
 | `Semdis.InMemory` | `src/Semdis.InMemory/` | [cache-engine](cache-engine/README.md) |
-| `Semdis` | `src/Semdis/` | [hosting-and-di](hosting-and-di/README.md) and [configuration](configuration/README.md) |
+| `Semdis` | `src/Semdis/` | [hosting-and-di](hosting-and-di/README.md), [configuration](configuration/README.md) and the cache metrics in [telemetry](telemetry/README.md#cache-metrics) |
 | `Semdis.Extensions.AI` | `src/Semdis.Extensions.AI/` | [chat-middleware](chat-middleware/README.md) and [telemetry](telemetry/README.md) |
 | `Semdis.Storage.PostgreSql` | `src/Semdis.Storage.PostgreSql/` | [PostgreSQL with pgvector](../extending/storage-providers.md#postgresql-with-pgvector) (a store provider, documented with the provider guide) |
+| `Semdis.Dashboard` | `src/Semdis.Dashboard/` | [dashboard](dashboard/README.md) |
 
-## The six components
+## The seven components
 
 ### Abstractions
 
@@ -36,7 +37,11 @@ Every option, its type, its default (taken from the constants files) and its val
 
 ### Telemetry
 
-The metrics, activity tags and log events the middleware emits, and how to subscribe to them. See [telemetry](telemetry/README.md).
+The metrics every cache emits once `AddMetrics()` is on, the metrics, activity tags and log events of the chat middleware, and how to subscribe to them. See [telemetry](telemetry/README.md).
+
+### Dashboard
+
+`Semdis.Dashboard` adds a local, read-only page to an ASP.NET Core app that shows those metrics live: hit rate, lookup time, size, errors and chat outcomes. By default it answers only in Development and only on your own machine. See [dashboard](dashboard/README.md).
 
 > **PLANNED - not built yet:** more components are expected, for example storage providers for other databases and a standalone Semdis server. They will get their own folders here when they exist. See the [extending](../extending/README.md) section for the plans.
 
@@ -46,7 +51,7 @@ The metrics, activity tags and log events the middleware emits, and how to subsc
 2. Options for each cache are layered from `appsettings.json` and code (configuration).
 3. On first use, the composer builds an `InMemoryStore` from the engine and wraps it in a `SemdisCache` with an embedder (hosting-and-di, cache-engine).
 4. Your code, or the chat middleware, asks the cache for answers through the contracts in abstractions.
-5. The middleware reports what happened through telemetry.
+5. The cache (with `AddMetrics()`) and the middleware report what happened through telemetry, which the dashboard or your own monitoring reads.
 
 For the step-by-step runtime story see the [code flow](../code-flow/README.md) section.
 

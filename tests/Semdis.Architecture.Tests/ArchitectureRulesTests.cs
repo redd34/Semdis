@@ -3,6 +3,7 @@ using ArchUnitNET.Fluent;
 using ArchUnitNET.Loader;
 using ArchUnitNET.xUnitV3;
 using Semdis.Abstractions.Interfaces;
+using Semdis.Dashboard;
 using Semdis.Extensions.AI;
 using Semdis.InMemory;
 using Semdis.Storage.PostgreSql;
@@ -23,6 +24,7 @@ public sealed class ArchitectureRulesTests
     private static readonly Assembly s_chat = typeof(SemdisChatClient).Assembly;
     private static readonly Assembly s_testing = typeof(IStoreConformanceSuite).Assembly;
     private static readonly Assembly s_postgreSql = typeof(PgVectorStore).Assembly;
+    private static readonly Assembly s_dashboard = typeof(SemdisDashboardOptions).Assembly;
 
     private static readonly ArchUnitNET.Domain.Architecture s_architecture = new ArchLoader()
         .LoadAssemblies(
@@ -31,7 +33,8 @@ public sealed class ArchitectureRulesTests
             s_di,
             s_chat,
             s_testing,
-            s_postgreSql)
+            s_postgreSql,
+            s_dashboard)
         .Build();
 
     [Fact]
@@ -94,6 +97,23 @@ public sealed class ArchitectureRulesTests
             .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
                 .Or().ResideInAssembly(s_di)
                 .Or().ResideInAssembly(s_chat)
+                .Or().ResideInAssembly(s_postgreSql))
+            .Check(s_architecture);
+
+    // The dashboard brings ASP.NET Core, which no application that only caches should have to load.
+    [Fact]
+    public void Nothing_Depends_On_The_Dashboard()
+        => ArchRuleDefinition.Types().That().DoNotResideInAssembly(s_dashboard)
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_dashboard))
+            .Check(s_architecture);
+
+    // It reads the meter, not the packages that write to it, so it works with any store and with or without the chat middleware.
+    [Fact]
+    public void Dashboard_Depends_Only_On_The_Core_Package()
+        => ArchRuleDefinition.Types().That().ResideInAssembly(s_dashboard)
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
+                .Or().ResideInAssembly(s_chat)
+                .Or().ResideInAssembly(s_testing)
                 .Or().ResideInAssembly(s_postgreSql))
             .Check(s_architecture);
 

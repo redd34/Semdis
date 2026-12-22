@@ -103,7 +103,7 @@ Rules of the house:
 
 1. **Severity changes need a comment** saying why. Most entries in the files already have one.
 2. **Prefer a scoped override** (one file) over a repo-wide one.
-3. **Avoid inline suppressions.** Today there are three `#pragma warning disable IDE0130` lines (the `AddSemdis` / `AddSemdisChat` / `UseSemdis` namespaces), a few attributes for trimming and AOT warnings on reflection-based option binding, one `CA1001` suppression on `Partition`, and a handful in tests. Each has a justification or a comment next to it.
+3. **Avoid inline suppressions.** Today there are six `#pragma warning disable IDE0130` lines (the `AddSemdis`, `AddMetrics`, `AddSemdisChat`, `UseSemdis`, `AddSemdisDashboard` and `MapSemdisDashboard` namespaces), a few attributes for trimming and AOT warnings on reflection-based option binding, one `CA1001` suppression on `Partition`, and a handful in tests. Each has a justification or a comment next to it.
 
 ### Rules that are errors
 
@@ -133,7 +133,7 @@ These are summarised from the comments in `.globalconfig` and `.editorconfig`.
 | `S2094` | the two `*StartupCheck.cs` files | Marker options types resolved by `ValidateOnStart`; intentionally empty. |
 | `VSTHRD200`, `CA2007` | `src/Semdis.Testing/Conformance/*.cs` | The conformance kit is xUnit test code shipped as a package: test names take no `Async` suffix, and xUnit forbids `ConfigureAwait(false)` in test methods (`xUnit1030`). |
 | `VSTHRD200`, some ReSharper rules | `tests/**` | Test names follow `Method_Scenario_Expectation`, so the `Async` suffix does not apply. Concurrency tests capture disposables in tasks awaited before scope exit. |
-| `S1215` | `FailureIsolationTests.cs` | That test forces `GC.Collect` to prove unobserved-exception isolation. |
+| `S1215` | `FailureIsolationTests.cs`, `SizeGaugeTests.cs` | These tests force `GC.Collect`, to prove unobserved-exception isolation and that metrics keep no dropped cache alive. |
 | Several ReSharper rules | repo-wide | `inconsistent_naming` and `check_namespace` duplicate `IDE1006`/`IDE0130`, which stay the single source of truth. Unused public properties exist for consumers. Defensive null handling for callers without nullable annotations stays. |
 
 `Semdis.slnx.DotSettings` switches off a few Sonar and Threading rules **inside InspectCode only** (`S1121`, `S1215`, `S2094`, `S3236`, `S3267`, `VSTHRD200`). Reason, from the file: InspectCode re-reports Roslyn diagnostics but ignores their `.editorconfig` severities, including path-scoped sections, while the Release build already enforces them with the scoped policy.
@@ -165,7 +165,7 @@ These are summarised from the comments in `.globalconfig` and `.editorconfig`.
 | reporters | html, progress, json | Reports land in `artifacts/stryker/reports/`. |
 | `coverage-analysis` | `perTest` (default) | Each mutant runs only the tests that cover it. |
 
-CI runs one matrix leg per project (`Semdis.Abstractions`, `Semdis.InMemory`, `Semdis`, `Semdis.Extensions.AI`, `Semdis.Storage.PostgreSql`) with `--project <name>.csproj`, which Stryker 5.2.0 accepts in solution mode. The first whole-solution run created 4305 mutants and hit the 120 minute limit with no score, because every project's mutants were tested one after another. `Semdis.Testing` is a test kit that the tests use as a tool; its behaviour is checked by `Semdis.Testing.Tests`, but a score for it would mostly measure test helpers, so it is not mutated. Each leg runs all test projects (about 1240 tests), because the solution mode cannot narrow `test-projects`.
+CI runs one matrix leg per project (`Semdis.Abstractions`, `Semdis.InMemory`, `Semdis`, `Semdis.Extensions.AI`, `Semdis.Dashboard`, `Semdis.Storage.PostgreSql`) with `--project <name>.csproj`, which Stryker 5.2.0 accepts in solution mode. The first whole-solution run created 4305 mutants and hit the 120 minute limit with no score, because every project's mutants were tested one after another. `Semdis.Testing` is a test kit that the tests use as a tool; its behaviour is checked by `Semdis.Testing.Tests`, but a score for it would mostly measure test helpers, so it is not mutated. Each leg runs all test projects (about 1240 tests), because the solution mode cannot narrow `test-projects`.
 
 > **Note:** no mutation-score baseline is recorded in the repository. The only local report on file covers a small partial run and is not a meaningful baseline. The first full `--mutation` run should be written down here once it exists.
 
@@ -193,6 +193,8 @@ CI runs one matrix leg per project (`Semdis.Abstractions`, `Semdis.InMemory`, `S
 | Semdis | 191 | 0 | 75 | 17 | 67.49% | 10 min | 63 |
 | Semdis.Extensions.AI | 1090 | 7 | 346 | 109 | 70.68% | 67 min (74 min on the confirming run) | 66 |
 | Semdis.Storage.PostgreSql | 94 | 2 | 62 | 4 | 59.26% | 8 min | 55 (now 83, see below) |
+
+`Semdis.Dashboard` is newer than this run and has no measured score. Its `break` is the default 65 until the first run that includes it. Stryker mutates only its C#, not the page's script.
 
 Run [50790459706](https://github.com/redd34/Semdis/actions/runs/50790459706) with these thresholds passed in every leg (26, 33, 9, 74 and 8 minutes). Each `break` sits about 4 to 5 points under the measured score. Three projects are below the old global 65 or close to it; the thresholds record that rather than hide it. Weakest files (survived plus no-coverage mutants): `Sha256ChatRequestFingerprinter.cs` (77), `InMemoryStore.cs` (63), `PgVectorStore.cs` (66), `ObserveSession.cs` (51), `ChatProbeRunner.cs` (48), `SemdisChatBuilder.cs` (42), `SemdisCacheOptionsValidator.cs` (20), `SemdisScopedCache.cs` (20). Raise each `break` as these are fixed.
 

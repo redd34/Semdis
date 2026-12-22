@@ -316,3 +316,5 @@ static Semdis.Abstractions.Results.StoreStats.operator ==(Semdis.Abstractions.Re
 [SEMDIS001]Semdis.Abstractions.Interfaces.IQuestionNormalizer.GetStorageKey(string! question) -> string!
 [SEMDIS001]Semdis.Abstractions.Interfaces.IVectorIndexFactory.EstimateBytesPerVector(int dimensions) -> long
 [SEMDIS001]virtual Semdis.Abstractions.Matching.QuestionNormalizerBase.GetStorageKey(string! question) -> string!
+[SEMDIS001]Semdis.Abstractions.Interfaces.ISemdisStoreDecorator
+[SEMDIS001]Semdis.Abstractions.Interfaces.ISemdisStoreDecorator.Decorate(Semdis.Abstractions.Stores.StoreCreationContext! context, Semdis.Abstractions.Stores.StoreCapabilities capabilities, Semdis.Abstractions.Interfaces.ISemdisStore! store) -> Semdis.Abstractions.Interfaces.ISemdisStore!

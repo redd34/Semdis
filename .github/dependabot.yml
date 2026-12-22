@@ -23,6 +23,7 @@ updates:
           - "BenchmarkDotNet"
           - "Microsoft.Extensions.Diagnostics.Testing"
           - "Microsoft.Extensions.TimeProvider.Testing"
+          - "Microsoft.AspNetCore.TestHost"
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
@@ -31,6 +32,9 @@ updates:
       - dependency-name: "Microsoft.Extensions.*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "System.Numerics.Tensors"
+        update-types: ["version-update:semver-major"]
+      # TestHost 11 needs .NET 11; the tests run on .NET 10.
+      - dependency-name: "Microsoft.AspNetCore.TestHost"
         update-types: ["version-update:semver-major"]
       # Npgsql 11 depends on Microsoft.Extensions.* 11.x, which would raise the same floors for the PostgreSQL store.
       - dependency-name: "Npgsql"
