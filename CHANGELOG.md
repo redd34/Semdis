@@ -4,6 +4,10 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.1.0-preview.3] - 2026-12-22
+
+A security and correctness release. **Upgrade if you use Serve mode in the chat middleware.** Chat caches start cold after the upgrade, and the PostgreSQL store now searches a scope exactly.
+
 ### Security
 
 - Chat: a response that carries a `ConversationId` is never stored. Before, Serve mode replayed it without the id, so the caller's next turn reached the provider without its history, and that answer could be stored and served to others. Requests to a provider that keeps conversations (the OpenAI Responses API stores output by default) are therefore no longer cached unless you make them stateless.
@@ -98,6 +102,7 @@ First preview. Nothing is guaranteed to stay the same; see [STABILITY.md](STABIL
 - `CONTRIBUTING.md`, `SECURITY.md`, `STABILITY.md`, issue forms and a pull request template.
 - Offline quickstart sample, a privacy and data isolation guide, a roadmap and a benchmark project.
 
-[Unreleased]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.2...HEAD
+[Unreleased]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.3...HEAD
+[0.1.0-preview.3]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.2...v0.1.0-preview.3
 [0.1.0-preview.2]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.1...v0.1.0-preview.2
 [0.1.0-preview.1]: https://github.com/redd34/Semdis/releases/tag/v0.1.0-preview.1
