@@ -22,7 +22,7 @@ Each namespace follows its folder. Public types sit behind interfaces, and all i
 
 | Folder (under `src/Semdis.Abstractions/`) | Namespace | Holds |
 |---|---|---|
-| `Interfaces/` | `Semdis.Abstractions.Interfaces` | All 14 interfaces |
+| `Interfaces/` | `Semdis.Abstractions.Interfaces` | All 15 interfaces |
 | `Caching/` | `Semdis.Abstractions.Caching` | `CacheEntryOptions`, `SemdisScopedCacheExtensions` |
 | `Embeddings/` | `Semdis.Abstractions.Embeddings` | `EmbedderIdentity`, `EmbeddingValidator` |
 | `Eviction/` | `Semdis.Abstractions.Eviction` | `EvictionPolicyBase` |
@@ -48,7 +48,7 @@ The interfaces fall into three groups: what the app calls, the engine parts (the
 | Group | Interfaces | Used by |
 |---|---|---|
 | App-facing cache | `ISemdisCacheProvider`, `ISemdisCache`, `ISemdisScopedCache` | Application code and the chat middleware |
-| Engine parts | `ISemdisCacheEngine`, `ISemdisStore`, `ISemdisStoreFactory`, `IEmbedder` | The hosting package that wires a named cache together |
+| Engine parts | `ISemdisCacheEngine`, `ISemdisStore`, `ISemdisStoreFactory`, `ISemdisStoreDecorator`, `IEmbedder` | The hosting package that wires a named cache together |
 | Store plug-ins (experimental) | `IVectorIndexFactory`, `IVectorIndex`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `IQuestionNormalizerFactory` | The in-memory engine; a provider can reuse the normalizer |
 
 ### App-facing cache
@@ -71,6 +71,7 @@ Once the factory of `GetOrCreateAsync` returns, its answer is always returned: t
 | `IEmbedder` | `Identity` (`EmbedderIdentity`), `EmbedAsync(text, ct)` returning `ValueTask<ReadOnlyMemory<float>>` | Turns text into a vector. Implementations live outside this package. |
 | `ISemdisStore` | See below | The seam a storage provider implements. |
 | `ISemdisStoreFactory` | `Capabilities` (`StoreCapabilities`), `Create(StoreCreationContext)` | Builds the store of one named cache and says what that store supports. Experimental. See below. |
+| `ISemdisStoreDecorator` | `Decorate(StoreCreationContext, StoreCapabilities, ISemdisStore)` | Wraps the store of every cache right after it is created, for example to measure it. Experimental. See [store decorators](../hosting-and-di/README.md#store-decorators). |
 
 `ISemdisStore` is fully asynchronous. Every operation returns a `ValueTask`, takes embeddings as `ReadOnlyMemory<float>` and ends with a `CancellationToken`. Members, all taking a `CacheScope` unless noted:
 
@@ -212,7 +213,7 @@ Why it matters: object ids and version tokens only mean something inside one pro
 
 ## Experimental SEMDIS001
 
-Fourteen types are marked `[Experimental("SEMDIS001")]`: `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `IQuestionNormalizerFactory`, `QuestionNormalizerBase`, `EvictionPolicyBase`, `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreSettings` and `StoreCreationContext`. The id string lives in `AbstractionsConstants.Diagnostics.ExperimentalId`.
+Fifteen types are marked `[Experimental("SEMDIS001")]`: `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `IQuestionNormalizerFactory`, `QuestionNormalizerBase`, `EvictionPolicyBase`, `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreSettings`, `StoreCreationContext` and `ISemdisStoreDecorator`. The id string lives in `AbstractionsConstants.Diagnostics.ExperimentalId`.
 
 What it means for you:
 

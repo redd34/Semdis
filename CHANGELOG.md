@@ -4,6 +4,20 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
+Cache metrics, and a local dashboard to look at them. Both are off until you turn them on.
+
+### Added
+
+- `AddMetrics()` on the `AddSemdis` builder: every cache of the container, on any store, reports lookups, lookup and write times, writes, removals and errors on the `Semdis` meter. Stores that track their own size, like the in-memory one, also report entries, size and limits. The instruments are named `semdis.cache.*`; `AddMeter("Semdis")` finds them together with the chat metrics. No question, answer, tenant or scope is recorded. See [cache metrics](docs/components/telemetry/README.md#cache-metrics).
+- `MeteredStore`: the `ISemdisStore` that does the measuring. With metrics on, `SemdisCache.Store` returns it, and the real store is its `Inner`. Wrap a store by hand to measure a cache built without dependency injection.
+- `ISemdisStoreDecorator` (experimental): wraps the store of every cache in the container, for example to log or measure it. See [store decorators](docs/components/hosting-and-di/README.md#store-decorators).
+- `Semdis.Dashboard`, a new package: `AddSemdisDashboard()` and `MapSemdisDashboard()` add a read-only page at `/semdis` that shows hit rate, lookup time, size, errors and chat outcomes live, and the same numbers as JSON at `/semdis/feed`. By default it is mapped only in Development and answers only requests from the same machine. See [dashboard](docs/components/dashboard/README.md).
+- `samples/Semdis.DashboardSample`: a web app with made-up traffic that shows the dashboard. It needs no API key.
+
+### Changed
+
+- The `CacheComposer` constructor has a new optional last argument, `storeDecorators`. No source change is needed, but code compiled against an older preview must be rebuilt.
+
 ## [0.1.0-preview.3] - 2026-12-22
 
 A security and correctness release. **Upgrade if you use Serve mode in the chat middleware.** Chat caches start cold after the upgrade, and the PostgreSQL store now searches a scope exactly.

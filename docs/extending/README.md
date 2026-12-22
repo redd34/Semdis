@@ -7,7 +7,7 @@
 1. **Contracts live in `Semdis.Abstractions`.** The interfaces (`IEmbedder`, `ISemdisStore`, `IVectorIndex` and so on) sit in `src/Semdis.Abstractions/Interfaces/`. That package has no dependency on any other Semdis package, so a provider package can depend on it alone. This is enforced by a test (`tests/Semdis.Architecture.Tests/ArchitectureRulesTests.cs`).
 2. **Every part has a default.** Out of the box you get the in-memory store, a flat vector index, CLOCK eviction, Unicode normalizing, and (for chat) a safe eligibility policy. You replace one part at a time and keep the rest.
 3. **You plug in through a builder.** `ISemdisCacheBuilder` has `Use...` methods that take a factory (`Func<ComponentContext, T>`). `ISemdisChatBuilder` has `Use...`, `Add...` and `Replace...` methods for the chat middleware (`src/Semdis/Interfaces/ISemdisCacheBuilder.cs`, `src/Semdis.Extensions.AI/Interfaces/ISemdisChatBuilder.cs`).
-4. **Template base classes do the boring half.** For some seams there is an abstract `<Concept>Base` class that implements the interface and handles the shared logic. Examples: `EvictionPolicyBase`, `QuestionNormalizerBase`, `ChatAdmissionPolicyBase`. Prefer deriving from the base when one exists.
+4. **Template base classes do the boring half.** For some seams there is an abstract `<Concept>Base` class that implements the interface and handles the shared logic. Examples: `EvictionPolicyBase`, `QuestionNormalizerBase`, `ChatAdmissionPolicyBase`. Prefer deriving from the base when one exists. Small seams with nothing to share, such as `IMatchGuard` and `ISemdisStoreDecorator`, have none.
 5. **Some seams are experimental.** Types marked `[Experimental("SEMDIS001")]` can change before 1.0. To use them you must suppress the `SEMDIS001` warning (`<NoWarn>SEMDIS001</NoWarn>` or `#pragma warning disable SEMDIS001`). The id is defined in `src/Semdis.Abstractions/Constants/AbstractionsConstants.cs`.
 
 ![Map of every extension point, grouped by package](../assets/images/extending/extension-points-map.svg)
@@ -44,8 +44,9 @@
 |---|---|---|---|---|---|
 | `ISemdisCache` / `ISemdisScopedCache` | Abstractions | The public, async cache API your application calls | `SemdisCache` / `SemdisScopedCache` | Implement them to build a remote client. See [servers and hosting](servers-and-hosting.md) | no |
 | `ISemdisCacheEngine` | Abstractions | Exposes `Store` and `Embedder` so the chat middleware can time each stage | `SemdisCache` | Implement it next to `ISemdisCache` | no |
+| `ISemdisStoreDecorator` | Abstractions | Wraps the store of every cache in the container, for example to measure or log it. Several apply in registration order, the last one outermost | none; `AddMetrics()` adds `MetricsStoreDecorator` | `services.AddSingleton<ISemdisStoreDecorator, Mine>()` (DI path only). See [store decorators](../components/hosting-and-di/README.md#store-decorators) | yes |
 | `ISemdisCacheProvider` | Abstractions | Looks up named caches | `SemdisCacheProvider` | Register your own in DI | no |
-| `ICacheComposer` | Semdis | Builds the `SemdisCache` from options and components. Gets the store from the cache's store factory (`UseStore`, else `InMemoryStoreFactory`) | `CacheComposer` | Register your own in DI before `AddSemdis` (DI path only) | no |
+| `ICacheComposer` | Semdis | Builds the `SemdisCache` from options and components. Gets the store from the cache's store factory (`UseStore`, else `InMemoryStoreFactory`), then applies the store decorators | `CacheComposer` | Register your own in DI before `AddSemdis` (DI path only) | no |
 | `IComponentRegistry`, `ISemdisCacheBuilder`, `ISemdisBuilder`, `ISemdisRegistrations`, `ISemdisCacheFactory` | Semdis | Build-time wiring. Replace only for deep changes | `ComponentRegistry`, `SemdisCacheBuilder`, `SemdisBuilder`, `SemdisRegistrations`, `SemdisCacheFactory` | Register an instance (registrations) or service before `AddSemdis` | no |
 
 ### Chat middleware seams (`Semdis.Extensions.AI`)
@@ -79,7 +80,9 @@ Details for each chat seam are in [chat policies](chat-policies.md).
 | Keep private questions out of the cache | `IChatBypassRule` | [chat policies](chat-policies.md) |
 | Separate tenants or users in the chat cache | `ISemdisChatScopeResolver` | [chat policies](chat-policies.md) |
 | Stop storing short or odd answers | `ChatAdmissionPolicyBase` | [chat policies](chat-policies.md) |
-| Send hit-rate numbers to my metrics system | `SemdisChatObserverBase` | [chat policies](chat-policies.md) |
+| Send hit-rate numbers to my metrics system | Nothing to write: `AddMetrics()` and the `Semdis` meter. For one record per chat request, `SemdisChatObserverBase` | [telemetry](../components/telemetry/README.md#cache-metrics), [chat policies](chat-policies.md) |
+| Do something around every store call (log, measure, inject faults) | `ISemdisStoreDecorator` | [store decorators](../components/hosting-and-di/README.md#store-decorators) |
+| Change who may open the dashboard, or add a panel | `DashboardRequestHandler`, or the page's `PANELS` list | [dashboard](../components/dashboard/README.md#add-a-panel) |
 | Make a provider's custom option part of the cache key | `IChatProviderAdapter` or `IFingerprintContributor` | [chat policies](chat-policies.md) |
 | Share one cache between many apps over the network | A Semdis server and an `ISemdisCache` client (**PLANNED**) | [servers and hosting](servers-and-hosting.md) |
 | Serve cached answers to the user in chat | `Mode = Serve`, plus an optional `IChatHitVerifier` | [chat policies](chat-policies.md#hit-verifier-and-serve-mode) |
@@ -126,6 +129,7 @@ Stated plainly so you do not go looking:
 - [Components: cache engine](../components/cache-engine/README.md)
 - [Components: hosting and DI](../components/hosting-and-di/README.md)
 - [Components: chat middleware](../components/chat-middleware/README.md)
+- [Components: dashboard](../components/dashboard/README.md)
 - [Code flow](../code-flow/README.md)
 - [Engineering rules](../engineering/README.md)
 - [Decisions](../decisions/README.md)

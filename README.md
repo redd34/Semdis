@@ -12,6 +12,7 @@ inside an explicit scope (tenant, permissions, knowledge revision, request conte
 ```sh
 dotnet add package Semdis --prerelease
 dotnet add package Semdis.Extensions.AI --prerelease   # only for the IChatClient middleware
+dotnet add package Semdis.Dashboard --prerelease       # only for the local dashboard (ASP.NET Core)
 ```
 
 ## Quickstart (no API key)
@@ -38,7 +39,7 @@ Full documentation lives in [`docs/`](https://github.com/redd34/Semdis/blob/main
 
 - [Overview](https://github.com/redd34/Semdis/blob/main/docs/overview/README.md): what Semdis is, the packages, folder map and glossary.
 - [Code flow](https://github.com/redd34/Semdis/blob/main/docs/code-flow/index.html): step-by-step diagrams of every main path (a [Markdown version](https://github.com/redd34/Semdis/blob/main/docs/code-flow/README.md) renders on GitHub).
-- [Components](https://github.com/redd34/Semdis/blob/main/docs/components/README.md): engine, abstractions, hosting and DI, chat middleware, telemetry, configuration.
+- [Components](https://github.com/redd34/Semdis/blob/main/docs/components/README.md): engine, abstractions, hosting and DI, chat middleware, telemetry, dashboard, configuration.
 - [Extending](https://github.com/redd34/Semdis/blob/main/docs/extending/README.md): storage providers, index algorithms, embedders, chat policies and the planned server.
 - [Engineering](https://github.com/redd34/Semdis/blob/main/docs/engineering/README.md) and [Decisions](https://github.com/redd34/Semdis/blob/main/docs/decisions/README.md): conventions, quality tools, and why things are the way they are.
 - [Privacy and data isolation](https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md), [Roadmap](https://github.com/redd34/Semdis/blob/main/docs/roadmap.md), [Benchmarks](https://github.com/redd34/Semdis/blob/main/docs/engineering/benchmarks.md).
@@ -83,9 +84,10 @@ with your own traffic:
 |---|---|---|
 | `Semdis.Abstractions` | Interfaces and contracts: `ISemdisCache`, the asynchronous `ISemdisStore`, scopes, entries, results, the component interfaces for extending the engine, and the helpers every store shares (the question normalizer and `EmbeddingValidator`) | System.Numerics.Tensors |
 | `Semdis.InMemory` | The in-memory store (`InMemoryStore`) and its default components | Abstractions, System.Numerics.Tensors |
-| `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings and embedding support | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
+| `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings, embedding support and opt-in cache metrics (`AddMetrics`) | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
 | `Semdis.Extensions.AI` | The `IChatClient` middleware (`UseSemdis`): passive Observe mode, opt-in Serve mode, scope resolution, request fingerprint, bypass rules, telemetry | Semdis, Microsoft.Extensions.AI |
 | `Semdis.Storage.PostgreSql` | A durable store on PostgreSQL with pgvector (`PgVectorStoreFactory`): exact and cosine lookup, tags, time to live and scope versions shared by every process. See [PostgreSQL with pgvector](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#postgresql-with-pgvector) | Abstractions, Npgsql |
+| `Semdis.Dashboard` | A local, read-only page that shows what the caches of an ASP.NET Core app are doing (`AddSemdisDashboard`, `MapSemdisDashboard`). See [dashboard](https://github.com/redd34/Semdis/blob/main/docs/components/dashboard/README.md) | Semdis, the ASP.NET Core shared framework |
 | `Semdis.Testing` | The store conformance kit (`SemdisStoreConformanceTests`): an abstract xUnit v3 test class a store provider derives from to check its store against the `ISemdisStore` contract | Abstractions, xunit.v3.assert, xunit.v3.extensibility.core, Microsoft.Extensions.TimeProvider.Testing |
 
 Most apps reference `Semdis`. Store providers reference only `Semdis.Abstractions` and their database
@@ -224,6 +226,28 @@ Each named cache reads `Semdis:Defaults`, then `Semdis:Caches:{name}`, then code
   models are never compared. Semdis never disposes a generator you give it.
 - **Startup checks.** Invalid settings and caches that cannot be built (for example a missing
   embedding generator) fail when the host starts, with the cache name in the message.
+
+## See what the cache is doing
+
+Add the `Semdis.Dashboard` package and two lines to an ASP.NET Core app:
+
+```csharp
+builder.Services.AddSemdisDashboard();   // also turns cache metrics on
+app.MapSemdisDashboard();                // the page at /semdis
+```
+
+The page shows hit rate, lookup time, size, errors and chat outcomes for each cache, live. It never shows questions, answers or
+tenants. By default it exists only in Development and answers only your own machine; before you loosen that, read
+[who may see it](https://github.com/redd34/Semdis/blob/main/docs/components/dashboard/README.md#who-may-see-it).
+
+To try it with made-up traffic (no API key), run the sample and open http://localhost:5210/semdis:
+
+```sh
+dotnet run --project samples/Semdis.DashboardSample
+```
+
+For production, leave the page out and send the same numbers to your own monitoring: call `AddMetrics()` on the `AddSemdis` builder and
+subscribe with `AddMeter("Semdis")`. Every instrument is listed in [telemetry](https://github.com/redd34/Semdis/blob/main/docs/components/telemetry/README.md#cache-metrics).
 
 ## Chat middleware (Observe and Serve modes)
 
@@ -475,18 +499,21 @@ database in `SEMDIS_POSTGRES_CONNECTION`; without either they are skipped.
 Semdis.slnx
 src/Semdis.Abstractions/       contracts and component interfaces
 src/Semdis.InMemory/           in-memory store and default components
-src/Semdis/                    cache facade, dependency injection, settings, embeddings
+src/Semdis/                    cache facade, dependency injection, settings, embeddings, cache metrics
 src/Semdis.Extensions.AI/      IChatClient middleware (UseSemdis), Observe and Serve modes, telemetry
 src/Semdis.Storage.PostgreSql/ PostgreSQL store with pgvector
+src/Semdis.Dashboard/          local dashboard for ASP.NET Core apps
 src/Semdis.Testing/            conformance kit for checking a store implementation
 tests/Semdis.InMemory.Tests/   store tests
 tests/Semdis.Tests/            facade, DI and settings tests
 tests/Semdis.Extensions.AI.Tests/  middleware tests (fakes only, no network)
 tests/Semdis.Storage.PostgreSql.Tests/  PostgreSQL store tests (the kit and more; need Docker or a database)
+tests/Semdis.Dashboard.Tests/  dashboard tests (in-memory test server)
 tests/Semdis.Testing.Tests/    tests for the conformance kit
 tests/Semdis.Architecture.Tests/  rule checks for the repo (layout, docs links, public API)
 samples/Semdis.Quickstart/     offline quickstart (no API key)
 samples/Semdis.Sample/         runnable example with dependency injection
+samples/Semdis.DashboardSample/  web app with made-up traffic that shows the dashboard
 benchmarks/Semdis.Benchmarks/  BenchmarkDotNet lookups (not run in CI)
 docs/                          documentation (start at docs/README.md)
 eng/                           lint and package check scripts (eng/lint.sh)

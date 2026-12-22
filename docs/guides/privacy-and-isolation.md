@@ -72,6 +72,24 @@ Where the data lives depends on the store. Semdis encrypts nothing itself.
 
 Logs, metrics and traces do not include question text, vectors, credentials, tenant ids or fingerprint values by default. If you set `CaptureText = true` in the chat options, a truncated question is added to the outcome, one activity tag and a debug log. Leave it off in production. Details: [telemetry](../components/telemetry/README.md) and [chat middleware](../components/chat-middleware/README.md).
 
+## What metrics and the dashboard show
+
+[Cache metrics](../components/telemetry/README.md#cache-metrics) and the [dashboard](../components/dashboard/README.md) are off until you turn them on. They hold numbers and a few names:
+
+| Shown | Never shown |
+|---|---|
+| Cache names | Questions and answers |
+| Counts, times, sizes and limits | Vectors |
+| Exception type names, such as `TimeoutException` | Exception messages and stack traces |
+| Chat outcomes, bypass reasons, and the model id of the answer | Tenant ids, authorization scopes and scope fingerprints |
+| On the dashboard: Semdis and .NET versions, processor architecture, process memory | Entry tags, connection strings, settings and the machine name |
+
+Three things to know:
+
+- **Cache names and custom bypass reasons are your own text**, and they are shown as they are. Do not put a customer's name in them.
+- **Traffic numbers say something too.** A cache per customer would show how busy each customer is.
+- **By default the dashboard answers only in Development, on your own machine.** If you open it further, add `RequireAuthorization()`: behind a reverse proxy on the same machine every visitor looks local. See [who may see it](../components/dashboard/README.md#who-may-see-it).
+
 ## Recommendations
 
 1. **Derive the scope from the authenticated identity on the server.** Never take `TenantId` or `AuthorizationScope` from the request body or a header the user controls.
@@ -90,4 +108,5 @@ Logs, metrics and traces do not include question text, vectors, credentials, ten
 - [Overview](../overview/README.md)
 - [Abstractions: scoping types](../components/abstractions/README.md)
 - [Chat middleware](../components/chat-middleware/README.md)
+- [Dashboard](../components/dashboard/README.md)
 - [Guides index](README.md)

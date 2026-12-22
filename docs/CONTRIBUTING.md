@@ -8,7 +8,7 @@
 |---|---|
 | `docs/overview/` | What Semdis is, concepts, vocabulary, packages, getting started |
 | `docs/code-flow/` | How a request moves through the code, step by step, with diagrams |
-| `docs/components/` | One subfolder per part of the product: `abstractions`, `cache-engine`, `hosting-and-di`, `chat-middleware`, `telemetry`, `configuration` |
+| `docs/components/` | One subfolder per part of the product: `abstractions`, `cache-engine`, `hosting-and-di`, `chat-middleware`, `telemetry`, `dashboard`, `configuration` |
 | `docs/extending/` | How to add a store provider, vector index algorithm, normalizer, eviction policy, server, and so on |
 | `docs/engineering/` | Repo rules, build, lint, tests, CI, release |
 | `docs/decisions/` | Short records of why we chose something (one file per decision) |

@@ -64,7 +64,7 @@
         <table>
           <thead><tr><th>Folder</th><th>What is in it</th></tr></thead>
           <tbody>
-            <tr><td><code>Interfaces/</code></td><td>14 interfaces: <code>ISemdisCache</code>, <code>ISemdisScopedCache</code>, <code>ISemdisStore</code> (asynchronous), <code>ISemdisStoreFactory</code>, <code>ISemdisCacheEngine</code>, <code>ISemdisCacheProvider</code>, <code>IEmbedder</code>, <code>IQuestionNormalizer</code>, <code>IQuestionNormalizerFactory</code>, <code>IEvictionPolicy</code>, <code>ISizeEstimator</code>, <code>IVectorIndex</code>, <code>IVectorIndexFactory</code>, <code>IMatchGuard</code></td></tr>
+            <tr><td><code>Interfaces/</code></td><td>15 interfaces: <code>ISemdisCache</code>, <code>ISemdisScopedCache</code>, <code>ISemdisStore</code> (asynchronous), <code>ISemdisStoreFactory</code>, <code>ISemdisStoreDecorator</code>, <code>ISemdisCacheEngine</code>, <code>ISemdisCacheProvider</code>, <code>IEmbedder</code>, <code>IQuestionNormalizer</code>, <code>IQuestionNormalizerFactory</code>, <code>IEvictionPolicy</code>, <code>ISizeEstimator</code>, <code>IVectorIndex</code>, <code>IVectorIndexFactory</code>, <code>IMatchGuard</code></td></tr>
             <tr><td><code>Scoping/</code></td><td><code>SemdisScope</code> (what you write) and <code>CacheScope</code> (what the engine keys on)</td></tr>
             <tr><td><code>Results/</code></td><td><code>CacheEntry</code>, <code>CachedResponse</code>, <code>CacheLookupResult</code>, <code>CacheMatchKind</code>, <code>StoreResult</code>, <code>StoreStatus</code>, <code>StoreStats</code>, <code>CacheEntryTooLargeException</code></td></tr>
             <tr><td><code>Caching/</code></td><td><code>CacheEntryOptions</code> (TTL, tags, expected scope version), <code>SemdisScopedCacheExtensions</code></td></tr>
@@ -102,10 +102,11 @@
           <thead><tr><th>Folder</th><th>What is in it</th></tr></thead>
           <tbody>
             <tr><td>(root)</td><td><code>SemdisCache</code>, <code>SemdisScopedCache</code>, <code>SemdisCacheOptions</code>, <code>SemdisCacheOptionsValidator</code>, <code>SemdisEmbeddingOptions</code>, <code>SemdisLimitsOptions</code></td></tr>
-            <tr><td><code>DependencyInjection/</code></td><td><code>SemdisServiceCollectionExtensions</code> (<code>AddSemdis</code>), <code>SemdisBuilder</code>, <code>SemdisCacheBuilder</code>, <code>SemdisCacheFactory</code>, <code>SemdisCacheProvider</code>, <code>SemdisRegistrations</code>, startup validation</td></tr>
+            <tr><td><code>DependencyInjection/</code></td><td><code>SemdisServiceCollectionExtensions</code> (<code>AddSemdis</code>), <code>SemdisMetricsBuilderExtensions</code> (<code>AddMetrics</code>), <code>SemdisBuilder</code>, <code>SemdisCacheBuilder</code>, <code>SemdisCacheFactory</code>, <code>SemdisCacheProvider</code>, <code>SemdisRegistrations</code>, startup validation</td></tr>
             <tr><td><code>Composition/</code></td><td><code>CacheComposer</code>, <code>ComponentRegistry</code>, <code>ComponentContext</code>, <code>CacheBuildContext</code></td></tr>
             <tr><td><code>Embeddings/</code></td><td><code>EmbedderResolver</code>, <code>MeaiEmbedder</code></td></tr>
-            <tr><td><code>Interfaces/</code></td><td>8 interfaces, for example <code>ISemdisBuilder</code>, <code>ISemdisCacheBuilder</code>, <code>ISemdisCacheFactory</code>, <code>ICacheComposer</code></td></tr>
+            <tr><td><code>Telemetry/</code></td><td><code>MeteredStore</code>, <code>MetricsStoreDecorator</code>, <code>SemdisCacheTelemetry</code>: the opt-in cache metrics</td></tr>
+            <tr><td><code>Interfaces/</code></td><td>9 interfaces, for example <code>ISemdisBuilder</code>, <code>ISemdisCacheBuilder</code>, <code>ISemdisCacheFactory</code>, <code>ICacheComposer</code></td></tr>
             <tr><td><code>Constants/</code></td><td><code>SemdisConstants</code> (internal)</td></tr>
           </tbody>
         </table>
@@ -113,6 +114,8 @@
 
       <h3>Semdis.Storage.PostgreSql</h3>
       <p>The PostgreSQL store with pgvector. Depends on Abstractions and Npgsql. Path: <code>src/Semdis.Storage.PostgreSql/</code>: <code>PgVectorStoreFactory</code>, <code>PgVectorStore</code>, <code>PgVectorStoreOptions</code> and <code>Constants/PostgreSqlConstants</code> (internal; it holds the SQL).</p>
+      <h3>Semdis.Dashboard</h3>
+      <p>A local, read-only page that shows the metrics of an ASP.NET Core app (<a href="../components/dashboard/README.md">dashboard</a>). Depends on Semdis and ASP.NET Core; nothing depends on it, and it is not in the figures above. Path: <code>src/Semdis.Dashboard/</code>: <code>Hosting/</code> (<code>AddSemdisDashboard</code>, <code>MapSemdisDashboard</code>, the request checks), <code>Collection/</code> (<code>MetricsCollector</code>), <code>Page/</code> (the HTML, CSS and script), <code>Interfaces/</code>, <code>Constants/</code> and <code>SemdisDashboardOptions</code>.</p>
       <h3>Semdis.Testing (test kit)</h3>
       <p>The store conformance kit, not a runtime package. Path: <code>src/Semdis.Testing/</code> with <code>Conformance/</code>, <code>Constants/</code> and <code>Interfaces/</code>. It references only Abstractions. Provider authors derive from it to test a store.</p>
       <h3>Semdis.Extensions.AI</h3>
@@ -145,8 +148,10 @@
             <tr><td><code>tests/Semdis.InMemory.Tests/</code></td><td>Engine tests: lookups, expiry, limits, eviction, scope isolation, concurrency.</td></tr>
             <tr><td><code>tests/Semdis.Tests/</code></td><td>Facade, DI, options layering and embedder lookup tests.</td></tr>
             <tr><td><code>tests/Semdis.Extensions.AI.Tests/</code></td><td>Middleware tests. Fakes only, no network.</td></tr>
+            <tr><td><code>tests/Semdis.Dashboard.Tests/</code></td><td>Dashboard tests: who gets an answer, the feed, the series limit.</td></tr>
             <tr><td><code>tests/Semdis.Architecture.Tests/</code></td><td>Rules about dependencies, namespaces, interfaces, constants and sealed types.</td></tr>
             <tr><td><code>samples/Semdis.Sample/</code></td><td>A small console program that registers two caches and runs lookups.</td></tr>
+            <tr><td><code>samples/Semdis.DashboardSample/</code></td><td>A small web app with made-up traffic that shows the dashboard.</td></tr>
             <tr><td><code>eng/</code></td><td>Lint scripts (<code>lint.sh</code>, <code>lint.ps1</code>).</td></tr>
             <tr><td><code>.github/workflows/</code></td><td><code>ci.yml</code>, <code>codeql.yml</code>, <code>deep-quality.yml</code>.</td></tr>
           </tbody>
@@ -173,6 +178,8 @@
             <tr><td>Defaults and constants</td><td><code>src/*/Constants/*Constants.cs</code> (one per package)</td></tr>
             <tr><td>Chat middleware entry</td><td><code>src/Semdis.Extensions.AI/SemdisChatClient.cs</code></td></tr>
             <tr><td>Which chat requests are skipped</td><td><code>src/Semdis.Extensions.AI/Eligibility/</code></td></tr>
+            <tr><td>Cache metrics</td><td><code>src/Semdis/Telemetry/</code></td></tr>
+            <tr><td>The dashboard</td><td><code>src/Semdis.Dashboard/</code></td></tr>
             <tr><td>Chat telemetry</td><td><code>src/Semdis.Extensions.AI/Telemetry/</code></td></tr>
             <tr><td>A runnable example</td><td><code>samples/Semdis.Sample/Program.cs</code></td></tr>
             <tr><td>Dependency and structure rules</td><td><code>tests/Semdis.Architecture.Tests/</code></td></tr>

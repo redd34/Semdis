@@ -1,12 +1,19 @@
 # Telemetry
 
-**What this is:** the reference for everything the chat middleware emits: the meter and activity source names, each metric with its unit and tags, trace activities, log events with their ids, how to connect OpenTelemetry, and the privacy switches. Read it when you build a dashboard or alert, debug "why is my hit rate low", or need to be sure nothing sensitive leaves your process.
+**What this is:** the reference for everything Semdis emits, from the caches themselves and from the chat middleware: the meter and activity source names, each metric with its unit and tags, trace activities, log events with their ids, how to connect OpenTelemetry, and the privacy switches. Read it when you build a dashboard or alert, debug "why is my hit rate low", or need to be sure nothing sensitive leaves your process.
 
-Telemetry is produced by the chat middleware package (`src/Semdis.Extensions.AI/Telemetry/`). All names live in `src/Semdis.Extensions.AI/Constants/ChatConstants.cs`. The meter and activity source are created in `src/Semdis.Extensions.AI/Telemetry/SemdisChatTelemetry.cs`. That is the only place in `src/` that creates a `Meter` or `ActivitySource`, so the cache engine itself emits no metrics today.
+Two parts of Semdis produce telemetry:
+
+| Part | Emits | When | Source | Names live in |
+|---|---|---|---|---|
+| The cache, on any store | Metrics | Only after [`AddMetrics()`](#turn-cache-metrics-on) | `src/Semdis/Telemetry/` | `src/Semdis/Constants/SemdisConstants.cs` |
+| The chat middleware | Metrics, traces and logs | Always, once something listens | `src/Semdis.Extensions.AI/Telemetry/` | `src/Semdis.Extensions.AI/Constants/ChatConstants.cs` |
+
+To look at the metrics while you debug, without any other tool, add the [dashboard](../dashboard/README.md).
 
 ![Three signals from the middleware to your exporter](../../assets/images/components/telemetry-signals.svg)
 
-*Figure 1. Metrics, traces and logs each have one name to subscribe to.*
+*Figure 1. The chat middleware's three signals, each with one name to subscribe to. The cache metrics use the same meter name.*
 
 ## Names to subscribe to
 
@@ -16,13 +23,103 @@ Telemetry is produced by the chat middleware package (`src/Semdis.Extensions.AI/
 | Traces | ActivitySource `Semdis` | `AddSource("Semdis")` |
 | Logs | Category `Semdis.Chat` | a log filter on that category |
 
-The constant `SemdisChatTelemetry.SourceName` is public and equals `"Semdis"`. The version reported is the assembly's informational version, or `0.0.0` if absent. Semdis ships **no exporters and makes no network calls**: you choose where telemetry goes.
+The constants `SemdisCacheTelemetry.SourceName` (package `Semdis`) and `SemdisChatTelemetry.SourceName` are public, and both equal `"Semdis"`. The two packages each create their own `Meter` object with that name, so one `AddMeter("Semdis")` finds the instruments of both. The version reported is the assembly's informational version, or `0.0.0` if absent. Semdis ships **no exporters and makes no network calls**: you choose where telemetry goes.
 
 > **Note:** the meter and the activity source share one name on purpose, so `"Semdis"` is the only string to remember. With no listener attached, activities are not even started.
 
-## Metrics
+## Cache metrics
 
-Seven of the instruments below are counters, five are histograms and one is an observable gauge. Every instrument carries the tag `semdis.cache.name` so several caches stay separate.
+These describe the cache itself, whatever store it uses and whoever calls it: your code or the chat middleware.
+
+### Turn cache metrics on
+
+```csharp
+services.AddSemdis(configuration).AddMetrics();   // every cache in this container
+```
+
+`AddSemdisDashboard()` does this for you. Calling `AddMetrics()` twice changes nothing.
+
+It wraps each cache's store in a `MeteredStore`, which passes every call on and records what happened. Results and exceptions come through unchanged. It is opt-in because the wrapping can be seen from outside: `SemdisCache.Store` then returns the `MeteredStore`, and the real store is its `Inner`. Change code that checks for `cache.Store is InMemoryStore`. The reasons are in [ADR 0016](../../decisions/0016-cache-metrics-as-an-opt-in-store-decorator.md).
+
+Without dependency injection, wrap the store by hand:
+
+```csharp
+var factory = new InMemoryStoreFactory();
+var metered = new MeteredStore(store, "faq", factory.Capabilities, settings);   // settings: a StoreSettings, for the limits; may be left out
+var cache = new SemdisCache("faq", metered, embedder);
+```
+
+### Instruments
+
+Four counters, two histograms and four observable gauges. Every one carries the tag `semdis.cache.name`.
+
+| Instrument | Kind | Unit | Other tags | What it counts or measures |
+|---|---|---|---|---|
+| `semdis.cache.lookups` | Counter | `{lookup}` | `semdis.stage`, `semdis.result` | Store lookups. One request makes one or two: exact, then semantic if exact found nothing |
+| `semdis.cache.lookup.duration` | Histogram | `s` | `semdis.stage`, `semdis.result` | Time in the store. Embedding is not included |
+| `semdis.cache.writes` | Counter | `{write}` | `semdis.result` | Store writes |
+| `semdis.cache.write.duration` | Histogram | `s` | `semdis.result` | Time in the store |
+| `semdis.cache.removals` | Counter | `{entry}` | `semdis.reason` | Entries removed on request or by compaction |
+| `semdis.cache.errors` | Counter | `{error}` | `semdis.operation`, `error.type` | Store calls that threw |
+| `semdis.cache.entries` | ObservableGauge | `{entry}` | none | Entries held |
+| `semdis.cache.size` | ObservableGauge | `By` | none | Estimated bytes held |
+| `semdis.cache.entries.limit` | ObservableGauge | `{entry}` | none | The configured `MaxEntries` |
+| `semdis.cache.size.limit` | ObservableGauge | `By` | none | The configured `MaxBytes` |
+
+| Tag | Values |
+|---|---|
+| `semdis.stage` | `exact`, `semantic` |
+| `semdis.result` on lookups | `hit`, `miss`, `cancelled`, `error` |
+| `semdis.result` on writes | `stored`, `replaced`, `rejected_too_large`, `rejected_stale_scope`, `cancelled`, `error` |
+| `semdis.reason` on removals | `entry`, `tag`, `scope`, `expired` |
+| `semdis.operation` | `version`, `exact`, `semantic`, `write`, `remove`, `compact` |
+| `error.type` | The exception type name, for example `TimeoutException`. Never the message |
+
+Both histograms suggest the same bucket limits: 1, 5, 10, 25, 50, 100, 250 and 500 microseconds; 1, 2.5, 5, 10, 25, 50, 100 and 250 milliseconds; and 1 second. They reach low because an in-memory exact hit takes well under a microsecond.
+
+Source: `src/Semdis/Telemetry/SemdisCacheTelemetry.cs` and `src/Semdis/Telemetry/MeteredStore.cs`.
+
+### Hit rate
+
+**Hit rate = all hits, exact and semantic, divided by the exact lookups that finished** (`hit` or `miss`). Failed and cancelled lookups are left out.
+
+Exact lookups stand for requests, because the cache and the chat middleware both try the exact lookup first on every request. Do not divide by all lookups: a request that goes on to the semantic stage would count twice.
+
+- **Code that calls `FindSimilarAsync` on the store directly breaks this**, because it adds hits without an exact lookup. Then read each stage on its own.
+- **A hit means "found", not "served".** In Observe mode the chat middleware looks answers up without using them. Answers that were really served are `semdis.chat.requests` with `semdis.outcome=served`.
+
+### Errors and cancelled calls
+
+- **Errors have their own counter for a reason.** The first store call of a request is usually `GetScopeVersionAsync`, which is not a lookup. When a database is down, that call fails and no lookup ever runs, so the lookup counts alone look like no traffic. Alert on `semdis.cache.errors`.
+- A failed lookup or write counts twice on purpose: as `semdis.result=error` on its own instrument, and in `semdis.cache.errors`.
+- **`cancelled` is not an error.** It means the call's token was cancelled by anyone, including a stage deadline of the chat middleware. To tell deadlines apart, look at `semdis.chat.fallbacks` with `semdis.reason=timeout`.
+
+### Writes
+
+- `StoreAsync` does not say whether it replaced an entry, so it always counts as `stored`. The cache itself writes with `TryStoreAsync`, which does say.
+- `rejected_too_large` also covers the `CacheEntryTooLargeException` that `StoreAsync` throws. It is a rejection, not an error.
+- A store that returns `default(StoreResult)` counts as `error`: nothing was stored and nobody said why.
+
+### Removals and evictions
+
+- `expired` counts only what `CompactAsync` removes. Expired entries that a later write drops are not counted.
+- **Evictions are not counted.** A cache at its limit can be busy evicting while `removals` stays flat. Compare `semdis.cache.entries` with its limit instead.
+- A call that removes nothing records nothing.
+
+### Entries, size and limits
+
+- **Only stores that report `StoreCapabilities.SizeLimits`** have these four gauges, because only those know their size cheaply. The in-memory store does. The PostgreSQL store does not: its `GetStatsAsync` scans the whole table, so it is never asked.
+- **Caches that share a name are added up**, for example several made with `SemdisCache.Create(generator, threshold)`, which are all called `default`. A value is left out unless every one of them has it, so one cache without a limit hides the limit for that name.
+- **A dropped cache counts until it is garbage collected.** Metrics do not keep it alive, but its entries stay in the sum until the collector gets to it.
+- A gauge cannot wait. A store that does not answer at once is never asked again. One that fails is asked again at the next reading.
+
+### Cost
+
+With nobody listening, a lookup goes straight to the real store after one check. Metrics add no allocations to an in-memory lookup, listening or not. Measured times are in [benchmarks](../../engineering/benchmarks.md#metrics-overhead).
+
+## Chat metrics
+
+The rest of this page is about the chat middleware. Seven of the instruments below are counters, five are histograms and one is an observable gauge. Every instrument carries the tag `semdis.cache.name` so several caches stay separate.
 
 | Instrument | Kind | Unit | What it counts or measures |
 |---|---|---|---|
@@ -56,6 +153,8 @@ Source: `src/Semdis.Extensions.AI/Telemetry/SemdisChatTelemetry.cs`, publishing 
 | `tokens` | `gen_ai.token.type` (`input` or `output`), `semdis.outcome`, `gen_ai.request.model` |
 | `provider.errors` | `error.type` (exception type name) |
 | `fallbacks` | `semdis.stage`, `semdis.reason` |
+
+> **Note:** `semdis.stage` and `semdis.reason` are also used by the [cache metrics](#instruments), with other values.
 
 Requests counted in Bypass mode (`mode_bypass`) carry only the cache name, mode, outcome and bypass reason, without `semdis.match` or `semdis.streaming`.
 
@@ -136,11 +235,13 @@ services.AddOpenTelemetry()
     .WithTracing(t => t.AddSource("Semdis"));    // plus your exporter
 ```
 
-For logs, use your normal `ILogger` provider and filter on the `Semdis.Chat` category. Any `MeterListener`-based tool can read the metrics too. The pipeline order is covered in the [chat middleware page](../chat-middleware/README.md#where-it-goes-in-the-pipeline): `UseOpenTelemetry` goes before `UseSemdis`.
+The one `AddMeter` line covers the cache metrics too, once `AddMetrics()` is on. For logs, use your normal `ILogger` provider and filter on the `Semdis.Chat` category. Any `MeterListener`-based tool can read the metrics too. The pipeline order is covered in the [chat middleware page](../chat-middleware/README.md#where-it-goes-in-the-pipeline): `UseOpenTelemetry` goes before `UseSemdis`.
 
 > **Unknown:** the exact OpenTelemetry package names and builder method signatures were not checked against the repo, because no OpenTelemetry package is referenced here. Confirm them in the OpenTelemetry .NET documentation for your SDK version.
 
 ## Privacy
+
+The cache metrics hold only cache names, counts, times, sizes and exception type names. No option widens that. The rest of this section is about the chat middleware.
 
 By default, none of these appear in any log, metric or activity tag: question text, response text, vectors, credentials, tenant ids, authorization scopes, fingerprint values. The outcome type has no fields for most of them at all. There is no network telemetry.
 
@@ -157,15 +258,18 @@ Metric tags must stay low-cardinality. `semdis.question` is never a metric tag. 
 
 ## Adding telemetry
 
-- Put all names, units, buckets, event ids and message templates in `ChatConstants` (one constants file per package). Do not write string literals in instrument code.
+- Put all names, units, buckets, event ids and message templates in the package's constants file (`SemdisConstants` for the cache, `ChatConstants` for the chat middleware). Do not write string literals in instrument code.
 - Update this page if you add a public name.
 - A new tag must not carry user data.
+- An instrument on the `Semdis` meter appears in the [dashboard](../dashboard/README.md#add-a-panel) by itself.
 
-> **PLANNED - not built yet:** telemetry for a standalone Semdis server, and for storage providers other than the in-memory engine. Outcome and admission values are open sets (Serve mode already added `served` and `hit_rejected`), so build dashboards to tolerate `other`. Per-hit staleness and token-savings metrics for served hits are also planned.
+> **PLANNED - not built yet:** telemetry for a standalone Semdis server. Outcome and admission values are open sets (Serve mode already added `served` and `hit_rejected`), so build dashboards to tolerate `other`. Per-hit staleness and token-savings metrics for served hits are also planned.
 
 ## Related
 
+- [Dashboard](../dashboard/README.md): see these metrics in your browser while you debug
 - [Chat middleware](../chat-middleware/README.md): outcomes, observers, bypass reasons
+- [ADR 0016: cache metrics as an opt-in store decorator](../../decisions/0016-cache-metrics-as-an-opt-in-store-decorator.md)
 - [Configuration](../configuration/README.md): option reference, including `CaptureText`
 - [Hosting and DI](../hosting-and-di/README.md)
 - [Engineering](../../engineering/README.md): repo rules about constants and tests

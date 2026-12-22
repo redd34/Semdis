@@ -13,7 +13,7 @@ Status markers:
 
 ## Where we are
 
-The in-memory store, the PostgreSQL store with pgvector, the cache facade, dependency injection and the `IChatClient` middleware in Observe mode and opt-in Serve mode are **DONE**. See the [overview](overview/README.md) and the [changelog](../CHANGELOG.md).
+The in-memory store, the PostgreSQL store with pgvector, the cache facade, dependency injection, the `IChatClient` middleware in Observe mode and opt-in Serve mode, cache metrics and the local dashboard are **DONE**. See the [overview](overview/README.md) and the [changelog](../CHANGELOG.md).
 
 ## This checkpoint: three tracks
 
@@ -30,6 +30,13 @@ The in-memory store, the PostgreSQL store with pgvector, the cache facade, depen
 | Async store contract | `ISemdisStore` is asynchronous with cancellation, results and entries that a provider outside the repo can construct, and shared normalization and embedding checks. It ships in `0.1.0-preview.2` as a breaking change for store implementers. See [ADR 0014](decisions/0014-async-store-contract.md). What is still open for a provider is listed in [storage providers](extending/storage-providers.md#gaps-in-the-repo-today). | DONE |
 
 This came before any database store.
+
+## Done: metrics and dashboard
+
+| Step | What it is | Status |
+|---|---|---|
+| Cache metrics | `AddMetrics()` measures every cache on any store: lookups, times, writes, removals, errors, and size where the store tracks it. See [telemetry](components/telemetry/README.md#cache-metrics) and [ADR 0016](decisions/0016-cache-metrics-as-an-opt-in-store-decorator.md). | DONE |
+| Local dashboard | `Semdis.Dashboard`: a read-only page inside the app you are debugging. See [dashboard](components/dashboard/README.md) and [ADR 0017](decisions/0017-dashboard-safety-defaults.md). | DONE |
 
 ## Then: database stores
 
@@ -53,6 +60,7 @@ pgvector, Cosmos DB and MongoDB come before Redis, Qdrant, SQL Server and SQLite
 |---|---|---|
 | Standalone server | A dockerized Semdis server other languages can call. See [servers and hosting](extending/servers-and-hosting.md). | PLANNED |
 | Engine redesign | The owner will redesign the core in-memory engine ([ADR 0007](decisions/0007-core-engine-frozen-until-redesign.md)). Nothing changes in its logic until then. | PLANNED |
+| Eviction counter | A metric for evicted entries. It needs a change inside the engine, so it comes with the redesign. Today evictions are [not counted](components/telemetry/README.md#removals-and-evictions). | PLANNED |
 | Lexical and sparse guards | Extra checks that can veto a match (for example, matching key words). They come after the engine redesign. See [indexes and algorithms](extending/indexes-and-algorithms.md). | PLANNED |
 | Durable agents guide and sample | How to use Semdis inside agent frameworks ([ADR 0008](decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md)). | PLANNED |
 | Background sweeper | Remove expired entries on a timer. Today they are cleaned up by later writes and `Compact()` (`CompactAsync`); the PostgreSQL store removes them only in `CompactAsync`. | PLANNED |
