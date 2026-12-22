@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Semdis.InMemory.Tests" />
+    <InternalsVisibleTo Include="Semdis.Testing.Tests" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)../../BannedSymbols.Engine.txt" Link="BannedSymbols.Engine.txt" />
   </ItemGroup>
 

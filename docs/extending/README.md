@@ -23,7 +23,7 @@
 | Seam | Package | What it is for | Default | Plug in | Exp. |
 |---|---|---|---|---|---|
 | `ISemdisStore` | Abstractions | Where entries live and how lookups run: exact, semantic, TTL, tags, scope versions. Fully asynchronous (`ValueTask`, `ReadOnlyMemory<float>`, a `CancellationToken` on every call) | `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`); `PgVectorStore` (`src/Semdis.Storage.PostgreSql/PgVectorStore.cs`) | `new SemdisCache(name, store, embedder)` by hand. `UseStore(factory)` on the builder (wrap your store in an `ISemdisStoreFactory`). See [storage providers](storage-providers.md) | no |
-| `IVectorIndexFactory` / `IVectorIndex` | Abstractions | How the best semantic neighbour is found inside one scope | `FlatVectorIndexFactory` (exhaustive scan) | `UseVectorIndex(ctx => factory)` | yes |
+| `IVectorIndexFactory` / `IVectorIndex` | Abstractions | How the best semantic neighbour is found inside one scope | `FlatVectorIndexFactory` (exhaustive scan); `TwoStepVectorIndexFactory` ships too | `UseVectorIndex(ctx => factory)`, or `UseTwoStepIndex()` | yes |
 | `ISimilarityScorer` | InMemory (`Semdis.InMemory.Interfaces`) | The math inside `FlatVectorIndex<TScorer>` (a `struct` with static members) | `CosineUnitScorer` | Only by returning `new FlatVectorIndex<MyScorer>(dims)` from your own index factory | no |
 | `IMatchGuard` | Abstractions | A last yes/no check on the winning semantic candidate | none (accept everything) | `UseMatchGuard(ctx => guard)` | yes |
 | `IQuestionNormalizer` (+ `QuestionNormalizerBase`) | Abstractions | Turns a question into the canonical key used for exact matching | `UnicodeQuestionNormalizer` or `OrdinalQuestionNormalizer`, picked by `ExactMatchMode` | `UseNormalizer(ctx => normalizer)` | yes |

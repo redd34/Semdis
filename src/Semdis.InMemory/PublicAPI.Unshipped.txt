@@ -92,3 +92,28 @@ Semdis.InMemory.InMemoryStore.RemoveByTagAsync(Semdis.Abstractions.Scoping.Cache
 Semdis.InMemory.InMemoryStore.RemoveScopeAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 Semdis.InMemory.InMemoryStore.StoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheEntry!>
 Semdis.InMemory.InMemoryStore.TryStoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreResult>
+Semdis.InMemory.Indexing.TwoStepIndexOptions
+Semdis.InMemory.Indexing.TwoStepIndexOptions.Enabled.get -> bool
+Semdis.InMemory.Indexing.TwoStepIndexOptions.Enabled.set -> void
+Semdis.InMemory.Indexing.TwoStepIndexOptions.MinEntries.get -> int
+Semdis.InMemory.Indexing.TwoStepIndexOptions.MinEntries.set -> void
+Semdis.InMemory.Indexing.TwoStepIndexOptions.SliceDimensions.get -> int?
+Semdis.InMemory.Indexing.TwoStepIndexOptions.SliceDimensions.set -> void
+Semdis.InMemory.Indexing.TwoStepIndexOptions.TwoStepIndexOptions() -> void
+Semdis.InMemory.Indexing.TwoStepIndexOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+Semdis.InMemory.Indexing.TwoStepVectorIndex
+Semdis.InMemory.Indexing.TwoStepVectorIndex.Add(float[]! unitVector) -> int
+Semdis.InMemory.Indexing.TwoStepVectorIndex.Clear() -> void
+Semdis.InMemory.Indexing.TwoStepVectorIndex.Count.get -> int
+Semdis.InMemory.Indexing.TwoStepVectorIndex.Dimensions.get -> int
+Semdis.InMemory.Indexing.TwoStepVectorIndex.RemoveAt(int slot) -> int
+Semdis.InMemory.Indexing.TwoStepVectorIndex.Replace(int slot, float[]! unitVector) -> void
+Semdis.InMemory.Indexing.TwoStepVectorIndex.TryFindBest(System.ReadOnlySpan<float> query, float queryNorm, float minScore, System.ReadOnlySpan<long> expiresAtTimestamps, long now, out Semdis.Abstractions.Indexing.VectorMatch best) -> bool
+Semdis.InMemory.Indexing.TwoStepVectorIndexFactory
+Semdis.InMemory.Indexing.TwoStepVectorIndexFactory.Create(int dimensions) -> Semdis.Abstractions.Interfaces.IVectorIndex!
+Semdis.InMemory.Indexing.TwoStepVectorIndexFactory.EstimateBytesPerVector(int dimensions) -> long
+Semdis.InMemory.Indexing.TwoStepVectorIndexFactory.TwoStepVectorIndexFactory(Semdis.InMemory.Indexing.TwoStepIndexOptions? options = null) -> void
+Semdis.InMemory.Sizing.IndexAwareSizeEstimator
+Semdis.InMemory.Sizing.IndexAwareSizeEstimator.Estimate(string! question, string! canonicalKey, string! response, int dimensions, string![]! tags, bool hasExpiry) -> long
+Semdis.InMemory.Sizing.IndexAwareSizeEstimator.IndexAwareSizeEstimator(Semdis.Abstractions.Interfaces.ISizeEstimator! inner, Semdis.Abstractions.Interfaces.IVectorIndexFactory! indexFactory) -> void
+static Semdis.InMemory.Indexing.TwoStepVectorIndexFactory.IsHardwareSupported.get -> bool

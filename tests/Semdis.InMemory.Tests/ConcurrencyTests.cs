@@ -393,4 +393,77 @@ public sealed class ConcurrencyTests
         Assert.Equal(0, cache.Count);
         Assert.Equal(0L, cache.EstimatedBytes);
     }
+
+    /// <summary>
+    /// Each stable vector is always stored at least once, but every round stores it again under another question, between entries that
+    /// are then removed. So live rows move between blocks all the time, and each round compresses the scope and drops the copies again.
+    /// </summary>
+    [Fact]
+    public void Two_Step_Lookups_Find_Every_Stable_Entry_While_A_Writer_Changes_The_Scope()
+    {
+        const int dimensions = 256;
+        const int stable = 100;
+        InMemoryStore cache = new(
+            new InMemoryStoreOptions { SimilarityThreshold = 0.999f },
+            new InMemoryStoreComponents { VectorIndexFactory = new TwoStepVectorIndexFactory() });
+        CacheScope scope = TestData.Scope(dimensions: dimensions);
+        var random = new Random(17);
+        float[][] vectors = [.. Enumerable.Range(0, 600).Select(_ => Enumerable.Range(0, dimensions).Select(_ => random.NextSingle() - 0.5f).ToArray())];
+        void Store(int i, string tag) =>
+            cache.Store(scope, $"{tag} {i}", TestData.Answer("vector " + i), vectors[i], new CacheEntryOptions { Tags = [tag] });
+
+        void AssertFound(int i) =>
+            Assert.Equal("vector " + i, cache.FindSimilar(scope, vectors[i]).Entry?.Response.Text);
+
+        string[] copies = ["even", "odd"];
+        for (int i = 0; i < stable; i++)
+        {
+            Store(i, copies[1]);
+        }
+
+        bool done = false;
+        RunParallel(4, worker =>
+        {
+            if (worker != 0)
+            {
+                for (int i = 0; i < stable || !Volatile.Read(ref done); i++)
+                {
+                    AssertFound(i % stable);
+                }
+
+                return;
+            }
+
+            try
+            {
+                for (int round = 0; round < 20; round++)
+                {
+                    for (int i = stable; i < vectors.Length; i++)
+                    {
+                        Store(i, "churn");
+                        if (i % 5 == 0)
+                        {
+                            Store((i - stable) / 5, copies[round % 2]);
+                        }
+                    }
+
+                    // Now the only copy of each stable vector is one that just moved. Checking them here also gives the readers time to look.
+                    Assert.Equal(stable, cache.RemoveByTag(scope, copies[1 - (round % 2)]));
+                    for (int i = 0; i < stable; i++)
+                    {
+                        AssertFound(i);
+                    }
+
+                    Assert.Equal(vectors.Length - stable, cache.RemoveByTag(scope, "churn"));
+                }
+            }
+            finally
+            {
+                Volatile.Write(ref done, true);
+            }
+        });
+
+        Assert.Equal(stable, cache.Count);
+        cache.ValidateInvariants();
+    }
 }

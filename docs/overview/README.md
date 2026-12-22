@@ -241,7 +241,7 @@ services.AddChatClient(sp => openAiChatClient)
 | Area | Today | Planned |
 |---|---|---|
 | Storage | `InMemoryStore` (data lives in the process and is lost on restart) and the PostgreSQL store with pgvector (`Semdis.Storage.PostgreSql`, durable and shared) | Store providers for more databases through `ISemdisStore`: Azure Cosmos DB, MongoDB, Redis, Qdrant and others |
-| Vector search | `FlatVectorIndex`, an exact brute-force scan | More algorithms: HNSW, IVF, quantization |
+| Vector search | `FlatVectorIndex`, an exact brute-force scan, and the opt-in `TwoStepVectorIndex`, faster with the same answers | Approximate algorithms: HNSW, IVF |
 | Match quality | Exact plus cosine similarity; an optional `IMatchGuard` veto exists but no default guard ships | Hybrid lexical guard and sparse matching |
 | Deployment | A library inside your app | A standalone, dockerized Semdis server that exposes the cache over the network |
 | Chat middleware | `Bypass`, `Observe` and `Serve` modes (Serve includes streaming replay and an optional hit verifier) | A per-hit staleness policy and token-savings metrics for served hits |

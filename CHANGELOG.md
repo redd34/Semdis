@@ -4,6 +4,12 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- `UseTwoStepIndex()`: an opt-in vector index for the in-memory store that gives the same entries and scores as the default scan, faster: about 6x to 12x at the median over 29,000 real embeddings on an Apple M4 Max. Its speed on x64 is not measured yet. It adds about a quarter to the vector memory, which counts against `MaxBytes`. Settings (`Enabled`, `MinEntries`, `SliceDimensions`) bind from `Semdis:Caches:{name}:Components:TwoStepIndex`. See [the two-step index](docs/extending/indexes-and-algorithms.md#the-two-step-index).
+- `IVectorIndexFactory.EstimateBytesPerVector`: the memory an index keeps per vector, added to the size estimate of each entry. The default is 0, so existing factories keep working. `IndexAwareSizeEstimator` does the adding for a store you build by hand.
+- `eval/Semdis.Eval --search N`: times both indexes on real embeddings and checks that their answers are equal.
+
 ## [0.1.0-preview.3] - 2026-12-22
 
 A security and correctness release. **Upgrade if you use Serve mode in the chat middleware.** Chat caches start cold after the upgrade, and the PostgreSQL store now searches a scope exactly.
