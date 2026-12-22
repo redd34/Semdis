@@ -4,7 +4,98 @@
 
 The dashboard listens to the `Semdis` meter inside your app and shows the numbers described in [telemetry](../telemetry/README.md). It is a debugging tool for one process. For production monitoring, send the same meter to your own system with OpenTelemetry.
 
+## Try it from an empty folder
+
+This takes about two minutes and needs no API key. If your app already uses Semdis, go to [Turn it on](#turn-it-on) instead.
+
+**1. Create a web app and add the package.** It brings `Semdis` with it.
+
+```sh
+dotnet new web -o faq-app
+cd faq-app
+dotnet add package Semdis.Dashboard --prerelease
+```
+
+**2. Replace `Program.cs` with this:**
+
+```csharp
+using Microsoft.Extensions.AI;
+using Semdis.Abstractions.Caching;
+using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Results;
+using Semdis.Abstractions.Scoping;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>, WordEmbedder>();
+builder.Services.AddSemdis()
+    .AddCache("faq", cache => cache.Configure(options => options.SimilarityThreshold = 0.8f)); // how alike two questions must be
+builder.Services.AddSemdisDashboard();
+
+var app = builder.Build();
+app.MapSemdisDashboard();
+
+app.MapGet("/ask", async (string q, [FromKeyedServices("faq")] ISemdisCache faq, CancellationToken stop) =>
+{
+    ISemdisScopedCache cache = faq.ForScope(new SemdisScope { TenantId = "contoso", AuthorizationScope = "public", KnowledgeRevision = "kb-1", RequestContext = "faq:v1" });
+    CacheLookupResult found = await cache.GetAsync(q, cancellationToken: stop);
+    if (found.Entry is { } entry)
+    {
+        return $"{found.MatchKind} hit: {entry.Response.Text}";
+    }
+
+    var answer = new CachedResponse($"The answer to '{q}'"); // call your model here
+    await cache.SetAsync(q, answer, cancellationToken: stop);
+    return $"Miss, now stored: {answer.Text}";
+});
+app.Run();
+
+// Stands in for a real embedding model: questions that share most of their words are similar.
+sealed class WordEmbedder : IEmbeddingGenerator<string, Embedding<float>>
+{
+    public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(IEnumerable<string> values, EmbeddingGenerationOptions? options = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new GeneratedEmbeddings<Embedding<float>>(values.Select(Embed)));
+
+    // The cache asks for the name of the model and the length of its vectors.
+    public object? GetService(Type serviceType, object? serviceKey = null) =>
+        serviceType == typeof(EmbeddingGeneratorMetadata) ? new EmbeddingGeneratorMetadata("example", null, "word-count", 512) : null;
+
+    public void Dispose() { }
+
+    private static Embedding<float> Embed(string text)
+    {
+        var vector = new float[512];
+        foreach (string word in text.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            vector[(uint)word.GetHashCode() % 512]++;
+        }
+
+        return new Embedding<float>(vector);
+    }
+}
+```
+
+**3. Run it on a fixed port:**
+
+```sh
+dotnet run --urls http://localhost:5210
+```
+
+**4. Open `http://localhost:5210/semdis`, then ask three questions** in another terminal or browser tab:
+
+```sh
+curl "http://localhost:5210/ask?q=how+do+I+reset+my+password"
+curl "http://localhost:5210/ask?q=how+do+I+reset+my+password"
+curl "http://localhost:5210/ask?q=how+do+I+reset+the+password"
+```
+
+They answer with a miss, an exact hit and a semantic hit. Within two seconds the dashboard shows a hit rate of 66.7%.
+
+For real use, register your own `IEmbeddingGenerator<string, Embedding<float>>` instead of `WordEmbedder`, and [choose the threshold](../../guides/choosing-a-threshold.md) for it.
+
 ## Turn it on
+
+In an ASP.NET Core app that already uses Semdis, add the package and two lines:
 
 ```sh
 dotnet add package Semdis.Dashboard --prerelease
@@ -12,7 +103,7 @@ dotnet add package Semdis.Dashboard --prerelease
 
 ```csharp
 builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
-    .AddCache("faq");
+    .AddCache("faq");                    // your caches, as they are now
 builder.Services.AddSemdisDashboard();   // registers it and turns cache metrics on
 
 WebApplication app = builder.Build();
@@ -207,6 +298,8 @@ Category `Semdis.Dashboard`. Ids 3001 to 3099 are reserved.
 
 | What you see | Why | What to do |
 |---|---|---|
+| "SimilarityThreshold is required" at startup | A cache has no threshold. There is no default, with or without the dashboard | Set `Semdis:Caches:{name}:SimilarityThreshold`, or use `Configure` as in [the example](#try-it-from-an-empty-folder) |
+| "the embedding model id is unknown" or "the embedding dimensions are unknown" at startup | The embedding generator does not report them | Set `ModelId` and `Dimensions` under `Semdis:Caches:{name}:Embedding` |
 | "Call services.AddSemdisDashboard() before MapSemdisDashboard()." at startup | The services are missing | Add `AddSemdisDashboard()` |
 | 404, and warning 3001 in the log | The environment is not Development | Set `ASPNETCORE_ENVIRONMENT=Development`, or see [AllowOutsideDevelopment](#allowoutsidedevelopment) |
 | 404, and event 3002 in the log | The request is not local: another machine, a container, a custom host name or a Unix socket | Open it as `localhost` on the same machine, or see [AllowRemoteRequests](#allowremoterequests) |

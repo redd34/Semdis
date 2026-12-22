@@ -229,12 +229,18 @@ Each named cache reads `Semdis:Defaults`, then `Semdis:Caches:{name}`, then code
 
 ## See what the cache is doing
 
-Add the `Semdis.Dashboard` package and two lines to an ASP.NET Core app:
+Add the package and two lines to an ASP.NET Core app that uses Semdis:
+
+```sh
+dotnet add package Semdis.Dashboard --prerelease
+```
 
 ```csharp
 builder.Services.AddSemdisDashboard();   // also turns cache metrics on
 app.MapSemdisDashboard();                // the page at /semdis
 ```
+
+No app yet? [Try it from an empty folder](https://github.com/redd34/Semdis/blob/main/docs/components/dashboard/README.md#try-it-from-an-empty-folder): one file to paste, about two minutes.
 
 The page shows hit rate, lookup time, size, errors and chat outcomes for each cache, live. It never shows questions, answers or
 tenants. By default it exists only in Development and answers only your own machine; before you loosen that, read
