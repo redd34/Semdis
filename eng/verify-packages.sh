@@ -28,6 +28,7 @@ versions=()
 
 err() { echo "FAIL: $*" >&2; fail=1; }
 
+# grep reads from a here-string, not a pipe: grep -q stops at the first match, and with pipefail the broken pipe looks like "not found".
 # Every package in the folder is checked, so a new packable project is covered without editing this list.
 for nupkg in "${nupkgs[@]}"; do
   snupkg="${nupkg%.nupkg}.snupkg"
@@ -45,14 +46,14 @@ for nupkg in "${nupkgs[@]}"; do
   [ -n "$version" ] || err "$id: no version in nuspec"
   if [ -n "$expect" ] && [ "$version" != "$expect" ]; then err "$id: version $version, expected $expect"; fi
 
-  printf '%s' "$nuspec" | grep -q '<license type="expression">MIT</license>' || err "$id: MIT license expression missing"
-  printf '%s' "$nuspec" | grep -q '<readme>README.md</readme>' || err "$id: readme missing in nuspec"
-  printf '%s' "$nuspec" | grep -q '<repository type="git" url="https://github.com/redd34/Semdis"' || err "$id: repository url missing"
-  printf '%s' "$nuspec" | grep -Eq '<repository [^>]*commit="[0-9a-f]{40}"' || err "$id: repository commit missing (SourceLink needs it)"
-  printf '%s\n' "$listing" | grep -qx 'README.md' || err "$id: README.md not in package"
-  printf '%s\n' "$listing" | grep -qx "lib/net10.0/$id.dll" || err "$id: lib/net10.0/$id.dll missing"
-  printf '%s\n' "$listing" | grep -qx "lib/net10.0/$id.xml" || err "$id: XML documentation file missing"
-  printf '%s\n' "$symbols" | grep -qx "lib/net10.0/$id.pdb" || err "$id: pdb missing in symbol package"
+  grep -q '<license type="expression">MIT</license>' <<<"$nuspec" || err "$id: MIT license expression missing"
+  grep -q '<readme>README.md</readme>' <<<"$nuspec" || err "$id: readme missing in nuspec"
+  grep -q '<repository type="git" url="https://github.com/redd34/Semdis"' <<<"$nuspec" || err "$id: repository url missing"
+  grep -Eq '<repository [^>]*commit="[0-9a-f]{40}"' <<<"$nuspec" || err "$id: repository commit missing (SourceLink needs it)"
+  grep -qx 'README.md' <<<"$listing" || err "$id: README.md not in package"
+  grep -qx "lib/net10.0/$id.dll" <<<"$listing" || err "$id: lib/net10.0/$id.dll missing"
+  grep -qx "lib/net10.0/$id.xml" <<<"$listing" || err "$id: XML documentation file missing"
+  grep -qx "lib/net10.0/$id.pdb" <<<"$symbols" || err "$id: pdb missing in symbol package"
   echo "ok  $id $version"
 done
 
