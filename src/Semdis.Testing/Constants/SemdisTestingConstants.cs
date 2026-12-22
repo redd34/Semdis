@@ -191,6 +191,9 @@ internal static class SemdisTestingConstants
     /// <summary>The vector axes the tests use.</summary>
     internal static class Vectors
     {
+        /// <summary>The factor that makes a test vector longer than unit length.</summary>
+        internal const float Scale = 10f;
+
         /// <summary>A vector with no direction.</summary>
         internal static readonly float[] Zero = new float[Cache.Dimensions];
 

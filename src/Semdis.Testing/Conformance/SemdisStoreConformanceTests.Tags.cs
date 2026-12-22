@@ -60,6 +60,22 @@ public abstract partial class SemdisStoreConformanceTests
         Assert.True((await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token)).IsHit);
     }
 
+    /// <summary>Storing the same question again replaces its tags, also with none: an old tag no longer removes it and a new one does.</summary>
+    [Fact]
+    public async Task ReplacingAnEntryReplacesItsTags()
+    {
+        RequireCapability(StoreCapabilities.Tags, SemdisTestingConstants.Skips.NoTags);
+        ISemdisStore store = CreateStore();
+        CacheScope scope = ScopeFor();
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Axis(), Tagged(SemdisTestingConstants.Texts.TagShipping));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.SecondQuestion, Axis(), Tagged(SemdisTestingConstants.Texts.TagRefunds));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.SecondQuestion, Axis());
+
+        Assert.Equal(0, await store.RemoveByTagAsync(scope, SemdisTestingConstants.Texts.TagRefunds, Token));
+        Assert.Equal(1, await store.RemoveByTagAsync(scope, SemdisTestingConstants.Texts.TagShipping, Token));
+    }
+
     /// <summary>A tag listed twice is stored once.</summary>
     [Fact]
     public async Task DuplicateTagsAreCollapsed()

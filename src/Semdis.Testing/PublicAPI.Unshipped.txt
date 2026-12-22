@@ -70,3 +70,7 @@ Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactMatchingAgreesWithSh
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.HitReturnsEntryAsStored() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentInvalidation() -> System.Threading.Tasks.Task!
 virtual Semdis.Testing.Conformance.SemdisStoreConformanceTests.CacheNameFor(int storeNumber) -> string!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExpiredCloserEntryDoesNotHideLiveEntry() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsTags() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsTimeToLive() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.VectorsThatAreNotUnitLengthAreScoredByCosine() -> System.Threading.Tasks.Task!

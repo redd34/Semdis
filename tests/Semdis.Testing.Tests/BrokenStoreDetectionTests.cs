@@ -65,8 +65,10 @@ public sealed class BrokenStoreDetectionTests
             [
                 nameof(SemdisStoreConformanceTests.CompactRemovesExpiredEntries),
                 nameof(SemdisStoreConformanceTests.EntryExpiresAtItsDeadline),
+                nameof(SemdisStoreConformanceTests.ExpiredCloserEntryDoesNotHideLiveEntry),
                 nameof(SemdisStoreConformanceTests.HitReturnsEntryAsStored),
                 nameof(SemdisStoreConformanceTests.PerEntryTimeToLiveReplacesDefault),
+                nameof(SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsTimeToLive),
             ],
             failed.Order(StringComparer.Ordinal));
     }
@@ -86,6 +88,7 @@ public sealed class BrokenStoreDetectionTests
                 nameof(SemdisStoreConformanceTests.RemoveByTagRejectsLateWrites),
                 nameof(SemdisStoreConformanceTests.RemoveByTagRemovesTaggedEntries),
                 nameof(SemdisStoreConformanceTests.RemoveByUnknownTagRemovesNothing),
+                nameof(SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsTags),
             ],
             failed.Order(StringComparer.Ordinal));
     }
@@ -235,6 +238,54 @@ public sealed class BrokenStoreDetectionTests
         Assert.Equal(
             [
                 nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentInvalidation),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task StoreThatDoesNotNormalizeVectorsFailsCosineTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new UnnormalizedVectorStore(inner)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.VectorsThatAreNotUnitLengthAreScoredByCosine),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task StoreThatKeepsOldTagsOnReplaceFailsReplaceTagsTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new StaleOptionsStore(inner, keepTags: true)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsTags),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task StoreThatKeepsOldTimeToLiveOnReplaceFailsReplaceTimeToLiveTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new StaleOptionsStore(inner, keepTimeToLive: true)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsTimeToLive),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task StoreThatChecksExpiryAfterTheTopEntryFailsHiddenEntryTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => new BrokenStoreFactory(context => new ExpiryAfterTopOneStore(new InMemoryStoreFactory().Create(context), context.TimeProvider)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.ExpiredCloserEntryDoesNotHideLiveEntry),
             ],
             failed.Order(StringComparer.Ordinal));
     }

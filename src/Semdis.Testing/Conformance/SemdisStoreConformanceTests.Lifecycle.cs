@@ -45,6 +45,39 @@ public abstract partial class SemdisStoreConformanceTests
         AssertMiss(await store.FindExactAsync(scope, SemdisTestingConstants.Texts.SecondQuestion, Token));
     }
 
+    /// <summary>Storing the same question again replaces its time to live, also with none.</summary>
+    [Fact]
+    public async Task ReplacingAnEntryReplacesItsTimeToLive()
+    {
+        RequireCapability(StoreCapabilities.TimeToLive, SemdisTestingConstants.Skips.NoTimeToLive);
+        ISemdisStore store = CreateStore();
+        CacheScope scope = ScopeFor();
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Axis(), new CacheEntryOptions { TimeToLive = SemdisTestingConstants.Limits.LongTimeToLive });
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Axis(), new CacheEntryOptions { TimeToLive = SemdisTestingConstants.Limits.TimeToLive });
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.SecondQuestion, Axis(), new CacheEntryOptions { TimeToLive = SemdisTestingConstants.Limits.TimeToLive });
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.SecondQuestion, Axis());
+
+        Clock.Advance(SemdisTestingConstants.Limits.TimeToLive);
+
+        AssertMiss(await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token));
+        Assert.True((await store.FindExactAsync(scope, SemdisTestingConstants.Texts.SecondQuestion, Token)).IsHit);
+    }
+
+    /// <summary>An expired entry that is closer to the query does not hide a live entry that also reaches the threshold.</summary>
+    [Fact]
+    public async Task ExpiredCloserEntryDoesNotHideLiveEntry()
+    {
+        RequireCapability(StoreCapabilities.TimeToLive, SemdisTestingConstants.Skips.NoTimeToLive);
+        ISemdisStore store = CreateStore();
+        CacheScope scope = ScopeFor();
+        CacheEntry live = await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, VectorAt(SemdisTestingConstants.Cosines.Close));
+        await PutAsync(store, scope, SemdisTestingConstants.Texts.SecondQuestion, Axis(), new CacheEntryOptions { TimeToLive = SemdisTestingConstants.Limits.TimeToLive });
+
+        Clock.Advance(SemdisTestingConstants.Limits.TimeToLive);
+
+        Assert.Equal(live.Id, (await store.FindSimilarAsync(scope, Axis(), cancellationToken: Token)).Entry?.Id);
+    }
+
     /// <summary>An infinite time to live on an entry means it never expires, even when the cache has a default.</summary>
     [Fact]
     public async Task InfiniteTimeToLiveNeverExpires()
