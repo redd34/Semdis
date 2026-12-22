@@ -113,7 +113,7 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 | [decisions/0014-async-store-contract.md](decisions/0014-async-store-contract.md) | ADR 0014: the store contract is asynchronous |
 | [decisions/0016-cache-metrics-as-an-opt-in-store-decorator.md](decisions/0016-cache-metrics-as-an-opt-in-store-decorator.md) | ADR 0016: cache metrics are an opt-in store decorator |
 | [decisions/0017-dashboard-safety-defaults.md](decisions/0017-dashboard-safety-defaults.md) | ADR 0017: the dashboard's safety defaults |
-| [decisions/0019-multi-line-text-keeps-its-layout.md](decisions/0019-multi-line-text-keeps-its-layout.md) | ADR 0019: exact matching keeps the layout of text on several lines (proposed) |
+| [decisions/0019-multi-line-text-keeps-its-layout.md](decisions/0019-multi-line-text-keeps-its-layout.md) | ADR 0019: exact matching keeps the layout of text on several lines |
 | [assets/images/README.md](assets/images/README.md) | Diagram style guide for SVG authors |
 | [assets/images/_template/example.svg](assets/images/_template/example.svg) | Example diagram that follows the guide |
 | [assets/css/docs.css](assets/css/docs.css) | The one shared stylesheet |

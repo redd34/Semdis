@@ -2,7 +2,7 @@
 
 **What this is:** the decision that the default exact match ignores harmless text differences (spacing, Unicode form) but costs nothing extra for text that is already clean. Read it before you change a normalizer or the exact lookup path.
 
-- **Status:** Accepted. The normalizer arrived with the component split in `6c3f0ac` (2026-12-16). Phase 1 (`7569e69`) states the performance goal: lookups "stay allocation-free for ordinary text". Amended by [ADR 0019](0019-multi-line-text-keeps-its-layout.md) (proposed): text on several lines keeps its line breaks and indentation.
+- **Status:** Accepted. The normalizer arrived with the component split in `6c3f0ac` (2026-12-16). Phase 1 (`7569e69`) states the performance goal: lookups "stay allocation-free for ordinary text". Amended by [ADR 0019](0019-multi-line-text-keeps-its-layout.md): text on several lines keeps its line breaks and indentation.
 
 ## Context
 

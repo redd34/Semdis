@@ -2,7 +2,7 @@
 
 **What this is:** the decision that the default exact match no longer joins lines or drops indentation. It amends [ADR 0006](0006-normalized-exact-matching-no-added-latency.md). Read it before you change what `ExactMatchMode.Normalized` ignores.
 
-- **Status:** Proposed in the pull request that adds this record.
+- **Status:** Accepted (2026-12-22).
 
 ## Context
 

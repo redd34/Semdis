@@ -13,7 +13,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 | [0003](0003-public-types-behind-interfaces-with-base-classes.md) | Public types behind interfaces, with template base classes | Accepted |
 | [0004](0004-observe-mode-default-calls-provider-once.md) | Observe mode is the default and must call the provider exactly once | Accepted |
 | [0005](0005-cache-scope-partitions-and-sha256-fingerprint.md) | Cache scope partitions and the SHA-256 scope fingerprint | Accepted |
-| [0006](0006-normalized-exact-matching-no-added-latency.md) | Normalized exact matching must not add latency | Accepted (amended by 0019, proposed) |
+| [0006](0006-normalized-exact-matching-no-added-latency.md) | Normalized exact matching must not add latency | Accepted (amended by 0019) |
 | [0007](0007-core-engine-frozen-until-redesign.md) | The core in-memory engine is frozen until a redesign | Accepted (redesign planned, not specified) |
 | [0008](0008-durable-agents-semdis-in-the-agent-chat-client.md) | Durable agents: Semdis lives in the agent's `IChatClient`, no durable-entity store | Accepted as guidance |
 | [0009](0009-unset-temperature-defaults-to-bypass.md) | A request with no temperature bypasses by default | **Proposed / open** |
@@ -26,7 +26,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 | [0016](0016-cache-metrics-as-an-opt-in-store-decorator.md) | Cache metrics are an opt-in store decorator | Accepted |
 | [0017](0017-dashboard-safety-defaults.md) | The dashboard is local, read-only and for Development by default | Accepted |
 | [0018](0018-two-step-index-is-opt-in-and-exact.md) | The two-step index is opt-in and exact | Accepted |
-| [0019](0019-multi-line-text-keeps-its-layout.md) | Exact matching keeps the layout of text on several lines | Proposed |
+| [0019](0019-multi-line-text-keeps-its-layout.md) | Exact matching keeps the layout of text on several lines | Accepted |
 
 ## Statuses
 
