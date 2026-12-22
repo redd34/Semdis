@@ -1,7 +1,5 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using Semdis.Extensions.AI.Verification;
 
 namespace Semdis.Extensions.AI.Tests;
@@ -321,11 +319,11 @@ public sealed class ServeWrongAnswerTests
     public async Task Services_that_a_wrapping_provider_adds_are_used(bool scoped)
     {
         var inner = new CountingChatClient();
-        await using ServiceProvider provider = Services().BuildServiceProvider(validateScopes: true);
+        await using ServiceProvider provider = Services(setup: false).BuildServiceProvider(validateScopes: true);
         await using AsyncServiceScope scope = provider.CreateAsyncScope();
         ScriptedVerifier verifier = ScriptedVerifier.Rejecting("no");
         var wrapper = new WrappingProvider(scoped ? scope.ServiceProvider : provider, verifier, new LoggingResolver([]));
-        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(wrapper);
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq", chat => chat.Configure(o => o.Mode = SemdisChatMode.Serve)).Build(wrapper);
 
         await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
         await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
@@ -384,11 +382,11 @@ public sealed class ServeWrongAnswerTests
     public async Task Provider_that_hides_the_registration_check_still_gets_a_scope_per_request()
     {
         var inner = new CountingChatClient();
-        ServiceCollection services = Services();
+        ServiceCollection services = Services(setup: false);
         services.AddScoped<ISemdisChatScopeResolver>(_ => new ConstructedForTenant());
         await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
         var hiding = new DelegateProvider(type => type == typeof(IServiceProviderIsService) || type == typeof(IServiceProviderIsKeyedService) ? null : provider.GetService(type));
-        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(hiding);
+        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq", chat => chat.Configure(o => o.Mode = SemdisChatMode.Serve)).Build(hiding);
 
         await AssertTenantsAreIsolated(client, inner);
     }
@@ -428,15 +426,14 @@ public sealed class ServeWrongAnswerTests
     {
         var inner = new CountingChatClient();
         ScriptedVerifier rejecting = ScriptedVerifier.Rejecting("no");
-        ServiceCollection services = Services();
-        services.AddKeyedSingleton<IChatHitVerifier>("faq", ScriptedVerifier.Accepting());
+        ServiceCollection services = Services(setup: false);
         services.AddSingleton<IChatHitVerifier>(replaces ? ScriptedVerifier.Accepting() : rejecting);
         await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
         await using AsyncServiceScope scope = provider.CreateAsyncScope();
         IServiceProvider container = scoped ? scope.ServiceProvider : provider;
         IServiceProvider wrapper = replaces ? new WrappingProvider(container, rejecting) : new DelegateProvider(container.GetService);
         using IChatClient client = new ChatClientBuilder(inner)
-            .UseSemdis("faq", chat => chat.UseSingleTenantScope("staff", "kb-1"))
+            .UseSemdis("faq", InlineSetup)
             .Build(wrapper);
 
         await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
@@ -453,59 +450,27 @@ public sealed class ServeWrongAnswerTests
     {
         var inner = new CountingChatClient();
         var log = new List<string>();
-        ServiceCollection services = Services();
+        ServiceCollection services = Services(setup: false);
         services.AddSingleton<IChatHitVerifier, AsyncDisposableVerifier>();
         services.AddSingleton(_ => new DisposableVerifier(log));
         await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
         ScriptedVerifier rejecting = ScriptedVerifier.Rejecting("no");
         var replacement = new DisposableVerifier(log, accept: false);
         using IChatClient client = new ChatClientBuilder(inner)
-            .UseSemdis("faq", chat => _ = byType
-                ? chat.UseSingleTenantScope("staff", "kb-1").UseHitVerifier<DisposableVerifier>()
-                : chat.UseSingleTenantScope("staff", "kb-1"))
+            .UseSemdis("faq", chat =>
+            {
+                InlineSetup(chat);
+                if (byType)
+                {
+                    chat.UseHitVerifier<DisposableVerifier>();
+                }
+            })
             .Build(new WrappingRoot(provider, byType ? replacement : rejecting));
 
         await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
         await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, inner.Calls);
-    }
-
-    // Such a provider cannot give the keyed setup of AddSemdisChat. Serve mode comes from the same setup, so it must not apply without the rest.
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task Setup_of_AddSemdisChat_applies_with_a_provider_without_keyed_services(bool streaming, bool decorated)
-    {
-        var inner = new CountingChatClient();
-        var observer = new RecordingObserver();
-        ScriptedVerifier rejecting = ScriptedVerifier.Rejecting("no");
-        ServiceCollection services = Services();
-        services.AddSemdisChat("faq", configure: chat => chat
-            .UseQuestionSelector(_ => 2..)
-            .UseHitVerifier(rejecting)
-            .AddObserver(observer)
-            .Configure(o => o.CaptureText = true));
-        if (decorated)
-        {
-            ServiceDescriptor original = services.Single(d => d.ServiceType == typeof(IConfigureOptions<SemdisChatOptions>));
-            services.Replace(ServiceDescriptor.Singleton<IConfigureOptions<SemdisChatOptions>>(new ForwardingConfigurer((IConfigureNamedOptions<SemdisChatOptions>)original.ImplementationInstance!)));
-        }
-
-        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
-        using IChatClient client = new ChatClientBuilder(inner).UseSemdis("faq").Build(new WrappingProvider(provider, new LoggingResolver([])));
-
-        foreach (string text in new[] { "a:q", "i:q", "i:q" })
-        {
-            _ = streaming
-                ? await client.GetStreamingResponseAsync(text, Rig.Opts(), TestContext.Current.CancellationToken).ToChatResponseAsync(TestContext.Current.CancellationToken)
-                : await client.GetResponseAsync(text, Rig.Opts(), TestContext.Current.CancellationToken);
-        }
-
-        Assert.Equal((3, 1), (inner.Calls, rejecting.Calls)); // two contexts, then a rejected hit
-        Assert.All(observer.Outcomes, o => Assert.Equal("q", o.Question));
     }
 
     [Theory]
@@ -521,34 +486,71 @@ public sealed class ServeWrongAnswerTests
         Assert.Throws<InvalidOperationException>(() => builder.Build(wrapper, null, []));
     }
 
-    // Options that do not come from AddSemdisChat do not bring its setup. The client must not be built without it.
-    [Fact]
-    public async Task Setup_of_AddSemdisChat_that_cannot_be_found_fails_the_build()
+    // Serve mode comes from the same setup, so it must not apply without the resolver, verifier and selector.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Setup_of_AddSemdisChat_that_the_provider_cannot_give_fails_the_build(bool inlineResolver)
     {
         await using ServiceProvider provider = Services().BuildServiceProvider(validateScopes: true);
-        var wrapper = new WrappingProvider(provider, new MutableOptionsMonitor(new SemdisChatOptions { Mode = SemdisChatMode.Serve }));
-        ChatClientBuilder pipeline = new ChatClientBuilder(new CountingChatClient()).UseSemdis("faq", chat => chat.UseSingleTenantScope("staff", "kb-1"));
+        var wrapper = new WrappingProvider(provider, new LoggingResolver([]));
+        ChatClientBuilder pipeline = new ChatClientBuilder(new CountingChatClient())
+            .UseSemdis("faq", inlineResolver ? chat => chat.UseSingleTenantScope("staff", "kb-1") : null);
 
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => pipeline.Build(wrapper));
 
         Assert.Contains("AddSemdisChat", error.Message, StringComparison.Ordinal);
     }
 
-    // The provider reports the verifier but has no way to give it. Without an error, hits would be served unchecked.
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Keyed_verifier_behind_a_provider_without_keyed_services_fails_the_build(bool scoped)
+    // The options of a cache may have another name. Those of the cache name are not in use then, and need not be valid.
+    [Fact]
+    public async Task Options_that_are_not_in_use_are_not_read()
     {
-        ServiceCollection services = Services();
+        ServiceCollection services = Services(setup: false);
+        services.AddOptions<SemdisChatOptions>("faq").Validate(_ => false, "not in use");
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+
+        using IChatClient client = new ChatClientBuilder(new CountingChatClient())
+            .UseSemdis("faq", chat =>
+            {
+                chat.UseSingleTenantScope("staff", "kb-1");
+                ((SemdisChatBuilder)chat).OptionsName = "alt";
+            })
+            .Build(provider);
+
+        Assert.NotNull(client);
+    }
+
+    // The provider reports the verifier but has no way to give it. Without an error, hits would be served unchecked or checked by a verifier that accepts more.
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, true)]
+    public async Task Keyed_verifier_behind_a_provider_without_keyed_services_fails_the_build(bool scoped, bool unkeyedToo, bool hidesKeyedCheck)
+    {
+        ServiceCollection services = Services(setup: false);
         services.AddKeyedSingleton<IChatHitVerifier>("faq", ScriptedVerifier.Rejecting("no"));
-        services.AddSemdisChat("faq", configure: chat => chat.UseSingleTenantScope("staff", "kb-1"));
+        if (unkeyedToo)
+        {
+            services.AddSingleton<IChatHitVerifier>(ScriptedVerifier.Accepting());
+        }
+
         await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
         await using AsyncServiceScope scope = provider.CreateAsyncScope();
         IServiceProvider container = scoped ? scope.ServiceProvider : provider;
-        ChatClientBuilder pipeline = new ChatClientBuilder(new CountingChatClient()).UseSemdis("faq");
+        var given = new DelegateProvider(type => hidesKeyedCheck && type == typeof(IServiceProviderIsKeyedService) ? null : container.GetService(type));
 
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => pipeline.Build(new DelegateProvider(container.GetService)));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => new ChatClientBuilder(new CountingChatClient()).UseSemdis("faq", InlineSetup).Build(given));
+        using IChatClient explicitly = new ChatClientBuilder(new CountingChatClient())
+            .UseSemdis("faq", chat =>
+            {
+                InlineSetup(chat);
+                chat.UseHitVerifier(ScriptedVerifier.Accepting());
+            })
+            .Build(given);
 
         Assert.Contains("UseHitVerifier", error.Message, StringComparison.Ordinal);
     }
@@ -608,12 +610,19 @@ public sealed class ServeWrongAnswerTests
         Assert.Equal(2, inner.Calls);
     }
 
-    private static ServiceCollection Services()
+    // For a provider without keyed services, which cannot give the setup of AddSemdisChat.
+    private static void InlineSetup(ISemdisChatBuilder chat) => chat.UseSingleTenantScope("staff", "kb-1").Configure(o => o.Mode = SemdisChatMode.Serve);
+
+    private static ServiceCollection Services(bool setup = true)
     {
         var services = new ServiceCollection();
         services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(new FakeEmbeddingGenerator());
         services.AddSemdis().AddCache("faq", c => c.Configure(o => o.SimilarityThreshold = 0.9f));
-        services.AddSemdisChat("faq", configure: chat => chat.Configure(o => o.Mode = SemdisChatMode.Serve));
+        if (setup)
+        {
+            services.AddSemdisChat("faq", configure: chat => chat.Configure(o => o.Mode = SemdisChatMode.Serve));
+        }
+
         return services;
     }
 
@@ -652,13 +661,6 @@ public sealed class ServeWrongAnswerTests
     private sealed class DelegateProvider(Func<Type, object?> get) : IServiceProvider
     {
         public object? GetService(Type serviceType) => get(serviceType);
-    }
-
-    private sealed class ForwardingConfigurer(IConfigureNamedOptions<SemdisChatOptions> inner) : IConfigureNamedOptions<SemdisChatOptions>
-    {
-        public void Configure(SemdisChatOptions options) => inner.Configure(options);
-
-        public void Configure(string? name, SemdisChatOptions options) => inner.Configure(name, options);
     }
 
     private sealed class WrappingRoot(IServiceProvider container, params object[] added) : IServiceProvider, IServiceScopeFactory

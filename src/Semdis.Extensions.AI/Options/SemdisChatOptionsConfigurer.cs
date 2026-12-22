@@ -31,7 +31,6 @@ public class SemdisChatOptionsConfigurer(string cacheName, IConfiguration? secti
             Bind(section.GetSection(ChatConstants.Configuration.CachesSection).GetSection(CacheName).GetSection(ChatConstants.Configuration.ChatSection), options);
         }
 
-        options.Registration = registration;
         foreach (Action<SemdisChatOptions> action in registration.Builder.OptionsActions)
         {
             action(options);

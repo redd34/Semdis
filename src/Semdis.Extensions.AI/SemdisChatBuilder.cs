@@ -268,13 +268,16 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     private IChatHitVerifier? CreateVerifier(IServiceProvider services)
     {
         IServiceScopeFactory? scopes = string.Equals(services.GetType().Assembly.GetName().Name, ChatConstants.Defaults.ContainerAssembly, StringComparison.Ordinal) ? RootScopes(services) : null;
+        // Known but out of reach. Another verifier may accept more, and none would accept everything, so the application has to choose.
+        if (_verifier is null && services is not IKeyedServiceProvider && ReportsKeyed<IChatHitVerifier>(services, CacheName))
+        {
+            throw new InvalidOperationException(
+                $"A hit verifier is registered for cache '{CacheName}' as a keyed service, but the given service provider does not implement {nameof(IKeyedServiceProvider)}. Call UseHitVerifier(...), or build the client with a provider that supports keyed services.");
+        }
+
         if (Find(_verifier, services, scopes) is not { } source)
         {
-            // Known but out of reach: serving hits without it would be a silent loss of the check.
-            return services is not IKeyedServiceProvider && services.GetService<IServiceProviderIsKeyedService>()?.IsKeyedService(typeof(IChatHitVerifier), CacheName) == true
-                ? throw new InvalidOperationException(
-                    $"A hit verifier is registered for cache '{CacheName}' as a keyed service, but the given service provider does not implement {nameof(IKeyedServiceProvider)}. Call UseHitVerifier(...), or build the client with a provider that supports keyed services.")
-                : null;
+            return null;
         }
 
         return scopes is null && !source.Owned ? source.GetRequired(services) : new PerRequestVerifier(source, services, scopes);
@@ -319,7 +322,11 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     private static bool Reports<T>(IServiceProvider services, string? key) =>
         key is null
             ? services.GetService<IServiceProviderIsService>()?.IsService(typeof(T)) == true
-            : services is IKeyedServiceProvider && services.GetService<IServiceProviderIsKeyedService>()?.IsKeyedService(typeof(T), key) == true;
+            : services is IKeyedServiceProvider && ReportsKeyed<T>(services, key);
+
+    // A wrapper may give only the first of the two services; Microsoft's object behind it implements both.
+    private static bool ReportsKeyed<T>(IServiceProvider services, string key) =>
+        (services.GetService<IServiceProviderIsKeyedService>() ?? services.GetService<IServiceProviderIsService>() as IServiceProviderIsKeyedService)?.IsKeyedService(typeof(T), key) == true;
 
     private static T? Get<T>(IServiceProvider services, string? key)
         where T : class =>

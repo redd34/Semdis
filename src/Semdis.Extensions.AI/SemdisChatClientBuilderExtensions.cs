@@ -77,14 +77,13 @@ public static class SemdisChatClientBuilderExtensions
         });
     }
 
-    // A provider that wraps the container may not give keyed services. The options would still apply, Serve mode included, so they carry the setup they belong to.
+    // A provider that wraps the container may not give keyed services. The options would still apply, Serve mode included, without the resolver, verifier and rules of the same setup.
     private static ISemdisChatRegistration? Recorded(IServiceProvider services, string cacheName)
     {
-        ISemdisChatRegistration? recorded = (services as IKeyedServiceProvider)?.GetKeyedService<ISemdisChatRegistration>(cacheName)
-            ?? services.GetService<IOptionsMonitor<SemdisChatOptions>>()?.Get(cacheName).Registration;
+        ISemdisChatRegistration? recorded = (services as IKeyedServiceProvider)?.GetKeyedService<ISemdisChatRegistration>(cacheName);
         return recorded is null && services.GetService<ISemdisChatRegistry>()?.Names.Contains(cacheName) == true
             ? throw new InvalidOperationException(
-                $"AddSemdisChat was called for cache '{cacheName}', but the given service provider does not give its setup, such as the scope resolver and hit verifier. Build the client with a provider that supports keyed services.")
+                $"AddSemdisChat was called for cache '{cacheName}', but the given service provider does not give its setup, which is a keyed service. Build the client with a provider that implements {nameof(IKeyedServiceProvider)}.")
             : recorded;
     }
 
