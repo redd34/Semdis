@@ -182,7 +182,7 @@ Other namespaces you may need, by package:
 | | `Semdis.Abstractions.Matching` / `.Eviction` | `QuestionNormalizerBase`, `UnicodeQuestionNormalizer`, `OrdinalQuestionNormalizer`, `QuestionNormalizerFactory`, `ExactMatchMode` / `EvictionPolicyBase` |
 | | `Semdis.Abstractions.Embeddings` | `EmbeddingValidator`, `EmbedderIdentity` |
 | `Semdis.InMemory` | `Semdis.InMemory` | `InMemoryStore`, `InMemoryStoreOptions` |
-| | `Semdis.InMemory.Eviction` / `.Indexing` / `.Sizing` | `ClockEvictionPolicy` / `FlatVectorIndex`, `CosineUnitScorer` / `DefaultSizeEstimator` |
+| | `Semdis.InMemory.Eviction` / `.Indexing` / `.Sizing` | `ClockEvictionPolicy` / `FlatVectorIndex`, `TwoStepVectorIndex`, `TwoStepIndexOptions`, `CosineUnitScorer` / `DefaultSizeEstimator`, `IndexAwareSizeEstimator` |
 | `Semdis` | `Semdis` | `SemdisCache`, `SemdisCacheOptions` |
 | | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ISemdisRegistrations` (replaceable: register an instance before `AddSemdis`) |
 | `Semdis.Extensions.AI` | `Semdis.Extensions.AI` | `SemdisChatClient`, `SemdisChatBuilder`, `SemdisChatDependencies` |
@@ -332,13 +332,27 @@ in Observe are served after you switch.
 - **Outcomes.** `ServedExact`, `ServedSemantic` and `HitRejected` (metric tag `semdis.outcome=served` or `hit_rejected`, and `semdis.mode=serve`).
   `SemdisChatObserverBase` routes them to `OnServed` and `OnHitRejected`.
 
+## Faster lookups in large scopes
+
+A semantic lookup compares the question with every entry of its scope. For scopes of more than a few hundred entries, turn on the two-step index:
+
+```csharp
+services.AddSemdis(builder.Configuration.GetSection("Semdis"))
+    .AddCache("faq", c => c.UseTwoStepIndex());
+```
+
+It returns the same entries with the same scores, and was 6 to 12 times faster on real embeddings on an Apple M4 Max. It has not been measured
+on x64 yet. It needs about a quarter more memory for the vectors, which counts against `MaxBytes`. The settings `Enabled`, `MinEntries` and
+`SliceDimensions` bind from `Semdis:Caches:faq:Components:TwoStepIndex`, so you can switch it off on one server without a code change. See
+[the settings](docs/components/configuration/README.md#twostepindexoptions) and [how it works](docs/extending/indexes-and-algorithms.md#the-two-step-index).
+
 ## Extending the engine
 
 The store is built from replaceable components. Each has an allocation-free default, which you can derive from or replace:
 
 | Component | Interface | Default |
 |---|---|---|
-| Vector search | `IVectorIndex`, `IVectorIndexFactory` | `FlatVectorIndex<CosineUnitScorer>` (SIMD scan) |
+| Vector search | `IVectorIndex`, `IVectorIndexFactory` | `FlatVectorIndex<CosineUnitScorer>` (SIMD scan); opt-in: `UseTwoStepIndex()` |
 | Question normalization | `IQuestionNormalizer` | Unicode normalizer (trim, collapse white space, NFC) |
 | Eviction | `IEvictionPolicy` | `ClockEvictionPolicy` (second-chance CLOCK) |
 | Size accounting | `ISizeEstimator` | `DefaultSizeEstimator` |

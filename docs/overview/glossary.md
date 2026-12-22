@@ -48,7 +48,7 @@
 | **Limits** | `MaxEntries`, `MaxBytes`, `MaxEntryBytes`. All default to unbounded (`null`). An entry over `MaxEntryBytes` makes `StoreAsync` throw `CacheEntryTooLargeException` and `TryStoreAsync` return `RejectedTooLarge`. | `src/Semdis.InMemory/InMemoryStoreOptions.cs` |
 | **Size estimator** (`ISizeEstimator`) | Estimates the bytes an entry uses so limits can be enforced. Default: `DefaultSizeEstimator`. | `src/Semdis.InMemory/Sizing/DefaultSizeEstimator.cs` |
 | **Eviction** | When over a limit, an `IEvictionPolicy` picks victims. Default: `ClockEvictionPolicy` (second-chance CLOCK). Extend with `EvictionPolicyBase`. | `src/Semdis.InMemory/Eviction/ClockEvictionPolicy.cs` |
-| **Vector index** (`IVectorIndex`) | The per-partition structure that finds nearest vectors. Default: `FlatVectorIndex<CosineUnitScorer>`, an exact brute-force scan using SIMD math from `System.Numerics.Tensors`. Created by an `IVectorIndexFactory`. | `src/Semdis.InMemory/Indexing/FlatVectorIndex.cs` |
+| **Vector index** (`IVectorIndex`) | The per-partition structure that finds nearest vectors. Default: `FlatVectorIndex<CosineUnitScorer>`, an exact brute-force scan using SIMD math from `System.Numerics.Tensors`. Opt-in: `TwoStepVectorIndex`, same answers, faster. Created by an `IVectorIndexFactory`. | `src/Semdis.InMemory/Indexing/FlatVectorIndex.cs` |
 | **StoreResult / StoreStatus** | What `TryStoreAsync` returns: `Stored`, `Replaced`, `RejectedTooLarge`, `RejectedStaleScope`. A provider builds a result with `StoreResult.Stored(...)` and the other factories; `default(StoreResult)` has status `None`. | `src/Semdis.Abstractions/Results/StoreResult.cs`, `StoreStatus.cs` |
 
 ## Composition and extension

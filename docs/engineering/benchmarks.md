@@ -11,7 +11,7 @@ All runs use a store with **10,000 entries and 1536-dimension vectors** (the siz
 | Benchmark class | Cases | Question it answers |
 |---|---|---|
 | `ExactMatchBenchmarks` | exact hit, exact miss | How fast is a lookup by question text? |
-| `SemanticLookupBenchmarks` | semantic hit (cosine 0.95), semantic miss | How fast is a lookup by vector? This scans all 10,000 entries. |
+| `SemanticLookupBenchmarks` | semantic hit (cosine 0.95), semantic miss, each with the flat scan and with the [two-step index](../extending/indexes-and-algorithms.md#the-two-step-index) | How fast is a lookup by vector among 10,000 entries? |
 | `NormalizationOverheadBenchmarks` | normalized vs ordinal matching: clean text, text that needs normalizing, miss | What does normalized exact matching cost compared with ordinal? ([ADR 0006](../decisions/0006-normalized-exact-matching-no-added-latency.md) says it adds no latency; this checks it.) |
 
 ## Run it again
@@ -34,7 +34,7 @@ Run on the engine as of commit `b0dea3a` (`main` at the time, before the release
 | .NET | SDK 10.0.103, runtime 10.0.3, Arm64 RyuJIT |
 | BenchmarkDotNet | 0.15.8 |
 
-**Exact match and semantic lookups (10,000 entries x 1536 dimensions)**
+### Exact match and semantic lookups (10,000 entries x 1536 dimensions, flat scan)
 
 | Case | Mean | Median | P95 | Allocated |
 |---|---:|---:|---:|---:|
@@ -43,7 +43,46 @@ Run on the engine as of commit `b0dea3a` (`main` at the time, before the release
 | Semantic hit | 1.721 ms | 1.719 ms | 1.727 ms | none |
 | Semantic miss | 1.726 ms | 1.722 ms | 1.737 ms | none |
 
-**Normalization overhead (exact lookups)**
+### Flat scan against two-step index
+
+Run on 22 December 2026 on the same machine, .NET 10.0.3, one thread.
+
+**Real embeddings**, 29,000 stored Quora questions x 384 dimensions, 200 other questions as queries. Per lookup, median with the 99th percentile in brackets. Both indexes gave the same entry and score for every query.
+
+| Model | Threshold | Flat scan | Two-step | Speed-up |
+|---|---:|---:|---:|---:|
+| all-MiniLM-L6-v2 | 0.80 | 1,001 us (1,579) | 88 us (623) | 11.3x |
+| | 0.90 | 991 us (1,638) | 83 us (96) | 11.9x |
+| | 0.95 | 995 us (1,594) | 83 us (96) | 12.0x |
+| bge-small-en-v1.5 | 0.80 | 1,000 us (1,589) | 161 us (242) | 6.2x |
+| | 0.90 | 992 us (1,597) | 84 us (99) | 11.8x |
+| | 0.95 | 995 us (1,736) | 84 us (101) | 11.8x |
+
+```sh
+dotnet run -c Release --project eval/Semdis.Eval -- --search 29200                      # all-MiniLM-L6-v2
+dotnet run -c Release --project eval/Semdis.Eval -- --search 29200 --model bge-small
+```
+
+The command prints PASS when every row is at least 3x faster at the median, no slower at the 99th percentile, and has no different answer.
+
+> **Not measured on x64.** These numbers are from an ARM processor. Run the command on your server before you rely on them there.
+
+**Made-up vectors**, `SemanticLookupBenchmarks`, 10,000 x 1536, short job. Random vectors are nowhere near each other, so this is the best case for two steps; quote the table above instead.
+
+| Case | Flat scan, mean | Two-step, mean | Allocated |
+|---|---:|---:|---:|
+| Semantic hit | 1,720 us | 88 us | none |
+| Semantic miss | 1,744 us | 85 us | none |
+
+**Small scopes**, made-up vectors, threshold 0.85, after warm-up. This is why compressed copies start at 256 entries by default: below that a flat scan takes only microseconds.
+
+| Entries | 384 dimensions, flat / two-step | 1536 dimensions, flat / two-step |
+|---:|---:|---:|
+| 128 | 4.5 / 0.9 us | 22 / 2.9 us |
+| 256 | 8.8 / 1.2 us | 45 / 4.0 us |
+| 512 | 17 / 1.9 us | 89 / 6.4 us |
+
+### Normalization overhead (exact lookups)
 
 | Case | Mean | P95 | Compared with ordinal clean text |
 |---|---:|---:|---:|

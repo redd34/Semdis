@@ -76,6 +76,7 @@ This is what you receive inside `AddCache("name", c => ...)`.
 | `UseEmbedder(Func<ComponentContext, IEmbedder>)` | Replace the whole embedder (skips the generator logic). |
 | `UseNormalizer(...)` | `IQuestionNormalizer` for exact matching. |
 | `UseVectorIndex(...)` | `IVectorIndexFactory`. |
+| `UseTwoStepIndex(Action<TwoStepIndexOptions>? configure = null)` | Extension method: the shipped [two-step index](../../extending/indexes-and-algorithms.md#the-two-step-index), faster lookups with the same answers. Sets `UseVectorIndex`, so the last call wins. [Settings](../configuration/README.md#twostepindexoptions). |
 | `UseEvictionPolicy(...)` | `IEvictionPolicy` (the sample uses `ClockEvictionPolicy`). |
 | `UseSizeEstimator(...)` | `ISizeEstimator`. |
 | `UseMatchGuard(...)` | `IMatchGuard`. |
@@ -116,7 +117,7 @@ The code is `SemdisRegistrations.Configure(string? name, SemdisCacheOptions opti
 - Configuration is optional. Without it, layers 1 and 2 are skipped.
 - Layers 3 and 4 beat configuration. So a value set in code overrides `appsettings.json`.
 - Binding uses `IConfiguration.Bind`, which uses reflection. That is why the `Semdis` package is not marked AOT compatible (`IsAotCompatible=false` in `src/Semdis/Semdis.csproj`).
-- Component options (from `ConfigureComponent`) are bound separately from `Caches:{name}:Components:{sectionName}`. No shipped component uses this yet.
+- Component options (from `ConfigureComponent`) are bound separately from `Caches:{name}:Components:{sectionName}`. `UseTwoStepIndex()` reads `TwoStepIndex` this way.
 - The chat middleware has its own options with the same layering idea. See [configuration](../configuration/README.md) and [chat-middleware](../chat-middleware/README.md).
 
 The full list of options and defaults is on the [configuration](../configuration/README.md) page.

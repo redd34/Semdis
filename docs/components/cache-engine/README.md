@@ -32,11 +32,14 @@ All paths are under `src/Semdis.InMemory/`. Namespaces follow folders.
 | `Partitioning/Partition.cs` | `Partition` | internal sealed | Per-scope data and lock. |
 | `Indexing/FlatVectorIndex.cs` | `FlatVectorIndex<TScorer>` | public | Brute-force vector index. |
 | `Indexing/FlatVectorIndexFactory.cs` | `FlatVectorIndexFactory` | public | Creates `FlatVectorIndex<CosineUnitScorer>`. |
+| `Indexing/TwoStepVectorIndex.cs`, `TwoStepVectorIndexFactory.cs`, `TwoStepIndexOptions.cs` | same names | public | Opt-in index with the same answers, faster. |
+| `Indexing/TwoStepLayout.cs`, `CompressedVectors.cs`, `CompressedPart.cs`, `CompressedQuery.cs`, `SignedByteDotProduct.cs` | same names | internal | The parts of the two-step index. |
 | `Indexing/CosineUnitScorer.cs` | `CosineUnitScorer` | public readonly struct | Dot-product scorer. |
 | `Interfaces/ISimilarityScorer.cs` | `ISimilarityScorer` | public | Static-abstract `Score` and `Finish`. |
 | `Eviction/ClockEvictionPolicy.cs` | `ClockEvictionPolicy` | public | CLOCK policy, derives from `EvictionPolicyBase`. |
 | `Expiry/ExpiryTracker.cs` | `ExpiryTracker` | internal sealed | Min-heap of expiry times. |
 | `Sizing/DefaultSizeEstimator.cs` | `DefaultSizeEstimator` | public | Byte estimate. |
+| `Sizing/IndexAwareSizeEstimator.cs` | `IndexAwareSizeEstimator` | public | Adds the memory of the vector index to another estimate. |
 | `Constants/InMemoryConstants.cs` | `InMemoryConstants` | internal static | All engine constants and messages. |
 
 The question normalizers, `QuestionNormalizerFactory`, the internal `QuestionKey` and the public `EmbeddingValidator` used to live in this package. They moved to `Semdis.Abstractions` (`Matching/` and `Embeddings/`) so every store can share them ([ADR 0014](../../decisions/0014-async-store-contract.md)); the sections below still describe how they work. The engine sees some internals of `Semdis.Abstractions` (for example `CacheEntry.CanonicalKey` and `QuestionKey`) through `InternalsVisibleTo` in `src/Semdis.Abstractions/Semdis.Abstractions.csproj`. The engine's own internals are visible only to `Semdis.InMemory.Tests`.
@@ -125,7 +128,9 @@ Why it ranks by raw dot product: stored vectors are already unit length, so for 
 
 Cost: a lookup is O(n) in the entries of **one scope**, not the whole cache. That is fine for a cache per tenant and context. It is the reason the index sits behind `IVectorIndex`.
 
-> **PLANNED - not built yet:** more vector index algorithms (HNSW, IVF, quantization) behind `IVectorIndexFactory`. Only the flat index exists today. See [the extending section](../../extending/README.md).
+**Larger scopes:** `UseTwoStepIndex()` replaces the flat scan with `TwoStepVectorIndex`, which gives the same slot and score and skips most vectors after comparing a small compressed copy. See [the two-step index](../../extending/indexes-and-algorithms.md#the-two-step-index).
+
+> **PLANNED - not built yet:** approximate vector indexes (HNSW, IVF) behind `IVectorIndexFactory`. Both indexes that exist today are exact. See [the extending section](../../extending/README.md).
 
 ## Normalization and exact keys
 
@@ -244,6 +249,8 @@ To test time, inject a fake `TimeProvider` (the tests use `FakeTimeProvider`, se
 
 It assumes a 64-bit runtime. It is an **estimate**, not a measurement from the garbage collector. It does not count the shared `CacheScope`, partition objects, the box that the eviction queue and expiry heap hold for each entry (about 32 bytes), or queue slots of removed entries. The estimate is stored in `CacheEntry.EstimatedBytes` and tests pin its values. The estimator is called with no lock held. Numbers are in `InMemoryConstants.SizeEstimator`.
 
+`IndexAwareSizeEstimator` wraps an estimator and adds `IVectorIndexFactory.EstimateBytesPerVector`. The `Semdis` package applies it whenever a vector index is configured. If you build an `InMemoryStore` by hand with an index that keeps extra memory, pass it yourself.
+
 ## Validation
 
 | Input | Rule | Failure |
@@ -304,7 +311,7 @@ The engine is written so the hot path does not allocate. Where it is documented 
 | Referenced flag instead of a policy call | `CacheEntry.MarkReferenced` | No lock on the hit path. |
 | `BannedSymbols.Engine.txt` | repo root | The build bans LINQ and `Task.Run` in the engine. |
 
-Costs to be aware of: a semantic lookup is a linear scan of one scope, a store allocates (the entry and the unit vector), and a lookup of decomposed Unicode allocates a small buffer.
+Costs to be aware of: a semantic lookup is a linear scan of one scope (much cheaper per entry with the two-step index), a store allocates (the entry and the unit vector), and a lookup of decomposed Unicode allocates a small buffer.
 
 ## Limits at a glance
 
