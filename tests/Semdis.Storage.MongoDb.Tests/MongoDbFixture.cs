@@ -1,4 +1,7 @@
 using System.Collections.Concurrent;
+using Docker.DotNet;
+using Docker.DotNet.Models;
+using DotNet.Testcontainers.Configurations;
 using MongoDB.Driver;
 using Testcontainers.MongoDb;
 
@@ -75,6 +78,7 @@ public class MongoDbFixture : IAsyncLifetime
             if (string.IsNullOrEmpty(_connectionString))
             {
                 _container = _configure(new MongoDbBuilder(Image)).Build();
+                await RequireLinuxContainersAsync(TestContext.Current.CancellationToken);
                 await _container.StartAsync(TestContext.Current.CancellationToken);
                 _connectionString = _container.GetConnectionString();
             }
@@ -108,6 +112,18 @@ public class MongoDbFixture : IAsyncLifetime
         }
 
         GC.SuppressFinalize(this);
+    }
+
+    // mongo also has a Windows image, so a Docker that runs Windows containers, as on GitHub's Windows runners, would pull and start
+    // that one instead of refusing it, and the wait for it uses Linux tools.
+    private static async Task RequireLinuxContainersAsync(CancellationToken cancellationToken)
+    {
+        using DockerClient docker = TestcontainersSettings.OS.DockerEndpointAuthConfig.GetDockerClientBuilder(Guid.NewGuid()).Build();
+        VersionResponse engine = await docker.System.GetVersionAsync(cancellationToken);
+        if (!string.Equals(engine.Os, "linux", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Docker runs " + engine.Os + " containers, not Linux containers.");
+        }
     }
 }
 
