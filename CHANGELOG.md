@@ -4,7 +4,7 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
-Fixes for defects found by trying Semdis the way a new user would, and for two ways Serve mode could return a wrong answer. Some changes can affect an upgrade: exact matching of text on several lines, a stricter store conformance kit, the lifetime of a hit verifier, a new member of `ISemdisChatBuilder`, and a build failure with a service provider that gives no keyed services.
+Fixes for defects found by trying Semdis the way a new user would, and for two ways Serve mode could return a wrong answer. Some changes can affect an upgrade: exact matching of text on several lines, a stricter store conformance kit, the lifetime of a hit verifier, a new member of `ISemdisChatBuilder`, and build failures with some service providers of your own (one that gives no keyed services, or one that wraps the root provider).
 
 ### Security
 
@@ -20,6 +20,7 @@ Fixes for defects found by trying Semdis the way a new user would, and for two w
 
 ### Changed
 
+- **Breaking with a service provider of your own that wraps the root provider:** building a chat client fails when the type given to `UseHitVerifier<T>()` is not registered. It would be created for every check, and the root provider would keep its disposable dependencies until the application stops. Pass an instance, register the type as a singleton that reads the user inside the check, or build the client with Microsoft's root provider.
 - Building a chat client from the root provider no longer creates a scope resolver or hit verifier to try it. A missing resolver still fails at that point. One that cannot be created now shows as `scope_error` on each request, and a verifier that cannot be created rejects each hit as `verifier_error`.
 - **Breaking for your own `ISemdisChatBuilder` implementations:** the interface has a new member, `UseQuestionSelector`. Code that only calls the builder is not affected.
 - **Exact matching keeps the layout of text on several lines.** Line breaks, indentation and the spaces inside each line now count, so a multi-line question no longer matches its one-line form. Line endings (CRLF, CR, LF), white space at the end of each line and blank lines around the text are still ignored, and text on one line matches as before. Multi-line entries that older versions stored in PostgreSQL miss on exact lookup. See [ADR 0019](docs/decisions/0019-multi-line-text-keeps-its-layout.md).
@@ -30,7 +31,7 @@ Fixes for defects found by trying Semdis the way a new user would, and for two w
 ### Fixed
 
 - Building a chat client from the root provider failed when the scope resolver was scoped or transient and implemented only `IAsyncDisposable`.
-- With a service provider that gives no keyed services, `UseSemdis` applied the options of `AddSemdisChat`, Serve mode included, but silently dropped its resolver, verifier, rules and observers. Building the client now fails, also when a hit verifier or scope resolver for the cache is registered as a keyed service that the provider cannot give. A provider of your own must implement `IKeyedServiceProvider`.
+- With a service provider that gives no keyed services, `UseSemdis` applied the options of `AddSemdisChat`, Serve mode included, but silently dropped its resolver, verifier, rules and observers. Building the client now fails, also when a hit verifier or scope resolver for the cache is registered as a keyed service that the provider cannot give. A provider of your own must implement `IKeyedServiceProvider`. This holds when the provider hides the list of set-up caches (`ISemdisChatRegistry`) but still reports the setup as a registered keyed service.
 - A scope resolver type that was not registered was never disposed. It is now created for each request and disposed after it, also for a client built in a service scope or without dependency injection.
 - Calling `UseScopeResolver` on a `SemdisChatBuilder` again changed the clients that it had already built.
 - Two texts that differ only in line breaks or indentation, such as two Python programs, were an exact hit, so one got the other's answer.

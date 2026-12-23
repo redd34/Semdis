@@ -380,6 +380,44 @@ public sealed class ServeWrongAnswerTests
         Assert.Equal(2, log.Count(l => l == "verifier released"));
     }
 
+    // The container keeps what it creates for the verifier until the scope ends. That scope must be the one of the check, not the root provider.
+    [Fact]
+    public async Task Dependencies_of_an_unregistered_verifier_are_released_after_every_check()
+    {
+        var log = new List<string>();
+        ServiceCollection services = Services();
+        services.AddSingleton(log);
+        services.AddTransient<LoggingDependency>();
+        services.AddSemdisChat("faq", configure: chat => chat.UseSingleTenantScope("staff", "kb-1").UseHitVerifier<DependentVerifier>());
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        using IChatClient client = new ChatClientBuilder(new CountingChatClient()).UseSemdis("faq").Build(provider);
+
+        for (int i = 0; i < 3; i++)
+        {
+            await client.GetResponseAsync(Question, Rig.Opts(), TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(["dependency", "dependency released", "dependency", "dependency released"], log); // the provider is still in use here
+    }
+
+    // Behind such a provider there is no scope to release them with, so they would pile up until the application stops.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Unregistered_verifier_type_behind_a_wrapped_root_provider_fails_the_build(bool givesKeyedServices)
+    {
+        ServiceCollection services = Services(setup: false);
+        services.AddSingleton(new List<string>());
+        services.AddTransient<LoggingDependency>();
+        await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        IServiceProvider wrapper = givesKeyedServices ? new KeyedWrappingRoot(provider, hidesKeyedCheck: false) : new DelegateProvider(provider.GetService);
+        ISemdisChatBuilder builder = new SemdisChatBuilder("faq").UseSingleTenantScope("staff", "kb-1").UseHitVerifier<DependentVerifier>();
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => builder.Build(wrapper, null, []));
+
+        Assert.Contains("UseHitVerifier", error.Message, StringComparison.Ordinal);
+    }
+
     // A registration that gives nothing must not mean "no verifier", nor quietly hand over to another one.
     [Theory]
     [InlineData(true)]
@@ -598,6 +636,22 @@ public sealed class ServeWrongAnswerTests
         Assert.Contains("AddSemdisChat", error.Message, StringComparison.Ordinal);
     }
 
+    // The registry of names is one way to know about a setup and the keyed registration check is another: either is enough.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Setup_that_only_the_keyed_registration_check_reports_fails_the_build(bool givesKeyedServices)
+    {
+        await using ServiceProvider provider = Services().BuildServiceProvider(validateScopes: true);
+        object? WithoutRegistry(Type type) => type == typeof(ISemdisChatRegistry) ? null : provider.GetService(type);
+        IServiceProvider given = givesKeyedServices ? new KeyedNullProvider(WithoutRegistry) : new DelegateProvider(WithoutRegistry);
+        ChatClientBuilder pipeline = new ChatClientBuilder(new CountingChatClient()).UseSemdis("faq", chat => chat.UseSingleTenantScope("staff", "kb-1"));
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => pipeline.Build(given));
+
+        Assert.Contains("AddSemdisChat", error.Message, StringComparison.Ordinal);
+    }
+
     // The options of a cache may have another name. Those of the cache name are not in use then, and need not be valid.
     [Fact]
     public async Task Options_that_are_not_in_use_are_not_read()
@@ -766,6 +820,16 @@ public sealed class ServeWrongAnswerTests
         public object? GetService(Type serviceType) => get(serviceType);
     }
 
+    // Supports keyed services, but has none.
+    private sealed class KeyedNullProvider(Func<Type, object?> get) : IKeyedServiceProvider
+    {
+        public object? GetService(Type serviceType) => get(serviceType);
+
+        public object? GetKeyedService(Type serviceType, object? serviceKey) => null;
+
+        public object GetRequiredKeyedService(Type serviceType, object? serviceKey) => throw new InvalidOperationException("none");
+    }
+
     private sealed class WrappingRoot(IServiceProvider container, params object[] added) : IServiceProvider, IServiceScopeFactory
     {
         public IServiceScope CreateScope() => container.CreateScope();
@@ -824,6 +888,28 @@ public sealed class ServeWrongAnswerTests
         }
 
         protected override ValueTask<ChatHitVerdict> VerifyCoreAsync(ChatHitCandidate candidate, CancellationToken cancellationToken) => new(Accept());
+    }
+
+    public sealed class LoggingDependency : IAsyncDisposable
+    {
+        private readonly List<string> _log;
+
+        public LoggingDependency(List<string> log)
+        {
+            _log = log;
+            log.Add("dependency");
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            _log.Add("dependency released");
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    public sealed class DependentVerifier(LoggingDependency dependency) : ChatHitVerifierBase
+    {
+        protected override ValueTask<ChatHitVerdict> VerifyCoreAsync(ChatHitCandidate candidate, CancellationToken cancellationToken) => new(dependency is null ? Reject("no") : Accept());
     }
 
     public sealed class LoggingResolver : ISemdisChatScopeResolver, IDisposable

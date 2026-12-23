@@ -101,7 +101,8 @@ public interface ISemdisChatBuilder
     /// <summary>
     /// Uses a hit verifier created by dependency injection (or activated). A client built from the root provider takes it from a new service scope for every check,
     /// so it may read the current user when it is created. Register it as a singleton if it is slow to create or shares state between requests; it must then read the user inside the check.
-    /// A type that is not registered is created for each check and disposed after it.
+    /// A type that is not registered is created for each check and disposed after it; building the client fails when the service provider wraps the root provider,
+    /// which would keep the dependencies of every instance.
     /// </summary>
     /// <typeparam name="T">The verifier type.</typeparam>
     /// <returns>This builder.</returns>

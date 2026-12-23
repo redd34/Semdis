@@ -275,6 +275,13 @@ public class SemdisChatBuilder : ISemdisChatBuilder
             return null;
         }
 
+        // The container keeps the disposable dependencies of a new instance until its scope ends. Here that is when the application stops, so they would pile up with every hit.
+        if (source.Owned && scopes is null && RootScopes(services) is not null)
+        {
+            throw new InvalidOperationException(
+                $"The type given to {nameof(UseHitVerifier)} for cache '{CacheName}' is not registered, so it is created for every check, but the given service provider wraps the root provider and would keep its dependencies until the application stops. Pass an instance to {nameof(UseHitVerifier)}, register the type as a singleton that reads the user inside the check, or build the client with Microsoft's own root provider.");
+        }
+
         return scopes is null && !source.Owned ? source.GetRequired(services) : new PerRequestVerifier(find, services, scopes);
     }
 
@@ -335,7 +342,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
             : services is IKeyedServiceProvider && ReportsKeyed<T>(services, key);
 
     // A wrapper may give only the first of the two services; Microsoft's object behind it implements both.
-    private static bool ReportsKeyed<T>(IServiceProvider services, string key) =>
+    internal static bool ReportsKeyed<T>(IServiceProvider services, string key) =>
         (services.GetService<IServiceProviderIsKeyedService>() ?? services.GetService<IServiceProviderIsService>() as IServiceProviderIsKeyedService)?.IsKeyedService(typeof(T), key) == true;
 
     private static T? Get<T>(IServiceProvider services, string? key)

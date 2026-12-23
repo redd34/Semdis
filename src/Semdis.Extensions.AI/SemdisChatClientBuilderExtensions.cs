@@ -78,10 +78,11 @@ public static class SemdisChatClientBuilderExtensions
     }
 
     // A provider that wraps the container may not give keyed services. The options would still apply, Serve mode included, without the resolver, verifier and rules of the same setup.
+    // It may hide the registry of names too, so a setup that either the registry or the registration check knows about must be there.
     private static ISemdisChatRegistration? Recorded(IServiceProvider services, string cacheName)
     {
         ISemdisChatRegistration? recorded = (services as IKeyedServiceProvider)?.GetKeyedService<ISemdisChatRegistration>(cacheName);
-        return recorded is null && services.GetService<ISemdisChatRegistry>()?.Names.Contains(cacheName) == true
+        return recorded is null && (services.GetService<ISemdisChatRegistry>()?.Names.Contains(cacheName) == true || SemdisChatBuilder.ReportsKeyed<ISemdisChatRegistration>(services, cacheName))
             ? throw new InvalidOperationException(
                 $"AddSemdisChat was called for cache '{cacheName}', but the given service provider does not give its setup, which is a keyed service. Build the client with a provider that implements {nameof(IKeyedServiceProvider)}.")
             : recorded;

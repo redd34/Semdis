@@ -235,7 +235,7 @@ public class NoMoneyAnswersVerifier : ChatHitVerifierBase
 
 Register it with `UseHitVerifier(new NoMoneyAnswersVerifier())` or `UseHitVerifier<NoMoneyAnswersVerifier>()` on the chat builder, or as an `IChatHitVerifier` service (keyed by cache name, or unkeyed). By default there is **no verifier**.
 
-A client built from Microsoft's root provider takes a verifier from dependency injection from a new service scope for every check. Any other provider is asked once: see [the hit verifier](../components/chat-middleware/README.md#the-hit-verifier). Register one that is slow to create or shares state between requests as a singleton, and then read the current user inside the check.
+A client built from Microsoft's root provider takes a verifier from dependency injection from a new service scope for every check. Any other provider is asked once, and `UseHitVerifier<T>()` with a type that is not registered fails the build when your own provider wraps the root provider: see [the hit verifier](../components/chat-middleware/README.md#the-hit-verifier). Register one that is slow to create or shares state between requests as a singleton, and then read the current user inside the check.
 
 Rules your verifier lives by:
 
