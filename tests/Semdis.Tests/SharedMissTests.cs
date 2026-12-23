@@ -60,6 +60,30 @@ public sealed class SharedMissTests
         Assert.Equal(CacheMatchKind.Exact, (await cache.ForScope(CoverageHelpers.Scope).GetAsync(Question, Ct)).MatchKind);
     }
 
+    [Fact]
+    public async Task Different_Handles_For_One_Scope_Share_Their_Misses()
+    {
+        var embedder = new CoverageCallbackEmbedder();
+        ISemdisCache cache = NewCache(embedder);
+        for (int i = 0; i < 1024; i++)
+        {
+            cache.ForScope(CoverageHelpers.Scope with { TenantId = $"tenant {i}" }); // past this many scopes a cache no longer remembers its handles
+        }
+
+        ISemdisScopedCache one = cache.ForScope(CoverageHelpers.Scope);
+        ISemdisScopedCache other = cache.ForScope(CoverageHelpers.Scope);
+        Assert.NotSame(one, other);
+        var model = new PendingModel();
+
+        Task<CachedResponse> first = model.Ask(one, Question, Ct);
+        Task<CachedResponse> second = model.Ask(other, Question, Ct);
+        model.Answer("portal");
+
+        await Task.WhenAll(first, second).WaitAsync(s_deadline, Ct);
+        Assert.Equal(1, model.Calls);
+        Assert.Equal(1, embedder.Calls); // a call of its own could find the first answer in its semantic lookup, but would embed
+    }
+
     [Theory]
     [InlineData(ExactMatchMode.Normalized, "  how do  I return an item ", 1)]
     [InlineData(ExactMatchMode.Normalized, "How do I return an item", 2)]
@@ -116,6 +140,31 @@ public sealed class SharedMissTests
         CachedResponse[] answers = await Task.WhenAll(calls.Where((_, i) => i != leaving)).WaitAsync(s_deadline, Ct);
         Assert.All(answers, answer => Assert.Equal("portal", answer.Text));
         Assert.Equal(1, model.Calls);
+    }
+
+    [Fact]
+    public async Task After_A_Caller_Gives_Up_The_Next_One_Starts_A_New_Call_And_The_Old_One_Ends_With_Its_Last_Caller()
+    {
+        ISemdisScopedCache handle = NewCache().ForScope(CoverageHelpers.Scope);
+        var hung = new PendingModel();
+        using var firstDeadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        using var secondDeadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        Task<CachedResponse> first = hung.Ask(handle, Question, firstDeadline.Token);
+        Task<CachedResponse> second = hung.Ask(handle, Question, secondDeadline.Token);
+        await hung.CallsReach(1);
+        await firstDeadline.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(s_deadline, Ct));
+
+        var next = new PendingModel();
+        next.Answer("portal");
+        Assert.Equal("portal", (await next.Ask(handle, Question, Ct).WaitAsync(s_deadline, Ct)).Text);
+        Assert.False(hung.Token.IsCancellationRequested); // the second caller still waits for it
+
+        await secondDeadline.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second.WaitAsync(s_deadline, Ct));
+        Assert.True(hung.Token.IsCancellationRequested);
+        Assert.Equal(1, hung.Calls);
+        Assert.Equal(1, next.Calls);
     }
 
     [Fact]

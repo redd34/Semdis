@@ -13,10 +13,11 @@ When N callers ask the same new question at the same moment, each one embeds it 
 - **An option of the cache**, `SemdisCacheOptions.ShareConcurrentMisses`, off by default. It needs no new public type, and binds from configuration like the other options.
 - **The key is the scope, the storage key and the scope version.** `IQuestionNormalizer.GetStorageKey` makes two questions equal exactly when the exact lookup does. The version is there because without it a caller that arrives after an invalidation would get an answer from before it. Every caller reads the version first anyway, so this costs nothing.
 - **Callers join after their own exact lookup.** A hit stays as cheap as before. The shared part is the embedding, the semantic lookup, the factory and the write.
-- **The call belongs to all its callers.** The factory gets a token of the call, not of the first caller. A caller that cancels leaves at once. When the last one leaves, the call is cancelled, and removed in the same step so that nobody can join it.
+- **The call belongs to all its callers.** The factory gets a token of the call, not of the first caller. A caller that cancels leaves at once. When the last one leaves, the call is cancelled.
+- **Nobody joins a call that a caller has given up on.** The first caller that cancels removes the call from the table, and those still waiting keep it. The table cannot tell a user who left from a deadline that passed. If new callers kept joining, one hanging call on a popular question would fail every caller for as long as their requests overlap, and no deadline would reach the embedder, the store or the factory.
 - **A paid answer is still returned.** A caller that cancels after the factory has returned waits for the write and gets the answer, as [ADR 0014](0014-async-store-contract.md) promises.
 - **A failure reaches every caller that waits and is not remembered.** The call leaves the table before its task ends, so whoever sees the failure can try again at once.
-- **An entry is in the table only while its call runs and someone waits for it.** The table needs no limit, timer or cleanup.
+- **An entry is in the table only while its call runs and no caller has given up on it.** The table needs no limit, timer or cleanup.
 - **One process only.** With a database store, each process still makes its own call. Sharing across processes needs a lock or lease in the store, with a time limit for a holder that dies. That is a change to the store contract for a gain of at most one call for each process.
 
 **The chat middleware is not covered.** In Observe mode it promises to call the provider exactly once for each request and to return that same response ([ADR 0004](0004-observe-mode-default-calls-provider-once.md)). In Serve mode every request that is not served calls the provider exactly once ([ADR 0012](0012-serve-mode.md)). A shared answer would also be text only, before admission has accepted it, and would need its own rules for streaming and for the hit verifier.
@@ -26,6 +27,8 @@ Rejected: `HybridCache` or another package (a new dependency, and it has its own
 ## Consequences
 
 - The factory can outlive the request that started it, so it must not use services that end with that request.
+- Each caller that cancels can cost one more factory call, if the question is asked again before the old call ends.
+- Callers that joined a hanging call before the first of them gave up all wait until their own deadline. A circuit breaker counts that call as one failure, when the last of them leaves.
 - The factory, state, tags and time to live of the first caller are used for everyone. Without sharing, those of the last writer won.
 - A factory that asks the same cache the same question in the same scope waits for itself.
 - The shared call runs on the thread pool, so a factory that blocks does not hold up the other callers.

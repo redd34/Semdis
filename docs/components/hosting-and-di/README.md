@@ -246,6 +246,7 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
 - **What is shared:** calls with the same scope, the same question as the exact lookup compares it (the storage key of the normalizer), and the same scope version. A call made after an invalidation has another version, so it does not get an answer that was started before.
 - **The first caller decides.** Its factory, state, tags and time to live are used for everyone. Put everything that changes the answer in the scope, as you must for the cache anyway.
 - **Cancelling one caller does not cancel the others.** That caller gets its `OperationCanceledException` at once. The token of your factory is cancelled only when every caller has gone.
+- **After a caller has cancelled, nobody new joins that call.** A timeout is a cancellation too, so the call may be hanging, and the next caller starts a new one. Those already waiting keep the old one until their own deadline. The price is at most one more factory call for each caller that cancels. A [circuit breaker](#circuit-breakers) counts a hanging embedder or store once for each shared call, when its last caller gives up.
 - **So the factory can outlive the request that started it.** Do not use anything in it that ends with that request, such as a scoped `DbContext` or `HttpContext`. Create what it needs inside the factory.
 - **A failure reaches every caller that waits, and is not remembered.** The next call tries again.
 - **A factory must not ask the same cache the same question in the same scope.** It would wait for itself.

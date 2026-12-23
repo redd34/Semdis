@@ -7,7 +7,7 @@ namespace Semdis.Concurrency;
 
 /// <summary>
 /// The misses of one cache that are being answered right now, so that identical ones share a call. A call is in the table only while it runs
-/// and somebody waits for it.
+/// and none of its callers has given up on it.
 /// </summary>
 /// <param name="normalizer">Decides which questions are identical, as the exact lookup does.</param>
 internal sealed class SharedCalls(IQuestionNormalizer normalizer)
@@ -20,7 +20,7 @@ internal sealed class SharedCalls(IQuestionNormalizer normalizer)
     /// <param name="question">The question.</param>
     /// <param name="version">The scope version the caller read. It is part of the key, so a caller that comes after an invalidation never gets an answer from before it.</param>
     /// <param name="start">Computes and stores the answer. Used only when no such call is running.</param>
-    /// <param name="cancellationToken">Lets this caller leave. The call itself is cancelled when its last caller leaves.</param>
+    /// <param name="cancellationToken">Lets this caller leave. Nobody joins the call after that, and it is cancelled when its last caller leaves.</param>
     /// <returns>The answer.</returns>
     internal async Task<CachedResponse> JoinAsync(CacheScope scope, string question, long version, Func<Call, Task<CachedResponse>> start, CancellationToken cancellationToken)
     {
@@ -51,7 +51,7 @@ internal sealed class SharedCalls(IQuestionNormalizer normalizer)
         }
         finally
         {
-            Leave(key, call);
+            Leave(key, call, gaveUp: cancellationToken.IsCancellationRequested);
         }
     }
 
@@ -71,12 +71,18 @@ internal sealed class SharedCalls(IQuestionNormalizer normalizer)
         }
     }
 
-    private void Leave((CacheScope, string, long) key, Call call)
+    private void Leave((CacheScope, string, long) key, Call call, bool gaveUp)
     {
         lock (_gate)
         {
-            // Forgotten under the same lock that counts the callers, so nobody can join a call that is about to be cancelled.
-            if (--call.Callers > 0 || !Forget(key, call))
+            // A caller that gave up may have reached its deadline because the call hangs. The next caller must not wait for it too. Forgotten
+            // under the same lock that counts the callers, so nobody can join a call that is about to be cancelled.
+            if (gaveUp)
+            {
+                Forget(key, call);
+            }
+
+            if (--call.Callers > 0 || call.Answer.IsCompleted)
             {
                 return;
             }
@@ -86,8 +92,13 @@ internal sealed class SharedCalls(IQuestionNormalizer normalizer)
     }
 
     // An abandoned call can end after a new one took its place, which must stay.
-    private bool Forget((CacheScope, string, long) key, Call call) =>
-        _running.TryGetValue(key, out Call? current) && ReferenceEquals(current, call) && _running.Remove(key);
+    private void Forget((CacheScope, string, long) key, Call call)
+    {
+        if (_running.TryGetValue(key, out Call? current) && ReferenceEquals(current, call))
+        {
+            _running.Remove(key);
+        }
+    }
 
     /// <summary>One shared call.</summary>
     [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "It has no timer and no wait handle to release, and an abandoned factory may still use its token.")]
