@@ -95,9 +95,10 @@ if $mutation; then
   # them: a set of containers for each test process costs far more time than those tests add. Stryker reads the project paths from the
   # working directory, so the copy is in the root and removed afterwards.
   if [ "$project" = "Semdis.Abstractions" ]; then
-    trap 'rm -f Semdis.mutation.slnx' EXIT
-    grep -Ev 'tests/Semdis\.Storage\.(CosmosDb|DynamoDb|MongoDb|Qdrant|Redis)\.Tests/' "$sln" > Semdis.mutation.slnx
-    stryker_args+=(--solution Semdis.mutation.slnx)
+    mutation_sln="Semdis.mutation.$$.slnx" # its own name, so two runs at once do not share it
+    trap 'rm -f "$mutation_sln"' EXIT
+    grep -Ev 'tests/Semdis\.Storage\.(CosmosDb|DynamoDb|MongoDb|Qdrant|Redis)\.Tests/' "$sln" > "$mutation_sln"
+    stryker_args+=(--solution "$mutation_sln")
   fi
   dotnet dotnet-stryker "${stryker_args[@]}"
 fi
