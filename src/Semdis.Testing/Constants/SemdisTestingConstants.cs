@@ -39,6 +39,9 @@ internal static class SemdisTestingConstants
         /// <summary>The second tenant.</summary>
         internal const string TenantB = "fabrikam";
 
+        /// <summary>The start of the numbered tenants that fill other scopes.</summary>
+        internal const string NumberedTenant = "tenant-";
+
         /// <summary>The authorization scope.</summary>
         internal const string Authorization = "role:customer";
 
@@ -99,6 +102,18 @@ internal static class SemdisTestingConstants
 
         /// <summary>A tag with leading white space, which is invalid.</summary>
         internal const string TagWithSpace = " bad";
+
+        /// <summary>The end of the first of two long questions.</summary>
+        internal const string LongQuestionFirstEnd = " first?";
+
+        /// <summary>The end of the second of two long questions.</summary>
+        internal const string LongQuestionSecondEnd = " second?";
+
+        /// <summary>The character a long question repeats.</summary>
+        internal const char LongQuestionFiller = 'q';
+
+        /// <summary>Text with U+0000 in the middle, and text with an unpaired surrogate in the middle.</summary>
+        internal static readonly string[] Unusual = ["before\0after", "before\uD800after"];
     }
 
     /// <summary>Cosine similarities against the axis vector.</summary>
@@ -167,6 +182,27 @@ internal static class SemdisTestingConstants
 
         /// <summary>The writes that start before or while one invalidation runs, in each round of the stress test; one more starts after it.</summary>
         internal const int StressWriters = 8;
+
+        /// <summary>The entries of one scope in the large removal test: more than a delete batch or a result page usually holds.</summary>
+        internal const int ManyEntries = 250;
+
+        /// <summary>The other scopes that hold the query's own vector in the crowding test.</summary>
+        internal const int CrowdScopes = 200;
+
+        /// <summary>How many calls run at once when a test fills or checks many entries.</summary>
+        internal const int Parallelism = 16;
+
+        /// <summary>The length of the shared start of the two long questions.</summary>
+        internal const int LongQuestionLength = 10_000;
+
+        /// <summary>The writes of one question that run at once.</summary>
+        internal const int ConcurrentWriters = 8;
+
+        /// <summary>The rounds of the test where late writes race a removal by tag or by id.</summary>
+        internal const int RemovalRaceRounds = 10;
+
+        /// <summary>The rounds of the test where two calls remove one entry.</summary>
+        internal const int DoubleRemoveRounds = 10;
     }
 
     /// <summary>
@@ -224,6 +260,9 @@ internal static class SemdisTestingConstants
 
         /// <summary>The store reports time to live, so the refusal test does not apply.</summary>
         internal const string HasTimeToLive = "The store reports StoreCapabilities.TimeToLive, so it need not refuse a time to live.";
+
+        /// <summary>The suite does not say that two stores of one cache share data.</summary>
+        internal const string NoSharedData = "The suite does not set SharesDataBetweenStores.";
     }
 
     /// <summary>Assertion messages.</summary>
@@ -231,5 +270,8 @@ internal static class SemdisTestingConstants
     {
         /// <summary>The store omitted the baseline.</summary>
         internal const string BaselineMissing = "A store factory must report StoreCapabilities.Baseline (exact lookup, semantic lookup and scope versions).";
+
+        /// <summary>A second store was asked for before a first one.</summary>
+        internal const string NoStoreYet = "OpenSameCache needs a store: call CreateStore first.";
     }
 }
