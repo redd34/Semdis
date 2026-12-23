@@ -29,6 +29,7 @@ Config path: `Semdis:Defaults:<name>` (all caches) or `Semdis:Caches:{cacheName}
 | `SimilarityThreshold` | `float?` | none, **required** | Minimum cosine similarity the nearest entry must reach for a semantic hit. There is no default on purpose: the right value depends on your embedding model and your data. | greater than 0 and at most 1 |
 | `ExactMatch` | `ExactMatchMode` | `Normalized` (`SemdisConstants.Defaults.ExactMatch`) | How the exact lookup compares question text. | `Normalized`, `NormalizedIgnoreCase`, `Ordinal` |
 | `TimeToLive` | `TimeSpan?` | `null` (no expiry) | How long entries live. A single entry can override it. | positive, or `Timeout.InfiniteTimeSpan` |
+| `ShareConcurrentMisses` | `bool` | `false` | Concurrent `GetOrCreateAsync` calls that miss with the same question in the same scope share one embedding and one factory call. Read once, when the cache is created. See [sharing concurrent misses](../hosting-and-di/README.md#sharing-concurrent-misses). | |
 | `Limits` | `SemdisLimitsOptions` | all unlimited | See next table. | |
 | `Embedding` | `SemdisEmbeddingOptions` | all from the generator | See the table after next. | |
 

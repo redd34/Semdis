@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Scoping;
+using Semdis.Concurrency;
 using Semdis.Constants;
 
 namespace Semdis;
@@ -29,6 +30,9 @@ public partial class SemdisCache : ISemdisCache, ISemdisCacheEngine
 
     /// <summary>Gets the embedder.</summary>
     public IEmbedder Embedder { get; }
+
+    /// <summary>Gets the running misses that identical ones join, or <see langword="null"/> when misses are not shared. One table for every handle, because handles are not unique for a scope.</summary>
+    internal SharedCalls? SharedCalls { get; init; }
 
     /// <inheritdoc/>
     public ISemdisScopedCache ForScope(SemdisScope scope)

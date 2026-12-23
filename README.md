@@ -97,6 +97,7 @@ with your own traffic:
 - **One database store so far.** The in-memory store is per process and lost on restart. `Semdis.Storage.PostgreSql` keeps entries and scope versions in PostgreSQL, shared by every process; it has no size limits (use time to live and `AddSweeper()`). Other database stores are planned.
 - **Expired entries stay until something removes them.** That is a later write, eviction, `Compact()`, or the background sweeper if you turn it on with `AddSweeper()`.
 - **The circuit breaker is off by default.** Without `AddCircuitBreaker()`, a failing store or embedder is tried again on every request. In the chat middleware each of those tries is bounded by a timeout.
+- **Concurrent identical misses each call the model by default.** `ShareConcurrentMisses` lets the `GetOrCreateAsync` calls of one process share a call. It does not work across processes, and the chat middleware does not use it.
 - **Scope hashes are not keyed.** The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed. See the [privacy guide](https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md).
 - **Entries stay after a model change.** They are in a separate partition and never match, but they still use memory until evicted or removed.
 - **Served answers are text only.** A served answer has no token usage, model id or response id, and there is no staleness policy or token-savings metric for served hits yet (use `EntryTimeToLive` or a hit verifier).

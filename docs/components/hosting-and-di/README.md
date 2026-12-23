@@ -2,7 +2,7 @@
 
 **What this is:** how the `Semdis` package plugs into a .NET application: `AddSemdis`, named caches, the two builders, how options are layered, how a cache is composed from its parts, how the embedder is chosen, which services you can replace, and what is checked at startup. Read it when you wire Semdis into `Program.cs`, when you want to swap a part (embedder, eviction policy, and so on), or before you add a new storage provider.
 
-All code is in `src/Semdis/`. The folders follow the namespaces: `DependencyInjection/`, `Composition/`, `Stores/`, `Embeddings/`, `Telemetry/`, `Sweeping/`, `Resilience/`, `Interfaces/` and `Constants/`. (The separate `Semdis.Testing` kit has its own namespaces `Semdis.Testing.Conformance`, `Semdis.Testing.Constants` and `Semdis.Testing.Interfaces`.) The exceptions are `SemdisServiceCollectionExtensions.cs` (`AddSemdis`), `SemdisMetricsBuilderExtensions.cs` (`AddMetrics`), `SemdisSweeperBuilderExtensions.cs` (`AddSweeper`) and `SemdisCircuitBreakerBuilderExtensions.cs` (`AddCircuitBreaker`) in `src/Semdis/DependencyInjection/`, which use the namespace `Microsoft.Extensions.DependencyInjection` so that they show up in IntelliSense next to every other `AddX` method (a documented, suppressed IDE0130 warning).
+All code is in `src/Semdis/`. The folders follow the namespaces: `DependencyInjection/`, `Composition/`, `Stores/`, `Embeddings/`, `Telemetry/`, `Sweeping/`, `Resilience/`, `Concurrency/`, `Interfaces/` and `Constants/`. (The separate `Semdis.Testing` kit has its own namespaces `Semdis.Testing.Conformance`, `Semdis.Testing.Constants` and `Semdis.Testing.Interfaces`.) The exceptions are `SemdisServiceCollectionExtensions.cs` (`AddSemdis`), `SemdisMetricsBuilderExtensions.cs` (`AddMetrics`), `SemdisSweeperBuilderExtensions.cs` (`AddSweeper`) and `SemdisCircuitBreakerBuilderExtensions.cs` (`AddCircuitBreaker`) in `src/Semdis/DependencyInjection/`, which use the namespace `Microsoft.Extensions.DependencyInjection` so that they show up in IntelliSense next to every other `AddX` method (a documented, suppressed IDE0130 warning).
 
 ## Quick start
 
@@ -139,7 +139,7 @@ The full list of options and defaults is on the [configuration](../configuration
 7. **Capability check.** `IStoreCapabilityValidator` compares what the cache settings need with `ISemdisStoreFactory.Capabilities` and throws one plain `InvalidOperationException` that names the cache, each setting and each missing capability. Startup validation (below) reports it as "Semdis cache 'x' failed to start: ...".
 8. **Create the store.** `factory.Create(new ComposedStoreCreationContext(...))` builds the store. For `InMemoryStoreFactory` this is the same code that used to live in the composer: it builds `InMemoryStoreOptions` from the settings and the optional components (normalizer, vector index, eviction policy, size estimator, match guard). The normalizer defaults to `IQuestionNormalizerFactory.Create(options.ExactMatch)`, a registered and replaceable service, so the `ExactMatch` option decides which normalizer you get. The other four are passed as `null` and the engine picks its own default.
 9. **Wrap the store.** Every registered `ISemdisStoreDecorator` gets the store in turn (see [store decorators](#store-decorators)). With none registered, the store stays as its factory made it.
-10. It returns `new SemdisCache(name, store, embedder)`.
+10. It returns `new SemdisCache(name, store, embedder)`. With `ShareConcurrentMisses` on, it also gives the cache a table of running misses, with a normalizer made the same way as in step 8.
 
 The two context records, both `sealed record`, are the parts you see in your factory lambdas:
 
@@ -233,6 +233,29 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
 
 The breaker uses the registered `TimeProvider`. The settings are in the [configuration reference](../configuration/README.md#semdiscircuitbreakeroptions), and the reasons are in [ADR 0023](../../decisions/0023-circuit-breakers-count-cancelled-calls.md).
 
+### Sharing concurrent misses
+
+When many users ask the same new question at the same moment, each `GetOrCreateAsync` call embeds it and calls your factory, and each answer replaces the last. With `ShareConcurrentMisses` on, the first call does that work and the others wait for its answer.
+
+```csharp
+builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
+    .AddCache("faq", c => c.Configure(o => o.ShareConcurrentMisses = true));    // ConfigureDefaults sets it for every cache
+```
+
+- **It is off by default.** It can also be set in configuration, and works with `SemdisCache.Create`.
+- **What is shared:** calls with the same scope, the same question as the exact lookup compares it (the storage key of the normalizer), and the same scope version. A call made after an invalidation has another version, so it does not get an answer that was started before.
+- **The first caller decides.** Its factory, state, tags and time to live are used for everyone. Put everything that changes the answer in the scope, as you must for the cache anyway.
+- **Cancelling one caller does not cancel the others.** That caller gets its `OperationCanceledException` at once. The token of your factory is cancelled only when every caller has gone.
+- **So the factory can outlive the request that started it.** Do not use anything in it that ends with that request, such as a scoped `DbContext` or `HttpContext`. Create what it needs inside the factory.
+- **A failure reaches every caller that waits, and is not remembered.** The next call tries again.
+- **A factory must not ask the same cache the same question in the same scope.** It would wait for itself.
+- **It works within one cache instance.** Processes that share a database do not see each other's calls, so each of them can still call the model once for the same question.
+- **The [chat middleware](../chat-middleware/README.md) does not use it.** Neither do `GetAsync` and `SetAsync`.
+- **With `AddMetrics()`,** each caller still counts its own exact miss, but only the shared call makes a semantic lookup and a write.
+- **A normalizer of your own must support `GetStorageKey`.** If it does not, creating the cache fails with `NotSupportedException`.
+
+The code is `src/Semdis/Concurrency/SharedCalls.cs`, and the reasons are in [ADR 0024](../../decisions/0024-shared-misses-belong-to-all-their-callers.md).
+
 ### Without dependency injection
 
 `SemdisCache.Create` (`src/Semdis/SemdisCache.Create.cs`) builds a cache with no container:
@@ -316,6 +339,7 @@ Mistakes should surface when the app starts, not on the first user request. Thre
 | `Telemetry/` | `Semdis.Telemetry` | `MeteredStore`, `MetricsStoreDecorator`, `SemdisCacheTelemetry` |
 | `Sweeping/` | `Semdis.Sweeping` | `ExpirySweeper` |
 | `Resilience/` | `Semdis.Resilience` | `CircuitBreakerStore`, `CircuitBreakerEmbedder`, `CircuitBreakerDecorator`, `CircuitOpenException` |
+| `Concurrency/` | `Semdis.Concurrency` | `SharedCalls` (internal): the running misses of a cache with `ShareConcurrentMisses` on |
 | `Interfaces/` | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ICacheComposer`, `IComponentRegistry`, `IStoreCapabilityValidator`, `IEmbedderResolver`, `ISemdisCacheFactory`, `ISemdisRegistrations`, `IRegisteredCacheBuilder`, `IExpirySweeper`, `IEmbedderDecorator` |
 | `Constants/` | `Semdis.Constants` | `SemdisConstants` (the one constants file) |
 | root | `Semdis` | `SemdisCache`, `SemdisScopedCache`, the options classes, `SemdisCacheOptionsValidator` |

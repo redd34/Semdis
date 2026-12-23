@@ -66,7 +66,7 @@ pgvector, Cosmos DB and MongoDB come before Redis, Qdrant, SQL Server and SQLite
 | Background sweeper | `AddSweeper()` removes expired entries of every cache on a timer. See [hosting and DI](components/hosting-and-di/README.md#removing-expired-entries-on-a-timer) and [ADR 0022](decisions/0022-the-sweeper-lives-as-long-as-the-container.md). | DONE |
 | Circuit breaker | `AddCircuitBreaker()` stops calling a failing store or embedder for a while. See [hosting and DI](components/hosting-and-di/README.md#circuit-breakers) and [ADR 0023](decisions/0023-circuit-breakers-count-cancelled-calls.md). | DONE |
 | Embedding model evaluation guide | How to choose similarity thresholds with a real embedding model, with a way to measure them. See [choosing a threshold](guides/choosing-a-threshold.md) and `eval/Semdis.Eval`. | DONE |
-| Single-flight misses | Concurrent identical misses share one model call instead of each making their own. | PLANNED |
+| Single-flight misses | `ShareConcurrentMisses` lets concurrent identical `GetOrCreateAsync` misses share one model call, within one process. The chat middleware is not covered. See [hosting and DI](components/hosting-and-di/README.md#sharing-concurrent-misses) and [ADR 0024](decisions/0024-shared-misses-belong-to-all-their-callers.md). | DONE |
 | Per-tenant eviction fairness | One busy tenant cannot evict the entries of other tenants. | PLANNED |
 | Serve mode follow-ups | A staleness policy for served hits and token-savings metrics for served chat hits ([ADR 0012](decisions/0012-serve-mode.md)). | PLANNED |
 

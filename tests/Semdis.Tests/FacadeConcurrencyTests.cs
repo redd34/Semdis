@@ -3,9 +3,10 @@ using Semdis.Testing.SampleProvider;
 namespace Semdis.Tests;
 
 /// <summary>
-/// Many callers share one cache across several scopes, with the in-memory store and with the asynchronous sample provider. There is no
-/// single-flight by design (concurrent identical misses may each call the factory), so only what is promised is asserted: no exception,
-/// no answer from another scope, and no answer computed before an invalidation is readable after it.
+/// Many callers share one cache across several scopes, with the in-memory store and with the asynchronous sample provider. Concurrent
+/// identical misses may each call the factory, unless <see cref="SemdisCacheOptions.ShareConcurrentMisses"/> is on, so each test runs with and
+/// without it. Only what is promised in both is asserted: no exception, no answer from another scope, and no answer computed before an
+/// invalidation is readable after it.
 /// </summary>
 public sealed class FacadeConcurrencyTests
 {
@@ -27,12 +28,14 @@ public sealed class FacadeConcurrencyTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Parallel_Callers_Across_Scopes_Never_Get_Another_Scopes_Answer(bool sampleProvider)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Parallel_Callers_Across_Scopes_Never_Get_Another_Scopes_Answer(bool sampleProvider, bool shareMisses)
     {
         using var generator = new FakeEmbeddingGenerator();
-        ISemdisCache cache = NewCache(generator, sampleProvider);
+        ISemdisCache cache = NewCache(generator, sampleProvider, shareMisses);
 
         // A fixed mix of every operation on every scope from every worker, so a failure replays the same way.
         async Task Work(int worker)
@@ -75,12 +78,14 @@ public sealed class FacadeConcurrencyTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Answers_Computed_Before_An_Invalidation_Are_Not_Readable_After_It(bool sampleProvider)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Answers_Computed_Before_An_Invalidation_Are_Not_Readable_After_It(bool sampleProvider, bool shareMisses)
     {
         using var generator = new FakeEmbeddingGenerator();
-        ISemdisCache cache = NewCache(generator, sampleProvider);
+        ISemdisCache cache = NewCache(generator, sampleProvider, shareMisses);
 
         // Every scope at once: each starts one miss per question, invalidates while all the answers are being computed, then releases them.
         async Task RaceOneScope(int tenant)
@@ -117,9 +122,9 @@ public sealed class FacadeConcurrencyTests
         await Task.WhenAll(Enumerable.Range(0, Tenants).Select(tenant => Task.Run(() => RaceOneScope(tenant), Ct)));
     }
 
-    private static ISemdisCache NewCache(FakeEmbeddingGenerator generator, bool sampleProvider) => SemdisCache.Create("faq", b =>
+    private static ISemdisCache NewCache(FakeEmbeddingGenerator generator, bool sampleProvider, bool shareMisses) => SemdisCache.Create("faq", b =>
     {
-        b.Configure(o => o.SimilarityThreshold = 0.9f).UseEmbeddingGenerator(generator);
+        b.Configure(o => { o.SimilarityThreshold = 0.9f; o.ShareConcurrentMisses = shareMisses; }).UseEmbeddingGenerator(generator);
         if (sampleProvider)
         {
             b.UseStore(new SampleStoreFactory());

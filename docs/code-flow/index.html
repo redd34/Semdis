@@ -227,7 +227,7 @@
         <li><strong>One embedding per miss.</strong> The vector from the lookup is reused for the store.</li>
         <li><strong>The version is read first.</strong> If the scope is invalidated while your factory runs, the late result is rejected instead of bringing back stale data (Flow 6).</li>
         <li><strong>The cache never fails your request because the store said no.</strong> Admission is best effort.</li>
-        <li><strong>Concurrent misses are not merged.</strong> Two callers asking the same new question at the same moment both run the factory; the code has no single-flight step.</li>
+        <li><strong>Concurrent misses are not merged by default.</strong> Two callers asking the same new question at the same moment both run the factory. With <code>ShareConcurrentMisses</code> on, steps 4 to 8 run once and every caller gets the answer (<code>src/Semdis/Concurrency/SharedCalls.cs</code>).</li>
       </ul>
 
       <!-- ============================================================ 6 -->

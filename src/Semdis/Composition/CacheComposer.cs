@@ -1,6 +1,8 @@
 using System.Globalization;
 using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Matching;
 using Semdis.Abstractions.Stores;
+using Semdis.Concurrency;
 using Semdis.Constants;
 using Semdis.Embeddings;
 using Semdis.Interfaces;
@@ -65,6 +67,15 @@ public class CacheComposer(
                 ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.StoreDecoratorReturnedNull, context.Name, decorator.GetType().Name));
         }
 
-        return new SemdisCache(context.Name, store, embedder);
+        return new SemdisCache(context.Name, store, embedder) { SharedCalls = options.ShareConcurrentMisses ? CreateSharedCalls(component) : null };
+    }
+
+    // The same normalizer the store gets, so questions are identical here exactly when the exact lookup says so.
+    private SharedCalls CreateSharedCalls(ComponentContext component)
+    {
+        IQuestionNormalizer normalizer = component.Registry?.Normalizer?.Invoke(component)
+            ?? (normalizerFactory ?? new QuestionNormalizerFactory()).Create(component.Options.ExactMatch);
+        _ = normalizer.GetStorageKey(component.CacheName); // a normalizer without storage keys fails here, not on the first miss
+        return new SharedCalls(normalizer);
     }
 }

@@ -154,6 +154,8 @@ Semdis.SemdisCacheOptions.ExactMatch.get -> Semdis.Abstractions.Matching.ExactMa
 Semdis.SemdisCacheOptions.ExactMatch.set -> void
 Semdis.SemdisCacheOptions.Limits.get -> Semdis.SemdisLimitsOptions!
 Semdis.SemdisCacheOptions.SemdisCacheOptions() -> void
+Semdis.SemdisCacheOptions.ShareConcurrentMisses.get -> bool
+Semdis.SemdisCacheOptions.ShareConcurrentMisses.set -> void
 Semdis.SemdisCacheOptions.SimilarityThreshold.get -> float?
 Semdis.SemdisCacheOptions.SimilarityThreshold.set -> void
 Semdis.SemdisCacheOptions.TimeToLive.get -> System.TimeSpan?

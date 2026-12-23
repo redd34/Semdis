@@ -44,7 +44,7 @@ Source: `src/Semdis.InMemory/Indexing/FlatVectorIndex.cs`, `src/Semdis.InMemory/
 
 ![Sequence diagram: GetOrCreateAsync reads the scope version, tries FindExactAsync, embeds once, tries FindSimilarAsync, calls the caller's factory, stores with the expected version.](../assets/images/code-flow/get-or-create.svg)
 
-Look up exactly, embed once, look up semantically, and only on a full miss call your factory and store the result. The vector from the lookup is reused for the store. Once the factory returns you always get its answer, even if the store rejects the entry, the write fails or you cancelled after the factory returned. A supplied `ExpectedScopeVersion` is used as it is and not read again.
+Look up exactly, embed once, look up semantically, and only on a full miss call your factory and store the result. The vector from the lookup is reused for the store. Once the factory returns you always get its answer, even if the store rejects the entry, the write fails or you cancelled after the factory returned. A supplied `ExpectedScopeVersion` is used as it is and not read again. With `ShareConcurrentMisses` on, concurrent identical misses run everything after the exact lookup [once, for all of them](../components/hosting-and-di/README.md#sharing-concurrent-misses).
 Source: `src/Semdis/SemdisScopedCache.cs` (`GetOrCreateAsync`).
 
 ## 6. Invalidation and late-write protection

@@ -19,6 +19,7 @@ Why start with Observe: you can find out how much a semantic cache would save, o
 ## What it does not do (yet)
 
 - In Observe and Bypass it never serves a cached answer. Only `Serve` does, and only when you set it (`src/Semdis.Extensions.AI/Options/SemdisChatMode.cs`).
+- It does not share provider calls. Identical requests that miss at the same moment each call the provider, also when the cache has [`ShareConcurrentMisses`](../hosting-and-di/README.md#sharing-concurrent-misses) on ([ADR 0024](../../decisions/0024-shared-misses-belong-to-all-their-callers.md)).
 - It does not retry, rewrite or reorder your messages or options.
 - It does not rebuild token usage, model id or reasoning for a served answer. A served answer is text only (see [what is rebuilt](#what-a-served-response-contains)).
 

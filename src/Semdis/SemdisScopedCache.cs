@@ -2,6 +2,7 @@ using Semdis.Abstractions.Caching;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Results;
 using Semdis.Abstractions.Scoping;
+using Semdis.Concurrency;
 
 namespace Semdis;
 
@@ -12,6 +13,7 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
 {
     private readonly ISemdisStore _store = owner.Store;
     private readonly IEmbedder _embedder = owner.Embedder;
+    private readonly SharedCalls? _sharedCalls = owner.SharedCalls;
 
     /// <inheritdoc/>
     public ValueTask<long> GetScopeVersionAsync(CancellationToken cancellationToken = default) => _store.GetScopeVersionAsync(scope, cancellationToken);
@@ -68,6 +70,28 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
             return exact.Entry.Response;
         }
 
+        return _sharedCalls is null
+            ? await CreateAsync(question, state, factory, options, version, shared: null, cancellationToken).ConfigureAwait(false)
+            : await CreateSharedAsync(_sharedCalls, question, state, factory, options, version, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<bool> RemoveAsync(Guid entryId, CancellationToken cancellationToken = default) => _store.RemoveAsync(scope, entryId, cancellationToken);
+
+    /// <inheritdoc/>
+    public ValueTask<int> RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) => _store.RemoveByTagAsync(scope, tag, cancellationToken);
+
+    /// <inheritdoc/>
+    public ValueTask<int> InvalidateScopeAsync(CancellationToken cancellationToken = default) => _store.RemoveScopeAsync(scope, cancellationToken);
+
+    // Its own method, so that the closure is allocated only for a miss that may be shared. A call that starts just after an identical one ended
+    // normally finds that answer in its semantic lookup, so it needs no second exact one.
+    private Task<CachedResponse> CreateSharedAsync<TState>(SharedCalls sharedCalls, string question, TState state, Func<TState, CancellationToken, ValueTask<CachedResponse>> factory, CacheEntryOptions? options, long version, CancellationToken cancellationToken) =>
+        sharedCalls.JoinAsync(scope, question, version, call => CreateAsync(question, state, factory, options, version, call, call.Token), cancellationToken);
+
+    // What is left after an exact miss: embed, look for a similar question, and only then call the factory and store its answer.
+    private async Task<CachedResponse> CreateAsync<TState>(string question, TState state, Func<TState, CancellationToken, ValueTask<CachedResponse>> factory, CacheEntryOptions? options, long version, SharedCalls.Call? shared, CancellationToken cancellationToken)
+    {
         ReadOnlyMemory<float> vector = await _embedder.EmbedAsync(question, cancellationToken).ConfigureAwait(false);
         CacheLookupResult similar = await _store.FindSimilarAsync(scope, vector, cancellationToken: cancellationToken).ConfigureAwait(false);
         if (similar.IsHit)
@@ -76,6 +100,7 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
         }
 
         CachedResponse response = await factory(state, cancellationToken).ConfigureAwait(false);
+        shared?.IsPaid = true;
 
         // The answer is paid for: from here on it is always returned. Storing it ignores the caller's cancellation, and a store
         // failure only means the answer is not cached. Reuses the vector: a miss embeds exactly once.
@@ -90,15 +115,6 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
 
         return response;
     }
-
-    /// <inheritdoc/>
-    public ValueTask<bool> RemoveAsync(Guid entryId, CancellationToken cancellationToken = default) => _store.RemoveAsync(scope, entryId, cancellationToken);
-
-    /// <inheritdoc/>
-    public ValueTask<int> RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) => _store.RemoveByTagAsync(scope, tag, cancellationToken);
-
-    /// <inheritdoc/>
-    public ValueTask<int> InvalidateScopeAsync(CancellationToken cancellationToken = default) => _store.RemoveScopeAsync(scope, cancellationToken);
 
     private async ValueTask<CacheLookupResult> GetAfterExactAsync(ValueTask<CacheLookupResult> pending, string question, CancellationToken cancellationToken)
     {

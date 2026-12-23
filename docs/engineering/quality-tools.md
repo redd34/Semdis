@@ -103,7 +103,7 @@ Rules of the house:
 
 1. **Severity changes need a comment** saying why. Most entries in the files already have one.
 2. **Prefer a scoped override** (one file) over a repo-wide one.
-3. **Avoid inline suppressions.** Today there are eight `#pragma warning disable IDE0130` lines (the `AddSemdis`, `AddMetrics`, `AddSweeper`, `AddCircuitBreaker`, `AddSemdisChat`, `UseSemdis`, `AddSemdisDashboard` and `MapSemdisDashboard` namespaces), a few attributes for trimming and AOT warnings on reflection-based option binding, one `CA1001` suppression on `Partition`, and a handful in tests. Each has a justification or a comment next to it.
+3. **Avoid inline suppressions.** Today there are eight `#pragma warning disable IDE0130` lines (the `AddSemdis`, `AddMetrics`, `AddSweeper`, `AddCircuitBreaker`, `AddSemdisChat`, `UseSemdis`, `AddSemdisDashboard` and `MapSemdisDashboard` namespaces), a few attributes for trimming and AOT warnings on reflection-based option binding, the undisposed-field suppressions on `Partition` and `SharedCalls`, and a handful in tests. Each has a justification or a comment next to it.
 
 ### Rules that are errors
 

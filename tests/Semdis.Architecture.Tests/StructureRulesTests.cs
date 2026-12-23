@@ -84,6 +84,8 @@ public sealed class StructureRulesTests
         "Semdis.InMemory.Indexing.CompressedVectors",
         // The state machine behind the public store and embedder wrappers.
         "Semdis.Resilience.CircuitBreaker",
+        // The table of running misses behind the public scope handle.
+        "Semdis.Concurrency.SharedCalls",
         // Internal bookkeeping of the dashboard's metrics collector, on the path of every measurement.
         "Semdis.Dashboard.Collection.InstrumentSeries",
         "Semdis.Dashboard.Collection.MetricSeries",
@@ -106,6 +108,8 @@ public sealed class StructureRulesTests
         "Semdis.InMemory.Indexing.SignedByteDotProduct",
         // The state machine behind the public store and embedder wrappers.
         "Semdis.Resilience.CircuitBreaker",
+        // The table of running misses behind the public scope handle.
+        "Semdis.Concurrency.SharedCalls",
         // Internal bookkeeping of the dashboard's metrics collector.
         "Semdis.Dashboard.Collection.InstrumentSeries",
         "Semdis.Dashboard.Collection.MetricSeries",
