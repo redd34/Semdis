@@ -39,6 +39,9 @@ updates:
       # Npgsql 11 depends on Microsoft.Extensions.* 11.x, which would raise the same floors for the PostgreSQL store.
       - dependency-name: "Npgsql"
         update-types: ["version-update:semver-major"]
+      # The SQLite store's driver stays on the same 10.0.x floor.
+      - dependency-name: "Microsoft.Data.Sqlite"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
