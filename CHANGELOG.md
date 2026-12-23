@@ -20,6 +20,7 @@ Fixes for defects found by trying Semdis the way a new user would, and for two w
 
 ### Changed
 
+- PostgreSQL: new tables keep each entry's vector and scope in the table row, so semantic lookups are about 2 to 4.5 times faster in our measurements at 384 and 1,536 dimensions. Above about 2,000 dimensions there is little gain. Tables that exist already are not changed; the docs give the statement to run by hand. Bulk inserts, exact lookups on a table larger than memory, and `EntryCount` after many unvacuumed writes are slower. See [storage of the vectors](docs/extending/storage-providers.md#storage-of-the-vectors).
 - **Breaking with a service provider of your own that wraps the root provider:** building a chat client fails when the type given to `UseHitVerifier<T>()` is not registered. It would be created for every check, and the root provider would keep its disposable dependencies until the application stops. Pass an instance, register the type as a singleton that reads the user inside the check, or build the client with Microsoft's root provider.
 - Building a chat client from the root provider no longer creates a scope resolver or hit verifier to try it. A missing resolver still fails at that point. One that cannot be created now shows as `scope_error` on each request, and a verifier that cannot be created rejects each hit as `verifier_error`.
 - **Breaking for your own `ISemdisChatBuilder` implementations:** the interface has a new member, `UseQuestionSelector`. Code that only calls the builder is not affected.
