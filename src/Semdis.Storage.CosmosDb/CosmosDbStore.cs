@@ -15,7 +15,7 @@ namespace Semdis.Storage.CosmosDb;
 
 /// <summary>
 /// A <see cref="SemdisStoreBase"/> on Azure Cosmos DB for NoSQL. Each cache has its own container, partitioned by scope. The account
-/// needs vector search for NoSQL, one write region, and strong consistency or bounded staleness in one region (see
+/// needs one write region, and strong consistency or bounded staleness in one region (see
 /// <see cref="CosmosDbStoreOptions.AllowWeakConsistency"/>). Lookups compare every entry of their scope, so they are exact. The store
 /// never disposes the client.
 /// </summary>
