@@ -348,7 +348,7 @@ var factory = new SqliteStoreFactory("Data Source=semdis.db");
 
 **Cost.** A semantic lookup reads every entry of its scope and scores it, so it is exact and grows with the scope. Only one write runs at a time in the whole file. On macOS a commit takes milliseconds because of `fullfsync`.
 
-**Limits.** The driver is synchronous: a call runs on the calling thread, and a wait for a lock does not observe cancellation. It lasts up to the connection string's `Default Timeout`, 5 seconds here when it is not set, and then throws `SqliteException`. Writers are not served in turn, so **a burst of many writes can fail** and change nothing; on the test Mac this happened with 50 or more concurrent writers. Removals take the same lock. An entry is at most 1,000,000,000 bytes.
+**Limits.** The driver is synchronous: a call runs on the calling thread, and a wait for a lock does not observe cancellation. It lasts up to the connection string's `Default Timeout`, 5 seconds here when it is not set, and then throws `SqliteException`. Writers are not served in turn, so **a burst of many writes can fail** and change nothing; it happened with 50 or more concurrent writers on the test Mac, and with 16 on a Windows CI machine, where commits are slower. Raise `Default Timeout` if your application writes in bursts. Removals take the same lock. An entry is at most 1,000,000,000 bytes.
 
 ## How each database meets the contract
 

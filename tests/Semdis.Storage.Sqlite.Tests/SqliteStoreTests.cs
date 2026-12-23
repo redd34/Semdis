@@ -44,9 +44,17 @@ public sealed class SqliteConformanceTests : SemdisStoreConformanceTests, IDispo
 
     protected override bool SharesDataBetweenStores => true;
 
-    public override ISemdisStoreFactory CreateFactory() => new SqliteStoreFactory(_file.ConnectionString);
+    private string ConnectionString => _file.ConnectionString + ";Default Timeout=60";
 
-    public void Dispose() => _file.Dispose();
+    // Some tests write from many threads at once. SQLite does not serve waiting writers in turn, and on a slow disk one of them can
+    // wait past the store's default of 5 seconds, so the kit uses the longer timeout that the documentation advises for bursts.
+    public override ISemdisStoreFactory CreateFactory() => new SqliteStoreFactory(ConnectionString);
+
+    public void Dispose()
+    {
+        DatabaseFile.Close(ConnectionString);
+        _file.Dispose();
+    }
 }
 
 /// <summary>What the conformance kit cannot see: durability, table names, refused databases, locks and the database's size limit.</summary>
