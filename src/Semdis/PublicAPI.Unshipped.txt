@@ -278,3 +278,19 @@ Semdis.Telemetry.SemdisCacheTelemetry
 const Semdis.Telemetry.SemdisCacheTelemetry.SourceName = "Semdis" -> string!
 static Microsoft.Extensions.DependencyInjection.SemdisMetricsBuilderExtensions.AddMetrics(this Semdis.Interfaces.ISemdisBuilder! builder) -> Semdis.Interfaces.ISemdisBuilder!
 virtual Semdis.Telemetry.MetricsStoreDecorator.Decorate(Semdis.Abstractions.Stores.StoreCreationContext! context, Semdis.Abstractions.Stores.StoreCapabilities capabilities, Semdis.Abstractions.Interfaces.ISemdisStore! store) -> Semdis.Abstractions.Interfaces.ISemdisStore!
+Microsoft.Extensions.DependencyInjection.SemdisSweeperBuilderExtensions
+Semdis.Interfaces.IExpirySweeper
+Semdis.Interfaces.IExpirySweeper.Start(Semdis.Abstractions.Interfaces.ISemdisCache! cache) -> void
+Semdis.SemdisSweeperOptions
+Semdis.SemdisSweeperOptions.Interval.get -> System.TimeSpan
+Semdis.SemdisSweeperOptions.Interval.set -> void
+Semdis.SemdisSweeperOptions.OnError.get -> System.Action<string!, System.Exception!>?
+Semdis.SemdisSweeperOptions.OnError.set -> void
+Semdis.SemdisSweeperOptions.SemdisSweeperOptions() -> void
+Semdis.Sweeping.ExpirySweeper
+Semdis.Sweeping.ExpirySweeper.Dispose() -> void
+Semdis.Sweeping.ExpirySweeper.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Semdis.Sweeping.ExpirySweeper.ExpirySweeper(Microsoft.Extensions.Options.IOptions<Semdis.SemdisSweeperOptions!>! options, System.TimeProvider? timeProvider = null) -> void
+static Microsoft.Extensions.DependencyInjection.SemdisSweeperBuilderExtensions.AddSweeper(this Semdis.Interfaces.ISemdisBuilder! builder, System.Action<Semdis.SemdisSweeperOptions!>? configure = null) -> Semdis.Interfaces.ISemdisBuilder!
+virtual Semdis.Sweeping.ExpirySweeper.Dispose(bool disposing) -> void
+virtual Semdis.Sweeping.ExpirySweeper.Start(Semdis.Abstractions.Interfaces.ISemdisCache! cache) -> void

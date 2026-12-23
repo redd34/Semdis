@@ -102,7 +102,7 @@ Exact lookups stand for requests, because the cache and the chat middleware both
 
 ### Removals and evictions
 
-- `expired` counts only what `CompactAsync` removes. Expired entries that a later write drops are not counted.
+- `expired` counts only what `CompactAsync` removes, also when [`AddSweeper()`](../hosting-and-di/README.md#removing-expired-entries-on-a-timer) calls it. A sweep that fails counts in `semdis.cache.errors` with `semdis.operation=compact`. Expired entries that a later write drops are not counted.
 - **Evictions are not counted.** A cache at its limit can be busy evicting while `removals` stays flat. Compare `semdis.cache.entries` with its limit instead.
 - A call that removes nothing records nothing.
 

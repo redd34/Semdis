@@ -48,6 +48,7 @@ public sealed class StructureRulesTests
         "Semdis.SemdisCacheOptions",
         "Semdis.SemdisEmbeddingOptions",
         "Semdis.SemdisLimitsOptions",
+        "Semdis.SemdisSweeperOptions",
         "Semdis.Dashboard.SemdisDashboardOptions",
         "Semdis.Extensions.AI.Options.SemdisChatOptions",
         "Semdis.Extensions.AI.Options.SemdisChatBypassToggles",
@@ -124,6 +125,7 @@ public sealed class StructureRulesTests
         "Microsoft.Extensions.DependencyInjection.SemdisChatServiceCollectionExtensions",
         "Microsoft.Extensions.AI.SemdisChatClientBuilderExtensions",
         "Microsoft.Extensions.DependencyInjection.SemdisMetricsBuilderExtensions",
+        "Microsoft.Extensions.DependencyInjection.SemdisSweeperBuilderExtensions",
         "Microsoft.Extensions.DependencyInjection.SemdisDashboardServiceCollectionExtensions",
         "Microsoft.AspNetCore.Builder.SemdisDashboardEndpointRouteBuilderExtensions",
     };

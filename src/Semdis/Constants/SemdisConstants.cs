@@ -20,6 +20,12 @@ internal static class SemdisConstants
 
         /// <summary>The largest accepted similarity threshold as a float.</summary>
         internal const float MaxSimilarityThreshold = 1f;
+
+        /// <summary>The shortest time between two sweeps, as the text a range attribute takes.</summary>
+        internal const string MinSweepInterval = "00:00:01";
+
+        /// <summary>The longest time between two sweeps, in whole days. A timer takes a little over 49.</summary>
+        internal const string MaxSweepInterval = "49.00:00:00";
     }
 
     /// <summary>Default values.</summary>
@@ -33,6 +39,9 @@ internal static class SemdisConstants
 
         /// <summary>How exact lookups compare question text. Mirrors the InMemory default, which this package cannot see.</summary>
         internal const ExactMatchMode ExactMatch = ExactMatchMode.Normalized;
+
+        /// <summary>The time between two sweeps of a cache.</summary>
+        internal static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(5);
     }
 
     /// <summary>Configuration section names.</summary>
@@ -221,6 +230,9 @@ internal static class SemdisConstants
 
         /// <summary>Composite format for a store decorator that returned no store: cache name, decorator type name.</summary>
         internal static readonly CompositeFormat StoreDecoratorReturnedNull = CompositeFormat.Parse("Cache '{0}': store decorator '{1}' returned null. Return the store it was given to leave it unchanged.");
+
+        /// <summary>Thrown when a sweeper is given a second cache.</summary>
+        internal const string SweeperAlreadyStarted = "This sweeper was already started. Each cache needs its own.";
 
         /// <summary>Reported when the startup check cannot find the cache provider.</summary>
         internal const string ProviderNotRegistered = "ISemdisCacheProvider is not registered.";

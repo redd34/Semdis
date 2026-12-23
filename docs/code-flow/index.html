@@ -265,7 +265,7 @@
 
       <!-- ============================================================ 7 -->
       <h2 id="eviction">7. Eviction and expiry</h2>
-      <p>Semdis has no background thread. Expired and surplus entries are removed by the work that follows writes, and by an explicit <code>CompactAsync</code> call. Lookups hide expired entries in the meantime.</p>
+      <p>Unless <code>AddSweeper()</code> is on, Semdis has no background thread. Expired and surplus entries are removed by the work that follows writes, and by an explicit <code>CompactAsync</code> call, which <code>AddSweeper()</code> makes on a timer. Lookups hide expired entries in the meantime.</p>
 
       <figure class="diagram">
         <img src="../assets/images/code-flow/eviction-and-expiry.svg" alt="Two lanes. Expiry: stamp the expiry time, queue in a min-heap, lookups ignore expired entries, later writes, eviction or Compact remove them. Eviction: check the budget, drop expired entries, pick a victim with the CLOCK policy, unlink it.">

@@ -60,7 +60,7 @@ Source: `src/Semdis.InMemory/InMemoryStore.cs` (`Remove`, `RemoveByTag`, `Remove
 
 ![Two lanes: expiry (stamp, queue, ignore, drain) and eviction (check budget, drop expired, pick a victim, unlink).](../assets/images/code-flow/eviction-and-expiry.svg)
 
-There is no background thread. Expired entries are hidden from lookups at once and removed later by writes (up to 64 each), by eviction, or by `CompactAsync`. When `MaxEntries` or `MaxBytes` is exceeded, expired entries go first, then the CLOCK policy picks victims until the store is within budget.
+There is no background thread, unless [`AddSweeper()`](../components/hosting-and-di/README.md#removing-expired-entries-on-a-timer) calls `CompactAsync` on a timer. Expired entries are hidden from lookups at once and removed later by writes (up to 64 each), by eviction, or by `CompactAsync`. When `MaxEntries` or `MaxBytes` is exceeded, expired entries go first, then the CLOCK policy picks victims until the store is within budget.
 Source: `src/Semdis.InMemory/Expiry/ExpiryTracker.cs`, `src/Semdis.InMemory/Eviction/ClockEvictionPolicy.cs`.
 
 ## 8. Chat middleware: Observe mode, non-streaming

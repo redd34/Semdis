@@ -2,7 +2,7 @@
 
 **What this is:** how the `Semdis` package plugs into a .NET application: `AddSemdis`, named caches, the two builders, how options are layered, how a cache is composed from its parts, how the embedder is chosen, which services you can replace, and what is checked at startup. Read it when you wire Semdis into `Program.cs`, when you want to swap a part (embedder, eviction policy, and so on), or before you add a new storage provider.
 
-All code is in `src/Semdis/`. The folders follow the namespaces: `DependencyInjection/`, `Composition/`, `Stores/`, `Embeddings/`, `Telemetry/`, `Interfaces/` and `Constants/`. (The separate `Semdis.Testing` kit has its own namespaces `Semdis.Testing.Conformance`, `Semdis.Testing.Constants` and `Semdis.Testing.Interfaces`.) The exceptions are `SemdisServiceCollectionExtensions.cs` (`AddSemdis`) and `SemdisMetricsBuilderExtensions.cs` (`AddMetrics`) in `src/Semdis/DependencyInjection/`, which use the namespace `Microsoft.Extensions.DependencyInjection` so that both show up in IntelliSense next to every other `AddX` method (a documented, suppressed IDE0130 warning).
+All code is in `src/Semdis/`. The folders follow the namespaces: `DependencyInjection/`, `Composition/`, `Stores/`, `Embeddings/`, `Telemetry/`, `Sweeping/`, `Interfaces/` and `Constants/`. (The separate `Semdis.Testing` kit has its own namespaces `Semdis.Testing.Conformance`, `Semdis.Testing.Constants` and `Semdis.Testing.Interfaces`.) The exceptions are `SemdisServiceCollectionExtensions.cs` (`AddSemdis`), `SemdisMetricsBuilderExtensions.cs` (`AddMetrics`) and `SemdisSweeperBuilderExtensions.cs` (`AddSweeper`) in `src/Semdis/DependencyInjection/`, which use the namespace `Microsoft.Extensions.DependencyInjection` so that they show up in IntelliSense next to every other `AddX` method (a documented, suppressed IDE0130 warning).
 
 ## Quick start
 
@@ -61,7 +61,7 @@ Two builder interfaces, both in `src/Semdis/Interfaces/`, with public non-sealed
 | `ConfigureDefaults(Action<SemdisCacheOptions>)` | Adds an action applied to **every** cache's options, whether called before or after `AddCache`. |
 | `AddCache(string name, Action<ISemdisCacheBuilder>? configure = null)` | Registers a named cache. A null or empty name throws `ArgumentException`. A duplicate name throws `InvalidOperationException`. |
 
-The extension method `AddMetrics()` turns on [cache metrics](../telemetry/README.md#cache-metrics) for every cache of the container.
+The extension method `AddMetrics()` turns on [cache metrics](../telemetry/README.md#cache-metrics) for every cache of the container, and `AddSweeper()` turns on the [removal of expired entries on a timer](#removing-expired-entries-on-a-timer).
 
 For each `AddCache` the builder also registers `AddOptions<SemdisCacheOptions>(name)` with `ValidateDataAnnotations()` and `ValidateOnStart()`, and a **keyed singleton** `ISemdisCache` under the cache name.
 
@@ -177,6 +177,30 @@ services.AddSingleton<ISemdisStoreDecorator, SlowCallLogging>();   // before or 
 
 Why it exists and why it has no base class: [ADR 0016](../../decisions/0016-cache-metrics-as-an-opt-in-store-decorator.md).
 
+### Removing expired entries on a timer
+
+An expired entry is never returned, but it takes up memory or disk until something removes it: a later write or eviction in the in-memory store, and only `CompactAsync` in PostgreSQL. `AddSweeper()` calls `CompactAsync` on a timer, for every cache of the container and any store.
+
+```csharp
+builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
+    .AddCache("faq")
+    .AddSweeper(o => o.Interval = TimeSpan.FromMinutes(10));   // before or after AddCache; the default is 5 minutes
+
+// Optional: log the sweeps that fail.
+builder.Services.AddOptions<SemdisSweeperOptions>().Configure<ILogger<Program>>((o, logger) =>
+    o.OnError = (cache, error) => logger.LogWarning(error, "Removing expired entries of cache {Cache} failed.", cache));
+```
+
+- **It is off by default.** Without the call there is no timer.
+- **Start:** a cache's timer starts when the cache is created. In a .NET host that is at startup, through the [startup check](#startup-validation). Without a host it is the first time you resolve the cache.
+- **Stop:** disposing the container cancels a running sweep and waits for it to end. A host does this on shutdown, after its hosted services have stopped. The wait has no time limit of its own, so a store of your own must obey the cancellation token, as the [conformance kit](../../engineering/testing.md#the-store-conformance-kit) checks. `ServiceProvider.Dispose()` cancels without waiting; prefer `DisposeAsync()`.
+- **Caches do not affect each other.** Each has its own timer. A slow sweep delays only the next sweep of the same cache.
+- **A failed sweep** calls `OnError`, and the cache is tried again after the next interval. It never stops the application. Without `OnError`, and without `AddMetrics()` (which counts it as an error), you will not see it.
+- **Several processes on one PostgreSQL database** may all sweep. They skip rows that another one holds.
+- `SemdisCache.Create` has no container, so call `CompactAsync` yourself there.
+
+The timer uses the registered `TimeProvider`, so a test can advance it. To replace the sweeper, register your own transient `IExpirySweeper` before you call `AddSweeper()`. The settings are in the [configuration reference](../configuration/README.md#semdissweeperoptions), and [ADR 0022](../../decisions/0022-the-sweeper-lives-as-long-as-the-container.md) says why it is not an `IHostedService`.
+
 ### Without dependency injection
 
 `SemdisCache.Create` (`src/Semdis/SemdisCache.Create.cs`) builds a cache with no container:
@@ -224,6 +248,7 @@ Register your own implementation **before** `AddSemdis`. The default uses `TryAd
 | `ICacheComposer` | `CacheComposer` | `AddSingleton<ICacheComposer, Mine>()`, or subclass `CacheComposer` and override `Compose`. |
 | `ISemdisCacheFactory` | `SemdisCacheFactory` | `AddSingleton<ISemdisCacheFactory, Mine>()`. `Create` and `ResolveUnkeyed` are virtual. |
 | `ISemdisCacheProvider` | `SemdisCacheProvider` | `AddSingleton<ISemdisCacheProvider, Mine>()`. |
+| `IExpirySweeper` | `ExpirySweeper`, only with `AddSweeper()` | `AddTransient<IExpirySweeper, Mine>()` before `AddSweeper()`. It must be transient: each cache gets its own. |
 | unkeyed `ISemdisCache` | resolves via the factory | register your own `ISemdisCache` first. |
 | `ISemdisRegistrations` | `SemdisRegistrations` | register an **instance** before `AddSemdis`: `AddSemdis` records caches into it before any container exists, so a type registration throws `InvalidOperationException`. |
 | `IValidateOptions<SemdisCacheOptions>` | `SemdisCacheOptionsValidator` | add more validators; they run alongside the default. |
@@ -251,12 +276,13 @@ Mistakes should surface when the app starts, not on the first user request. Thre
 
 | Folder in `src/Semdis/` | Namespace | Holds |
 |---|---|---|
-| `DependencyInjection/` | `Semdis.DependencyInjection` | builders, registrations, factory, provider, startup validator, `AddMetrics` |
+| `DependencyInjection/` | `Semdis.DependencyInjection` | builders, registrations, factory, provider, startup validator, `AddMetrics`, `AddSweeper` |
 | `Composition/` | `Semdis.Composition` | `CacheComposer`, `ComponentRegistry`, the two context records |
 | `Stores/` | `Semdis.Stores` | `InMemoryStoreFactory`, `ComposedStoreCreationContext`, `StoreCapabilityValidator` |
 | `Embeddings/` | `Semdis.Embeddings` | `EmbedderResolver`, `MeaiEmbedder` |
 | `Telemetry/` | `Semdis.Telemetry` | `MeteredStore`, `MetricsStoreDecorator`, `SemdisCacheTelemetry` |
-| `Interfaces/` | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ICacheComposer`, `IComponentRegistry`, `IStoreCapabilityValidator`, `IEmbedderResolver`, `ISemdisCacheFactory`, `ISemdisRegistrations`, `IRegisteredCacheBuilder` |
+| `Sweeping/` | `Semdis.Sweeping` | `ExpirySweeper` |
+| `Interfaces/` | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ICacheComposer`, `IComponentRegistry`, `IStoreCapabilityValidator`, `IEmbedderResolver`, `ISemdisCacheFactory`, `ISemdisRegistrations`, `IRegisteredCacheBuilder`, `IExpirySweeper` |
 | `Constants/` | `Semdis.Constants` | `SemdisConstants` (the one constants file) |
 | root | `Semdis` | `SemdisCache`, `SemdisScopedCache`, the options classes, `SemdisCacheOptionsValidator` |
 

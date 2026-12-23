@@ -12,7 +12,7 @@
 - Semantic lookup scans the partition's vectors (a flat index) and returns the best live entry at or above the similarity threshold.
 - Entries can expire (time to live) and the cache can be bounded by entry count and estimated bytes. When full it evicts with a CLOCK (second chance) policy.
 - Everything is thread-safe. Lookups share a reader lock and allocate nothing on the normal path.
-- There is no background thread. Cleanup happens on writes, on eviction, and when you call `Compact()` (or `CompactAsync`).
+- The engine has no background thread. Cleanup happens on writes, on eviction, and when you call `Compact()` (or `CompactAsync`).
 - Each process owns its own cache. Nothing is shared between processes.
 
 ![Main data structures inside InMemoryStore](../../assets/images/components/engine-data-structures.svg)
@@ -243,7 +243,7 @@ The reprieve budget is `count + 16` (`InMemoryConstants.Store.EvictionReprieveSl
 - **An expired entry is never returned**, even if it has not been physically removed yet. This is checked in the exact path, in the index scan, and again as a defensive check in the semantic path.
 - There is **no background thread**. Physical removal happens in three places: up to 64 entries after each write (`DrainPerWrite`), without a limit when eviction is needed, and without a limit in `Compact()`.
 - Removed entries stay in the heap until it is rebuilt (when it exceeds `2 * liveCount + 1024`). That is lazy deletion.
-- `Compact()` also compacts the eviction queue and the expiry heap, and drops empty partitions. It returns the number of expired entries removed. Use it on a host timer for read-mostly workloads where few writes happen.
+- `Compact()` also compacts the eviction queue and the expiry heap, and drops empty partitions. It returns the number of expired entries removed. For read-mostly workloads where few writes happen, call it on a timer: [`AddSweeper()`](../hosting-and-di/README.md#removing-expired-entries-on-a-timer) does that.
 
 To test time, inject a fake `TimeProvider` (the tests use `FakeTimeProvider`, see `tests/Semdis.InMemory.Tests/TtlTests.cs`).
 

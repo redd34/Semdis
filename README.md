@@ -94,8 +94,8 @@ with your own traffic:
 
 ## Known limits
 
-- **One database store so far.** The in-memory store is per process and lost on restart. `Semdis.Storage.PostgreSql` keeps entries and scope versions in PostgreSQL, shared by every process; it has no size limits (use time to live and `CompactAsync` on a schedule). Other database stores are planned.
-- **No background sweeper.** Expired entries are removed by later writes, eviction or `Compact()`.
+- **One database store so far.** The in-memory store is per process and lost on restart. `Semdis.Storage.PostgreSql` keeps entries and scope versions in PostgreSQL, shared by every process; it has no size limits (use time to live and `AddSweeper()`). Other database stores are planned.
+- **Expired entries stay until something removes them.** That is a later write, eviction, `Compact()`, or the background sweeper if you turn it on with `AddSweeper()`.
 - **No circuit breaker.** A failing embedder is retried on every request (each call is bounded by a timeout).
 - **Scope hashes are not keyed.** The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed. See the [privacy guide](https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md).
 - **Entries stay after a model change.** They are in a separate partition and never match, but they still use memory until evicted or removed.
@@ -107,7 +107,7 @@ with your own traffic:
 |---|---|---|
 | `Semdis.Abstractions` | Interfaces and contracts: `ISemdisCache`, the asynchronous `ISemdisStore`, scopes, entries, results, the component interfaces for extending the engine, and the helpers every store shares (the question normalizer and `EmbeddingValidator`) | System.Numerics.Tensors |
 | `Semdis.InMemory` | The in-memory store (`InMemoryStore`) and its default components | Abstractions, System.Numerics.Tensors |
-| `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings, embedding support and opt-in cache metrics (`AddMetrics`) | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
+| `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings, embedding support, opt-in cache metrics (`AddMetrics`) and an opt-in sweeper for expired entries (`AddSweeper`) | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
 | `Semdis.Extensions.AI` | The `IChatClient` middleware (`UseSemdis`): passive Observe mode, opt-in Serve mode, scope resolution, request fingerprint, bypass rules, telemetry | Semdis, Microsoft.Extensions.AI |
 | `Semdis.Storage.PostgreSql` | A durable store on PostgreSQL with pgvector (`PgVectorStoreFactory`): exact and cosine lookup, tags, time to live and scope versions shared by every process. See [PostgreSQL with pgvector](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#postgresql-with-pgvector) | Abstractions, Npgsql |
 | `Semdis.Dashboard` | A local, read-only page that shows what the caches of an ASP.NET Core app are doing (`AddSemdisDashboard`, `MapSemdisDashboard`). See [dashboard](https://github.com/redd34/Semdis/blob/main/docs/components/dashboard/README.md) | Semdis, the ASP.NET Core shared framework |
@@ -525,8 +525,8 @@ store-wide `Remove(Guid)` as its own admin method.
   Lookups allocate nothing for ordinary text, including curly quotes and accents.
 - **Expiry and limits.** Entries can expire (default and per-entry lifetimes). When full, the store
   evicts the oldest entries first, giving recently used entries a second chance. Oversized entries are
-  rejected. There is no background thread: expired entries are cleaned up by later writes, eviction,
-  or `Compact()` (`CompactAsync` on the contract).
+  rejected. Expired entries are cleaned up by later writes, eviction or `Compact()` (`CompactAsync` on the
+  contract). There is no background thread unless you call `AddSweeper()`, which compacts on a timer.
 - **Invalidation.** Remove by entry id, by tag within a scope, or a whole scope. A scope version token
   stops late answers from bringing back invalidated data.
 - **Each process owns its cache.** Nothing is shared between processes, containers or replicas.
