@@ -64,7 +64,7 @@ The factory never disposes the data source. One factory serves every cache that 
 
 `PgVectorStoreOptions` has three settings: `Schema` (default `public`), `CreateSchema` (default `true`) and `UseHnswIndex` (default `false`, see [exact search and the optional HNSW index](#exact-search-and-the-optional-hnsw-index)). On its first call each store reads the catalog, without taking locks, and checks that both tables exist as tables, that every index below exists and is valid (the HNSW index only with `UseHnswIndex`), that pgvector is 0.8 or later and that the vector length matches. Only when something is missing, and `CreateSchema` is on, does it run the DDL below (under an advisory lock, so several processes can start together) and check again. So once the schema exists, no DDL runs and nothing queues behind live writes.
 
-**Privileges.** To create the schema (`CreateSchema = true` and something missing) the role needs to create the extension (or have it installed already), `CREATE` on the database if the schema is new, and `CREATE` on the schema. Once everything exists, with either setting, the role needs only `USAGE` on the schema and `SELECT, INSERT, UPDATE, DELETE` on the two tables; the store then only reads the catalog. Without those rights to create, run the DDL yourself (or let a deploy step run the store once with an owner role) and keep `CreateSchema` as it is, or set it to `false` to make a missing piece fail instead of being created.
+**Privileges.** To create the schema (`CreateSchema = true` and something missing) the role needs to create the extension (or have it installed already), `CREATE` on the database if the schema is new, and `CREATE` on the schema. It also needs `USAGE` on the language `plpgsql`, which every role has unless an administrator revoked it. Once everything exists, with either setting, the role needs only `USAGE` on the schema and `SELECT, INSERT, UPDATE, DELETE` on the two tables; the store then only reads the catalog. Without those rights to create, run the DDL yourself (or let a deploy step run the store once with an owner role) and keep `CreateSchema` as it is, or set it to `false` to make a missing piece fail instead of being created.
 
 ### The tables
 
@@ -74,11 +74,11 @@ For a cache named `orders` in schema `public` with a 1536-dimension embedder:
 CREATE EXTENSION IF NOT EXISTS vector;   -- 0.8 or later
 CREATE TABLE IF NOT EXISTS "public"."semdis_orders" (
     id uuid NOT NULL,                    -- Guid v7 from the store's clock
-    scope text NOT NULL,                 -- CacheScope.Fingerprint
+    scope text STORAGE MAIN NOT NULL,    -- CacheScope.Fingerprint
     key_hash bytea NOT NULL,             -- SHA-256 of the exact-match mode and the question's storage key
     question text NOT NULL,              -- as given
     response text NOT NULL,
-    embedding vector(1536) NOT NULL,     -- unit length
+    embedding vector(1536) STORAGE MAIN NOT NULL,   -- unit length
     tags text[] NOT NULL,                -- validated, de-duplicated
     expires_at timestamptz,              -- NULL never expires
     created_at timestamptz NOT NULL,
@@ -95,8 +95,29 @@ CREATE TABLE IF NOT EXISTS "public"."semdis_orders$versions" (
 CREATE INDEX IF NOT EXISTS "semdis_orders$hnsw" ON "public"."semdis_orders" USING hnsw (embedding vector_ip_ops);
 ```
 
+`STORAGE MAIN` inside `CREATE TABLE` needs PostgreSQL 16 or later. On an older server leave both out and, on the new table only, run the `ALTER TABLE` from [storage of the vectors](#storage-of-the-vectors). The store itself creates the same table on every version.
+
 Every name but the entries table ends in a suffix that starts with `$`, a character a cache name cannot contain, so the names of two caches never meet (caches `foo` and `foo_hnsw`, or `x` and `x_versions`, coexist with all their objects).
 If the table exists with another vector length (the embedder changed), the first call fails with an `InvalidOperationException` that names both lengths; the store never migrates data. Use a new cache name, or drop both tables.
+
+### Storage of the vectors
+
+PostgreSQL moves large values out of the row (TOAST) once a row passes about 2 kB, and pgvector's default lets it move the vector first. An exact search then does extra reads for every entry in the scope. So the store sets `embedding` and `scope` to `MAIN` storage on the tables it creates, which keeps both in the row while they fit a page. The question and the answer move out instead, and only the winning row's are read. `scope` needs the setting too: with the vector alone, PostgreSQL makes room by moving the scope out, and a search that scans the table reads the scope of every row. A vector too wide for a page (above about 2,000 dimensions) still moves out, so those tables gain little.
+
+What it costs, measured with 1,280-character answers:
+
+- **Exact lookups** are about as fast while the table fits in memory. When it does not, the answer is an extra read: 0.05 ms became 0.11 ms on a fast disk, and 0.07 ms became 0.6 ms on a disk limited to 3,000 reads per second (1,536 dimensions).
+- **Bulk inserts** take about 45% longer at 1,536 dimensions. Single stores changed by about 0.02 ms or less.
+- **`EntryCount`** is about four times slower after many writes that vacuum has not processed yet (2.6 ms became 11 ms on 8,000 rows of 1,536 dimensions). On a vacuumed table that is in memory it is unchanged.
+- **Disk space** can grow where only one row fits a page: by about 37% at 1,024 dimensions, and hardly at all at 384 or 1,536.
+
+**Tables made by an older version keep their storage.** They work as before, only slower. The store never changes them, because the statement takes an exclusive lock. To change one, run this in a quiet moment; the lock is short, but it waits for running statements and blocks new ones while it waits:
+
+```sql
+ALTER TABLE "public"."semdis_orders" ALTER COLUMN embedding SET STORAGE MAIN, ALTER COLUMN scope SET STORAGE MAIN;
+```
+
+It applies to rows written from then on. An old row moves only when its vector is written again, for example when the store replaces the entry. A time to live alone changes nothing: an expired row keeps its old storage until it is replaced, or until `CompactAsync` deletes it. To move all rows at once, also run `VACUUM FULL "public"."semdis_orders"`. That rewrites the table, blocks every read and write until it is done, and needs free disk space for a second copy. A plain `VACUUM` and `UPDATE ... SET embedding = embedding` do **not** move the vectors.
 
 ### How it maps the contract
 
@@ -116,15 +137,15 @@ A late write (`TryStoreAsync` with `ExpectedScopeVersion`) is one statement: a C
 
 **By default a semantic lookup is exact within its scope.** PostgreSQL finds the scope's rows, normally through the unique index on `(scope, key_hash)`, compares all of them and returns the nearest. A stored match above the threshold is always found, whatever other scopes hold. The lookup's time grows with the size of the scope, not of the table:
 
-| Rows in the scope | 384 dimensions, median | 1,536 dimensions, median |
-|---|---|---|
-| 1,000 | 1.5 ms | 5 ms |
-| 10,000 | 10 ms | 44 ms |
-| 50,000 | 56 ms | 320 ms |
+| Rows in the scope | 384 dimensions, median | 1,536 dimensions, median | Older tables, 384 | Older tables, 1,536 |
+|---|---|---|---|---|
+| 1,000 | 0.3 ms | 0.6 ms | 1.0 ms | 1.6 ms |
+| 10,000 | 2.4 ms | 9 ms | 11 ms | 18 ms |
+| 50,000 | 18 ms | 50 ms | 62 ms | 158 ms |
 
-These are rough numbers from one busy laptop (PostgreSQL 17 with pgvector 0.8.2 in Docker, data in memory, one lookup at a time), so measure your own. Larger vectors cost more than their size suggests, because PostgreSQL stores a row's vector out of line once the row passes about 2 kB.
+"Older tables" have pgvector's default storage, as tables made by `0.1.0-preview.4` and earlier do; see [storage of the vectors](#storage-of-the-vectors). These are rough numbers from one laptop (Apple M4 Max, PostgreSQL 18 with pgvector 1.0.0 in Docker with default settings), so measure your own. The lookup's SQL ran directly in the database, one lookup at a time, with the data in memory, one scope per table, random vectors and 1,280-character answers. Each number is the median of five rounds.
 
-The chat middleware gives a semantic lookup 50 ms by default (`SemdisChatTimeouts.SemanticLookup`) and treats a slower one as a timeout, so the answer comes from the model. In the measurements above that limit is reached at roughly 45,000 rows with 384 dimensions and 11,000 rows with 1,536. For larger scopes raise the timeout, use narrower scopes or shorter entry lifetimes, or consider the index below.
+The chat middleware gives a semantic lookup 50 ms by default (`SemdisChatTimeouts.SemanticLookup`) and treats a slower one as a timeout, so the answer comes from the model. In the measurements above, 1,536 dimensions reach that limit at roughly 50,000 rows; 384 dimensions stay well below it there. A slower server, or data that is not in memory, reaches it much sooner. For larger scopes raise the timeout, use narrower scopes or shorter entry lifetimes, or consider the index below.
 
 **`UseHnswIndex = true`** creates pgvector's HNSW index and lets lookups use it. It is meant for very large single scopes, where comparing every row is too slow. Know what you give up:
 
