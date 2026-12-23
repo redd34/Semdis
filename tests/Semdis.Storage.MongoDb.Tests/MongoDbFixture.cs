@@ -82,14 +82,16 @@ public class MongoDbFixture : IAsyncLifetime
                 await _container.StartAsync(TestContext.Current.CancellationToken);
                 _connectionString = _container.GetConnectionString();
             }
-
-            _client = new MongoClient(_connectionString);
         }
         catch (Exception exception) when (!string.Equals(Environment.GetEnvironmentVariable(RequireDockerVariable), "true", StringComparison.OrdinalIgnoreCase))
         {
             _skipReason = "Docker with Linux containers is not available, so the MongoDB tests are skipped (set " + RequireDockerVariable + "=true to fail instead): "
                 + exception.GetType().Name + ": " + exception.Message.Split('\n')[0].Trim();
+            return;
         }
+
+        // Outside the try: a connection string of yours that is wrong is a failure, not a missing Docker.
+        _client = new MongoClient(_connectionString);
     }
 
     public async ValueTask DisposeAsync()
