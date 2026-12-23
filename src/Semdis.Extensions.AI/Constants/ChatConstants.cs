@@ -14,6 +14,9 @@ internal static class ChatConstants
         /// <summary>The tenant id of a single-tenant scope resolver when none is given.</summary>
         internal const string TenantId = "default";
 
+        /// <summary>The assembly of Microsoft's service provider.</summary>
+        internal const string ContainerAssembly = "Microsoft.Extensions.DependencyInjection";
+
         /// <summary>Defaults of <see cref="SemdisChatOptions"/>.</summary>
         internal static class Options
         {
@@ -98,6 +101,7 @@ internal static class ChatConstants
             internal const string NonText = "non_text";
             internal const string EmptyQuestion = "empty_question";
             internal const string QuestionTooLong = "question_too_long";
+            internal const string QuestionNotSelected = "question_not_selected";
             internal const string Temperature = "temperature";
             internal const string TemperatureUnset = "temperature_unset";
             internal const string RawRepresentation = "raw_representation";
@@ -424,10 +428,20 @@ internal static class ChatConstants
         internal const string Prefix = "chatctx-v2:";
         internal const string DomainText = "Semdis.ChatRequestContext\0v2\0";
 
+        /// <summary>Joins the fingerprint and the hash of the text around a selected question.</summary>
+        internal const string AroundQuestionSeparator = ":around:";
+
         /// <summary>Field tags.</summary>
         internal static class Tags
         {
             internal const string VersionTag = "v";
+            internal const string BeforeQuestion = "question.before";
+            internal const string AfterQuestion = "question.after";
+            internal const string PartBeforeQuestion = "part.before";
+            internal const string PartInsideQuestion = "part.inside";
+            internal const string SplitQuestion = "question.split";
+            internal const string PartAfterQuestion = "part.after";
+            internal const string PartIsText = "part.text";
             internal const string Provider = "provider";
             internal const string EndpointTag = "endpoint";
             internal const string Model = "model";
@@ -638,6 +652,7 @@ internal static class ChatConstants
             internal const string ScopeUnresolved = "The scope resolver returned no tenant, authorization scope or knowledge revision; check what it reads.";
             internal const string UnknownFields = "The request carries fields Semdis does not understand, so they might change the answer; see the bypass rules in the documentation for how to trust them.";
             internal const string UnknownOptions = "{0} sets properties Semdis does not understand, so they might change the answer: {1}. If you know what they do, vouch for them with an IChatProviderAdapter; see the chat middleware documentation.";
+            internal const string QuestionNotSelected = "The function given to UseQuestionSelector found no question in the user message; return Range.All for a message that is only a question.";
             internal const string PropertySeparator = ", ";
             internal const string ConversationId = "The provider keeps the conversation and returned its id, which a cached answer cannot replace; use a stateless request (for the OpenAI Responses API, turn stored output off).";
         }

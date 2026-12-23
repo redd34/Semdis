@@ -847,3 +847,8 @@ Semdis.Extensions.AI.Observation.ChatEntryHandle.EntryId.get -> System.Guid
 override Semdis.Extensions.AI.Observation.ChatEntryHandle.ToString() -> string!
 virtual Semdis.Extensions.AI.Observation.ChatEntryHandle.RemoveAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
 Semdis.Extensions.AI.Interfaces.IChatProviderAdapter.TrustsOptionsProperty(Microsoft.Extensions.AI.ChatOptions! options, string! propertyName) -> bool
+Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder.UseQuestionSelector(System.Func<string!, System.Range?>! selector) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatBuilder.UseQuestionSelector(System.Func<string!, System.Range?>! selector) -> Semdis.Extensions.AI.Interfaces.ISemdisChatBuilder!
+Semdis.Extensions.AI.SemdisChatDependencies.QuestionSelector.get -> System.Func<string!, System.Range?>?
+Semdis.Extensions.AI.SemdisChatDependencies.QuestionSelector.init -> void
+static Semdis.Extensions.AI.Eligibility.BypassReason.QuestionNotSelected.get -> Semdis.Extensions.AI.Eligibility.BypassReason

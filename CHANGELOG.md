@@ -4,16 +4,25 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
-Fixes for defects found by trying Semdis the way a new user would. Two can change behaviour after an upgrade: exact matching of text on several lines, and a stricter store conformance kit.
+Fixes for defects found by trying Semdis the way a new user would, and for two ways Serve mode could return a wrong answer. Some changes can affect an upgrade: exact matching of text on several lines, a stricter store conformance kit, the lifetime of a hit verifier, a new member of `ISemdisChatBuilder`, and build failures with some service providers of your own (one that gives no keyed services, or one that wraps the root provider).
+
+### Security
+
+- Chat: a scoped or transient `IChatHitVerifier` behind a singleton client is taken from a new service scope for every check. Before, the first instance was kept, so a verifier that read the user when constructed checked every later request as the first user. A type passed to `UseHitVerifier<T>()` without being registered is also created for each check, with every client. Register a verifier that is slow to create or shares state between requests as a singleton, and then read the user inside the check.
+- Chat: a registered `IChatHitVerifier` that resolves to `null` now rejects the hit, or fails the build when the client is not built from the root provider. Before, it meant that hits were not verified.
 
 ### Added
 
 - `ChatCacheOutcome.MatchedEntry` and `StoredEntry`: handles (`IChatEntryHandle`) that remove one cached chat answer without showing its scope. A handle works only in the process that created it, and there is still no tenant-wide erase. See [removing a cached answer](docs/components/chat-middleware/README.md#removing-a-cached-answer).
 - `ChatCacheOutcome.MatchedQuestion`: with `CaptureText` on, the cached question a hit matched, cut to `MaxCapturedChars`, so you can review matches in Observe mode. It comes from an earlier request in the same scope, so it may be another user's text. It is never added to metrics, traces or logs.
+- `UseQuestionSelector` on the chat builder: marks the question inside a user message that also holds other text, such as retrieved context. Only the question is matched, and the text around it separates entries. Without it, shared context makes different questions look alike. A message in which it finds no question bypasses. See [select the question](docs/components/chat-middleware/README.md#context-in-the-user-message-select-the-question).
 - `IChatProviderAdapter.TrustsOptionsProperty`: an adapter can vouch for a property of a derived `ChatOptions` type that it covers in the fingerprint. The default is `false`. The chat middleware guide has [an adapter for Semantic Kernel](docs/components/chat-middleware/README.md#an-adapter-for-semantic-kernel), so calls that carry a `Kernel` can use the cache.
 
 ### Changed
 
+- **Breaking with a service provider of your own that wraps the root provider:** building a chat client fails when the type given to `UseHitVerifier<T>()` is not registered. It would be created for every check, and the root provider would keep its disposable dependencies until the application stops. Pass an instance, register the type as a singleton that reads the user inside the check, or build the client with Microsoft's root provider.
+- Building a chat client from the root provider no longer creates a scope resolver or hit verifier to try it. A missing resolver still fails at that point. One that cannot be created now shows as `scope_error` on each request, and a verifier that cannot be created rejects each hit as `verifier_error`.
+- **Breaking for your own `ISemdisChatBuilder` implementations:** the interface has a new member, `UseQuestionSelector`. Code that only calls the builder is not affected.
 - **Exact matching keeps the layout of text on several lines.** Line breaks, indentation and the spaces inside each line now count, so a multi-line question no longer matches its one-line form. Line endings (CRLF, CR, LF), white space at the end of each line and blank lines around the text are still ignored, and text on one line matches as before. Multi-line entries that older versions stored in PostgreSQL miss on exact lookup. See [ADR 0019](docs/decisions/0019-multi-line-text-keeps-its-layout.md).
 - `Semdis.Testing`: four new conformance tests (57 in all) fail a store that scores vectors without making them unit length, keeps the old tags or time to live when an entry is replaced, or lets an expired entry hide a live one. The exact-match test now also covers text on several lines, so a store that joins lines fails. A third-party store that passed before may newly fail.
 - The `NothingCached` warning (event 2017) for `unknown_options` names the options type and the unknown properties, never their values.
@@ -21,6 +30,10 @@ Fixes for defects found by trying Semdis the way a new user would. Two can chang
 
 ### Fixed
 
+- Building a chat client from the root provider failed when the scope resolver was scoped or transient and implemented only `IAsyncDisposable`.
+- With a service provider that gives no keyed services, `UseSemdis` applied the options of `AddSemdisChat`, Serve mode included, but silently dropped its resolver, verifier, rules and observers. Building the client now fails, also when a hit verifier or scope resolver for the cache is registered as a keyed service that the provider cannot give. A provider of your own must implement `IKeyedServiceProvider`. This holds when the provider hides the list of set-up caches (`ISemdisChatRegistry`) but still reports the setup as a registered keyed service.
+- A scope resolver type that was not registered was never disposed. It is now created for each request and disposed after it, also for a client built in a service scope or without dependency injection.
+- Calling `UseScopeResolver` on a `SemdisChatBuilder` again changed the clients that it had already built.
 - Two texts that differ only in line breaks or indentation, such as two Python programs, were an exact hit, so one got the other's answer.
 - The privacy guide said that `RemoveByTagAsync` and `InvalidateScopeAsync` remove chat entries. They do not reach them; the guide now gives steps that work and their limits.
 - The README quickstart did not compile as written. It is now one complete `Program.cs`, and a test keeps it identical to `samples/Semdis.Quickstart`.

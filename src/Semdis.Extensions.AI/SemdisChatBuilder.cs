@@ -8,6 +8,7 @@ using Semdis.Extensions.AI.Interfaces;
 using Semdis.Extensions.AI.Options;
 using Semdis.Extensions.AI.Runtime;
 using Semdis.Extensions.AI.Scoping;
+using Semdis.Extensions.AI.Verification;
 
 namespace Semdis.Extensions.AI;
 
@@ -22,11 +23,12 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     private readonly List<IChatProviderAdapter> _adapters = [];
     private readonly List<IFingerprintContributor> _contributors = [];
     private readonly List<ISemdisChatObserver> _observers = [];
-    private Func<IServiceProvider, ISemdisChatScopeResolver>? _resolver;
+    private Func<IServiceProvider, Source<ISemdisChatScopeResolver>>? _resolver;
+    private Func<string, Range?>? _questionSelector;
     private IChatEligibilityPolicy? _eligibility;
     private IChatRequestFingerprinter? _fingerprinter;
     private IChatAdmissionPolicy? _admission;
-    private Func<IServiceProvider, IChatHitVerifier>? _verifier;
+    private Func<IServiceProvider, Source<IChatHitVerifier>>? _verifier;
     private TimeProvider? _timeProvider;
 
     /// <summary>Initializes a new instance of the <see cref="SemdisChatBuilder"/> class.</summary>
@@ -64,7 +66,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     public ISemdisChatBuilder UseScopeResolver(ISemdisChatScopeResolver resolver)
     {
         ArgumentNullException.ThrowIfNull(resolver);
-        _resolver = _ => resolver;
+        _resolver = _ => new(_ => resolver, Owned: false);
         return this;
     }
 
@@ -72,7 +74,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     public ISemdisChatBuilder UseScopeResolver<T>()
         where T : class, ISemdisChatScopeResolver
     {
-        _resolver = sp => ActivatorUtilities.GetServiceOrCreateInstance<T>(sp);
+        _resolver = RegisteredOrActivated<ISemdisChatScopeResolver, T>;
         return this;
     }
 
@@ -80,7 +82,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     public ISemdisChatBuilder UseScopeResolver(Func<IServiceProvider, ISemdisChatScopeResolver> factory)
     {
         ArgumentNullException.ThrowIfNull(factory);
-        _resolver = factory;
+        _resolver = _ => new(factory, Owned: false);
         return this;
     }
 
@@ -88,7 +90,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     public ISemdisChatBuilder UseScopeResolver(Func<ChatRequestView, CancellationToken, ValueTask<ChatScopeResolution>> resolve)
     {
         ArgumentNullException.ThrowIfNull(resolve);
-        _resolver = _ => new DelegateScopeResolver(resolve);
+        _resolver = _ => new(_ => new DelegateScopeResolver(resolve), Owned: false);
         return this;
     }
 
@@ -109,6 +111,14 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     {
         ArgumentNullException.ThrowIfNull(policy);
         _eligibility = policy;
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public ISemdisChatBuilder UseQuestionSelector(Func<string, Range?> selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        _questionSelector = selector;
         return this;
     }
 
@@ -148,7 +158,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     public ISemdisChatBuilder UseHitVerifier(IChatHitVerifier verifier)
     {
         ArgumentNullException.ThrowIfNull(verifier);
-        _verifier = _ => verifier;
+        _verifier = _ => new(_ => verifier, Owned: false);
         return this;
     }
 
@@ -156,7 +166,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     public ISemdisChatBuilder UseHitVerifier<T>()
         where T : class, IChatHitVerifier
     {
-        _verifier = sp => ActivatorUtilities.GetServiceOrCreateInstance<T>(sp);
+        _verifier = RegisteredOrActivated<IChatHitVerifier, T>;
         return this;
     }
 
@@ -200,6 +210,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
         merged._observers.AddRange(_observers);
         merged._observers.AddRange(other._observers);
         merged._resolver = other._resolver ?? _resolver;
+        merged._questionSelector = other._questionSelector ?? _questionSelector;
         merged._eligibility = other._eligibility ?? _eligibility;
         merged._fingerprinter = other._fingerprinter ?? _fingerprinter;
         merged._admission = other._admission ?? _admission;
@@ -225,6 +236,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
             Options = effective,
             OptionsName = OptionsName,
             ScopeResolver = resolver,
+            QuestionSelector = _questionSelector,
             Eligibility = _eligibility ?? services?.GetService<IChatEligibilityPolicy>() ?? new DefaultChatEligibilityPolicy(rules, adapters, builtInRules),
             Fingerprinter = _fingerprinter ?? services?.GetService<IChatRequestFingerprinter>() ?? new Sha256ChatRequestFingerprinter(contributors, builtInRules),
             Admission = _admission ?? services?.GetService<IChatAdmissionPolicy>() ?? DefaultChatAdmissionPolicy.Instance,
@@ -232,35 +244,110 @@ public class SemdisChatBuilder : ISemdisChatBuilder
             LoggerFactory = services?.GetService<Microsoft.Extensions.Logging.ILoggerFactory>(),
             TimeProvider = _timeProvider ?? services?.GetService<TimeProvider>() ?? TimeProvider.System,
             ProbeRunner = services?.GetService<IChatProbeRunner>() ?? ChatProbeRunner.Default,
-            Verifier = _verifier?.Invoke(services ?? EmptyServices.Instance)
-                ?? (services as IKeyedServiceProvider)?.GetKeyedService<IChatHitVerifier>(CacheName)
-                ?? services?.GetService<IChatHitVerifier>(),
+            Verifier = CreateVerifier(services ?? EmptyServices.Instance),
             Replay = services?.GetService<IChatReplayFactory>() ?? ChatReplayFactory.Instance,
         };
     }
 
-    // A client built from the root provider outlives every request, so a resolver taken once would keep the first request's tenant: it is taken from a new service scope for each request.
-    // A client built inside a scope keeps that scope, where the application may already have filled in the tenant.
+    // A client built from the root provider outlives every request, so a resolver or verifier taken once would keep the first request's tenant or user: it is taken from a new service scope
+    // for each request. A client built inside a scope keeps that scope, where the application may already have filled in the tenant.
     // In Microsoft's container the scope factory is the root provider itself; any other provider counts as a scope.
+    private static IServiceScopeFactory? RootScopes(IServiceProvider services) =>
+        services.GetService<IServiceScopeFactory>() is { } scopes && ReferenceEquals(scopes, services.GetService<IServiceProvider>()) ? scopes : null;
+
     private ISemdisChatScopeResolver CreateScopeResolver(IServiceProvider services)
     {
-        if (services.GetService<IServiceScopeFactory>() is not { } scopes || !ReferenceEquals(scopes, services.GetService<IServiceProvider>()))
-        {
-            return ResolveScopeResolver(services);
-        }
-
-        // Taken once now, so a missing or broken registration fails when the client is built and not on the first request.
-        using IServiceScope scope = scopes.CreateScope();
-        _ = ResolveScopeResolver(scope.ServiceProvider);
-        return new PerRequestScopeResolver(scopes, ResolveScopeResolver);
+        IServiceScopeFactory? scopes = RootScopes(services);
+        Func<IServiceProvider, Source<ISemdisChatScopeResolver>?> find = Finder(_resolver);
+        Source<ISemdisChatScopeResolver> source = FindNow(find, services, scopes) ?? throw new InvalidOperationException(
+            $"No scope resolver is configured for the Semdis chat middleware of cache '{CacheName}'. Call UseScopeResolver(...) to resolve the tenant, authorization scope and knowledge revision per request, or UseSingleTenantScope(...) for a single-tenant app.");
+        return scopes is null && !source.Owned ? source.GetRequired(services) : new PerRequestScopeResolver(find, services, scopes);
     }
 
-    private ISemdisChatScopeResolver ResolveScopeResolver(IServiceProvider services) =>
-        _resolver?.Invoke(services)
-        ?? (services as IKeyedServiceProvider)?.GetKeyedService<ISemdisChatScopeResolver>(CacheName)
-        ?? services.GetService<ISemdisChatScopeResolver>()
-        ?? throw new InvalidOperationException(
-            $"No scope resolver is configured for the Semdis chat middleware of cache '{CacheName}'. Call UseScopeResolver(...) to resolve the tenant, authorization scope and knowledge revision per request, or UseSingleTenantScope(...) for a single-tenant app.");
+    // An application's own provider may wrap the root provider and hide or replace a verifier. A new scope would not know, and could give one that accepts more,
+    // so scopes are used only when Microsoft's own provider was given. This package does not reference the assembly of that provider, hence the name.
+    private IChatHitVerifier? CreateVerifier(IServiceProvider services)
+    {
+        IServiceScopeFactory? scopes = string.Equals(services.GetType().Assembly.GetName().Name, ChatConstants.Defaults.ContainerAssembly, StringComparison.Ordinal) ? RootScopes(services) : null;
+        Func<IServiceProvider, Source<IChatHitVerifier>?> find = Finder(_verifier);
+        if (FindNow(find, services, scopes) is not { } source)
+        {
+            return null;
+        }
+
+        // The container keeps the disposable dependencies of a new instance until its scope ends. Here that is when the application stops, so they would pile up with every hit.
+        if (source.Owned && scopes is null && RootScopes(services) is not null)
+        {
+            throw new InvalidOperationException(
+                $"The type given to {nameof(UseHitVerifier)} for cache '{CacheName}' is not registered, so it is created for every check, but the given service provider wraps the root provider and would keep its dependencies until the application stops. Pass an instance to {nameof(UseHitVerifier)}, register the type as a singleton that reads the user inside the check, or build the client with Microsoft's own root provider.");
+        }
+
+        return scopes is null && !source.Owned ? source.GetRequired(services) : new PerRequestVerifier(find, services, scopes);
+    }
+
+    // For the check when the client is built: whether there is a service at all. With new scopes the choice is made again in the scope of each request,
+    // because an application may create its scopes from different containers.
+    private static Source<T>? FindNow<T>(Func<IServiceProvider, Source<T>?> find, IServiceProvider services, IServiceScopeFactory? scopes)
+        where T : class
+    {
+        using IServiceScope? scope = scopes?.CreateScope();
+        return find(scope?.ServiceProvider ?? services);
+    }
+
+    // Says where a provider gets the service from; null when it has none. It keeps what is configured now, so changing the builder later does not change a client.
+    private Func<IServiceProvider, Source<T>?> Finder<T>(Func<IServiceProvider, Source<T>>? configured)
+        where T : class
+    {
+        if (configured is not null)
+        {
+            return configured;
+        }
+
+        string cacheName = CacheName;
+        return services =>
+        {
+            // Known but out of reach. Another registration may be less strict, and having none may mean no check at all, so the application has to choose.
+            if (services is not IKeyedServiceProvider && ReportsKeyed<T>(services, cacheName))
+            {
+                throw new InvalidOperationException(
+                    $"An {typeof(T).Name} is registered for cache '{cacheName}' as a keyed service, but the given service provider does not implement {nameof(IKeyedServiceProvider)}. Call {nameof(UseScopeResolver)} or {nameof(UseHitVerifier)}, or build the client with a provider that supports keyed services.");
+            }
+
+            return Registered<T, T>(services, cacheName) ?? Registered<T, T>(services, key: null);
+        };
+    }
+
+    private static Source<T> RegisteredOrActivated<T, TImplementation>(IServiceProvider services)
+        where T : class
+        where TImplementation : class, T =>
+        Registered<T, TImplementation>(services, key: null) ?? new(sp => ActivatorUtilities.CreateInstance<TImplementation>(sp), Owned: true);
+
+    // Goes by the registration when the provider reports it. One that gives null then throws: it must not mean "none", nor hand over to something else.
+    private static Source<T>? Registered<T, TService>(IServiceProvider services, string? key)
+        where T : class
+        where TService : class, T
+    {
+        if (Reports<TService>(services, key))
+        {
+            return new(sp => Get<TService>(sp, key), Owned: false);
+        }
+
+        return Get<TService>(services, key) is { } found ? new(_ => found, Owned: false) : null;
+    }
+
+    // A provider that cannot give keyed services does not have one, whatever the container behind it reports.
+    private static bool Reports<T>(IServiceProvider services, string? key) =>
+        key is null
+            ? services.GetService<IServiceProviderIsService>()?.IsService(typeof(T)) == true
+            : services is IKeyedServiceProvider && ReportsKeyed<T>(services, key);
+
+    // A wrapper may give only the first of the two services; Microsoft's object behind it implements both.
+    internal static bool ReportsKeyed<T>(IServiceProvider services, string key) =>
+        (services.GetService<IServiceProviderIsKeyedService>() ?? services.GetService<IServiceProviderIsService>() as IServiceProviderIsKeyedService)?.IsKeyedService(typeof(T), key) == true;
+
+    private static T? Get<T>(IServiceProvider services, string? key)
+        where T : class =>
+        key is null ? services.GetService<T>() : (services as IKeyedServiceProvider)?.GetKeyedService<T>(key);
 
     // One instance registered through several routes (adapter and contributor) must contribute once; distinct instances sharing a name still throw in the fingerprinter.
     private static IEnumerable<T> Distinct<T>(IEnumerable<T> items)
@@ -274,16 +361,61 @@ public class SemdisChatBuilder : ISemdisChatBuilder
         public ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken) => resolve(request, cancellationToken);
     }
 
-    private sealed class PerRequestScopeResolver(IServiceScopeFactory scopes, Func<IServiceProvider, ISemdisChatScopeResolver> resolve) : ISemdisChatScopeResolver
+    private sealed class PerRequestScopeResolver(Func<IServiceProvider, Source<ISemdisChatScopeResolver>?> find, IServiceProvider services, IServiceScopeFactory? scopes) : ISemdisChatScopeResolver
     {
-        public async ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken)
+        public ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken) =>
+            UseOnceAsync(find, services, scopes, resolver => resolver.ResolveAsync(request, cancellationToken));
+    }
+
+    // Fails closed like any verifier: a verifier that cannot be created throws, and the hit is not served.
+    private sealed class PerRequestVerifier(Func<IServiceProvider, Source<IChatHitVerifier>?> find, IServiceProvider services, IServiceScopeFactory? scopes) : IChatHitVerifier
+    {
+        public ValueTask<ChatHitVerdict> VerifyAsync(ChatHitCandidate candidate, CancellationToken cancellationToken) =>
+            UseOnceAsync(find, services, scopes, verifier => verifier.VerifyAsync(candidate, cancellationToken));
+    }
+
+    private static async ValueTask<TResult> UseOnceAsync<T, TResult>(Func<IServiceProvider, Source<T>?> find, IServiceProvider services, IServiceScopeFactory? scopes, Func<T, ValueTask<TResult>> use)
+        where T : class
+    {
+        if (scopes is null)
         {
-            AsyncServiceScope scope = scopes.CreateAsyncScope();
-            await using (scope.ConfigureAwait(false))
+            return await UseAsync(find, services, use).ConfigureAwait(false);
+        }
+
+        AsyncServiceScope scope = scopes.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await UseAsync(find, scope.ServiceProvider, use).ConfigureAwait(false);
+        }
+    }
+
+    private static async ValueTask<TResult> UseAsync<T, TResult>(Func<IServiceProvider, Source<T>?> find, IServiceProvider services, Func<T, ValueTask<TResult>> use)
+        where T : class
+    {
+        Source<T> source = find(services) ?? throw new InvalidOperationException($"The service scope of this request has no {typeof(T).Name}.");
+        T service = source.GetRequired(services);
+        try
+        {
+            return await use(service).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (source.Owned && service is IAsyncDisposable asynchronous)
             {
-                return await resolve(scope.ServiceProvider).ResolveAsync(request, cancellationToken).ConfigureAwait(false);
+                await asynchronous.DisposeAsync().ConfigureAwait(false);
+            }
+            else if (source.Owned)
+            {
+                (service as IDisposable)?.Dispose();
             }
         }
+    }
+
+    // Where a service comes from. An owned instance is created here and not by the container, so nobody else releases it: it is created and released for each use.
+    private sealed record Source<T>(Func<IServiceProvider, T?> Create, bool Owned)
+        where T : class
+    {
+        public T GetRequired(IServiceProvider services) => Create(services) ?? throw new InvalidOperationException($"The registration or factory of {typeof(T).Name} returned null.");
     }
 
     private sealed class EmptyServices : IServiceProvider

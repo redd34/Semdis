@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -167,11 +168,53 @@ public partial class ChatRuntime : IChatRuntime
         }
 
         var prepared = new PreparedChatRequest(view, settings, messages);
+        Range? selected = null;
         try
         {
-            if (Dependencies.Eligibility.Evaluate(view, settings.Options) is { } reason)
+            // Selected before the rules, so that their length limits are about the text that is matched.
+            bool notSelected = false;
+            ExceptionDispatchInfo? selectorError = null;
+            if (Dependencies.QuestionSelector is { } selector && !string.IsNullOrEmpty(view.Question))
             {
-                prepared.Bypass = reason;
+                try
+                {
+                    selected = selector(view.Question);
+                    notSelected = selected is null;
+                    if (selected is { } range)
+                    {
+                        view.SelectQuestion(range);
+                    }
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    selectorError = ExceptionDispatchInfo.Capture(ex);
+                }
+            }
+
+            // A rule's reason comes first: it says more about the request than a selector that found no question or failed.
+            // Not the length rule: without a selected question it measured the whole message.
+            BypassReason? bypass;
+            try
+            {
+                bypass = Dependencies.Eligibility.Evaluate(view, settings.Options);
+            }
+            finally
+            {
+                if (Dependencies.QuestionSelector is not null && view.AroundQuestion is null)
+                {
+                    view.ClearQuestion();
+                }
+            }
+
+            if (bypass is null || (bypass == BypassReason.QuestionTooLong && (notSelected || selectorError is not null)))
+            {
+                selectorError?.Throw();
+                bypass = notSelected ? BypassReason.QuestionNotSelected : bypass;
+            }
+
+            if (bypass is not null)
+            {
+                prepared.Bypass = bypass;
                 return prepared;
             }
         }
@@ -197,10 +240,11 @@ public partial class ChatRuntime : IChatRuntime
 
         try
         {
-            if (Dependencies.Fingerprinter.TryCompute(view, Engine?.Embedder.Identity ?? default, out ChatFingerprint fingerprint))
+            if (Dependencies.Fingerprinter.TryCompute(view, Engine?.Embedder.Identity ?? default, out ChatFingerprint fingerprint)
+                && TryAddAroundQuestion(view, ref fingerprint))
             {
                 prepared.Fingerprint = fingerprint;
-                prepared.ResolverView = Snapshot(view, messages, options, streaming, settings);
+                prepared.ResolverView = Snapshot(view, messages, options, streaming, settings, selected);
                 return prepared;
             }
 
@@ -217,8 +261,69 @@ public partial class ChatRuntime : IChatRuntime
         return prepared;
     }
 
+    // Added here and not in the fingerprinter, so that a custom fingerprinter cannot leave the text out. It is added even when both sides are empty:
+    // entries stored before a selector was set hold whole prompts, which must not answer a selected question.
+    private static bool TryAddAroundQuestion(ChatRequestView view, ref ChatFingerprint fingerprint)
+    {
+        if (view.AroundQuestion is not { } around)
+        {
+            return true;
+        }
+
+        // A blank fingerprint separates nothing, and the scope refuses it. With a hash behind it, it would no longer look blank.
+        if (string.IsNullOrWhiteSpace(fingerprint.Value))
+        {
+            return false;
+        }
+
+        var writer = new CanonicalWriter();
+        writer.WriteString(ChatConstants.Fingerprint.Tags.BeforeQuestion, around.Before);
+        writer.WriteString(ChatConstants.Fingerprint.Tags.AfterQuestion, around.After);
+        WriteParts(view, around.Before.Length, around.After.Length, writer);
+        if (writer.Unavailable)
+        {
+            return false;
+        }
+
+        fingerprint = fingerprint with { Value = fingerprint.Value + ChatConstants.Fingerprint.AroundQuestionSeparator + writer.Hash() };
+        return true;
+    }
+
+    // The provider sees where each part of the message starts, and the joined text does not show it. Positions are counted from the nearest end of the question,
+    // so a question of another length keeps them. A question that is split itself is matched as written only: matching ignores extra spaces, which moves the split.
+    private static void WriteParts(ChatRequestView view, int before, int after, CanonicalWriter writer)
+    {
+        int questionEnd = before + view.Question!.Length;
+        int position = 0;
+        bool split = false;
+        foreach (AIContent content in view.Messages[view.QuestionMessageIndex].Contents)
+        {
+            if (position <= before)
+            {
+                writer.WriteInt64(ChatConstants.Fingerprint.Tags.PartBeforeQuestion, position);
+            }
+            else if (position < questionEnd)
+            {
+                writer.WriteInt64(ChatConstants.Fingerprint.Tags.PartInsideQuestion, position - before);
+                split = true;
+            }
+            else
+            {
+                writer.WriteInt64(ChatConstants.Fingerprint.Tags.PartAfterQuestion, questionEnd + after - position);
+            }
+
+            writer.WriteBool(ChatConstants.Fingerprint.Tags.PartIsText, content is TextContent);
+            position += (content as TextContent)?.Text?.Length ?? 0;
+        }
+
+        if (split)
+        {
+            writer.WriteString(ChatConstants.Fingerprint.Tags.SplitQuestion, view.Question);
+        }
+    }
+
     // The resolver can run after the request returned: it gets copies, so a caller or downstream middleware that mutates or reuses its objects can never race with it.
-    private ChatRequestView Snapshot(ChatRequestView view, IReadOnlyList<ChatMessage> messages, ChatOptions? options, bool streaming, ChatRuntimeSettings settings)
+    private ChatRequestView Snapshot(ChatRequestView view, IReadOnlyList<ChatMessage> messages, ChatOptions? options, bool streaming, ChatRuntimeSettings settings, Range? selected)
     {
         var copy = new ChatMessage[messages.Count];
         for (int i = 0; i < copy.Length; i++)
@@ -226,7 +331,13 @@ public partial class ChatRuntime : IChatRuntime
             copy[i] = messages[i]?.Clone()!;
         }
 
-        return new ChatRequestView(CacheName, copy, options?.Clone(), view.ClientMetadata, streaming, settings.Options);
+        var snapshot = new ChatRequestView(CacheName, copy, options?.Clone(), view.ClientMetadata, streaming, settings.Options);
+        if (selected is { } range)
+        {
+            snapshot.SelectQuestion(range);
+        }
+
+        return snapshot;
     }
 
     /// <inheritdoc/>

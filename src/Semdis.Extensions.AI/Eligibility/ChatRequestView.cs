@@ -70,8 +70,11 @@ public class ChatRequestView
     /// <summary>Gets the model id: <c>Options.ModelId</c> or else the client's default model.</summary>
     public string? ModelId { get; }
 
-    /// <summary>Gets the question: the text of the user message. Only meaningful for single-turn text requests (the built-in rules bypass anything else).</summary>
-    public string? Question { get; }
+    /// <summary>
+    /// Gets the question: the text of the user message, or the part of it the question selector chose (<see cref="Interfaces.ISemdisChatBuilder.UseQuestionSelector"/>).
+    /// Only meaningful for single-turn text requests (the built-in rules bypass anything else).
+    /// </summary>
+    public string? Question { get; private set; }
 
     /// <summary>Gets the text of every system and developer message, in order.</summary>
     public IReadOnlyList<string> SystemTexts { get; }
@@ -84,8 +87,23 @@ public class ChatRequestView
 
     internal int QuestionMessageIndex { get; }
 
+    // The user message text around the selected question; null when no part was selected. It belongs in the request context: see ChatRuntime.
+    internal (string Before, string After)? AroundQuestion { get; private set; }
+
     // Set by the unknown options rule, for the setup warning: property names only, never values.
     internal IReadOnlyList<string>? RefusedOptions { get; set; }
+
+    // Narrows the question to a part of the user message. Throws for a range outside the text. The two sides are kept, so no text is lost from the comparison.
+    internal void SelectQuestion(Range range)
+    {
+        string text = Question ?? string.Empty;
+        (int start, int length) = range.GetOffsetAndLength(text.Length);
+        AroundQuestion = (text[..start], text[(start + length)..]);
+        Question = text.Substring(start, length);
+    }
+
+    // For a request without a selected question: the whole text may hold private context, and Question may be captured.
+    internal void ClearQuestion() => Question = null;
 
     /// <summary>Determines whether a role is a system or developer role.</summary>
     /// <param name="role">The role.</param>

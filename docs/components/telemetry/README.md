@@ -223,7 +223,7 @@ Category `Semdis.Chat`. Event ids 2001 to 2099 are reserved for the chat middlew
 | 2014 | `ChatClientStarted` | Information | A chat client was created |
 | 2015 | `EngineAccessUnavailable` | Warning | The cache lacks the engine interface, so the degraded path is used |
 | 2016 | `ProviderUnknown` | Warning | Provider identity could not be determined (once per client) |
-| 2017 | `NothingCached` | Warning | The setup keeps requests from being cached (temperature unset, scope unresolved, unknown fields, or a provider-side conversation), with the remedy. For unknown options it names the options type and the property names, never values. Once per reason and client |
+| 2017 | `NothingCached` | Warning | The setup keeps requests from being cached (temperature unset, scope unresolved, unknown fields, no question found by the question selector, or a provider-side conversation), with the remedy. For unknown options it names the options type and the property names, never values. Once per reason and client |
 
 ## Wiring OpenTelemetry
 

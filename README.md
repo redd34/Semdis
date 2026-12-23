@@ -375,6 +375,8 @@ replayed orchestrator code; agent threads carry a conversation id or history tod
 >   authorization scope, or those requests must bypass.
 > - Answers are cached per question text. Do not serve personal or stateful questions ("what is my balance?").
 > - Register a hit verifier, and set `ServeSimilarityThreshold` above the cache's own threshold, which was tuned for Observe.
+> - Retrieved context inside the user message makes different questions match. Put it in a system message, or mark the question with
+>   `UseQuestionSelector` ([how](https://github.com/redd34/Semdis/blob/main/docs/components/chat-middleware/README.md#context-in-the-user-message-select-the-question)).
 > - A refusal that finishes with `Stop` is cached like any other answer.
 > - Questions longer than the embedding model's input window can collide: the model cuts them, so their vectors can match.
 
