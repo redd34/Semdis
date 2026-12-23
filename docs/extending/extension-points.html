@@ -25,7 +25,7 @@
     <header class="page-header">
       <p class="eyebrow">Extending</p>
       <h1>Extension points map</h1>
-      <p class="lead">One picture of every seam in Semdis, grouped by the package that owns it, with the planned database, algorithm and server work shown in dashed coral. Read it to find the right place to plug in before you open the detailed guides.</p>
+      <p class="lead">One picture of every seam in Semdis, grouped by the package that owns it, with the planned store, algorithm and server work shown in dashed coral. Read it to find the right place to plug in before you open the detailed guides.</p>
     </header>
 
     <div class="content wide">
@@ -56,13 +56,10 @@
         </table>
       </div>
 
-      <h2>Where a database store plugs in (planned)</h2>
-      <div class="callout planned">
-        <span class="callout-title">Not built yet</span>
-        <p>One database store exists, PostgreSQL with pgvector (<a href="storage-providers.md#postgresql-with-pgvector">PostgreSQL with pgvector</a>); the others are planned. The picture shows where they sit: each implements <code>ISemdisStore</code>, the same contract <code>InMemoryStore</code> implements. The contract is asynchronous (<a href="../decisions/0014-async-store-contract.md">ADR 0014</a>) and the builder has <code>UseStore(...)</code>, so a provider plugs in without manual wiring.</p>
-      </div>
+      <h2>Where a database store plugs in</h2>
+      <p>There are database stores for PostgreSQL, Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite; SQL Server has none yet. Each implements <code>ISemdisStore</code>, the same contract <code>InMemoryStore</code> implements, and the builder's <code>UseStore(...)</code> plugs one in. All but PostgreSQL derive from <code>SemdisStoreBase</code>. See <a href="storage-providers.md">storage providers</a>.</p>
       <figure class="diagram">
-        <img src="../assets/images/extending/storage-provider-seam.svg" alt="SemdisCache calls the ISemdisStore contract. InMemoryStore implements it today. A planned database provider would implement it too and talk to an external database.">
+        <img src="../assets/images/extending/storage-provider-seam.svg" alt="SemdisCache calls the ISemdisStore contract. InMemoryStore implements it today. A database store implements it too and talks to an external database.">
         <figcaption><strong>Figure 2.</strong> A provider replaces the store, not the cache facade. See <a href="storage-providers.md">storage providers</a>.</figcaption>
       </figure>
 

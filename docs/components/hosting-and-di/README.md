@@ -152,7 +152,7 @@ The two context records, both `sealed record`, are the parts you see in your fac
 
 `CacheComposer`'s constructor takes five optional parameters (normalizer factory, embedder resolver, default store factory, capability validator, store decorators). With none given it builds the in-memory store, so the non-DI path behaves as before. `ICacheComposer.Compose` still returns the concrete `SemdisCache`.
 
-> **Not built yet (PLANNED):** a real database provider, and choosing the store from `appsettings.json`. Only code registration (`UseStore`) exists, because a store type cannot safely be named from configuration yet. See the [storage providers guide](../../extending/storage-providers.md).
+> **Not built yet (PLANNED):** choosing the store from `appsettings.json`. Only code registration (`UseStore`) exists, because a store type cannot safely be named from configuration yet. See the [storage providers guide](../../extending/storage-providers.md).
 
 ### Store decorators
 

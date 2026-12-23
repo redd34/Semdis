@@ -11,7 +11,7 @@
 | [`overview/`](overview/README.md) | What Semdis is, vocabulary, the packages and the `Semdis.Testing` kit, getting started |
 | [`code-flow/`](code-flow/README.md) | How a request moves through the code, with diagrams |
 | [`components/`](components/README.md) | One subfolder per part of the product (see below) |
-| [`extending/`](extending/README.md) | How to add database providers, index algorithms, servers (mostly PLANNED) |
+| [`extending/`](extending/README.md) | The database stores, how to add a provider, and how to add index algorithms and servers (mostly PLANNED) |
 | [`guides/`](guides/README.md) | Task-focused guides, such as privacy and data isolation and choosing a threshold |
 | [`engineering/`](engineering/README.md) | Repo rules, build, lint, tests, CI, releasing, benchmarks |
 | [`roadmap.md`](roadmap.md) | What is done, in progress and planned |
@@ -58,7 +58,7 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 3. [Cache engine](components/cache-engine/README.md): see how the in-memory implementation does it today.
 4. [Decisions](decisions/README.md): check why things are shaped this way before changing them.
 
-> **PLANNED - not built yet:** (see the [roadmap](roadmap.md) for the order and status) storage providers for more databases (Azure Cosmos DB, MongoDB, Redis, Qdrant and others) through `ISemdisStore`; approximate vector indexes (HNSW, IVF); hybrid lexical and sparse matching; a standalone dockerized Semdis server; a staleness policy and token-savings metrics for served chat hits. Today two stores exist, the in-memory store and the PostgreSQL store with pgvector ([PostgreSQL with pgvector](extending/storage-providers.md#postgresql-with-pgvector)); the facade picks each cache's store through an `ISemdisStoreFactory` (`UseStore` on the builder, `src/Semdis/Composition/CacheComposer.cs`), which is the seam those providers plug into.
+> **PLANNED - not built yet:** (see the [roadmap](roadmap.md) for the order and status) a SQL Server store; approximate vector indexes (HNSW, IVF); hybrid lexical and sparse matching; a standalone dockerized Semdis server; a staleness policy and token-savings metrics for served chat hits. Today there are the in-memory store and database stores for PostgreSQL, Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite ([storage providers](extending/storage-providers.md)); the facade picks each cache's store through an `ISemdisStoreFactory` (`UseStore` on the builder, `src/Semdis/Composition/CacheComposer.cs`), which is the seam every store plugs into.
 
 ## All pages
 
@@ -83,7 +83,7 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 | [components/configuration/README.md](components/configuration/README.md) | Options, defaults and how configuration layers |
 | [extending/README.md](extending/README.md) | Extension points and the PLANNED work |
 | [extending/extension-points.html](extending/extension-points.html) | One picture of every seam, with planned work dashed |
-| [extending/storage-providers.md](extending/storage-providers.md) | Adding a database through `ISemdisStore` (mostly PLANNED) |
+| [extending/storage-providers.md](extending/storage-providers.md) | The database stores and how to add another |
 | [extending/indexes-and-algorithms.md](extending/indexes-and-algorithms.md) | Adding vector index algorithms and match guards (mostly PLANNED) |
 | [extending/servers-and-hosting.md](extending/servers-and-hosting.md) | A standalone Semdis server (PLANNED) |
 | [extending/embedders.md](extending/embedders.md) | Plugging in your own embedder |

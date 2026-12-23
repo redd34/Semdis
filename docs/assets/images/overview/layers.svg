@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 720" role="img" aria-labelledby="t d">
   <title id="t">Semdis layers</title>
-  <desc id="d">A layered view from top to bottom. Your application calls Semdis.Extensions.AI or Semdis. Semdis.Extensions.AI builds on Semdis. Semdis composes Semdis.InMemory. Semdis.InMemory implements the contracts in Semdis.Abstractions. A dashed box beside InMemory shows planned store providers that would also implement the Abstractions contracts.</desc>
+  <desc id="d">A layered view from top to bottom. Your application calls Semdis.Extensions.AI or Semdis. Semdis.Extensions.AI builds on Semdis. Semdis composes Semdis.InMemory. Semdis.InMemory implements the contracts in Semdis.Abstractions. A box beside InMemory shows the database store packages, which implement the same contracts.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
@@ -39,9 +39,9 @@
   <text class="sub" x="310" y="500" text-anchor="middle">The engine today: InMemoryStore, exact and semantic</text>
   <text class="sub" x="310" y="520" text-anchor="middle">lookup, expiry, eviction, flat vector index.</text>
 
-  <rect class="planned" x="620" y="440" width="340" height="100" rx="10"/>
+  <rect class="box" x="620" y="440" width="340" height="100" rx="10"/>
   <text class="label" x="790" y="476" text-anchor="middle">Store providers</text>
-  <text class="sub" x="790" y="500" text-anchor="middle">Planned: other databases</text>
+  <text class="sub" x="790" y="500" text-anchor="middle">one package per database</text>
   <text class="sub" x="790" y="520" text-anchor="middle">behind ISemdisStore</text>
 
   <rect class="core" x="40" y="590" width="920" height="100" rx="10"/>

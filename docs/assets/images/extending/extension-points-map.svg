@@ -118,8 +118,8 @@
   <rect class="group" x="20" y="812" width="960" height="110" rx="12"/>
   <text class="gname" x="36" y="838">Planned, not built yet</text>
   <rect class="planned" x="36" y="846" width="214" height="60" rx="10"/>
-  <text class="label" x="143.0" y="873.0" text-anchor="middle">Storage providers</text>
-  <text class="sub" x="143.0" y="894.0" text-anchor="middle">Semdis.Storage.&lt;Db&gt;</text>
+  <text class="label" x="143.0" y="873.0" text-anchor="middle">More stores</text>
+  <text class="sub" x="143.0" y="894.0" text-anchor="middle">SQL Server, Azure SQL</text>
   <rect class="planned" x="270" y="846" width="214" height="60" rx="10"/>
   <text class="label" x="377.0" y="873.0" text-anchor="middle">Index algorithms</text>
   <text class="sub" x="377.0" y="894.0" text-anchor="middle">HNSW, IVF, quantization</text>
