@@ -66,8 +66,6 @@ internal sealed class SpyStore(ISemdisStore inner) : ISemdisStore
 
     public Action? OnTryStore { get; set; }
 
-    public Func<StoreResult?>? TryStoreOverride { get; set; }
-
     /// <summary>
     /// Gets or sets a step that runs when a call reaches the store, before the real store, with the token the call received. Throw from it to fail
     /// synchronously, return a faulted task to fail asynchronously, or return a task that yields, never ends, or waits for the token, to play a database.
