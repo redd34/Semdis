@@ -13,6 +13,64 @@ internal static class AbstractionsConstants
 
         /// <summary>The longest tag allowed, in characters.</summary>
         internal const int MaxTagLength = 128;
+
+        /// <summary>The expiry of a stored record that never expires, in microseconds since 1970: 2^53 - 1.</summary>
+        internal const long NeverExpires = 9007199254740991;
+    }
+
+    /// <summary>The protocol of the store base class.</summary>
+    internal static class Store
+    {
+        /// <summary>The most times one write reads the scope state and tries to write its record.</summary>
+        internal const int MaxWriteAttempts = 16;
+
+        /// <summary>The most times one invalidation tries to write the scope state.</summary>
+        internal const int MaxInvalidationAttempts = 100;
+
+        /// <summary>How many of the latest state writes a scope state remembers, so a writer can tell that its write was applied.</summary>
+        internal const int RecentWrites = 16;
+
+        /// <summary>The format of the id of one state write.</summary>
+        internal const string WriteIdFormat = "N";
+
+        /// <summary>The most marks a scope state holds before the oldest are folded into its floor.</summary>
+        internal const int MaxMarks = 128;
+
+        /// <summary>The number of marks left after that.</summary>
+        internal const int KeptMarks = 64;
+
+        /// <summary>The most records one delete call is given.</summary>
+        internal const int DeleteBatch = 100;
+
+        /// <summary>The number of records a semantic lookup asks for first.</summary>
+        internal const int FirstSearchLimit = 1;
+
+        /// <summary>The factor the number grows by when every record asked for is hidden.</summary>
+        internal const int SearchLimitGrowth = 8;
+
+        /// <summary>How far below the threshold a database's lowest score may be while the lookup still asks for more records.</summary>
+        internal const float SearchScoreSlack = 1e-4f;
+
+        /// <summary>Semantic scores at least this large are reported as exactly 1.</summary>
+        internal const float RoundsToOne = 1f - 1e-5f;
+
+        /// <summary>The mark of one exact-match key: this prefix, then the key.</summary>
+        internal const string KeyMarkPrefix = "k:";
+
+        /// <summary>The mark of one tag: this prefix, then the tag's hash.</summary>
+        internal const string TagMarkPrefix = "t:";
+
+        /// <summary>Between the exact-match mode and the storage key in the text that is hashed to a record key.</summary>
+        internal const char ModeSeparator = ':';
+
+        /// <summary>The state property for the version below which every record is invalidated.</summary>
+        internal const string FloorProperty = "floor";
+
+        /// <summary>The state property for the marks.</summary>
+        internal const string MarksProperty = "marks";
+
+        /// <summary>The state property for the latest write ids.</summary>
+        internal const string WritesProperty = "writes";
     }
 
     /// <summary>Values used to fingerprint a cache scope.</summary>
@@ -72,6 +130,21 @@ internal static class AbstractionsConstants
 
         /// <summary>Message for a zero or vanishingly small embedding.</summary>
         internal const string EmbeddingZeroOrTooSmall = "The embedding is a zero vector or its magnitude is too small.";
+
+        /// <summary>Message for a version token given to the store method that cannot report a stale scope.</summary>
+        internal const string StoreCannotReportStaleScope = "StoreAsync cannot report a stale scope. Use TryStoreAsync with ExpectedScopeVersion.";
+
+        /// <summary>Message for a question that has no storage key.</summary>
+        internal const string QuestionOnlyWhiteSpace = "The question is only white space.";
+
+        /// <summary>Message for a similarity threshold outside its range.</summary>
+        internal const string SimilarityThreshold = "The similarity threshold must be greater than 0 and at most 1.";
+
+        /// <summary>Message for a record write that was superseded on every attempt.</summary>
+        internal const string WriteAlwaysSuperseded = "The entry was not written: the database reported a newer record on every attempt. Check that the scope state is not lost or rolled back.";
+
+        /// <summary>Message for an invalidation whose state write never succeeded.</summary>
+        internal const string InvalidationNotCommitted = "The invalidation could not be confirmed: the scope state was not written after many attempts.";
     }
 
     /// <summary>Text characters used when canonicalizing questions.</summary>

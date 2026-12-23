@@ -133,6 +133,7 @@ public sealed class StructureRulesTests
     [
         ("Semdis.Abstractions.Matching.QuestionNormalizerBase", typeof(IQuestionNormalizer)),
         ("Semdis.Abstractions.Eviction.EvictionPolicyBase", typeof(IEvictionPolicy)),
+        ("Semdis.Abstractions.Stores.SemdisStoreBase", typeof(ISemdisStore)),
         ("Semdis.Abstractions.Stores.SemdisStoreFactoryBase", typeof(ISemdisStoreFactory)),
         ("Semdis.Extensions.AI.Admission.ChatAdmissionPolicyBase", typeof(IChatAdmissionPolicy)),
         ("Semdis.Extensions.AI.Eligibility.ChatEligibilityPolicyBase", typeof(IChatEligibilityPolicy)),

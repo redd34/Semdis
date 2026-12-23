@@ -1,0 +1,112 @@
+using System.Numerics.Tensors;
+using Semdis.Abstractions.Constants;
+using Semdis.Abstractions.Embeddings;
+using Semdis.Abstractions.Results;
+using Semdis.Abstractions.Scoping;
+
+namespace Semdis.Abstractions.Stores;
+
+public abstract partial class SemdisStoreBase
+{
+    /// <inheritdoc/>
+    public async ValueTask<CacheLookupResult> FindExactAsync(CacheScope scope, string question, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(scope);
+        string key = KeyOf(question);
+        await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+
+        StoreRecord? record = await ReadRecordAsync(scope.Fingerprint, key, cancellationToken).ConfigureAwait(false);
+        if (record is null || record.ExpiresAt <= Now())
+        {
+            return CacheLookupResult.Miss;
+        }
+
+        // The state is read after the record, so it knows of every invalidation that returned before this call began.
+        Ledger ledger = Ledger.Read(await ReadStateAsync(scope.Fingerprint, cancellationToken).ConfigureAwait(false));
+        return ledger.Shows(record) ? CacheLookupResult.ExactHit(EntryOf(scope, record)) : CacheLookupResult.Miss;
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask<CacheLookupResult> FindSimilarAsync(CacheScope scope, ReadOnlyMemory<float> embedding, float? threshold = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(scope);
+        float minimum = threshold ?? SimilarityThreshold;
+        if (!(minimum is > 0f and <= 1f))
+        {
+            throw new ArgumentOutOfRangeException(nameof(threshold), minimum, AbstractionsConstants.Messages.SimilarityThreshold);
+        }
+
+        float[] query = EmbeddingValidator.CreateNormalizedCopy(embedding.Span, scope.EmbeddingDimensions, nameof(embedding));
+        await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+        Ledger ledger = Ledger.Read(await ReadStateAsync(scope.Fingerprint, cancellationToken).ConfigureAwait(false));
+        long now = Now();
+
+        // The nearest records may be hidden ones that are not deleted yet, so ask for more until one can be read.
+        int limit = AbstractionsConstants.Store.FirstSearchLimit;
+        while (true)
+        {
+            IReadOnlyList<StoreRecord> records = await SearchRecordsAsync(scope.Fingerprint, query, ledger.Floor, now, limit, cancellationToken).ConfigureAwait(false);
+            StoreRecord? best = null;
+            float bestScore = float.NegativeInfinity;
+            float lowest = float.PositiveInfinity;
+            foreach (StoreRecord record in records)
+            {
+                float score = Score(query, record.Embedding.Span);
+                lowest = MathF.Min(lowest, score);
+                if (score > bestScore && record.ExpiresAt > now && ledger.Shows(record))
+                {
+                    (best, bestScore) = (record, score);
+                }
+            }
+
+            if (best is not null)
+            {
+                return bestScore >= minimum ? CacheLookupResult.SemanticHit(EntryOf(scope, best), bestScore) : CacheLookupResult.Miss;
+            }
+
+            if (records.Count < limit || lowest < minimum - AbstractionsConstants.Store.SearchScoreSlack)
+            {
+                return CacheLookupResult.Miss;
+            }
+
+            limit = (int)Math.Min((long)limit * AbstractionsConstants.Store.SearchLimitGrowth, int.MaxValue);
+        }
+    }
+
+    /// <summary>
+    /// Returns the records of a scope nearest to a vector, nearest first, among those with a
+    /// <see cref="StoreRecord.ScopeVersion"/> of at least <paramref name="minScopeVersion"/> and an
+    /// <see cref="StoreRecord.ExpiresAt"/> after <paramref name="now"/>. The search must be EXACT within the scope: an approximate
+    /// one can miss a stored answer. The default lists the scope and scores every record here, which suits small scopes.
+    /// </summary>
+    /// <param name="scope">The scope fingerprint.</param>
+    /// <param name="embedding">The query vector, of unit length, so the dot product is the cosine similarity.</param>
+    /// <param name="minScopeVersion">Records written under an older scope version are invalidated and left out.</param>
+    /// <param name="now">The time now, in microseconds since 1970-01-01 UTC.</param>
+    /// <param name="limit">The most records to return. Fewer means there are no more.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The records, with their content.</returns>
+    protected virtual async ValueTask<IReadOnlyList<StoreRecord>> SearchRecordsAsync(
+        string scope, ReadOnlyMemory<float> embedding, long minScopeVersion, long now, int limit, CancellationToken cancellationToken)
+    {
+        var found = new List<StoreRecord>();
+        await foreach (StoreRecord record in ListRecordsAsync(scope, withContent: true, cancellationToken).ConfigureAwait(false))
+        {
+            if (record.ScopeVersion >= minScopeVersion && record.ExpiresAt > now)
+            {
+                found.Add(record);
+            }
+        }
+
+        return [.. found.OrderByDescending(record => Score(embedding.Span, record.Embedding.Span)).Take(limit)];
+    }
+
+    // Both vectors are unit length. A score that rounding left just under 1 is 1.
+    private static float Score(ReadOnlySpan<float> query, ReadOnlySpan<float> stored)
+    {
+        float score = TensorPrimitives.Dot(query, stored);
+        return score >= AbstractionsConstants.Store.RoundsToOne ? 1f : score;
+    }
+}
