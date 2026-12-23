@@ -86,3 +86,9 @@ Semdis.Testing.Conformance.SemdisStoreConformanceTests.ConcurrentRemovalsOfOneEn
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.SecondStoreInstanceSeesTheSameData() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.OpenSameCache() -> Semdis.Abstractions.Interfaces.ISemdisStore!
 virtual Semdis.Testing.Conformance.SemdisStoreConformanceTests.SharesDataBetweenStores.get -> bool
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.CachesDoNotShareEntries() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ConcurrentRemovalsByTagEachRaiseTheScopeVersion() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.RecordWritesNeverReplaceANewerVersion() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.StateWritesNeedTheNextVersion() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.DeletesNeedTheSameEntryId() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.SearchReturnsTheNearestQualifyingRecords() -> System.Threading.Tasks.Task!

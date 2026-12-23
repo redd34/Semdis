@@ -84,6 +84,7 @@ public sealed class BrokenStoreDetectionTests
         Assert.Equal(
             [
                 nameof(SemdisStoreConformanceTests.CancelledTokenStopsEveryCallAndChangesNothing),
+                nameof(SemdisStoreConformanceTests.ConcurrentRemovalsByTagEachRaiseTheScopeVersion),
                 nameof(SemdisStoreConformanceTests.DuplicateTagsAreCollapsed),
                 nameof(SemdisStoreConformanceTests.HitReturnsEntryAsStored),
                 nameof(SemdisStoreConformanceTests.InvalidTagsAreRejected),
@@ -107,6 +108,7 @@ public sealed class BrokenStoreDetectionTests
         Assert.Equal(
             [
                 nameof(SemdisStoreConformanceTests.CancelledTokenStopsEveryCallAndChangesNothing),
+                nameof(SemdisStoreConformanceTests.ConcurrentRemovalsByTagEachRaiseTheScopeVersion),
                 nameof(SemdisStoreConformanceTests.LateWriteIsRejectedAfterInvalidation),
                 nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentInvalidation),
                 nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveRemovalByTagOrId),
@@ -164,6 +166,25 @@ public sealed class BrokenStoreDetectionTests
                 nameof(SemdisStoreConformanceTests.StoreWithoutTimeToLiveRefusesTimeToLive),
             ],
             (await ConformanceRunner.SkippedTests(() => new SampleStoreFactory(), sharesData: true)).Order(StringComparer.Ordinal));
+    }
+
+    // The same, for the rules of a provider built on SemdisStoreBase and for keeping caches apart.
+    [Theory]
+    [InlineData(Flaw.UnguardedRecordWrite, nameof(SemdisStoreConformanceTests.RecordWritesNeverReplaceANewerVersion))]
+    [InlineData(Flaw.CheckThenWriteState, nameof(SemdisStoreConformanceTests.ConcurrentRemovalsByTagEachRaiseTheScopeVersion), nameof(SemdisStoreConformanceTests.ConcurrentRemovalsOfOneEntryReportItOnce))]
+    [InlineData(Flaw.DeleteIgnoresEntryId, nameof(SemdisStoreConformanceTests.DeletesNeedTheSameEntryId))]
+    [InlineData(Flaw.DeleteKeepsOtherScopes, nameof(SemdisStoreConformanceTests.DeletesNeedTheSameEntryId))]
+    [InlineData(Flaw.SearchReturnsOne, nameof(SemdisStoreConformanceTests.SearchReturnsTheNearestQualifyingRecords))]
+    [InlineData(Flaw.SharedByEveryCache, nameof(SemdisStoreConformanceTests.CachesDoNotShareEntries))]
+    public async Task StoreBaseProviderThatBreaksARuleFailsItsTests(Flaw flaw, params string[] expected)
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() =>
+        {
+            var database = new SampleDatabase();
+            return new BrokenStoreFactory(context => new FlawedStore(database, context, flaw), new SampleStoreFactory().Capabilities);
+        });
+
+        Assert.Equal(expected, failed.Order(StringComparer.Ordinal));
     }
 
     [Fact]

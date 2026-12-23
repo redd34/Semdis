@@ -203,6 +203,49 @@ internal static class SemdisTestingConstants
 
         /// <summary>The rounds of the test where two calls remove one entry.</summary>
         internal const int DoubleRemoveRounds = 10;
+
+        /// <summary>The removals by tag that run at once on one scope.</summary>
+        internal const int ConcurrentInvalidations = 8;
+
+        /// <summary>The rounds of the test where removals by tag run at once.</summary>
+        internal const int ConcurrentInvalidationRounds = 10;
+    }
+
+    /// <summary>The values of the tests that call a <c>SemdisStoreBase</c> provider's own operations.</summary>
+    internal static class Records
+    {
+        /// <summary>Writes a number as a record key: 64 hexadecimal digits, as the base's keys are.</summary>
+        internal const string KeyFormat = "x64";
+
+        /// <summary>The time a search is made at, in microseconds.</summary>
+        internal const long Now = 1_000_000;
+
+        /// <summary>A scope state text, which a provider must return unchanged.</summary>
+        internal const string StateData = "kit  state 1 \"\u00E9\"";
+
+        /// <summary>The text of the next scope state.</summary>
+        internal const string NextStateData = "kit  state 2";
+
+        /// <summary>The text of a state that must not be written.</summary>
+        internal const string RefusedStateData = "kit  state refused";
+
+        /// <summary>The name of the base method that reads a state.</summary>
+        internal const string ReadState = "ReadStateAsync";
+
+        /// <summary>The name of the base method that writes a state.</summary>
+        internal const string TryWriteState = "TryWriteStateAsync";
+
+        /// <summary>The name of the base method that reads a record.</summary>
+        internal const string ReadRecord = "ReadRecordAsync";
+
+        /// <summary>The name of the base method that writes a record.</summary>
+        internal const string WriteRecord = "WriteRecordAsync";
+
+        /// <summary>The name of the base method that deletes records.</summary>
+        internal const string DeleteRecords = "DeleteRecordsAsync";
+
+        /// <summary>The name of the base method that searches records.</summary>
+        internal const string SearchRecords = "SearchRecordsAsync";
     }
 
     /// <summary>
@@ -260,6 +303,9 @@ internal static class SemdisTestingConstants
 
         /// <summary>The store reports time to live, so the refusal test does not apply.</summary>
         internal const string HasTimeToLive = "The store reports StoreCapabilities.TimeToLive, so it need not refuse a time to live.";
+
+        /// <summary>The store is not built on the store base class.</summary>
+        internal const string NotAStoreBase = "The store does not derive from SemdisStoreBase.";
 
         /// <summary>The suite does not say that two stores of one cache share data.</summary>
         internal const string NoSharedData = "The suite does not set SharesDataBetweenStores.";

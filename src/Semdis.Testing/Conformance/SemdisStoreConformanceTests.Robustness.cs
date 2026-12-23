@@ -280,6 +280,51 @@ public abstract partial class SemdisStoreConformanceTests
         AssertMiss(await second.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token));
     }
 
+    /// <summary>
+    /// Two caches keep their data apart, although their scopes are equal: a scope fingerprint does not include the cache name. An
+    /// entry of one is a miss in the other, is not counted there, and survives the other's removal of the scope and compaction.
+    /// </summary>
+    [Fact]
+    public async Task CachesDoNotShareEntries()
+    {
+        ISemdisStore first = CreateStore();
+        ISemdisStore second = CreateStore();
+        CacheScope scope = ScopeFor();
+        CacheEntry entry = await PutAsync(first, scope, SemdisTestingConstants.Texts.Question, Axis());
+
+        AssertMiss(await second.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token));
+        AssertMiss(await second.FindSimilarAsync(scope, Axis(), cancellationToken: Token));
+        Assert.Equal(0, (await second.GetStatsAsync(Token)).EntryCount);
+        await second.RemoveScopeAsync(scope, Token);
+        await second.CompactAsync(Token);
+
+        Assert.Equal(entry.Id, (await first.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token)).Entry?.Id);
+    }
+
+    /// <summary>
+    /// Removals by tag that run at once on one scope each raise its version. A store that writes the version in a step after the one
+    /// that checked it loses some of them, and with a lost removal an answer can come back.
+    /// </summary>
+    [Fact]
+    public async Task ConcurrentRemovalsByTagEachRaiseTheScopeVersion()
+    {
+        RequireCapability(StoreCapabilities.Tags, SemdisTestingConstants.Skips.NoTags);
+        ISemdisStore store = CreateStore();
+        CacheScope scope = ScopeFor();
+        for (int round = 0; round < SemdisTestingConstants.Limits.ConcurrentInvalidationRounds; round++)
+        {
+            long before = await store.GetScopeVersionAsync(scope, Token);
+
+            await Task.WhenAll(Enumerable.Range(0, SemdisTestingConstants.Limits.ConcurrentInvalidations)
+                .Select(number => Task.Run(
+                    async () => await store.RemoveByTagAsync(scope, SemdisTestingConstants.Texts.TagRefunds + number.ToString(CultureInfo.InvariantCulture), Token),
+                    Token)));
+
+            long after = await store.GetScopeVersionAsync(scope, Token);
+            Assert.True(after - before >= SemdisTestingConstants.Limits.ConcurrentInvalidations);
+        }
+    }
+
     private static string Numbered(int number) => SemdisTestingConstants.Texts.Question + number.ToString(CultureInfo.InvariantCulture);
 
     private static Task InParallelAsync(int count, Func<int, Task> action)
