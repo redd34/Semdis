@@ -96,11 +96,20 @@ internal static class PostgreSqlConstants
         /// <summary>Creates the schema when it is missing.</summary>
         internal const string CreateSchema = "CREATE SCHEMA IF NOT EXISTS {0}";
 
-        /// <summary>Creates the entries table. <c>key_hash</c> is the SHA-256 of the exact-match mode and storage key, so long questions fit a btree.</summary>
+        /// <summary>
+        /// Creates the entries table when it is missing. <c>key_hash</c> is the SHA-256 of the exact-match mode and storage key, so long questions
+        /// fit a btree. The vector and the scope stay in the row, because an exact search reads both for every entry; with the vector alone,
+        /// PostgreSQL would make room for it by moving the scope out. MAIN, not PLAIN, so a vector wider than a page still moves out.
+        /// The storage is set in the same step that creates the table, so a table that exists, or that another process creates first, is never
+        /// altered: that takes an exclusive lock. (CREATE TABLE accepts STORAGE itself only from PostgreSQL 16.)
+        /// </summary>
         internal const string CreateEntries =
-            "CREATE TABLE IF NOT EXISTS {1} (id uuid NOT NULL, scope text NOT NULL, key_hash bytea NOT NULL, question text NOT NULL, response text NOT NULL, "
+            "DO $$ BEGIN IF to_regclass('{1}') IS NULL THEN "
+            + "CREATE TABLE {1} (id uuid NOT NULL, scope text NOT NULL, key_hash bytea NOT NULL, question text NOT NULL, response text NOT NULL, "
             + "embedding vector({4}) NOT NULL, tags text[] NOT NULL, expires_at timestamptz, created_at timestamptz NOT NULL, "
-            + "CONSTRAINT \"{3}" + Names.PrimaryKeySuffix + "\" PRIMARY KEY (id), CONSTRAINT \"{3}" + Names.UniqueKeySuffix + "\" UNIQUE (scope, key_hash))";
+            + "CONSTRAINT \"{3}" + Names.PrimaryKeySuffix + "\" PRIMARY KEY (id), CONSTRAINT \"{3}" + Names.UniqueKeySuffix + "\" UNIQUE (scope, key_hash)); "
+            + "ALTER TABLE {1} ALTER COLUMN embedding SET STORAGE MAIN, ALTER COLUMN scope SET STORAGE MAIN; "
+            + "END IF; END $$";
 
         /// <summary>Creates the HNSW index. Embeddings are stored at unit length, so inner product orders like cosine.</summary>
         internal const string CreateVectorIndex = "CREATE INDEX IF NOT EXISTS \"{3}" + Names.VectorIndexSuffix + "\" ON {1} USING hnsw (embedding vector_ip_ops)";
