@@ -74,18 +74,16 @@ For a cache named `orders` in schema `public` with a 1536-dimension embedder:
 CREATE EXTENSION IF NOT EXISTS vector;   -- 0.8 or later
 CREATE TABLE IF NOT EXISTS "public"."semdis_orders" (
     id uuid NOT NULL,                    -- Guid v7 from the store's clock
-    scope text NOT NULL,                 -- CacheScope.Fingerprint
+    scope text STORAGE MAIN NOT NULL,    -- CacheScope.Fingerprint
     key_hash bytea NOT NULL,             -- SHA-256 of the exact-match mode and the question's storage key
     question text NOT NULL,              -- as given
     response text NOT NULL,
-    embedding vector(1536) NOT NULL,     -- unit length
+    embedding vector(1536) STORAGE MAIN NOT NULL,   -- unit length
     tags text[] NOT NULL,                -- validated, de-duplicated
     expires_at timestamptz,              -- NULL never expires
     created_at timestamptz NOT NULL,
     CONSTRAINT "semdis_orders$pkey" PRIMARY KEY (id),
     CONSTRAINT "semdis_orders$key" UNIQUE (scope, key_hash));
--- Keep what an exact search reads in the row. The store runs this only on a table it creates; see "Storage of the vectors" below.
-ALTER TABLE "public"."semdis_orders" ALTER COLUMN embedding SET STORAGE MAIN, ALTER COLUMN scope SET STORAGE MAIN;
 CREATE INDEX IF NOT EXISTS "semdis_orders$tags" ON "public"."semdis_orders" USING gin (tags);
 CREATE INDEX IF NOT EXISTS "semdis_orders$expiry" ON "public"."semdis_orders" (expires_at) WHERE expires_at IS NOT NULL;
 CREATE TABLE IF NOT EXISTS "public"."semdis_orders$versions" (
@@ -96,6 +94,8 @@ CREATE TABLE IF NOT EXISTS "public"."semdis_orders$versions" (
 -- Only with UseHnswIndex = true:
 CREATE INDEX IF NOT EXISTS "semdis_orders$hnsw" ON "public"."semdis_orders" USING hnsw (embedding vector_ip_ops);
 ```
+
+`STORAGE MAIN` inside `CREATE TABLE` needs PostgreSQL 16 or later. On an older server leave both out and, on the new table only, run the `ALTER TABLE` from [storage of the vectors](#storage-of-the-vectors). The store itself creates the same table on every version.
 
 Every name but the entries table ends in a suffix that starts with `$`, a character a cache name cannot contain, so the names of two caches never meet (caches `foo` and `foo_hnsw`, or `x` and `x_versions`, coexist with all their objects).
 If the table exists with another vector length (the embedder changed), the first call fails with an `InvalidOperationException` that names both lengths; the store never migrates data. Use a new cache name, or drop both tables.
@@ -117,7 +117,7 @@ What it costs, measured with 1,280-character answers:
 ALTER TABLE "public"."semdis_orders" ALTER COLUMN embedding SET STORAGE MAIN, ALTER COLUMN scope SET STORAGE MAIN;
 ```
 
-It applies to rows written from then on. An old row moves only when its vector is written again, for example when the store replaces the entry, so a cache with a time to live changes over by itself. To move all rows at once, also run `VACUUM FULL "public"."semdis_orders"`. That rewrites the table, blocks every read and write until it is done, and needs free disk space for a second copy. A plain `VACUUM` and `UPDATE ... SET embedding = embedding` do **not** move the vectors.
+It applies to rows written from then on. An old row moves only when its vector is written again, for example when the store replaces the entry. A time to live alone changes nothing: an expired row keeps its old storage until it is replaced, or until `CompactAsync` deletes it. To move all rows at once, also run `VACUUM FULL "public"."semdis_orders"`. That rewrites the table, blocks every read and write until it is done, and needs free disk space for a second copy. A plain `VACUUM` and `UPDATE ... SET embedding = embedding` do **not** move the vectors.
 
 ### How it maps the contract
 

@@ -381,7 +381,6 @@ public class PgVectorStore : ISemdisStore
                 Sql.CreateExtension,
                 Format(Sql.CreateSchema),
                 Format(Sql.CreateEntries),
-                .. state.Dimensions is null ? [Format(Sql.KeepSearchedColumnsInRow)] : Array.Empty<string>(), // never lock a table that is already in use
                 .. _useHnswIndex ? [Format(Sql.CreateVectorIndex)] : Array.Empty<string>(),
                 Format(Sql.CreateTagIndex),
                 Format(Sql.CreateExpiryIndex),
