@@ -1,0 +1,15 @@
+#nullable enable
+Semdis.Storage.Sqlite.SqliteStore
+Semdis.Storage.Sqlite.SqliteStore.SqliteStore(string! connectionString, Semdis.Abstractions.Stores.StoreCreationContext! context) -> void
+Semdis.Storage.Sqlite.SqliteStoreFactory
+Semdis.Storage.Sqlite.SqliteStoreFactory.SqliteStoreFactory(string! connectionString) -> void
+override Semdis.Storage.Sqlite.SqliteStore.CountRecordsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long>
+override Semdis.Storage.Sqlite.SqliteStore.DeleteRecordsAsync(System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>! records, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+override Semdis.Storage.Sqlite.SqliteStore.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+override Semdis.Storage.Sqlite.SqliteStore.ListRecordsAsync(string? scope, bool withContent, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Semdis.Abstractions.Stores.StoreRecord!>!
+override Semdis.Storage.Sqlite.SqliteStore.ReadRecordAsync(string! scope, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreRecord?>
+override Semdis.Storage.Sqlite.SqliteStore.ReadStateAsync(string! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreScopeState?>
+override Semdis.Storage.Sqlite.SqliteStore.TryWriteStateAsync(string! scope, Semdis.Abstractions.Stores.StoreScopeState! state, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+override Semdis.Storage.Sqlite.SqliteStore.WriteRecordAsync(Semdis.Abstractions.Stores.StoreRecord! record, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreWriteOutcome>
+override Semdis.Storage.Sqlite.SqliteStoreFactory.Capabilities.get -> Semdis.Abstractions.Stores.StoreCapabilities
+override Semdis.Storage.Sqlite.SqliteStoreFactory.CreateStore(Semdis.Abstractions.Stores.StoreCreationContext! context) -> Semdis.Abstractions.Interfaces.ISemdisStore!
