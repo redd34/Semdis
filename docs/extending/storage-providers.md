@@ -36,12 +36,13 @@
 | **Time** | Takes the time from the `TimeProvider` it was built with. | Take every timestamp (expiry, entry ids) from `StoreCreationContext.TimeProvider`, never from `DateTimeOffset.UtcNow`. The conformance kit moves a fake clock and checks expiry against it. |
 | **Concurrency** | Per-partition reader-writer locks. Lookups allocate nothing. | Your store is called by many threads. Do not hold a lock across a network call that could stall readers. |
 
-A database store may differ from `InMemoryStore` in four ways, and no other:
+A database store may differ from `InMemoryStore` in five ways, and no other:
 
 - **Text is kept exactly or refused.** A database that cannot hold a character (U+0000, an unpaired surrogate) throws and stores nothing. It never changes the text.
 - **Removal counts and statistics may be approximate** when other calls run at the same time.
 - **A database item limit** may give `RejectedTooLarge` (`StoreAsync` throws `CacheEntryTooLargeException`) from a store that does not report `SizeLimits`.
 - **A versioned write is ordered at its version check.** In a store built on `SemdisStoreBase`, an invalidation that lands while the write is in flight and does not target the entry (another tag, another id) does not reject it. `InMemoryStore` and the PostgreSQL store reject such a write. A targeted entry is never readable in any store.
+- **The status of writes that race on one question may be approximate.** Two of them may both report `Stored`, and one that was applied and then replaced at once by a newer one may report `RejectedStaleScope`.
 
 ## PostgreSQL with pgvector
 
@@ -167,7 +168,7 @@ Six stores derive from [`SemdisStoreBase`](#write-a-provider-on-semdisstorebase)
 - Their public types are `[Experimental("SEMDIS001")]`, like the base class, so add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to your project.
 - A semantic lookup is **exact** within its scope. No store uses an approximate index.
 - Expiry is decided with the cache's clock, never with the database's own time to live. Expired and invalidated entries that are still stored are deleted by `CompactAsync`; call it on a schedule. `GetStatsAsync` counts them too and reports a size of 0.
-- An exact hit reads the database twice (the record, then the scope's state), an exact miss once. The chat middleware's `Timeouts.ExactLookup` (25 ms) also covers its read of the scope version, so a database over a network usually needs a longer one.
+- An exact hit reads the database twice (the record, then the scope's state), an exact miss once. A semantic lookup searches, and reads the state only when an entry matches. The chat middleware's `Timeouts.ExactLookup` (25 ms) also covers its read of the scope version, so a database over a network usually needs a longer one.
 - **Never restore the data of a cache to an older point in time while it is in use**, and never delete a scope state. A state that goes back can make removed answers readable again.
 - The cancellation token goes to the driver where the driver takes one.
 - Each is tested against one container or emulator (SQLite against a file). Managed cloud services, clusters, failover and power loss were not tried.
@@ -202,9 +203,9 @@ var factory = new CosmosDbStoreFactory(client);
 - A database without shared throughput, which vector search does not support.
 - Other options: `DatabaseId` (`semdis`), `ContainerPrefix` (`semdis_`) and `CreateIfNotExists` (`true`). Each cache has its own container, partitioned by `/pk` (the scope), with a float32 cosine vector policy on `/embedding`, no vector index and no default time to live.
 
-**Cost.** A semantic lookup reads the scope's state and runs one query in one partition that compares every entry of the scope, so request units grow with the scope. A write reads the state and creates the item; replacing one takes a second request. Statistics and compaction query every partition. Request units and latency were not measured on Azure. The store creates a container without a throughput setting, so create it yourself to choose one.
+**Cost.** A semantic lookup runs one query in one partition that compares every entry of the scope, so request units grow with the scope, and reads the scope's state when an entry matches. A write reads the state and creates the item; replacing one takes a second request. Statistics and compaction query every partition. Request units and latency were not measured on Azure. The store creates a container without a throughput setting, so create it yourself to choose one.
 
-**Limits.** An item, so an entry with its vector, is at most 2 MB. A scope is one logical partition, at most 20 GB. At most 4096 dimensions. A cache name, database id or container prefix may not hold `/`, `\`, `?`, `#`, `%` or control characters.
+**Limits.** An item, so an entry with its vector, is at most 2 MB. A scope is one logical partition, at most 20 GB. At most 4096 dimensions. A cache name, database id or container prefix may not hold `/`, `\`, `?`, `#`, `%`, control characters or unpaired surrogates. In one database no `ContainerPrefix` may be the start of another, or two caches can share a container: the prefix and the cache name are joined with nothing between them.
 
 Tested on the vNext emulator only, which does not report a container's vector policy.
 
@@ -251,11 +252,11 @@ var factory = new QdrantStoreFactory(client);
 - **Qdrant 1.16 or later** (conditional writes). An older server is refused.
 - Each cache has the collections `<prefix><cache>` and `<prefix><cache>$state`. Options: `CollectionPrefix` (`semdis_`) and `CreateCollections` (`true`). No prefix on a server may be the start of another, or two caches can meet.
 - Strict mode, where it is on, must allow exact search, a query limit of at least 256 and at least 200 filter conditions.
-- The store raises each collection's write consistency factor to its replication factor, so on a cluster a write fails when too few replicas are up. With `CreateCollections = false` a lower factor is refused.
+- **One replica of each collection.** A replication factor above 1 is refused, because while replicas disagree Qdrant leaves a point out of a majority read, and a scope state that is left out looks like one that was never written: a removed answer can then be read. `QdrantStoreOptions.AllowReplication` accepts that risk. The store then raises each collection's write consistency factor to its replication factor, so a write fails when too few replicas are up; with `CreateCollections = false` a lower factor is refused.
 
 **Cost.** A lookup searches the scope with `exact=true`, so it grows with the scope. A write reads the scope's state, reads the point it replaces, upserts and reads back.
 
-**Limits.** A cache name holds ASCII letters, digits, `_` and `-`, and with the prefix at most 249 characters. Use names that differ in more than case.
+**Limits.** A cache name holds ASCII letters, digits, `_` and `-`, and with the prefix at most 249 characters. Use names that differ in more than case. An entry must fit in one gRPC reply: over about 4 MB it can be stored but not read, unless you raise the client's receive limit.
 
 Tested on one node of Qdrant 1.20.0. **A cluster was not tested: do not rely on invalidation there without testing it.**
 
@@ -276,14 +277,14 @@ var factory = new RedisStoreFactory(connection);
 **Needs.**
 
 - **Redis 8 or later** with vector sets (`VADD`). Servers without them are refused. Vector sets were introduced as beta.
-- A server that keeps what it acknowledged: `appendonly yes`, `appendfsync always`, `no-appendfsync-on-rewrite no` and no `allkeys-*` eviction. **The default Redis configuration is refused.** `RedisStoreOptions.AllowDataLoss` accepts such a server; a removed answer can then come back after a crash.
+- A server that keeps what it acknowledged: `appendonly yes`, `appendfsync always`, `no-appendfsync-on-rewrite no`, no `allkeys-*` eviction and **no replicas**. **The default Redis configuration is refused.** `RedisStoreOptions.AllowDataLoss` accepts such a server; a removed answer can then come back after a crash or a failover.
 - `allowAdmin=true` and the right to run `CONFIG GET` and `INFO`, unless `AllowDataLoss` is set. The settings are read once. An ACL user's commands are listed in the XML documentation of `RedisStore`.
 - `aof-use-rdb-preamble yes` (the default), or Redis cannot rewrite its append-only file once a vector set exists. The store does not check it.
 - Options: `KeyPrefix` (`semdis`) and `AllowDataLoss` (`false`). All keys of a scope share one hash tag.
 
 **Cost.** A semantic lookup scores every vector of the scope inside the server, which blocks the server for that time. Every acknowledged write waits for the disk. A full server (`noeviction`) refuses new entries but still invalidates and removes.
 
-**Limits.** At most 65536 dimensions. A cache name may not hold `{`, `}` or `:`. The state of a scope is never removed. Replication is asynchronous: **a failover can lose an acknowledged invalidation**, and no setting the store checks prevents it.
+**Limits.** At most 65536 dimensions. A cache name may not hold `{`, `}` or `:`. The state of a scope is never removed. Replication is asynchronous, so **a failover can lose an acknowledged invalidation**. That is why replicas are refused by default; one that is added after the first use is not noticed.
 
 Tested on a single server and a one-node cluster. Several nodes, Sentinel and managed Redis were not tried.
 
@@ -301,16 +302,16 @@ var factory = new MongoDbStoreFactory(database);
 
 **Needs.**
 
-- A standalone server, a replica set or a sharded cluster. No replica set, transactions or vector search index are required.
+- A standalone server, a replica set or a sharded cluster, where the two collections stay **unsharded** (the store creates them so). No replica set, transactions or vector search index are required.
 - Each cache has the collections `semdis_records_<cache>` and `semdis_state_<cache>`. The store has no options.
-- Rights to find, insert, update and remove in them, and to list collections and indexes and create an index.
-- Not the `local` database, and no capped collection, time to live index or extra unique index on the two collections. This is checked on first use.
+- Rights to find, insert, update and remove in them, to list collections and indexes, to run `collStats` and to create an index. The `readWrite` role has them all.
+- Not the `local` database, and no capped or sharded collection, time to live index or extra unique index on the two collections. This is checked on first use.
 
 **Cost.** The store writes with majority, journaled write concern, whatever the client is set to, and reads from the primary. On a replica set or a sharded cluster it reads scope states, and lists records for removal and compaction, with **linearizable** read concern, so a replaced primary cannot answer from old data; each such read costs a round trip to a majority, and fails when no majority answers in time (10 seconds for a state, 60 for a listing). A semantic lookup reads every record of the scope and scores it in the application, so it suits small scopes.
 
-**Limits.** A document is at most 16 MB. A cache name may not hold `$`, a null character or `.system.`, and the namespace is at most 235 bytes. The kind of server is asked once, so restart the application after turning a standalone into a replica set. MongoDB promises linearizability for reads of one document, which a state read is; for listings the store relies on the server's check that it is still the primary.
+**Limits.** A document is at most 16 MB. A cache name may not hold `$`, a null character or `.system.`, and the namespace is at most 235 bytes. The kind of server is asked once, so restart the application after turning a standalone into a replica set. MongoDB promises linearizability for reads of one document, which a state read is; for listings the store relies on the server's check that it is still the primary. Lookups read the entries themselves with majority read concern, so while a primary is being replaced a lookup can return an answer that was **just replaced**, never one that was removed.
 
-Tested on a standalone server and a single-node replica set of MongoDB 8. A network partition of a three-node replica set was checked once by hand, and sharding was not tried.
+Tested on a standalone server and a single-node replica set of MongoDB 8. A network partition of a three-node replica set was checked once by hand. A sharded cluster was tried with one shard only.
 
 ### SQLite
 
@@ -367,7 +368,7 @@ The rules that are easy to get wrong:
 
 - **Keep caches apart.** Every read, write, delete, listing, count and search is confined to `context.CacheName`. A scope fingerprint does not include the cache name.
 - **Return `Superseded` only when a record with a greater `ScopeVersion` is stored.** The base writes a record once and never retries, so a wrong `Superseded` is a lost write that is reported as stored. A record that is gone when you read it back is not `Superseded`.
-- **A listing must include every record whose write completed before it began.** `RemoveAsync(id)` finds its entry by listing, and an entry it misses stays readable.
+- **A listing must include every record whose write completed before it began.** `RemoveAsync(id)` finds its entry by listing, and an entry it misses stays readable. The base deletes records while it reads a listing, and that must not make the listing skip others.
 - **One delete call can hold records of several scopes**, and only their scope, key and entry id may be read.
 - **`SearchRecordsAsync` returns at most `limit` records, or every qualifying one.** Any other count tells the base there are no more.
 - A state's `Data` is opaque text: return it unchanged. Return a record's vector bit for bit.
@@ -378,7 +379,7 @@ The rules that are easy to get wrong:
 1. A state read is linearizable.
 2. A compare-and-swap of one record, and an upsert of one record guarded by a version, are each atomic.
 3. An acknowledged write is not lost, rolled back, expired or evicted.
-4. A completed record write is visible to every later read and listing. A search that lags only costs hits.
+4. A completed record write is visible to every later read and listing. So is it to a search: one that lags misses answers, and can return one that was just replaced.
 
 The first and third are what safety depends on. An eventually consistent service, such as a search service with a delayed index and no conditional write, cannot qualify alone.
 

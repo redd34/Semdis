@@ -31,7 +31,7 @@ Fixes for defects found by trying Semdis the way a new user would, and for two w
 - The `NothingCached` warning (event 2017) for `unknown_options` names the options type and the unknown properties, never their values.
 - When an embedding generator reports no vector size, as the common OpenAI and Ollama adapters do, the error names the model and says how to give the size.
 - `Semdis.Testing`: sixteen more conformance tests (73 in all) check what a database makes hard, such as large scopes, unusual text, separate caches, and the members of a `SemdisStoreBase` provider. A third-party store that passed before may newly fail.
-- A store may now differ from the in-memory one in these ways: it keeps text exactly or refuses it; its removal counts and statistics may be approximate under concurrency; it may give `RejectedTooLarge`, or throw `CacheEntryTooLargeException`, for a database item limit without reporting `SizeLimits`; and a versioned write is ordered at its version check, so in a `SemdisStoreBase` store an invalidation that does not target the entry and lands during the write does not reject it.
+- A store may now differ from the in-memory one in these ways: it keeps text exactly or refuses it; its removal counts and statistics may be approximate under concurrency, as may the status of writes that race on one question; it may give `RejectedTooLarge`, or throw `CacheEntryTooLargeException`, for a database item limit without reporting `SizeLimits`; and a versioned write is ordered at its version check, so in a `SemdisStoreBase` store an invalidation that does not target the entry and lands during the write does not reject it.
 
 ### Fixed
 
