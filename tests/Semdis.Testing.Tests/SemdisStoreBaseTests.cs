@@ -344,6 +344,26 @@ public sealed class SemdisStoreBaseTests
         Assert.Null(await ExactAnswer("untouched"));
     }
 
+    // The removal that overflows the marks must keep its own mark: the late write is newer than the floor that the others are folded into.
+    [Fact]
+    public async Task MarkTrimmingKeepsTheNewestMarks()
+    {
+        const int maxMarks = 128;
+        for (int i = 0; i < maxMarks; i++)
+        {
+            await _store.RemoveByTagAsync(s_scope, UnrelatedTag + i, Ct);
+        }
+
+        SamplePause pause = _database.Pause(SampleOperation.WriteRecord);
+        Task<StoreResult> late = TryPut(Question, "late", maxMarks, Tag);
+        await Reached(pause);
+        await _store.RemoveByTagAsync(s_scope, Tag, Ct);
+        pause.Release();
+
+        Assert.True((await late).IsStored);
+        await AssertMisses(Question);
+    }
+
     [Fact]
     public async Task HiddenCloserCandidatesDoNotMaskALiveMatch()
     {
