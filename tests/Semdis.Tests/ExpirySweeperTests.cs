@@ -200,16 +200,35 @@ public sealed class ExpirySweeperTests : IDisposable
     }
 
     [Fact]
-    public void Disposing_Synchronously_Also_Stops_The_Timer()
+    public async Task Disposing_Synchronously_Also_Stops_The_Sweeping()
     {
-        var store = new SignallingStore();
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var store = new SignallingStore
+        {
+            OnCompact = async token =>
+            {
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, token);
+                }
+                finally
+                {
+                    cancelled.SetResult();
+                }
+            },
+        };
         ServiceProvider services = Build(b => b.AddCache("faq", c => c.UseStore(store)).AddSweeper(o => o.Interval = s_interval));
         _ = services.GetRequiredKeyedService<ISemdisCache>("faq");
-
-        services.Dispose();
-
         _time.Advance(s_interval);
-        Assert.Equal(0, store.Calls);
+        await store.CompactedAsync(Ct);
+
+#pragma warning disable VSTHRD103, S6966 // The synchronous path is what this test is about.
+        services.Dispose();
+#pragma warning restore VSTHRD103, S6966
+
+        await cancelled.Task.WaitAsync(Ct); // the timer waits on the same token as the sweep
+        _time.Advance(s_interval);
+        Assert.Equal(1, store.Calls);
     }
 
     [Fact]
