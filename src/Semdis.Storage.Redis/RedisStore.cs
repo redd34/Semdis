@@ -1,8 +1,8 @@
 using System.Buffers;
+using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Semdis.Abstractions.Stores;
@@ -147,7 +147,7 @@ public class RedisStore : SemdisStoreBase
                 WriteTags(record.Tags),
                 record.Question,
                 record.Response,
-                Bytes(record.Embedding.Span),
+                BytesOf(record.Embedding.Span),
             ],
             cancellationToken).ConfigureAwait(false);
         return (StoreWriteOutcome)(int)outcome;
@@ -196,7 +196,7 @@ public class RedisStore : SemdisStoreBase
         RedisResult result = await RunAsync(
             RedisConstants.Scripts.Search,
             [tag + RedisConstants.Keys.Vectors],
-            [tag + RedisConstants.Keys.Record, Bytes(embedding.Span), limit, minScopeVersion, now],
+            [tag + RedisConstants.Keys.Record, BytesOf(embedding.Span), limit, minScopeVersion, now],
             cancellationToken).ConfigureAwait(false);
 
         // Each reply holds the fields of one record, then its exact-match key.
@@ -294,7 +294,27 @@ public class RedisStore : SemdisStoreBase
         return sections.SelectMany(section => section).DistinctBy(pair => pair.Key, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
     }
 
-    private static byte[] Bytes(ReadOnlySpan<float> vector) => MemoryMarshal.AsBytes(vector).ToArray();
+    private static byte[] BytesOf(ReadOnlySpan<float> vector)
+    {
+        byte[] bytes = new byte[vector.Length * sizeof(float)];
+        for (int i = 0; i < vector.Length; i++)
+        {
+            BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * sizeof(float)), vector[i]);
+        }
+
+        return bytes;
+    }
+
+    private static float[] VectorOf(ReadOnlySpan<byte> bytes)
+    {
+        float[] vector = new float[bytes.Length / sizeof(float)];
+        for (int i = 0; i < vector.Length; i++)
+        {
+            vector[i] = BinaryPrimitives.ReadSingleLittleEndian(bytes[(i * sizeof(float))..]);
+        }
+
+        return vector;
+    }
 
     private static byte[] WriteTags(IReadOnlyList<string> tags)
     {
@@ -331,7 +351,7 @@ public class RedisStore : SemdisStoreBase
             content ? values[4].ToString() : string.Empty,
             content ? values[5].ToString() : string.Empty,
             ReadTags(values[3]),
-            content ? MemoryMarshal.Cast<byte, float>(((ReadOnlyMemory<byte>)values[6]).Span).ToArray() : default(ReadOnlyMemory<float>),
+            content ? VectorOf(((ReadOnlyMemory<byte>)values[6]).Span) : default(ReadOnlyMemory<float>),
             (long)values[2]);
     }
 

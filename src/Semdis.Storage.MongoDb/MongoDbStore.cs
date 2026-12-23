@@ -1,7 +1,7 @@
+using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Text;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -328,9 +328,31 @@ public class MongoDbStore : SemdisStoreBase
         { Fields.Question, record.Question },
         { Fields.Response, record.Response },
         { Fields.Tags, new BsonArray(record.Tags) },
-        { Fields.Embedding, new BsonBinaryData(MemoryMarshal.AsBytes(record.Embedding.Span).ToArray()) },
+        { Fields.Embedding, new BsonBinaryData(BytesOf(record.Embedding.Span)) },
         { Fields.ExpiresAt, record.ExpiresAt },
     };
+
+    private static byte[] BytesOf(ReadOnlySpan<float> vector)
+    {
+        byte[] bytes = new byte[vector.Length * sizeof(float)];
+        for (int i = 0; i < vector.Length; i++)
+        {
+            BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * sizeof(float)), vector[i]);
+        }
+
+        return bytes;
+    }
+
+    private static float[] VectorOf(ReadOnlySpan<byte> bytes)
+    {
+        float[] vector = new float[bytes.Length / sizeof(float)];
+        for (int i = 0; i < vector.Length; i++)
+        {
+            vector[i] = BinaryPrimitives.ReadSingleLittleEndian(bytes[(i * sizeof(float))..]);
+        }
+
+        return vector;
+    }
 
     private static StoreRecord RecordOf(BsonDocument document, bool withContent) => new(
         document[Fields.Scope].AsString,
@@ -340,6 +362,6 @@ public class MongoDbStore : SemdisStoreBase
         withContent ? document[Fields.Question].AsString : string.Empty,
         withContent ? document[Fields.Response].AsString : string.Empty,
         [.. document[Fields.Tags].AsBsonArray.Select(tag => tag.AsString)],
-        withContent ? MemoryMarshal.Cast<byte, float>(document[Fields.Embedding].AsByteArray).ToArray() : default(ReadOnlyMemory<float>),
+        withContent ? VectorOf(document[Fields.Embedding].AsByteArray) : default(ReadOnlyMemory<float>),
         document[Fields.ExpiresAt].AsInt64);
 }

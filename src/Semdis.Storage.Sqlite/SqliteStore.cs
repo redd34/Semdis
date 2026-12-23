@@ -1,8 +1,8 @@
 using System.Buffers;
+using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
@@ -142,7 +142,7 @@ public class SqliteStore : SemdisStoreBase
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Question, record.Question);
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Response, record.Response);
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Tags, WriteTags(record.Tags));
-            upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Embedding, MemoryMarshal.AsBytes(record.Embedding.Span).ToArray());
+            upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Embedding, BytesOf(record.Embedding.Span));
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Expires, record.ExpiresAt);
             if (await upsert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 0)
             {
@@ -269,10 +269,32 @@ public class SqliteStore : SemdisStoreBase
         {
             question = reader.GetString(6);
             response = reader.GetString(7);
-            embedding = MemoryMarshal.Cast<byte, float>(reader.GetFieldValue<byte[]>(8)).ToArray();
+            embedding = VectorOf(reader.GetFieldValue<byte[]>(8));
         }
 
         return new StoreRecord(reader.GetString(0), reader.GetString(1), reader.GetGuid(2), reader.GetInt64(3), question, response, ReadTags(reader.GetString(4)), embedding, reader.GetInt64(5));
+    }
+
+    private static byte[] BytesOf(ReadOnlySpan<float> vector)
+    {
+        byte[] bytes = new byte[vector.Length * sizeof(float)];
+        for (int i = 0; i < vector.Length; i++)
+        {
+            BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * sizeof(float)), vector[i]);
+        }
+
+        return bytes;
+    }
+
+    private static float[] VectorOf(ReadOnlySpan<byte> bytes)
+    {
+        float[] vector = new float[bytes.Length / sizeof(float)];
+        for (int i = 0; i < vector.Length; i++)
+        {
+            vector[i] = BinaryPrimitives.ReadSingleLittleEndian(bytes[(i * sizeof(float))..]);
+        }
+
+        return vector;
     }
 
     private static string WriteTags(IReadOnlyList<string> tags)
