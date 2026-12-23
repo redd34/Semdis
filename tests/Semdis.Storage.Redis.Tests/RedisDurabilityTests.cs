@@ -83,7 +83,7 @@ public sealed class RedisDurabilityTests(RedisDurabilityTests.Server server) : I
 
         await PutAsync(store, "question", 1f, 0f, "first");
         CacheEntry replaced = await PutAsync(store, "question", 0f, 1f, "second");
-        Assert.True((await store.FindSimilarAsync(s_scope, new float[] { 0f, 1f }, cancellationToken: Token)).IsHit);
+        Assert.True((await store.FindSimilarAsync(s_scope, new[] { 0f, 1f }, cancellationToken: Token)).IsHit);
         Assert.Equal(1, (await store.GetStatsAsync(Token)).EntryCount);
         Assert.Equal(0, await store.CompactAsync(Token));
         Assert.True(await store.RemoveAsync(s_scope, replaced.Id, Token));
@@ -141,7 +141,7 @@ public sealed class RedisDurabilityTests(RedisDurabilityTests.Server server) : I
         await container.StartAsync(Token);
 
         await using ConnectionMultiplexer after = await RedisFixture.ConnectAsync(container.GetConnectionString());
-        CacheLookupResult found = await Open(after, "semdis-restart", clock).FindSimilarAsync(s_scope, new float[] { 0f, 1f }, cancellationToken: Token);
+        CacheLookupResult found = await Open(after, "semdis-restart", clock).FindSimilarAsync(s_scope, new[] { 0f, 1f }, cancellationToken: Token);
 
         Assert.True(found.IsHit);
     }

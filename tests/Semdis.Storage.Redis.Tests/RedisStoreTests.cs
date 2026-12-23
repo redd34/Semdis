@@ -44,7 +44,7 @@ public sealed class RedisStoreTests(RedisFixture redis)
         await redis.Connection.GetDatabase().ExecuteAsync("SCRIPT", "FLUSH", "SYNC");
 
         CacheEntry second = await PutAsync(store, "second", 0f, 1f);
-        Assert.Equal(first.Id, (await store.FindSimilarAsync(s_scope, new float[] { 1f, 0f }, cancellationToken: Token)).Entry?.Id);
+        Assert.Equal(first.Id, (await store.FindSimilarAsync(s_scope, new[] { 1f, 0f }, cancellationToken: Token)).Entry?.Id);
         Assert.True(await store.RemoveAsync(s_scope, first.Id, Token));
         Assert.Equal(1, await store.RemoveScopeAsync(s_scope, Token));
         Assert.False((await store.FindExactAsync(s_scope, second.Question, Token)).IsHit);
@@ -90,7 +90,7 @@ public sealed class RedisStoreTests(RedisFixture redis)
         CacheEntry live = await PutAsync(store, "live", 0.95f, 0.3122499f);
         clock.Advance(TimeSpan.FromHours(1));
 
-        CacheLookupResult found = await store.FindSimilarAsync(s_scope, new float[] { 1f, 0f }, cancellationToken: Token);
+        CacheLookupResult found = await store.FindSimilarAsync(s_scope, new[] { 1f, 0f }, cancellationToken: Token);
 
         Assert.Equal(live.Id, found.Entry?.Id);
     }

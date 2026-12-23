@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Qdrant.Client;
 using Qdrant.Client.Grpc;
 using Semdis.Abstractions.Caching;
@@ -152,7 +153,7 @@ public class QdrantStoreTests(QdrantFixture server)
         }
 
         await store.RemoveByTagAsync(Scope, "tag", Token);
-        await store.StoreAsync(Scope, "visible", new CachedResponse("visible"), new float[] { 0.95f, 0.31f, 0f, 0f }, new CacheEntryOptions(), Token);
+        await store.StoreAsync(Scope, "visible", new CachedResponse("visible"), new[] { 0.95f, 0.31f, 0f, 0f }, new CacheEntryOptions(), Token);
 
         CacheLookupResult found = await store.FindSimilarAsync(Scope, Vector(), cancellationToken: Token);
 
@@ -210,10 +211,10 @@ public class QdrantStoreTests(QdrantFixture server)
     {
         server.RequireServer();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        bool cancel = false;
+        var armed = new StrongBox<bool>();
         var interceptor = new RewritingInterceptor(reply: request =>
         {
-            if (cancel && request is GetPoints)
+            if (armed.Value && request is GetPoints)
             {
                 cancellation.Cancel();
             }
@@ -223,7 +224,7 @@ public class QdrantStoreTests(QdrantFixture server)
         using QdrantClient client = RewritingInterceptor.Client(server.Address, interceptor);
         ISemdisStore store = Store(client, new QdrantStoreOptions { CollectionPrefix = server.NewPrefix() });
         await VersionAsync(store);
-        cancel = true;
+        armed.Value = true;
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await store.FindExactAsync(Scope, "question", cancellation.Token));
     }

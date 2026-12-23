@@ -152,7 +152,7 @@ public class CosmosDbStore : SemdisStoreBase
             scope,
             CosmosDbConstants.Documents.StateId,
             string.Format(CultureInfo.InvariantCulture, CosmosDbConstants.Queries.HasVersion, state.Version - 1),
-            batch => batch.ReplaceItemStream(CosmosDbConstants.Documents.StateId, document),
+            document,
             cancellationToken).ConfigureAwait(false);
         return status is not (HttpStatusCode.NotFound or HttpStatusCode.PreconditionFailed);
     }
@@ -205,8 +205,7 @@ public class CosmosDbStore : SemdisStoreBase
             HttpStatusCode status;
             try
             {
-                status = await ExecuteIfAsync(
-                    record.Scope, record.Key, condition, batch => batch.ReplaceItemStream(record.Key, replacement), cancellationToken).ConfigureAwait(false);
+                status = await ExecuteIfAsync(record.Scope, record.Key, condition, replacement, cancellationToken).ConfigureAwait(false);
             }
             catch (CosmosException exception) when (exception.StatusCode == HttpStatusCode.RequestEntityTooLarge)
             {
@@ -287,6 +286,7 @@ public class CosmosDbStore : SemdisStoreBase
         ConsistencyLevel accountLevel,
         ConsistencyLevel? clientLevel,
         ReadConsistencyStrategy? strategy,
+        // ReSharper disable once ParameterOnlyUsedForPreconditionCheck.Local (this method is the check)
         int writeRegions,
         int readRegions,
         bool allowWeakConsistency)
@@ -483,17 +483,17 @@ public class CosmosDbStore : SemdisStoreBase
     {
         // Gone, or another entry's record by now: neither is this call's to delete.
         string condition = string.Format(CultureInfo.InvariantCulture, CosmosDbConstants.Queries.HasEntryId, record.EntryId);
-        await ExecuteIfAsync(record.Scope, record.Key, condition, batch => batch.DeleteItem(record.Key), cancellationToken).ConfigureAwait(false);
+        await ExecuteIfAsync(record.Scope, record.Key, condition, replacement: null, cancellationToken).ConfigureAwait(false);
     }
 
-    // One batch: a patch the server applies only if the condition holds, then the operation that depends on it. Returns success,
-    // NotFound or PreconditionFailed; nothing changed in the last two. Any other failure is thrown.
-    private async ValueTask<HttpStatusCode> ExecuteIfAsync(
-        string scope, string id, string condition, Func<TransactionalBatch, TransactionalBatch> operation, CancellationToken cancellationToken)
+    // One batch: a patch the server applies only if the condition holds, then what depends on it, which replaces the item or, with no
+    // replacement, deletes it. Returns success, NotFound or PreconditionFailed; nothing changed in the last two. Any other failure is thrown.
+    private async ValueTask<HttpStatusCode> ExecuteIfAsync(string scope, string id, string condition, Stream? replacement, CancellationToken cancellationToken)
     {
         var options = new TransactionalBatchPatchItemRequestOptions { FilterPredicate = condition };
-        TransactionalBatch batch = operation(_container.CreateTransactionalBatch(new PartitionKey(scope))
-            .PatchItem(id, [PatchOperation.Set(CosmosDbConstants.Documents.GuardPath, value: true)], options));
+        TransactionalBatch batch = _container.CreateTransactionalBatch(new PartitionKey(scope))
+            .PatchItem(id, [PatchOperation.Set(CosmosDbConstants.Documents.GuardPath, value: true)], options);
+        batch = replacement is null ? batch.DeleteItem(id) : batch.ReplaceItemStream(id, replacement);
         using TransactionalBatchResponse response = await batch.ExecuteAsync(cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode && response.StatusCode is not (HttpStatusCode.NotFound or HttpStatusCode.PreconditionFailed))
         {
