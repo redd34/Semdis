@@ -35,23 +35,31 @@ public sealed class SemdisStoreBaseTests
         EmbeddingDimensions = 4,
     };
 
+    private static readonly StoreCreationContext s_context = new(
+        "cache",
+        new StoreSettings(0.9f, ExactMatchMode.Normalized, TimeToLive: null, MaxEntries: null, MaxBytes: null, MaxEntryBytes: null),
+        new EmbedderIdentity("model", 4),
+        Services: null,
+        new FakeTimeProvider());
+
     private readonly SampleDatabase _database = new();
     private readonly SampleStore _store;
 
-    public SemdisStoreBaseTests() => _store = new SampleStore(
-        _database,
-        new StoreCreationContext(
-            "cache",
-            new StoreSettings(0.9f, ExactMatchMode.Normalized, TimeToLive: null, MaxEntries: null, MaxBytes: null, MaxEntryBytes: null),
-            new EmbedderIdentity("model", 4),
-            Services: null,
-            new FakeTimeProvider()));
+    public SemdisStoreBaseTests() => _store = new SampleStore(_database, s_context);
 
     public enum Invalidation
     {
         Scope,
         Tag,
         Entry,
+    }
+
+    public enum CallerText
+    {
+        Question,
+        Answer,
+        Tag,
+        RemovedTag,
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -78,7 +86,7 @@ public sealed class SemdisStoreBaseTests
 
     [Theory]
     [InlineData(true, StoreStatus.RejectedStaleScope, "new")]
-    [InlineData(false, StoreStatus.Replaced, "stale")]
+    [InlineData(false, StoreStatus.Stored, "new")]
     public async Task AStaleWriterDoesNotDestroyANewerWrite(bool versioned, StoreStatus status, string kept)
     {
         long version = await _store.GetScopeVersionAsync(s_scope, Ct);
@@ -90,9 +98,30 @@ public sealed class SemdisStoreBaseTests
 
         pause.Release();
 
-        // With a token the late write is refused. Without one it is the last writer, and is written again under the new version.
+        // With a token the late write is refused. Without one it is ordered before the newer write. Neither is written again.
         Assert.Equal(status, (await stale).Status);
         Assert.Equal(kept, await ExactAnswer(Question));
+    }
+
+    [Fact]
+    public async Task AWriteReportedSupersededAfterItLandedDoesNotComeBack()
+    {
+        // The write lands, and before the reply a removal targets it and a newer answer replaces it. The database then reports it
+        // superseded, as a read-back after a filtered upsert, or a driver that retries a conditional put, does.
+        var ambiguous = new AmbiguousStore(_database, s_context)
+        {
+            BeforeReply = async () =>
+            {
+                Assert.Equal("removed", await ExactAnswer(Question));
+                await _store.RemoveByTagAsync(s_scope, Tag, Ct);
+                await Put(Question, "new");
+            },
+        };
+
+        StoreResult result = await ambiguous.TryStoreAsync(s_scope, Question, new CachedResponse("removed"), Axis(), new CacheEntryOptions { Tags = [Tag] }, Ct);
+
+        Assert.Equal("new", await ExactAnswer(Question));
+        Assert.Equal(StoreStatus.Stored, result.Status);
     }
 
     [Theory]
@@ -119,8 +148,6 @@ public sealed class SemdisStoreBaseTests
     [InlineData(Invalidation.Scope, SampleOperation.DeleteRecords, 1, 0)]
     [InlineData(Invalidation.Tag, SampleOperation.ListRecords, 0, 1)]
     [InlineData(Invalidation.Tag, SampleOperation.DeleteRecords, 1, 1)]
-    [InlineData(Invalidation.Entry, SampleOperation.ReadRecord, 0, ManyEntries)]
-    [InlineData(Invalidation.Entry, SampleOperation.DeleteRecords, 0, ManyEntries)]
     public async Task ACrashAfterTheCommitLeavesNothingTargetedReadable(Invalidation kind, SampleOperation failing, int skip, int survivors)
     {
         var entries = new List<CacheEntry>();
@@ -134,8 +161,7 @@ public sealed class SemdisStoreBaseTests
 
         await Assert.ThrowsAsync<IOException>(() => Invalidate(kind, entries[0].Id));
 
-        IEnumerable<int> targeted = Enumerable.Range(0, kind == Invalidation.Entry ? 1 : ManyEntries);
-        foreach (int i in targeted)
+        for (int i = 0; i < ManyEntries; i++)
         {
             Assert.Null(await ExactAnswer(Question + i));
         }
@@ -145,6 +171,131 @@ public sealed class SemdisStoreBaseTests
         // What the crash left behind is hidden, and Compact removes it. Nothing had expired.
         Assert.Equal(0, await _store.CompactAsync(Ct));
         Assert.Equal(survivors, (await _store.GetStatsAsync(Ct)).EntryCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACommittedEntryRemovalIsReportedThoughItsDeleteDoesNotFinish(bool cancelled)
+    {
+        CacheEntry entry = await Put(Question, "old");
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        _database.Schedule = async operation =>
+        {
+            await Task.Yield();
+            if (operation != SampleOperation.DeleteRecords)
+            {
+                return;
+            }
+
+            if (!cancelled)
+            {
+                throw new IOException("The connection was lost.");
+            }
+
+            await caller.CancelAsync();
+        };
+
+        Assert.True(await _store.RemoveAsync(s_scope, entry.Id, caller.Token));
+
+        // What is left behind is hidden, and Compact removes it.
+        _database.Schedule = null;
+        await AssertMisses(Question);
+        Assert.Equal(1, (await _store.GetStatsAsync(Ct)).EntryCount);
+        await _store.CompactAsync(Ct);
+        Assert.Equal(0, (await _store.GetStatsAsync(Ct)).EntryCount);
+    }
+
+    // A scope state remembers its latest 16 writes.
+    [Theory]
+    [InlineData(15, true)]
+    [InlineData(16, false)]
+    public async Task ARemovalWithALostReplyNeverReportsThatNothingWasRemoved(int others, bool confirmed)
+    {
+        CacheEntry entry = await Put(Question, "old");
+        _database.LoseNextStateReply(async () =>
+        {
+            for (int i = 0; i < others; i++)
+            {
+                await _store.RemoveByTagAsync(s_scope, UnrelatedTag + i, Ct);
+            }
+        });
+        Task<bool> Remove() => _store.RemoveAsync(s_scope, entry.Id, Ct).AsTask();
+
+        if (confirmed)
+        {
+            Assert.True(await Remove());
+        }
+        else
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(Remove);
+        }
+
+        await AssertMisses(Question);
+    }
+
+    [Fact]
+    public async Task ManyInvalidationsOfOneScopeAtOnceAllCommit()
+    {
+        const int invalidations = 300;
+
+        await Task.WhenAll(Enumerable.Range(0, invalidations)
+            .Select(i => Task.Run(async () => await _store.RemoveByTagAsync(s_scope, Tag + i, Ct), Ct)));
+
+        Assert.Equal(invalidations, await _store.GetScopeVersionAsync(s_scope, Ct));
+    }
+
+    [Theory]
+    [InlineData("""{"format":2,"floor":0,"marks":{},"prefixes":{"a":1},"writes":[]}""")]
+    [InlineData("""{"floor":0,"marks":{},"writes":[]}""")]
+    public async Task AStateOfAnotherFormatIsRefusedAndKept(string data)
+    {
+        await Put(Question, "answer");
+        var state = new StoreScopeState(1, data);
+        Assert.True(await _database.TryWriteStateAsync(s_context.CacheName, s_scope.Fingerprint, state, Ct));
+
+        // A later release wrote it: what it hides is not known here, so nothing is served and nothing is written over it.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ExactAnswer(Question));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await _store.RemoveByTagAsync(s_scope, Tag, Ct));
+        Assert.Equal(state, await _database.ReadStateAsync(s_context.CacheName, s_scope.Fingerprint, Ct));
+    }
+
+    [Fact]
+    public async Task AnEntryTooLargeForTheDatabaseIsRejectedAndChangesNothing()
+    {
+        await Put(Question, "old");
+        _database.Schedule = operation => operation == SampleOperation.WriteRecord
+            ? Task.FromException(new CacheEntryTooLargeException(500_000, 400_000))
+            : Task.CompletedTask;
+
+        StoreResult rejected = await TryPut(Question, "large", version: null);
+        await Assert.ThrowsAsync<CacheEntryTooLargeException>(async () => await Put(Question, "large"));
+
+        Assert.Equal(StoreStatus.RejectedTooLarge, rejected.Status);
+        Assert.Equal(500_000, rejected.EstimatedBytes);
+        Assert.Equal("old", await ExactAnswer(Question));
+    }
+
+    [Theory]
+    [InlineData(CallerText.Question)]
+    [InlineData(CallerText.Answer)]
+    [InlineData(CallerText.Tag)]
+    [InlineData(CallerText.RemovedTag)]
+    public async Task AnUnpairedSurrogateIsRefusedAndNothingIsWritten(CallerText part)
+    {
+        const string bad = "before\uD800after";
+        Func<Task> call = part switch
+        {
+            CallerText.Question => async () => await Put(bad, "answer"),
+            CallerText.Answer => async () => await Put(Question, bad),
+            CallerText.Tag => async () => await Put(Question, "answer", tag: bad),
+            _ => async () => await _store.RemoveByTagAsync(s_scope, bad, Ct),
+        };
+
+        await Assert.ThrowsAsync<ArgumentException>(call);
+
+        Assert.Equal(0, _database.CallsOf(SampleOperation.WriteRecord));
+        Assert.Equal(0, _database.CallsOf(SampleOperation.WriteState));
     }
 
     [Theory]
@@ -203,7 +354,12 @@ public sealed class SemdisStoreBaseTests
         _database.Fail(SampleOperation.DeleteRecords);
         await Assert.ThrowsAsync<IOException>(async () => await _store.RemoveByTagAsync(s_scope, Tag, Ct));
 
+        int listings = _database.CallsOf(SampleOperation.ListRecords);
+
         Assert.Equal(live.Id, (await _store.FindSimilarAsync(s_scope, Axis(), cancellationToken: Ct)).Entry?.Id);
+
+        // The default search reads the whole scope, so it must do that once however many records are hidden.
+        Assert.Equal(1, _database.CallsOf(SampleOperation.ListRecords) - listings);
     }
 
     [Fact]
@@ -264,5 +420,24 @@ public sealed class SemdisStoreBaseTests
     {
         Assert.Null(await ExactAnswer(question));
         Assert.False((await _store.FindSimilarAsync(s_scope, Axis(), cancellationToken: Ct)).IsHit);
+    }
+
+    // Applies the first write, lets the test act, and then reports that a newer record was there.
+    private sealed class AmbiguousStore(SampleDatabase database, StoreCreationContext context) : SampleStore(database, context)
+    {
+        public Func<Task>? BeforeReply { get; set; }
+
+        protected override async ValueTask<StoreWriteOutcome> WriteRecordAsync(StoreRecord record, CancellationToken cancellationToken)
+        {
+            StoreWriteOutcome outcome = await base.WriteRecordAsync(record, cancellationToken);
+            if (BeforeReply is not { } act)
+            {
+                return outcome;
+            }
+
+            BeforeReply = null;
+            await act();
+            return StoreWriteOutcome.Superseded;
+        }
     }
 }

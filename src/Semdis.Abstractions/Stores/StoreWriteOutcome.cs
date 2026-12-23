@@ -13,6 +13,6 @@ public enum StoreWriteOutcome
     /// <summary>A record for this scope and key was there, and the record replaced it.</summary>
     Replaced = 1,
 
-    /// <summary>The record there was written under a newer scope version, so nothing changed.</summary>
+    /// <summary>A record written under a newer scope version is there, so this one is not stored.</summary>
     Superseded = 2,
 }

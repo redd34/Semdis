@@ -19,11 +19,16 @@ public abstract partial class SemdisStoreBase
             return false;
         }
 
-        // Removed for every reader from here on. A record written since under the new version stays.
-        StoreRecord? record = await ReadRecordAsync(scope.Fingerprint, commit.Key!, cancellationToken).ConfigureAwait(false);
-        if (record is not null && record.ScopeVersion < commit.Version)
+        // Removed for every reader from here on, so the call reports it whatever happens to the delete: a record left behind is
+        // hidden until Compact deletes it. The delete names the entry id, so a record written since stays.
+        try
         {
-            await DeleteRecordsAsync([record], cancellationToken).ConfigureAwait(false);
+            await DeleteRecordsAsync([commit.Target!], cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Failed or cancelled. Reporting that would make the caller's retry answer that there was no such entry.
+            return true;
         }
 
         return true;
@@ -113,31 +118,44 @@ public abstract partial class SemdisStoreBase
                 break;
             }
 
-            string? key = null;
+            long current = state?.Version ?? 0;
+            StoreRecord? target = null;
             if (entryId is { } id)
             {
-                StoreRecord? target = await FindByIdAsync(scope, id, cancellationToken).ConfigureAwait(false);
+                target = await FindByIdAsync(scope, id, cancellationToken).ConfigureAwait(false);
                 if (target is null || !ledger.Shows(target))
                 {
-                    return null;
+                    // A write of this call that the state no longer remembers may be what removed it: then "not there" is unknown.
+                    return tried.Values.Any(earlier => current - earlier.Version >= AbstractionsConstants.Store.RecentWrites)
+                        ? throw new InvalidOperationException(AbstractionsConstants.Messages.InvalidationNotCommitted)
+                        : null;
                 }
-
-                key = target.Key;
             }
 
-            long version = (state?.Version ?? 0) + 1;
+            long version = current + 1;
             string write = Guid.NewGuid().ToString(AbstractionsConstants.Store.WriteIdFormat);
-            var commit = new Commit(version, key, ledger);
-            var next = new StoreScopeState(version, ledger.Invalidate(version, write, tag, key).Write());
+            var commit = new Commit(version, target, ledger);
+            var next = new StoreScopeState(version, ledger.Invalidate(version, write, tag, target?.Key).Write());
             if (await TryWriteStateAsync(scope, next, cancellationToken).ConfigureAwait(false))
             {
                 return commit;
             }
 
             tried.Add(write, commit);
+            await SpreadOutAsync(attempt, cancellationToken).ConfigureAwait(false);
         }
 
         throw new InvalidOperationException(AbstractionsConstants.Messages.InvalidationNotCommitted);
+    }
+
+    // Every round of compare-and-swap has one winner, so after a few lost rounds many writers of one state wait a random time,
+    // longer each round, or some would run out of attempts. The time is real time, not the injected clock of expiry.
+    private static Task SpreadOutAsync(int attempt, CancellationToken cancellationToken)
+    {
+        int lost = attempt - AbstractionsConstants.Store.ImmediateInvalidationAttempts;
+        return lost < 0
+            ? Task.CompletedTask
+            : Task.Delay(Random.Shared.Next(Math.Min(1 << Math.Min(lost, AbstractionsConstants.Store.MaxDelayDoublings), AbstractionsConstants.Store.MaxInvalidationDelayMilliseconds) + 1), cancellationToken);
     }
 
     private async ValueTask<StoreRecord?> FindByIdAsync(string scope, Guid entryId, CancellationToken cancellationToken)
@@ -179,8 +197,8 @@ public abstract partial class SemdisStoreBase
         }
     }
 
-    // A committed state write: its version, the key it removed, and the ledger before it.
-    private sealed record Commit(long Version, string? Key, Ledger Previous);
+    // A committed state write: its version, the record it removed by id, and the ledger before it.
+    private sealed record Commit(long Version, StoreRecord? Target, Ledger Previous);
 
     // What a scope state says is invalidated. Every record written under a version below the floor is, and so is every record
     // written under a version below the mark of its key or of one of its tags. Floor and marks only rise, because a state is only
@@ -198,6 +216,13 @@ public abstract partial class SemdisStoreBase
 
             using JsonDocument document = JsonDocument.Parse(state.Data);
             JsonElement root = document.RootElement;
+
+            // A state of another format can hide answers in ways that are not known here, so it is refused, never read in part.
+            if (!root.TryGetProperty(AbstractionsConstants.Store.FormatProperty, out JsonElement format) || format.GetInt32() != AbstractionsConstants.Store.StateFormat)
+            {
+                throw new InvalidOperationException(AbstractionsConstants.Messages.UnknownStateFormat);
+            }
+
             foreach (JsonProperty mark in root.GetProperty(AbstractionsConstants.Store.MarksProperty).EnumerateObject())
             {
                 marks.Add(mark.Name, mark.Value.GetInt64());
@@ -217,6 +242,7 @@ public abstract partial class SemdisStoreBase
             using (var json = new Utf8JsonWriter(buffer))
             {
                 json.WriteStartObject();
+                json.WriteNumber(AbstractionsConstants.Store.FormatProperty, AbstractionsConstants.Store.StateFormat);
                 json.WriteNumber(AbstractionsConstants.Store.FloorProperty, Floor);
                 json.WriteStartObject(AbstractionsConstants.Store.MarksProperty);
                 foreach ((string name, long version) in Marks)

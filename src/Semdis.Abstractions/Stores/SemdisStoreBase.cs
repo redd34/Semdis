@@ -23,12 +23,17 @@ namespace Semdis.Abstractions.Stores;
 /// record carries the scope version its writer read. An invalidation is one write of the state, so it is atomic and survives a
 /// crash; the records it hides are deleted afterwards, and every read checks them against the state.
 /// </para>
+/// <para>
+/// A provider keeps the states and records of each cache apart (<see cref="StoreCreationContext.CacheName"/>): every operation
+/// below reads, writes, deletes, lists and counts the data of its own cache only. A scope fingerprint does not include the cache
+/// name, so without this two caches would answer each other's questions.
+/// </para>
 /// <para>The database must give four guarantees. No transactions and no atomicity over several records are needed.</para>
 /// <list type="number">
 /// <item><description>A state read is linearizable: it sees every state write that completed before it began.</description></item>
 /// <item><description>A compare-and-swap of one state, and a guarded upsert of one record, are each atomic.</description></item>
 /// <item><description>Acknowledged writes are not lost, rolled back, expired or evicted. This and the first are what safety depends on.</description></item>
-/// <item><description>A record write is visible to later reads and searches. This affects only whether a lookup hits.</description></item>
+/// <item><description>A completed record write is visible to every later read and listing: removal by id finds its entry by listing, and the removal counts come from listing. A search that lags behind only costs hits.</description></item>
 /// </list>
 /// <para>
 /// A write with a version token is ordered at its version check: an invalidation that commits during the write and does not target
@@ -45,7 +50,10 @@ public abstract partial class SemdisStoreBase : ISemdisStore
     private Task? _initialization;
 
     /// <summary>Initializes a new instance of the <see cref="SemdisStoreBase"/> class.</summary>
-    /// <param name="context">The cache the store is built for: its settings and its clock are used.</param>
+    /// <param name="context">
+    /// The cache the store is built for. This class uses its settings and its clock; a provider also keeps the data of each
+    /// <see cref="StoreCreationContext.CacheName"/> apart.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
     protected SemdisStoreBase(StoreCreationContext context)
     {
@@ -143,8 +151,13 @@ public abstract partial class SemdisStoreBase : ISemdisStore
     /// <summary>
     /// Upserts the record of <see cref="StoreRecord.Scope"/> and <see cref="StoreRecord.Key"/>, atomically, UNLESS the stored record
     /// has a greater <see cref="StoreRecord.ScopeVersion"/>: then nothing changes. A record with an equal or a smaller version is
-    /// replaced. The write must be visible to every later read and search.
+    /// replaced. The write must be visible to every later read and listing.
     /// </summary>
+    /// <remarks>
+    /// This class writes a record once. <see cref="StoreWriteOutcome.Superseded"/> says that a record with a greater version is
+    /// stored under the key, and the write is over: nothing is written again, so it does not matter whether an earlier try inside
+    /// the database driver was applied before the newer record replaced it.
+    /// </remarks>
     /// <param name="record">The record.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>Whether the record was inserted, replaced one, or was superseded.</returns>
@@ -163,6 +176,8 @@ public abstract partial class SemdisStoreBase : ISemdisStore
     /// <summary>
     /// Lists every record of one scope, or of the whole cache, following all pages, each record once. Expired and invalidated records
     /// are included. Other calls of this store's operations, such as <see cref="ReadStateAsync"/>, can run while the list is read.
+    /// The list includes every record whose write completed before this call began, so read it with strong consistency:
+    /// removal by id finds its entry here, and an entry the list leaves out stays readable.
     /// </summary>
     /// <param name="scope">The scope fingerprint, or <see langword="null"/> for every scope of this cache.</param>
     /// <param name="withContent">
@@ -269,24 +284,24 @@ public abstract partial class SemdisStoreBase : ISemdisStore
 
         var record = new StoreRecord(scope.Fingerprint, key, Guid.CreateVersion7(now), ScopeVersion: 0, question, response.Text, tags, vector, expiresAt);
         CacheEntry entry = EntryOf(scope, record);
-        for (int attempt = 0; attempt < AbstractionsConstants.Store.MaxWriteAttempts; attempt++)
+        long version = (await ReadStateAsync(record.Scope, cancellationToken).ConfigureAwait(false))?.Version ?? 0;
+
+        // Checked before the write: a rejected entry changes nothing.
+        if (options?.ExpectedScopeVersion is { } expected && expected != version)
         {
-            long version = (await ReadStateAsync(record.Scope, cancellationToken).ConfigureAwait(false))?.Version ?? 0;
-
-            // The only rejection, and it is before a write: a rejected entry changes nothing.
-            if (options?.ExpectedScopeVersion is { } expected && expected != version)
-            {
-                return StoreResult.RejectedStaleScope();
-            }
-
-            // Nothing is read after the write. Whatever invalidates this version later hides the record on every read.
-            StoreWriteOutcome outcome = await WriteRecordAsync(record with { ScopeVersion = version }, cancellationToken).ConfigureAwait(false);
-            if (outcome != StoreWriteOutcome.Superseded)
-            {
-                return outcome == StoreWriteOutcome.Replaced ? StoreResult.Replaced(entry) : StoreResult.Stored(entry);
-            }
+            return StoreResult.RejectedStaleScope();
         }
 
-        throw new InvalidOperationException(AbstractionsConstants.Messages.WriteAlwaysSuperseded);
+        // Written once, and nothing is read after it: whatever invalidates this version later hides the record on every read.
+        // A second write under a newer version could bring back an answer that was removed after the first one was applied.
+        StoreWriteOutcome outcome = await WriteRecordAsync(record with { ScopeVersion = version }, cancellationToken).ConfigureAwait(false);
+        return outcome switch
+        {
+            StoreWriteOutcome.Replaced => StoreResult.Replaced(entry),
+
+            // A newer write is there. With a token this one is refused; without one it counts as written just before the newer one.
+            StoreWriteOutcome.Superseded when options?.ExpectedScopeVersion is not null => StoreResult.RejectedStaleScope(),
+            _ => StoreResult.Stored(entry),
+        };
     }
 }

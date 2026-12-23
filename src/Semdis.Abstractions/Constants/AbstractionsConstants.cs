@@ -21,11 +21,17 @@ internal static class AbstractionsConstants
     /// <summary>The protocol of the store base class.</summary>
     internal static class Store
     {
-        /// <summary>The most times one write reads the scope state and tries to write its record.</summary>
-        internal const int MaxWriteAttempts = 16;
-
         /// <summary>The most times one invalidation tries to write the scope state.</summary>
         internal const int MaxInvalidationAttempts = 100;
+
+        /// <summary>The number of attempts of one invalidation that follow a lost one at once, before a random wait is added.</summary>
+        internal const int ImmediateInvalidationAttempts = 8;
+
+        /// <summary>The longest random wait after a lost attempt: 1 millisecond at first, doubled each time up to this.</summary>
+        internal const int MaxInvalidationDelayMilliseconds = 1000;
+
+        /// <summary>The most times that first millisecond is doubled, which keeps the shift in range.</summary>
+        internal const int MaxDelayDoublings = 10;
 
         /// <summary>How many of the latest state writes a scope state remembers, so a writer can tell that its write was applied.</summary>
         internal const int RecentWrites = 16;
@@ -62,6 +68,12 @@ internal static class AbstractionsConstants
 
         /// <summary>Between the exact-match mode and the storage key in the text that is hashed to a record key.</summary>
         internal const char ModeSeparator = ':';
+
+        /// <summary>The state property for the format of the state.</summary>
+        internal const string FormatProperty = "format";
+
+        /// <summary>The format of the state. Any change to what a state can say takes a new number.</summary>
+        internal const int StateFormat = 1;
 
         /// <summary>The state property for the version below which every record is invalidated.</summary>
         internal const string FloorProperty = "floor";
@@ -140,8 +152,8 @@ internal static class AbstractionsConstants
         /// <summary>Message for a similarity threshold outside its range.</summary>
         internal const string SimilarityThreshold = "The similarity threshold must be greater than 0 and at most 1.";
 
-        /// <summary>Message for a record write that was superseded on every attempt.</summary>
-        internal const string WriteAlwaysSuperseded = "The entry was not written: the database reported a newer record on every attempt. Check that the scope state is not lost or rolled back.";
+        /// <summary>Message for a scope state that another format of this package wrote.</summary>
+        internal const string UnknownStateFormat = "The scope state has a format that this version of Semdis.Abstractions does not know. Upgrade every instance that uses this database.";
 
         /// <summary>Message for an invalidation whose state write never succeeded.</summary>
         internal const string InvalidationNotCommitted = "The invalidation could not be confirmed: the scope state was not written after many attempts.";

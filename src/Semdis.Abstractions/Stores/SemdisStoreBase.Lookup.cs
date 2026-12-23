@@ -66,7 +66,8 @@ public abstract partial class SemdisStoreBase
                 return bestScore >= minimum ? CacheLookupResult.SemanticHit(EntryOf(scope, best), bestScore) : CacheLookupResult.Miss;
             }
 
-            if (records.Count < limit || lowest < minimum - AbstractionsConstants.Store.SearchScoreSlack)
+            // Fewer than asked for, or more, means that these were all there are.
+            if (records.Count != limit || lowest < minimum - AbstractionsConstants.Store.SearchScoreSlack)
             {
                 return CacheLookupResult.Miss;
             }
@@ -79,13 +80,17 @@ public abstract partial class SemdisStoreBase
     /// Returns the records of a scope nearest to a vector, nearest first, among those with a
     /// <see cref="StoreRecord.ScopeVersion"/> of at least <paramref name="minScopeVersion"/> and an
     /// <see cref="StoreRecord.ExpiresAt"/> after <paramref name="now"/>. The search must be EXACT within the scope: an approximate
-    /// one can miss a stored answer. The default lists the scope and scores every record here, which suits small scopes.
+    /// one can miss a stored answer. The default lists the scope and scores every record here, which suits small scopes; it returns
+    /// every qualifying record, so one listing serves a lookup however many of the nearest records are hidden.
     /// </summary>
     /// <param name="scope">The scope fingerprint.</param>
     /// <param name="embedding">The query vector, of unit length, so the dot product is the cosine similarity.</param>
     /// <param name="minScopeVersion">Records written under an older scope version are invalidated and left out.</param>
     /// <param name="now">The time now, in microseconds since 1970-01-01 UTC.</param>
-    /// <param name="limit">The most records to return. Fewer means there are no more.</param>
+    /// <param name="limit">
+    /// The most records to return, unless all of the qualifying ones are returned. Any other number than this one means that
+    /// there are no more.
+    /// </param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The records, with their content.</returns>
     protected virtual async ValueTask<IReadOnlyList<StoreRecord>> SearchRecordsAsync(
@@ -100,7 +105,7 @@ public abstract partial class SemdisStoreBase
             }
         }
 
-        return [.. found.OrderByDescending(record => Score(embedding.Span, record.Embedding.Span)).Take(limit)];
+        return [.. found.OrderByDescending(record => Score(embedding.Span, record.Embedding.Span))];
     }
 
     // Both vectors are unit length. A score that rounding left just under 1 is 1.
