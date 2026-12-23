@@ -51,7 +51,7 @@ public partial class QdrantStore : SemdisStoreBase
     private readonly ulong _dimensions;
     private readonly bool _createCollections;
     private readonly bool _allowReplication;
-    private uint _maxQueryLimit = uint.MaxValue;
+    private uint _maxQueryLimit = QdrantConstants.Limits.MaxQueryLimit;
 
     /// <summary>Initializes a new instance of the <see cref="QdrantStore"/> class.</summary>
     /// <param name="client">The client to call Qdrant with. The store never disposes it.</param>
@@ -218,7 +218,7 @@ public partial class QdrantStore : SemdisStoreBase
     protected override async ValueTask<IReadOnlyList<StoreRecord>> SearchRecordsAsync(
         string scope, ReadOnlyMemory<float> embedding, long minScopeVersion, long now, int limit, CancellationToken cancellationToken)
     {
-        // The base asks for more when the nearest records are hidden. Past the server's limit, listing the scope finds them all.
+        // The base asks for more when the nearest records are hidden. Past the limit of one query, listing the scope finds them all.
         if ((uint)limit > _maxQueryLimit)
         {
             return await base.SearchRecordsAsync(scope, embedding, minScopeVersion, now, limit, cancellationToken).ConfigureAwait(false);
@@ -234,8 +234,11 @@ public partial class QdrantStore : SemdisStoreBase
             },
         };
 
-        // The one nearest record comes with its content. Several are read one by one after the search.
+        // The one nearest record comes with its content. Several come with their entry ids, and are read one by one after the search.
         bool withContent = limit == 1;
+        WithPayloadSelector payload = withContent
+            ? new WithPayloadSelector { Enable = true }
+            : new WithPayloadSelector { Include = new PayloadIncludeSelector { Fields = { QdrantConstants.Names.EntryId } } };
 
         // Exact: an approximate search with a filter can miss a stored answer.
         IReadOnlyList<ScoredPoint> found = await CallAsync(
@@ -245,14 +248,21 @@ public partial class QdrantStore : SemdisStoreBase
                 filter: filter,
                 searchParams: new SearchParams { Exact = true },
                 limit: (ulong)limit,
-                payloadSelector: withContent,
+                payloadSelector: payload,
                 vectorsSelector: withContent,
                 readConsistency: s_majority,
                 cancellationToken: cancellationToken),
             cancellationToken).ConfigureAwait(false);
-        return withContent
-            ? [.. found.Select(point => RecordOf(point.Payload, point.Vectors))]
-            : await ReadContentAsync(found.Select(point => point.Id), cancellationToken).ConfigureAwait(false);
+        if (withContent)
+        {
+            return [.. found.Select(point => RecordOf(point.Payload, point.Vectors))];
+        }
+
+        // A record that was deleted or replaced since the search leaves room for one the search did not return, so then list them all.
+        IReadOnlyList<StoreRecord> records = await ReadContentAsync(found.Select(point => point.Id), cancellationToken).ConfigureAwait(false);
+        return records.Select(record => record.EntryId).SequenceEqual(found.Select(point => EntryIdOf(point.Payload)))
+            ? records
+            : await base.SearchRecordsAsync(scope, embedding, minScopeVersion, now, limit, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -264,13 +274,15 @@ public partial class QdrantStore : SemdisStoreBase
     private static StoreRecord RecordOf(MapField<string, Value> payload, VectorsOutput? vectors) => new(
         payload[QdrantConstants.Names.Scope].StringValue,
         payload[QdrantConstants.Names.Key].StringValue,
-        Guid.Parse(payload[QdrantConstants.Names.EntryId].StringValue, CultureInfo.InvariantCulture),
+        EntryIdOf(payload),
         payload[QdrantConstants.Names.ScopeVersion].IntegerValue,
         payload.TryGetValue(QdrantConstants.Names.Question, out Value? question) ? question.StringValue : string.Empty,
         payload.TryGetValue(QdrantConstants.Names.Response, out Value? response) ? response.StringValue : string.Empty,
         [.. payload[QdrantConstants.Names.Tags].ListValue.Values.Select(tag => tag.StringValue)],
         vectors is null ? default : vectors.Vector.GetDenseVector()!.Data.ToArray(),
         payload[QdrantConstants.Names.ExpiresAt].IntegerValue);
+
+    private static Guid EntryIdOf(MapField<string, Value> payload) => Guid.Parse(payload[QdrantConstants.Names.EntryId].StringValue, CultureInfo.InvariantCulture);
 
     private static Guid PointIdOf(string text)
         => new(SHA256.HashData(Encoding.UTF8.GetBytes(text)).AsSpan(0, QdrantConstants.Limits.PointIdBytes), bigEndian: true);

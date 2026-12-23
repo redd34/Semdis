@@ -77,6 +77,16 @@ public partial class QdrantStore
         RequireStrictMode(collection, info.Config.StrictModeConfig);
 
         uint replicas = info.Config.Params.ReplicationFactor;
+        if (!_allowReplication)
+        {
+            // A shard can be copied to another node by hand, whatever the factor says.
+            CollectionClusterInfoResponse shards = await _client.GetCollectionClusterSetupInfoAsync(collection, cancellationToken).ConfigureAwait(false);
+            replicas = shards.LocalShards.Select(shard => shard.ShardId)
+                .Concat(shards.RemoteShards.Select(shard => shard.ShardId))
+                .CountBy(id => id)
+                .Aggregate(replicas, (most, shard) => Math.Max(most, (uint)shard.Value));
+        }
+
         if (replicas > 1 && !_allowReplication)
         {
             throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, QdrantConstants.Messages.Replicated, collection, replicas));
@@ -117,7 +127,7 @@ public partial class QdrantStore
 
         if (strict.HasMaxQueryLimit && string.Equals(collection, _records, StringComparison.Ordinal))
         {
-            _maxQueryLimit = strict.MaxQueryLimit;
+            _maxQueryLimit = Math.Min(_maxQueryLimit, strict.MaxQueryLimit);
         }
     }
 

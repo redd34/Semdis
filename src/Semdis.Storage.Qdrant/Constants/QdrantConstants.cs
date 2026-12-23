@@ -36,6 +36,9 @@ internal static class QdrantConstants
         /// </summary>
         internal const ulong MinimumFilterConditions = 200;
 
+        /// <summary>The most records one search asks for, so that a reply with their ids stays far under the 4 MB of a gRPC client.</summary>
+        internal const uint MaxQueryLimit = 4096;
+
         /// <summary>
         /// The records whose content is read at once, each with a request of its own: a gRPC client refuses a reply over 4 MB unless
         /// it is set up to take it, and one reply with several large answers would be over that.

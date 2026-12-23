@@ -206,6 +206,57 @@ public class QdrantStoreTests(QdrantFixture server)
         Assert.Equal(0, await VersionAsync(Store(server.Client, new QdrantStoreOptions { CollectionPrefix = prefix, AllowReplication = true })));
     }
 
+    // Copying a shard to another node by hand leaves the replication factor at 1. One node cannot do it, so the reply is changed.
+    [Fact]
+    public async Task AShardCopiedByHandIsRefused()
+    {
+        server.RequireServer();
+        var interceptor = new RewritingInterceptor(change: (_, response) =>
+        {
+            if (response is CollectionClusterInfoResponse shards)
+            {
+                shards.RemoteShards.Add(new RemoteShardInfo { ShardId = shards.LocalShards[0].ShardId, PeerId = 2 });
+            }
+        });
+        using QdrantClient client = RewritingInterceptor.Client(server.Address, interceptor);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await VersionAsync(Store(client, new QdrantStoreOptions { CollectionPrefix = server.NewPrefix() })));
+    }
+
+    // The search returns eight hidden records and not the visible ninth. They are deleted before their content is read.
+    [Fact]
+    public async Task RecordsDeletedDuringALookupDoNotHideAnotherMatch()
+    {
+        server.RequireServer();
+        var options = new QdrantStoreOptions { CollectionPrefix = server.NewPrefix() };
+        ISemdisStore other = Store(server.Client, options);
+        var interceptor = new RewritingInterceptor(
+            reply: request => request is DeletePoints
+                ? new PointsOperationResponse { Result = new UpdateResult { Status = UpdateStatus.Completed } }
+                : null,
+            change: (request, _) =>
+            {
+                if (request is QueryPoints { Limit: 8 })
+                {
+                    other.CompactAsync(Token).AsTask().GetAwaiter().GetResult();
+                }
+            });
+        using QdrantClient client = RewritingInterceptor.Client(server.Address, interceptor);
+        ISemdisStore store = Store(client, options);
+        for (int i = 0; i < 8; i++)
+        {
+            await PutAsync(store, "question " + i.ToString(CultureInfo.InvariantCulture), "hidden");
+        }
+
+        await store.RemoveByTagAsync(Scope, "tag", Token);
+        CacheEntry visible = await store.StoreAsync(Scope, "visible", new CachedResponse("visible"), new[] { 0.95f, 0.31f, 0f, 0f }, new CacheEntryOptions(), Token);
+
+        CacheLookupResult found = await store.FindSimilarAsync(Scope, Vector(), cancellationToken: Token);
+
+        Assert.Equal(visible.Id, found.Entry?.Id);
+        Assert.Equal(1, (await store.GetStatsAsync(Token)).EntryCount);
+    }
+
     [Fact]
     public async Task AWriteTheServerDidNotReportAsAppliedIsNotReportedAsStored()
     {
