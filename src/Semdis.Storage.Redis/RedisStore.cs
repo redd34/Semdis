@@ -20,8 +20,8 @@ namespace Semdis.Storage.Redis;
 /// The server must keep what it acknowledged, so the store checks its persistence and eviction settings, and that it has no replicas,
 /// on first use and refuses a server that can lose data, unless <see cref="RedisStoreOptions.AllowDataLoss"/> is set. Reading the settings needs a connection
 /// with <c>allowAdmin=true</c> and the right to run <c>CONFIG GET</c>. Replication is
-/// asynchronous, so a failover to a replica can lose an acknowledged invalidation. All this is checked once: a replica added later is
-/// not noticed.
+/// asynchronous, so a failover to a replica can lose an acknowledged invalidation. All this is checked once, and a server knows only
+/// the replicas that are connected to it: one that is added later or is disconnected at that moment is not noticed.
 /// </para>
 /// <para>
 /// The semantic search is exact: it scores every vector of the scope inside the server, which blocks the server for that time.

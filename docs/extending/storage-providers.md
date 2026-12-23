@@ -252,7 +252,7 @@ var factory = new QdrantStoreFactory(client);
 - **Qdrant 1.16 or later** (conditional writes). An older server is refused.
 - Each cache has the collections `<prefix><cache>` and `<prefix><cache>$state`. Options: `CollectionPrefix` (`semdis_`) and `CreateCollections` (`true`). No prefix on a server may be the start of another, or two caches can meet.
 - Strict mode, where it is on, must allow exact search, a query limit of at least 256 and at least 200 filter conditions.
-- **One replica of each collection.** A replication factor above 1 is refused, because while replicas disagree Qdrant leaves a point out of a majority read, and a scope state that is left out looks like one that was never written: a removed answer can then be read. `QdrantStoreOptions.AllowReplication` accepts that risk. The store then raises each collection's write consistency factor to its replication factor, so a write fails when too few replicas are up; with `CreateCollections = false` a lower factor is refused.
+- **One replica of each collection.** A replication factor above 1, or a shard copied to a second node, is refused on first use, because while replicas disagree Qdrant leaves a point out of a majority read, and a scope state that is left out looks like one that was never written: a removed answer can then be read. `QdrantStoreOptions.AllowReplication` accepts that risk. The store then raises each collection's write consistency factor to its replication factor, so a write fails when too few replicas are up; with `CreateCollections = false` a lower factor is refused.
 
 **Cost.** A lookup searches the scope with `exact=true`, so it grows with the scope. A write reads the scope's state, reads the point it replaces, upserts and reads back.
 
@@ -284,7 +284,7 @@ var factory = new RedisStoreFactory(connection);
 
 **Cost.** A semantic lookup scores every vector of the scope inside the server, which blocks the server for that time. Every acknowledged write waits for the disk. A full server (`noeviction`) refuses new entries but still invalidates and removes.
 
-**Limits.** At most 65536 dimensions. A cache name may not hold `{`, `}` or `:`. The state of a scope is never removed. Replication is asynchronous, so **a failover can lose an acknowledged invalidation**. That is why replicas are refused by default; one that is added after the first use is not noticed.
+**Limits.** At most 65536 dimensions. A cache name may not hold `{`, `}` or `:`. The state of a scope is never removed. Replication is asynchronous, so **a failover can lose an acknowledged invalidation**. That is why replicas are refused by default. The store sees only a replica that is connected at its first use, so do not promote one that was disconnected then or added later.
 
 Tested on a single server and a one-node cluster. Several nodes, Sentinel and managed Redis were not tried.
 

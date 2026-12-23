@@ -45,6 +45,8 @@ The floor, each live mark and the version only rise, because a state is only rep
 - **A write in flight can land after a newer answer to the same question was stored and then deleted.** No record is left to guard against it, so it is stored. An invalidation that targeted it still hides it; one that only targeted the newer answer, such as by a tag only that one had, does not.
 - A hit takes two round trips and a miss one. The state is read after the records, so a lookup never judges a late write by an older state.
 - A removal whose reply is lost, and that 16 others then overtake, is applied a second time and also removes what was stored in between. That costs misses. Failing instead would make the caller repeat it, with the same effect.
+- A lookup that runs while entries are replaced or removed may return a match that was not the nearest at any one moment. It never returns one that was removed before the lookup began.
+- On MongoDB, a lookup during a change of primary can return an answer that was just replaced.
 - The state is read on every hit and holds up to 128 marks.
 - After very many removals by distinct tags or ids, the base raises the floor, so older untouched entries expire too. That costs misses, never wrong answers.
 - The default search moves the whole scope to the application, so DynamoDB, MongoDB and SQLite suit small scopes.
