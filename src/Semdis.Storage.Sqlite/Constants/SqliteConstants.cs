@@ -5,6 +5,9 @@ namespace Semdis.Storage.Sqlite.Constants;
 /// <summary>Constants of the Semdis.Storage.Sqlite package: defaults, names, SQL and messages.</summary>
 internal static class SqliteConstants
 {
+    /// <summary>The diagnostic id of the experimental types, the same as in Semdis.Abstractions.</summary>
+    internal const string ExperimentalId = "SEMDIS001";
+
     /// <summary>Default values.</summary>
     internal static class Defaults
     {

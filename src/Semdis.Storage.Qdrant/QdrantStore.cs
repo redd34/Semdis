@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
@@ -34,6 +35,7 @@ namespace Semdis.Storage.Qdrant;
 /// Durability over a power loss has not been verified. A server that lost its last writes would also lose the invalidations among them.
 /// </para>
 /// </remarks>
+[Experimental(QdrantConstants.ExperimentalId)]
 public partial class QdrantStore : SemdisStoreBase
 {
     private static readonly ReadConsistency s_majority = new() { Type = ReadConsistencyType.Majority };

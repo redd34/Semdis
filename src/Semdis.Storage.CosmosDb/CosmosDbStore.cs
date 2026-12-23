@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using System.Runtime.CompilerServices;
@@ -31,6 +32,7 @@ namespace Semdis.Storage.CosmosDb;
 /// statistics and compaction query every partition.
 /// </para>
 /// </remarks>
+[Experimental(CosmosDbConstants.ExperimentalId)]
 public class CosmosDbStore : SemdisStoreBase
 {
     private static readonly JsonWriterOptions s_json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };

@@ -1,22 +1,22 @@
 #nullable enable
-override Semdis.Storage.Qdrant.QdrantStore.CountRecordsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long>
-override Semdis.Storage.Qdrant.QdrantStore.DeleteRecordsAsync(System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>! records, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
-override Semdis.Storage.Qdrant.QdrantStore.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
-override Semdis.Storage.Qdrant.QdrantStore.ListRecordsAsync(string? scope, bool withContent, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Semdis.Abstractions.Stores.StoreRecord!>!
-override Semdis.Storage.Qdrant.QdrantStore.ReadRecordAsync(string! scope, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreRecord?>
-override Semdis.Storage.Qdrant.QdrantStore.ReadStateAsync(string! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreScopeState?>
-override Semdis.Storage.Qdrant.QdrantStore.SearchRecordsAsync(string! scope, System.ReadOnlyMemory<float> embedding, long minScopeVersion, long now, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>!>
-override Semdis.Storage.Qdrant.QdrantStore.TryWriteStateAsync(string! scope, Semdis.Abstractions.Stores.StoreScopeState! state, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
-override Semdis.Storage.Qdrant.QdrantStore.WriteRecordAsync(Semdis.Abstractions.Stores.StoreRecord! record, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreWriteOutcome>
-override Semdis.Storage.Qdrant.QdrantStoreFactory.Capabilities.get -> Semdis.Abstractions.Stores.StoreCapabilities
-override Semdis.Storage.Qdrant.QdrantStoreFactory.CreateStore(Semdis.Abstractions.Stores.StoreCreationContext! context) -> Semdis.Abstractions.Interfaces.ISemdisStore!
-Semdis.Storage.Qdrant.QdrantStore
-Semdis.Storage.Qdrant.QdrantStore.QdrantStore(Qdrant.Client.QdrantClient! client, Semdis.Abstractions.Stores.StoreCreationContext! context, Semdis.Storage.Qdrant.QdrantStoreOptions? options = null) -> void
-Semdis.Storage.Qdrant.QdrantStoreFactory
-Semdis.Storage.Qdrant.QdrantStoreFactory.QdrantStoreFactory(Qdrant.Client.QdrantClient! client, Semdis.Storage.Qdrant.QdrantStoreOptions? options = null) -> void
-Semdis.Storage.Qdrant.QdrantStoreOptions
-Semdis.Storage.Qdrant.QdrantStoreOptions.CollectionPrefix.get -> string!
-Semdis.Storage.Qdrant.QdrantStoreOptions.CollectionPrefix.set -> void
-Semdis.Storage.Qdrant.QdrantStoreOptions.CreateCollections.get -> bool
-Semdis.Storage.Qdrant.QdrantStoreOptions.CreateCollections.set -> void
-Semdis.Storage.Qdrant.QdrantStoreOptions.QdrantStoreOptions() -> void
+[SEMDIS001]override Semdis.Storage.Qdrant.QdrantStore.CountRecordsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long>
+[SEMDIS001]override Semdis.Storage.Qdrant.QdrantStore.DeleteRecordsAsync(System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>! records, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+[SEMDIS001]override Semdis.Storage.Qdrant.QdrantStore.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+[SEMDIS001]override Semdis.Storage.Qdrant.QdrantStore.ListRecordsAsync(string? scope, bool withContent, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Semdis.Abstractions.Stores.StoreRecord!>!
+[SEMDIS001]override Semdis.Storage.Qdrant.QdrantStore.ReadRecordAsync(string! scope, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreRecord?>
+[SEMDIS001]override Semdis.Storage.Qdrant.QdrantStore.ReadStateAsync(string! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreScopeState?>
+[SEMDIS001]override Semdis.Storage.Qdrant.QdrantStore.SearchRecordsAsync(string! scope, System.ReadOnlyMemory<float> embedding, long minScopeVersion, long now, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>!>
+[SEMDIS001]override Semdis.Storage.Qdrant.QdrantStore.TryWriteStateAsync(string! scope, Semdis.Abstractions.Stores.StoreScopeState! state, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+[SEMDIS001]override Semdis.Storage.Qdrant.QdrantStore.WriteRecordAsync(Semdis.Abstractions.Stores.StoreRecord! record, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreWriteOutcome>
+[SEMDIS001]override Semdis.Storage.Qdrant.QdrantStoreFactory.Capabilities.get -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]override Semdis.Storage.Qdrant.QdrantStoreFactory.CreateStore(Semdis.Abstractions.Stores.StoreCreationContext! context) -> Semdis.Abstractions.Interfaces.ISemdisStore!
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantStore
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantStore.QdrantStore(Qdrant.Client.QdrantClient! client, Semdis.Abstractions.Stores.StoreCreationContext! context, Semdis.Storage.Qdrant.QdrantStoreOptions? options = null) -> void
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantStoreFactory
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantStoreFactory.QdrantStoreFactory(Qdrant.Client.QdrantClient! client, Semdis.Storage.Qdrant.QdrantStoreOptions? options = null) -> void
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantStoreOptions
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantStoreOptions.CollectionPrefix.get -> string!
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantStoreOptions.CollectionPrefix.set -> void
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantStoreOptions.CreateCollections.get -> bool
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantStoreOptions.CreateCollections.set -> void
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantStoreOptions.QdrantStoreOptions() -> void

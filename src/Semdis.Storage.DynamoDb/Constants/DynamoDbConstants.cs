@@ -5,6 +5,9 @@ namespace Semdis.Storage.DynamoDb.Constants;
 /// <summary>Constants of the Semdis.Storage.DynamoDb package: defaults, limits, attribute names, expressions and messages.</summary>
 internal static class DynamoDbConstants
 {
+    /// <summary>The diagnostic id of the experimental types, the same as in Semdis.Abstractions.</summary>
+    internal const string ExperimentalId = "SEMDIS001";
+
     /// <summary>Default option values.</summary>
     internal static class Defaults
     {

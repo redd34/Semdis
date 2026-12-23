@@ -1,8 +1,10 @@
+using System.Diagnostics.CodeAnalysis;
 using Semdis.Storage.Qdrant.Constants;
 
 namespace Semdis.Storage.Qdrant;
 
 /// <summary>Options of a <see cref="QdrantStore"/>.</summary>
+[Experimental(QdrantConstants.ExperimentalId)]
 public class QdrantStoreOptions
 {
     /// <summary>

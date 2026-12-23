@@ -1,6 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Azure.Cosmos;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Stores;
+using Semdis.Storage.CosmosDb.Constants;
 
 namespace Semdis.Storage.CosmosDb;
 
@@ -12,6 +14,7 @@ namespace Semdis.Storage.CosmosDb;
 /// </summary>
 /// <param name="client">The client the stores use.</param>
 /// <param name="options">The container options, or <see langword="null"/> for the defaults.</param>
+[Experimental(CosmosDbConstants.ExperimentalId)]
 public class CosmosDbStoreFactory(CosmosClient client, CosmosDbStoreOptions? options = null) : SemdisStoreFactoryBase
 {
     private readonly CosmosClient _client = client ?? throw new ArgumentNullException(nameof(client));

@@ -5,6 +5,9 @@ namespace Semdis.Storage.CosmosDb.Constants;
 /// <summary>Constants of the Semdis.Storage.CosmosDb package: defaults, limits, document names, queries and messages.</summary>
 internal static class CosmosDbConstants
 {
+    /// <summary>The diagnostic id of the experimental types, the same as in Semdis.Abstractions.</summary>
+    internal const string ExperimentalId = "SEMDIS001";
+
     /// <summary>Default option values.</summary>
     internal static class Defaults
     {

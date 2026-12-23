@@ -1,8 +1,10 @@
+using System.Diagnostics.CodeAnalysis;
 using Semdis.Storage.DynamoDb.Constants;
 
 namespace Semdis.Storage.DynamoDb;
 
 /// <summary>Which table the DynamoDB store uses, and whether it creates it.</summary>
+[Experimental(DynamoDbConstants.ExperimentalId)]
 public class DynamoDbStoreOptions
 {
     /// <summary>

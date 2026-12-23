@@ -1,8 +1,10 @@
+using System.Diagnostics.CodeAnalysis;
 using Semdis.Storage.CosmosDb.Constants;
 
 namespace Semdis.Storage.CosmosDb;
 
 /// <summary>Where the Cosmos DB store keeps its containers, whether it creates them, and which consistency it accepts.</summary>
+[Experimental(CosmosDbConstants.ExperimentalId)]
 public class CosmosDbStoreOptions
 {
     /// <summary>

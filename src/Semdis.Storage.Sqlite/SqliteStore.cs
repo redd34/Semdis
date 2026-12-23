@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -39,6 +40,7 @@ namespace Semdis.Storage.Sqlite;
 /// <see cref="CacheEntryTooLargeException"/> and <c>TryStoreAsync</c> reports <see cref="StoreStatus.RejectedTooLarge"/>.
 /// </para>
 /// </remarks>
+[Experimental(SqliteConstants.ExperimentalId)]
 public class SqliteStore : SemdisStoreBase
 {
     private readonly string _connectionString;

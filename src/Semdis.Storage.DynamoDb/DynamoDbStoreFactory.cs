@@ -1,6 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using Amazon.DynamoDBv2;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Stores;
+using Semdis.Storage.DynamoDb.Constants;
 
 namespace Semdis.Storage.DynamoDb;
 
@@ -11,6 +13,7 @@ namespace Semdis.Storage.DynamoDb;
 /// </summary>
 /// <param name="client">The client the stores call DynamoDB with.</param>
 /// <param name="options">The table options, or <see langword="null"/> for the defaults.</param>
+[Experimental(DynamoDbConstants.ExperimentalId)]
 public class DynamoDbStoreFactory(IAmazonDynamoDB client, DynamoDbStoreOptions? options = null) : SemdisStoreFactoryBase
 {
     private readonly IAmazonDynamoDB _client = client ?? throw new ArgumentNullException(nameof(client));

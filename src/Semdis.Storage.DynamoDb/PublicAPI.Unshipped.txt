@@ -1,23 +1,23 @@
 #nullable enable
-Semdis.Storage.DynamoDb.DynamoDbStore
-Semdis.Storage.DynamoDb.DynamoDbStore.DynamoDbStore(Amazon.DynamoDBv2.IAmazonDynamoDB! client, Semdis.Abstractions.Stores.StoreCreationContext! context, Semdis.Storage.DynamoDb.DynamoDbStoreOptions? options = null) -> void
-Semdis.Storage.DynamoDb.DynamoDbStoreFactory
-Semdis.Storage.DynamoDb.DynamoDbStoreFactory.DynamoDbStoreFactory(Amazon.DynamoDBv2.IAmazonDynamoDB! client, Semdis.Storage.DynamoDb.DynamoDbStoreOptions? options = null) -> void
-Semdis.Storage.DynamoDb.DynamoDbStoreOptions
-Semdis.Storage.DynamoDb.DynamoDbStoreOptions.AllowEventuallyConsistentReplicas.get -> bool
-Semdis.Storage.DynamoDb.DynamoDbStoreOptions.AllowEventuallyConsistentReplicas.set -> void
-Semdis.Storage.DynamoDb.DynamoDbStoreOptions.CreateTable.get -> bool
-Semdis.Storage.DynamoDb.DynamoDbStoreOptions.CreateTable.set -> void
-Semdis.Storage.DynamoDb.DynamoDbStoreOptions.DynamoDbStoreOptions() -> void
-Semdis.Storage.DynamoDb.DynamoDbStoreOptions.TableName.get -> string!
-Semdis.Storage.DynamoDb.DynamoDbStoreOptions.TableName.set -> void
-override Semdis.Storage.DynamoDb.DynamoDbStore.CountRecordsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long>
-override Semdis.Storage.DynamoDb.DynamoDbStore.DeleteRecordsAsync(System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>! records, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
-override Semdis.Storage.DynamoDb.DynamoDbStore.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
-override Semdis.Storage.DynamoDb.DynamoDbStore.ListRecordsAsync(string? scope, bool withContent, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Semdis.Abstractions.Stores.StoreRecord!>!
-override Semdis.Storage.DynamoDb.DynamoDbStore.ReadRecordAsync(string! scope, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreRecord?>
-override Semdis.Storage.DynamoDb.DynamoDbStore.ReadStateAsync(string! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreScopeState?>
-override Semdis.Storage.DynamoDb.DynamoDbStore.TryWriteStateAsync(string! scope, Semdis.Abstractions.Stores.StoreScopeState! state, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
-override Semdis.Storage.DynamoDb.DynamoDbStore.WriteRecordAsync(Semdis.Abstractions.Stores.StoreRecord! record, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreWriteOutcome>
-override Semdis.Storage.DynamoDb.DynamoDbStoreFactory.Capabilities.get -> Semdis.Abstractions.Stores.StoreCapabilities
-override Semdis.Storage.DynamoDb.DynamoDbStoreFactory.CreateStore(Semdis.Abstractions.Stores.StoreCreationContext! context) -> Semdis.Abstractions.Interfaces.ISemdisStore!
+[SEMDIS001]Semdis.Storage.DynamoDb.DynamoDbStore
+[SEMDIS001]Semdis.Storage.DynamoDb.DynamoDbStore.DynamoDbStore(Amazon.DynamoDBv2.IAmazonDynamoDB! client, Semdis.Abstractions.Stores.StoreCreationContext! context, Semdis.Storage.DynamoDb.DynamoDbStoreOptions? options = null) -> void
+[SEMDIS001]Semdis.Storage.DynamoDb.DynamoDbStoreFactory
+[SEMDIS001]Semdis.Storage.DynamoDb.DynamoDbStoreFactory.DynamoDbStoreFactory(Amazon.DynamoDBv2.IAmazonDynamoDB! client, Semdis.Storage.DynamoDb.DynamoDbStoreOptions? options = null) -> void
+[SEMDIS001]Semdis.Storage.DynamoDb.DynamoDbStoreOptions
+[SEMDIS001]Semdis.Storage.DynamoDb.DynamoDbStoreOptions.AllowEventuallyConsistentReplicas.get -> bool
+[SEMDIS001]Semdis.Storage.DynamoDb.DynamoDbStoreOptions.AllowEventuallyConsistentReplicas.set -> void
+[SEMDIS001]Semdis.Storage.DynamoDb.DynamoDbStoreOptions.CreateTable.get -> bool
+[SEMDIS001]Semdis.Storage.DynamoDb.DynamoDbStoreOptions.CreateTable.set -> void
+[SEMDIS001]Semdis.Storage.DynamoDb.DynamoDbStoreOptions.DynamoDbStoreOptions() -> void
+[SEMDIS001]Semdis.Storage.DynamoDb.DynamoDbStoreOptions.TableName.get -> string!
+[SEMDIS001]Semdis.Storage.DynamoDb.DynamoDbStoreOptions.TableName.set -> void
+[SEMDIS001]override Semdis.Storage.DynamoDb.DynamoDbStore.CountRecordsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long>
+[SEMDIS001]override Semdis.Storage.DynamoDb.DynamoDbStore.DeleteRecordsAsync(System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>! records, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+[SEMDIS001]override Semdis.Storage.DynamoDb.DynamoDbStore.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+[SEMDIS001]override Semdis.Storage.DynamoDb.DynamoDbStore.ListRecordsAsync(string? scope, bool withContent, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Semdis.Abstractions.Stores.StoreRecord!>!
+[SEMDIS001]override Semdis.Storage.DynamoDb.DynamoDbStore.ReadRecordAsync(string! scope, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreRecord?>
+[SEMDIS001]override Semdis.Storage.DynamoDb.DynamoDbStore.ReadStateAsync(string! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreScopeState?>
+[SEMDIS001]override Semdis.Storage.DynamoDb.DynamoDbStore.TryWriteStateAsync(string! scope, Semdis.Abstractions.Stores.StoreScopeState! state, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+[SEMDIS001]override Semdis.Storage.DynamoDb.DynamoDbStore.WriteRecordAsync(Semdis.Abstractions.Stores.StoreRecord! record, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreWriteOutcome>
+[SEMDIS001]override Semdis.Storage.DynamoDb.DynamoDbStoreFactory.Capabilities.get -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]override Semdis.Storage.DynamoDb.DynamoDbStoreFactory.CreateStore(Semdis.Abstractions.Stores.StoreCreationContext! context) -> Semdis.Abstractions.Interfaces.ISemdisStore!

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -36,6 +37,7 @@ namespace Semdis.Storage.DynamoDb;
 /// A client that answers from a cache of its own does not give them either.
 /// </para>
 /// </remarks>
+[Experimental(DynamoDbConstants.ExperimentalId)]
 public class DynamoDbStore : SemdisStoreBase
 {
     private readonly IAmazonDynamoDB _client;
