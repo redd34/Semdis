@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Semdis store for MongoDB: a durable, shared semantic cache store with exact and cosine lookup, tags, time to live and scope versions.</Description>
+    <!-- Not $(PackageTags): the shared list says in-memory. -->
+    <PackageTags>semantic-cache;cache;embeddings;vector-similarity;llm;ai;mongodb</PackageTags>
+    <!-- The MongoDB driver uses reflection and does not support native AOT or trimming. -->
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MongoDB.Driver" />
+    <ProjectReference Include="..\Semdis.Abstractions\Semdis.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>
