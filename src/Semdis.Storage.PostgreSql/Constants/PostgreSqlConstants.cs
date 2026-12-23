@@ -102,6 +102,13 @@ internal static class PostgreSqlConstants
             + "embedding vector({4}) NOT NULL, tags text[] NOT NULL, expires_at timestamptz, created_at timestamptz NOT NULL, "
             + "CONSTRAINT \"{3}" + Names.PrimaryKeySuffix + "\" PRIMARY KEY (id), CONSTRAINT \"{3}" + Names.UniqueKeySuffix + "\" UNIQUE (scope, key_hash))";
 
+        /// <summary>
+        /// Keeps the vector and the scope in the row, because an exact search reads both for every entry. With the vector alone, PostgreSQL
+        /// would make room for it by moving the scope out. MAIN, not PLAIN, so a vector wider than a page still moves out. It takes an
+        /// exclusive lock, so it runs only on a table that this store is creating.
+        /// </summary>
+        internal const string KeepSearchedColumnsInRow = "ALTER TABLE {1} ALTER COLUMN embedding SET STORAGE MAIN, ALTER COLUMN scope SET STORAGE MAIN";
+
         /// <summary>Creates the HNSW index. Embeddings are stored at unit length, so inner product orders like cosine.</summary>
         internal const string CreateVectorIndex = "CREATE INDEX IF NOT EXISTS \"{3}" + Names.VectorIndexSuffix + "\" ON {1} USING hnsw (embedding vector_ip_ops)";
 

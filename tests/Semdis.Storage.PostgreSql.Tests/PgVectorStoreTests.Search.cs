@@ -1,6 +1,7 @@
 using Npgsql;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Results;
+using Semdis.Abstractions.Scoping;
 
 namespace Semdis.Storage.PostgreSql.Tests;
 
@@ -38,6 +39,55 @@ public sealed partial class PgVectorStoreTests
 
         Assert.Equal(stored.Id, found.Entry?.Id);
         Assert.Equal(1L, await VectorIndexScansAsync(source, schema));
+    }
+
+    [Fact]
+    public async Task NewTable_KeepsTheEmbeddingAndTheScopeInTheRow()
+    {
+        database.RequireDatabase();
+        string schema = database.NewSchema();
+
+        await Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = schema })).GetStatsAsync(Ct);
+
+        Assert.Equal("embedding:m scope:m", await StorageAsync(schema));
+    }
+
+    [Fact]
+    public async Task ExistingTable_KeepsItsStorage_WhenTheStoreAddsAnIndex()
+    {
+        database.RequireDatabase();
+        string schema = database.NewSchema();
+        await Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = schema })).GetStatsAsync(Ct);
+        await ExecuteAsync(database.DataSource, $"ALTER TABLE \"{schema}\".semdis_test ALTER COLUMN embedding SET STORAGE EXTERNAL, ALTER COLUMN scope SET STORAGE EXTENDED"); // an older version made it
+
+        await Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = schema, UseHnswIndex = true })).GetStatsAsync(Ct);
+
+        Assert.Equal("embedding:e scope:x", await StorageAsync(schema));
+    }
+
+    [Fact]
+    public async Task VectorWiderThanAPage_IsStoredAndFound()
+    {
+        database.RequireDatabase();
+        const int dimensions = 3072; // 12 kB; a page is 8 kB
+        CacheScope scope = ScopeFor("contoso", dimensions);
+        ISemdisStore store = Create(new PgVectorStoreFactory(database.DataSource, new PgVectorStoreOptions { Schema = database.NewSchema() }), dimensions: dimensions);
+        float[] vector = [.. Enumerable.Range(1, dimensions).Select(i => MathF.Sin(i))]; // no zeros or repeats, so compression cannot make it fit
+
+        CacheEntry stored = await store.StoreAsync(scope, Question, s_answer, vector, cancellationToken: Ct);
+        CacheLookupResult found = await store.FindSimilarAsync(scope, vector, cancellationToken: Ct);
+
+        Assert.Equal(stored.Id, found.Entry?.Id);
+        Assert.Equal(1f, found.Similarity);
+    }
+
+    // How PostgreSQL stores the columns an exact search reads: m is MAIN, e is EXTERNAL, x is EXTENDED.
+    private async Task<string> StorageAsync(string schema)
+    {
+        await using NpgsqlCommand read = database.DataSource.CreateCommand(
+            "SELECT string_agg(attname || ':' || attstorage::text, ' ' ORDER BY attname) FROM pg_attribute WHERE attrelid = to_regclass($1) AND attname IN ('embedding', 'scope')");
+        read.Parameters.Add(new NpgsqlParameter<string> { TypedValue = $"\"{schema}\".semdis_test" });
+        return (string)(await read.ExecuteScalarAsync(Ct))!;
     }
 
     // One connection, so its statistics can be flushed, on which every plan but the vector index's is priced out: a query that can use the index does.
