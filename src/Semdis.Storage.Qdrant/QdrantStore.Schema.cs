@@ -10,8 +10,8 @@ public partial class QdrantStore
     /// <summary>
     /// Checks the server version, then creates the two collections and their payload indexes, or with
     /// <see cref="QdrantStoreOptions.CreateCollections"/> off checks that the collections exist. A record collection with other
-    /// vectors than the cache's embedder makes is refused, as is a strict mode that forbids what the store does. A collection that
-    /// acknowledges writes on fewer than all of its replicas has its write consistency factor raised, or with
+    /// vectors than the cache's embedder makes is refused, as is a strict mode that forbids what the store does, and more than one
+    /// replica unless <see cref="QdrantStoreOptions.AllowReplication"/> is set. A collection that acknowledges writes on fewer than all of its replicas has its write consistency factor raised, or with
     /// <see cref="QdrantStoreOptions.CreateCollections"/> off is refused.
     /// </summary>
     /// <param name="cancellationToken">A cancellation token.</param>
@@ -76,9 +76,15 @@ public partial class QdrantStore
 
         RequireStrictMode(collection, info.Config.StrictModeConfig);
 
-        // With a lower factor a write succeeds although some replicas do not have it yet.
         uint replicas = info.Config.Params.ReplicationFactor;
+        if (replicas > 1 && !_allowReplication)
+        {
+            throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, QdrantConstants.Messages.Replicated, collection, replicas));
+        }
+
         uint acknowledging = info.Config.Params.WriteConsistencyFactor;
+
+        // With a lower factor a write succeeds although some replicas do not have it yet.
         if (acknowledging < replicas)
         {
             if (!_createCollections)

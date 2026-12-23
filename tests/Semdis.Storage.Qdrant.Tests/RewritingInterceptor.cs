@@ -12,7 +12,7 @@ namespace Semdis.Storage.Qdrant.Tests;
 internal sealed class RewritingInterceptor(Func<object, object?>? reply = null, Action<object, object>? change = null) : Interceptor
 {
     public static QdrantClient Client(Uri address, RewritingInterceptor interceptor)
-        => new(new QdrantGrpcClient(GrpcChannel.ForAddress(address).CreateCallInvoker().Intercept(interceptor)));
+        => new InterceptedClient(GrpcChannel.ForAddress(address), interceptor);
 
     public override AsyncUnaryCall<TResponse> AsyncUnaryCall<TRequest, TResponse>(
         TRequest request, ClientInterceptorContext<TRequest, TResponse> context, AsyncUnaryCallContinuation<TRequest, TResponse> continuation)
@@ -24,6 +24,20 @@ internal sealed class RewritingInterceptor(Func<object, object?>? reply = null, 
 
         AsyncUnaryCall<TResponse> call = continuation(request, context);
         return new AsyncUnaryCall<TResponse>(Changed(request, call.ResponseAsync), call.ResponseHeadersAsync, call.GetStatus, call.GetTrailers, call.Dispose);
+    }
+
+    // A client built on a call invoker leaves the channel to its caller.
+    private sealed class InterceptedClient(GrpcChannel channel, Interceptor interceptor)
+        : QdrantClient(new QdrantGrpcClient(channel.CreateCallInvoker().Intercept(interceptor)))
+    {
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing)
+            {
+                channel.Dispose();
+            }
+        }
     }
 
     private async Task<TResponse> Changed<TResponse>(object request, Task<TResponse> response)

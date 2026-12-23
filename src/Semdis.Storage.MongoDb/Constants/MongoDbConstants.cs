@@ -95,6 +95,12 @@ internal static class MongoDbConstants
         /// <summary>The time to live of an index, or of a clustered collection.</summary>
         internal const string ExpireAfterSeconds = "expireAfterSeconds";
 
+        /// <summary>The command that describes a collection.</summary>
+        internal const string CollectionStats = "collStats";
+
+        /// <summary>Whether a collection is sharded, in the reply of a router to <see cref="CollectionStats"/>.</summary>
+        internal const string Sharded = "sharded";
+
         /// <summary>The option of a unique index.</summary>
         internal const string Unique = "unique";
     }
@@ -155,7 +161,7 @@ internal static class MongoDbConstants
 
         /// <summary>Composite format for a collection that can lose or refuse documents: its name.</summary>
         internal const string UnsafeCollectionFormat =
-            "The collection '{0}' is capped or has a time-to-live or unique index, so it can lose or refuse the store's documents. Remove that setting or use another cache name.";
+            "The collection '{0}' is capped, sharded or has a time-to-live or unique index, so it can lose, duplicate or refuse the store's documents. Remove that setting or use another cache name.";
 
         /// <summary>The parsed form of <see cref="UnsafeCollectionFormat"/>.</summary>
         internal static readonly CompositeFormat UnsafeCollection = CompositeFormat.Parse(UnsafeCollectionFormat);

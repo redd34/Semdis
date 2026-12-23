@@ -11,7 +11,7 @@ using Testcontainers.Redis;
 namespace Semdis.Storage.Redis.Tests;
 
 /// <summary>
-/// What needs a server of its own: unsafe settings, restricted users, a full server and a restart. These tests use containers of
+/// What needs a server of its own: unsafe settings, replicas, restricted users, the script cache, a full server and a restart. These tests use containers of
 /// their own and never a server of yours.
 /// </summary>
 public sealed class RedisDurabilityTests(RedisDurabilityTests.Server server) : IClassFixture<RedisDurabilityTests.Server>
@@ -49,6 +49,40 @@ public sealed class RedisDurabilityTests(RedisDurabilityTests.Server server) : I
         }
 
         await UseAsync(server.Connection, allowDataLoss: false);
+    }
+
+    // The replica runs in the server's own container.
+    [Fact]
+    public async Task ServerWithAReplicaIsRefusedUnlessAllowed()
+    {
+        await server.RunAsync("redis-server", "--port", "6380", "--replicaof", "127.0.0.1 6379", "--dir", "/tmp", "--save", string.Empty, "--daemonize", "yes");
+        try
+        {
+            await WaitForReplicasAsync("1");
+            InvalidOperationException refused = await Assert.ThrowsAsync<InvalidOperationException>(() => UseAsync(server.Connection, allowDataLoss: false));
+            Assert.Contains("connected_slaves", refused.Message, StringComparison.Ordinal);
+            await UseAsync(server.Connection, allowDataLoss: true);
+        }
+        finally
+        {
+            await server.RunAsync("redis-cli", "-p", "6380", "shutdown", "nosave");
+            await WaitForReplicasAsync("0");
+        }
+    }
+
+    [Fact]
+    public async Task EveryOperationWorksAfterTheScriptCacheIsFlushed()
+    {
+        RedisStore store = Open(server.Connection, "semdis-flush");
+        CacheEntry first = await PutAsync(store, "first", 1f, 0f, "tag");
+
+        await server.Connection.GetDatabase().ExecuteAsync("SCRIPT", "FLUSH", "SYNC");
+
+        CacheEntry second = await PutAsync(store, "second", 0f, 1f, "tag");
+        Assert.Equal(first.Id, (await store.FindSimilarAsync(s_scope, new[] { 1f, 0f }, cancellationToken: Token)).Entry?.Id);
+        Assert.True(await store.RemoveAsync(s_scope, first.Id, Token));
+        Assert.Equal(1, await store.RemoveScopeAsync(s_scope, Token));
+        Assert.False((await store.FindExactAsync(s_scope, second.Question, Token)).IsHit);
     }
 
     [Theory]
@@ -170,6 +204,16 @@ public sealed class RedisDurabilityTests(RedisDurabilityTests.Server server) : I
         return await ConnectionMultiplexer.ConnectAsync(options);
     }
 
+    private async Task WaitForReplicasAsync(string count)
+    {
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        patience.CancelAfter(TimeSpan.FromSeconds(30));
+        while (!((string?)await server.Connection.GetDatabase().ExecuteAsync("INFO", "replication"))!.Contains("connected_slaves:" + count, StringComparison.Ordinal))
+        {
+            await Task.Delay(50, patience.Token);
+        }
+    }
+
     // The first operation that needs the database checks the server.
     private static async Task UseAsync(IConnectionMultiplexer connection, bool allowDataLoss)
     {
@@ -190,6 +234,13 @@ public sealed class RedisDurabilityTests(RedisDurabilityTests.Server server) : I
                 Assert.SkipWhen(_connection is null, _skipReason ?? string.Empty);
                 return _connection;
             }
+        }
+
+        // Runs a command in the container of the server.
+        public async Task RunAsync(params string[] command)
+        {
+            _ = Connection;
+            await _container!.ExecAsync(command, TestContext.Current.CancellationToken);
         }
 
         public string ConnectionString => _container?.GetConnectionString() ?? string.Empty;

@@ -9,7 +9,7 @@ using StackExchange.Redis;
 
 namespace Semdis.Storage.Redis.Tests;
 
-/// <summary>What the conformance kit cannot see: the keys the store keeps, the script cache and the exactness of a large search.</summary>
+/// <summary>What the conformance kit cannot see: the keys the store keeps and the exactness of a large search.</summary>
 public sealed class RedisStoreTests(RedisFixture redis)
 {
     private static readonly CacheScope s_scope = new()
@@ -34,21 +34,6 @@ public sealed class RedisStoreTests(RedisFixture redis)
     };
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public async Task EveryOperationWorksAfterTheScriptCacheIsFlushed()
-    {
-        RedisStore store = Open(redis.NewPrefix(), TimeProvider.System);
-        CacheEntry first = await PutAsync(store, "first", 1f, 0f);
-
-        await redis.Connection.GetDatabase().ExecuteAsync("SCRIPT", "FLUSH", "SYNC");
-
-        CacheEntry second = await PutAsync(store, "second", 0f, 1f);
-        Assert.Equal(first.Id, (await store.FindSimilarAsync(s_scope, new[] { 1f, 0f }, cancellationToken: Token)).Entry?.Id);
-        Assert.True(await store.RemoveAsync(s_scope, first.Id, Token));
-        Assert.Equal(1, await store.RemoveScopeAsync(s_scope, Token));
-        Assert.False((await store.FindExactAsync(s_scope, second.Question, Token)).IsHit);
-    }
 
     [Fact]
     public async Task RemovedEntriesLeaveOnlyTheStateAndTheScopeRegistry()

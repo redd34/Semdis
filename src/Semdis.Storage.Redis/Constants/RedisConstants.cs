@@ -197,6 +197,12 @@ internal static class RedisConstants
         /// <summary>The <c>INFO</c> entry with the eviction policy.</summary>
         internal const string EvictionEntry = "maxmemory_policy";
 
+        /// <summary>The <c>INFO</c> entry with the number of connected replicas.</summary>
+        internal const string ReplicasEntry = "connected_slaves";
+
+        /// <summary>The value of <see cref="ReplicasEntry"/> on a server without replicas.</summary>
+        internal const string NoReplicas = "0";
+
         /// <summary>The start of the eviction policies that may evict a key with no expiry.</summary>
         internal const string EvictsAnyKey = "allkeys-";
 
@@ -233,7 +239,7 @@ internal static class RedisConstants
         /// <summary>Composite format for a setting that can lose data: endpoint, setting, its value.</summary>
         internal const string CanLoseDataFormat =
             "The Redis server {0} can lose acknowledged data ({1} is '{2}'), so a removed answer could come back. Use appendonly yes, appendfsync always, "
-            + "no-appendfsync-on-rewrite no and an eviction policy other than allkeys-*, or set RedisStoreOptions.AllowDataLoss.";
+            + "no-appendfsync-on-rewrite no, an eviction policy other than allkeys-* and no replicas, or set RedisStoreOptions.AllowDataLoss.";
 
         /// <summary>Composite format for a server whose settings cannot be read: endpoint.</summary>
         internal const string CannotCheckFormat =

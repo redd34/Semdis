@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using Qdrant.Client;
 using Qdrant.Client.Grpc;
 using Semdis.Abstractions.Caching;
@@ -118,7 +119,7 @@ public class QdrantStoreTests(QdrantFixture server)
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await VersionAsync(store));
     }
 
-    // 101 entries need two listing pages for the base and one delete of its largest batch.
+    // 257 entries are one more than a listing page holds, and more than two of the largest deletes.
     [Fact]
     public async Task TheStrictestAcceptedLimitsServeLookupsAndRemovals()
     {
@@ -126,13 +127,13 @@ public class QdrantStoreTests(QdrantFixture server)
         string prefix = server.NewPrefix();
         await CreateStrictAsync(prefix, exact: true, queryLimit: 256, conditions: 200);
         ISemdisStore store = Store(server.Client, new QdrantStoreOptions { CollectionPrefix = prefix });
-        for (int i = 0; i < 101; i++)
+        for (int i = 0; i < 257; i++)
         {
             await PutAsync(store, "question " + i.ToString(CultureInfo.InvariantCulture), "answer");
         }
 
         Assert.NotNull((await store.FindSimilarAsync(Scope, Vector(), cancellationToken: Token)).Entry);
-        Assert.Equal(101, await store.RemoveByTagAsync(Scope, "tag", Token));
+        Assert.Equal(257, await store.RemoveByTagAsync(Scope, "tag", Token));
     }
 
     // Deletes are swallowed, so the invalidated entries stay nearest and the base asks for 512 records.
@@ -174,7 +175,7 @@ public class QdrantStoreTests(QdrantFixture server)
                 name, new VectorParams { Size = size, Distance = Distance.Dot }, replicationFactor: 3, writeConsistencyFactor: 1, cancellationToken: Token);
         }
 
-        ISemdisStore store = Store(server.Client, new QdrantStoreOptions { CollectionPrefix = prefix, CreateCollections = createCollections });
+        ISemdisStore store = Store(server.Client, new QdrantStoreOptions { CollectionPrefix = prefix, CreateCollections = createCollections, AllowReplication = true });
 
         if (!createCollections)
         {
@@ -187,6 +188,22 @@ public class QdrantStoreTests(QdrantFixture server)
         {
             Assert.Equal(3u, (await server.Client.GetCollectionInfoAsync(name, Token)).Config.Params.WriteConsistencyFactor);
         }
+    }
+
+    // Replicas that disagree make Qdrant report a scope state as missing, which reads as "nothing was ever removed".
+    [Fact]
+    public async Task ReplicatedCollectionsAreRefusedUnlessAllowed()
+    {
+        server.RequireServer();
+        string prefix = server.NewPrefix();
+        await server.Client.CreateCollectionAsync(
+            prefix + Cache, new VectorParams { Size = Dimensions, Distance = Distance.Dot }, replicationFactor: 2, writeConsistencyFactor: 2, cancellationToken: Token);
+
+        InvalidOperationException refused = await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await VersionAsync(Store(server.Client, new QdrantStoreOptions { CollectionPrefix = prefix })));
+
+        Assert.Contains(nameof(QdrantStoreOptions.AllowReplication), refused.Message, StringComparison.Ordinal);
+        Assert.Equal(0, await VersionAsync(Store(server.Client, new QdrantStoreOptions { CollectionPrefix = prefix, AllowReplication = true })));
     }
 
     [Fact]
@@ -229,20 +246,26 @@ public class QdrantStoreTests(QdrantFixture server)
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await store.FindExactAsync(Scope, "question", cancellation.Token));
     }
 
-    // A gRPC client refuses replies over 4 MB unless it is set up to take them.
+    // A gRPC client refuses replies over 4 MB, as sent, unless it is set up to take them; random text hardly compresses. Deletes are
+    // swallowed, so the nearest entry is a hidden one and the lookup has to read both.
     [Fact]
     public async Task AnswersThatTogetherExceedFourMegabytesAreFoundAndRemoved()
     {
         server.RequireServer();
-        ISemdisStore store = Store(server.Client, new QdrantStoreOptions { CollectionPrefix = server.NewPrefix() });
-        string answer = new('a', 3 * 1024 * 1024);
-        await PutAsync(store, "first", answer);
-        await PutAsync(store, "second", answer);
+        var interceptor = new RewritingInterceptor(reply: request => request is DeletePoints
+            ? new PointsOperationResponse { Result = new UpdateResult { Status = UpdateStatus.Completed } }
+            : null);
+        using QdrantClient client = RewritingInterceptor.Client(server.Address, interceptor);
+        ISemdisStore store = Store(client, new QdrantStoreOptions { CollectionPrefix = server.NewPrefix() });
+        string answer = Convert.ToBase64String(RandomNumberGenerator.GetBytes(3 * 1024 * 1024 / 4 * 3));
+        await PutAsync(store, "hidden", answer);
+        Assert.Equal(1, await store.RemoveByTagAsync(Scope, "tag", Token));
+        CacheEntry visible = await store.StoreAsync(Scope, "visible", new CachedResponse(answer), new[] { 0.95f, 0.31f, 0f, 0f }, new CacheEntryOptions(), Token);
 
         CacheLookupResult found = await store.FindSimilarAsync(Scope, Vector(), cancellationToken: Token);
 
-        Assert.Equal(answer, found.Entry?.Response.Text);
-        Assert.Equal(2, await store.RemoveByTagAsync(Scope, "tag", Token));
+        Assert.Equal(visible.Id, found.Entry?.Id);
+        Assert.Equal(1, await store.RemoveScopeAsync(Scope, Token));
     }
 
     private async Task CreateStrictAsync(string prefix, bool exact, uint queryLimit, ulong conditions)

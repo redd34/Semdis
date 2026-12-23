@@ -29,11 +29,12 @@ namespace Semdis.Storage.MongoDb;
 /// states, and lists records for removals and compaction, with linearizable read concern: each such read costs a round trip to a
 /// majority, and fails when no majority answers in time, rather than answer from old data. MongoDB promises linearizability for
 /// reads of one document, which a state read is; for a listing the store relies on the same check that the server is still the
-/// primary. A standalone server has no second primary and refuses such reads. The store asks once what the server is, so restart
+/// primary. Lookups read the records themselves with majority read concern, so while a primary is being replaced a lookup can return an
+/// answer that was just replaced, but never one that was removed. A standalone server has no second primary and refuses such reads. The store asks once what the server is, so restart
 /// the application after turning a standalone into a replica set.
 /// </para>
 /// <para>
-/// Before its first operation the store refuses the <c>local</c> database, and records or state collections that are capped or
+/// Before its first operation the store refuses the <c>local</c> database, and records or state collections that are capped, sharded or
 /// have a time-to-live or another unique index. Do not add one later: it is not checked again.
 /// </para>
 /// <para>
@@ -208,7 +209,8 @@ public class MongoDbStore : SemdisStoreBase
             options.Projection = Builders<BsonDocument>.Projection.Exclude(Fields.Question).Exclude(Fields.Response).Exclude(Fields.Embedding);
         }
 
-        // Removals and compaction list without content, and must not miss a record. A lookup that misses one only loses a hit.
+        // Removals and compaction list without content, and must not miss a record. A lookup that reads old data loses a hit or
+        // finds an answer that was just replaced; a removed one is hidden by the state.
         IMongoCollection<BsonDocument> records = _records;
         if (!withContent && _linearizable)
         {
@@ -277,6 +279,15 @@ public class MongoDbStore : SemdisStoreBase
 
         foreach (IMongoCollection<BsonDocument> collection in new[] { _records, _states })
         {
+            // Each shard has an _id index of its own, so with another shard key one record could be stored twice.
+            BsonDocument stats = await _database
+                .RunCommandAsync<BsonDocument>(new BsonDocument(Server.CollectionStats, collection.CollectionNamespace.CollectionName), ReadPreference.Primary, cancellationToken)
+                .ConfigureAwait(false);
+            if (stats.GetValue(Server.Sharded, false).ToBoolean())
+            {
+                throw Unsafe(collection.CollectionNamespace.CollectionName);
+            }
+
             using IAsyncCursor<BsonDocument> indexes = await collection.Indexes.ListAsync(cancellationToken).ConfigureAwait(false);
             foreach (BsonDocument index in await indexes.ToListAsync(cancellationToken).ConfigureAwait(false))
             {

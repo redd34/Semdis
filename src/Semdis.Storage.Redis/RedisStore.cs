@@ -17,10 +17,11 @@ namespace Semdis.Storage.Redis;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The server must keep what it acknowledged, so the store checks its persistence and eviction settings on first use and refuses a
-/// server that can lose data, unless <see cref="RedisStoreOptions.AllowDataLoss"/> is set. Reading the settings needs a connection
-/// with <c>allowAdmin=true</c> and the right to run <c>CONFIG GET</c>. The settings are checked once. Replication
-/// is asynchronous: a failover can lose an acknowledged invalidation, which no setting checked here prevents.
+/// The server must keep what it acknowledged, so the store checks its persistence and eviction settings, and that it has no replicas,
+/// on first use and refuses a server that can lose data, unless <see cref="RedisStoreOptions.AllowDataLoss"/> is set. Reading the settings needs a connection
+/// with <c>allowAdmin=true</c> and the right to run <c>CONFIG GET</c>. Replication is
+/// asynchronous, so a failover to a replica can lose an acknowledged invalidation. All this is checked once: a replica added later is
+/// not noticed.
 /// </para>
 /// <para>
 /// The semantic search is exact: it scores every vector of the scope inside the server, which blocks the server for that time.
@@ -264,9 +265,14 @@ public class RedisStore : SemdisStoreBase
                 settings.Add((name, value, string.Equals(value, required, StringComparison.OrdinalIgnoreCase)));
             }
 
-            string policy = await InfoAsync(server, RedisConstants.Server.EvictionEntry, cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidOperationException(cannotCheck);
+            Dictionary<string, string> info = await InfoAsync(server, cancellationToken).ConfigureAwait(false);
+            if (!info.TryGetValue(RedisConstants.Server.EvictionEntry, out string? policy) || !info.TryGetValue(RedisConstants.Server.ReplicasEntry, out string? replicas))
+            {
+                throw new InvalidOperationException(cannotCheck);
+            }
+
             settings.Add((RedisConstants.Server.EvictionEntry, policy, !policy.StartsWith(RedisConstants.Server.EvictsAnyKey, StringComparison.OrdinalIgnoreCase)));
+            settings.Add((RedisConstants.Server.ReplicasEntry, replicas, string.Equals(replicas, RedisConstants.Server.NoReplicas, StringComparison.Ordinal)));
         }
         catch (Exception exception) when (exception is RedisServerException or RedisCommandException)
         {
@@ -282,10 +288,10 @@ public class RedisStore : SemdisStoreBase
         }
     }
 
-    private static async Task<string?> InfoAsync(IServer server, string entry, CancellationToken cancellationToken)
+    private static async Task<Dictionary<string, string>> InfoAsync(IServer server, CancellationToken cancellationToken)
     {
         IGrouping<string, KeyValuePair<string, string>>[] sections = await server.InfoAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
-        return sections.SelectMany(section => section).FirstOrDefault(pair => string.Equals(pair.Key, entry, StringComparison.Ordinal)).Value;
+        return sections.SelectMany(section => section).DistinctBy(pair => pair.Key, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
     }
 
     private static byte[] Bytes(ReadOnlySpan<float> vector) => MemoryMarshal.AsBytes(vector).ToArray();

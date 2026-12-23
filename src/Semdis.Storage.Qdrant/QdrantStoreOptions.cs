@@ -21,4 +21,12 @@ public class QdrantStoreOptions
     /// replication factor; otherwise the call throws. The default is <see langword="true"/>.
     /// </summary>
     public bool CreateCollections { get; set; } = QdrantConstants.Defaults.CreateCollections;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether to use collections with more than one replica. The default is <see langword="false"/>,
+    /// which refuses them: while a write is on its way to the replicas they can disagree, and Qdrant then leaves the point out of a
+    /// majority read. A scope state that is left out looks like one that was never written, so a removed answer can be read.
+    /// Set it only when that is acceptable.
+    /// </summary>
+    public bool AllowReplication { get; set; }
 }

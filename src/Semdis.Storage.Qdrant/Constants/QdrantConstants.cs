@@ -36,6 +36,12 @@ internal static class QdrantConstants
         /// </summary>
         internal const ulong MinimumFilterConditions = 200;
 
+        /// <summary>
+        /// The records whose content is read at once, each with a request of its own: a gRPC client refuses a reply over 4 MB unless
+        /// it is set up to take it, and one reply with several large answers would be over that.
+        /// </summary>
+        internal const int ContentParallelism = 16;
+
         /// <summary>The number of bytes of a SHA-256 hash that make a point id.</summary>
         internal const int PointIdBytes = 16;
 
@@ -142,6 +148,13 @@ internal static class QdrantConstants
 
         /// <summary>The parsed form of <see cref="WeakWritesFormat"/>.</summary>
         internal static readonly CompositeFormat WeakWrites = CompositeFormat.Parse(WeakWritesFormat);
+
+        /// <summary>Composite format for a replicated collection: its name, its replication factor.</summary>
+        internal const string ReplicatedFormat =
+            "The Qdrant collection '{0}' has {1} replicas. While they disagree Qdrant can report a scope state as missing, so a removed answer could be read. Use a replication factor of 1, or set QdrantStoreOptions.AllowReplication to accept that.";
+
+        /// <summary>The parsed form of <see cref="ReplicatedFormat"/>.</summary>
+        internal static readonly CompositeFormat Replicated = CompositeFormat.Parse(ReplicatedFormat);
 
         /// <summary>Composite format for a write the server did not report as applied: the status.</summary>
         internal const string WriteNotAppliedFormat = "Qdrant did not report the write as applied (status {0}).";

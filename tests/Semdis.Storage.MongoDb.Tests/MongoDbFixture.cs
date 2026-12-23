@@ -64,10 +64,10 @@ public class MongoDbFixture : IAsyncLifetime
     /// <returns>The database.</returns>
     public IMongoDatabase NewDatabase()
     {
-        _client ??= new MongoClient(ConnectionString);
+        _ = ConnectionString;
         string name = "t" + Guid.NewGuid().ToString("N");
         _databases.Add(name);
-        return _client.GetDatabase(name);
+        return _client!.GetDatabase(name);
     }
 
     public async ValueTask InitializeAsync()
@@ -82,6 +82,8 @@ public class MongoDbFixture : IAsyncLifetime
                 await _container.StartAsync(TestContext.Current.CancellationToken);
                 _connectionString = _container.GetConnectionString();
             }
+
+            _client = new MongoClient(_connectionString);
         }
         catch (Exception exception) when (!string.Equals(Environment.GetEnvironmentVariable(RequireDockerVariable), "true", StringComparison.OrdinalIgnoreCase))
         {

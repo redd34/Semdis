@@ -21,8 +21,13 @@ namespace Semdis.Storage.Qdrant;
 /// <remarks>
 /// <para>
 /// Writes wait until they are applied and use strong ordering, and reads ask for majority consistency. The store raises the write
-/// consistency factor of its collections to their replication factor (see <see cref="QdrantStoreOptions.CreateCollections"/>). It
-/// is tested on a single node only: on a cluster, do not rely on invalidation without testing it.
+/// consistency factor of its collections to their replication factor (see <see cref="QdrantStoreOptions.CreateCollections"/>).
+/// Collections with more than one replica are refused unless <see cref="QdrantStoreOptions.AllowReplication"/> is set. The store is
+/// tested on a single node only.
+/// </para>
+/// <para>
+/// An entry must fit in one reply. A gRPC client takes at most 4 MB, as sent, unless it is set up to take more; a larger entry can be
+/// stored but not read.
 /// </para>
 /// <para>
 /// A cache name holds ASCII letters, digits, '_' and '-', and with the collection prefix at most 249 characters. Use names that
@@ -45,6 +50,7 @@ public partial class QdrantStore : SemdisStoreBase
     private readonly string _states;
     private readonly ulong _dimensions;
     private readonly bool _createCollections;
+    private readonly bool _allowReplication;
     private uint _maxQueryLimit = uint.MaxValue;
 
     /// <summary>Initializes a new instance of the <see cref="QdrantStore"/> class.</summary>
@@ -60,6 +66,7 @@ public partial class QdrantStore : SemdisStoreBase
         options ??= new QdrantStoreOptions();
         _client = client;
         _createCollections = options.CreateCollections;
+        _allowReplication = options.AllowReplication;
         _dimensions = (ulong)context.Embedder.Dimensions;
 
         int longest = QdrantConstants.Limits.MaxCollectionNameLength - QdrantConstants.Names.StateSuffix.Length;
@@ -178,7 +185,7 @@ public partial class QdrantStore : SemdisStoreBase
     {
         Filter? filter = scope is null ? null : (Filter)MatchKeyword(QdrantConstants.Names.Scope, scope);
         WithPayloadSelector payload = withContent
-            ? new WithPayloadSelector { Enable = true }
+            ? new WithPayloadSelector { Enable = false }
             : new WithPayloadSelector { Exclude = new PayloadExcludeSelector { Fields = { QdrantConstants.Names.Question, QdrantConstants.Names.Response } } };
         PointId? offset = null;
         do
@@ -190,13 +197,16 @@ public partial class QdrantStore : SemdisStoreBase
                     QdrantConstants.Limits.ScrollPage,
                     offset,
                     payload,
-                    vectorsSelector: withContent,
+                    vectorsSelector: false,
                     readConsistency: s_majority,
                     cancellationToken: cancellationToken),
                 cancellationToken).ConfigureAwait(false);
-            foreach (RetrievedPoint point in page.Result)
+            IEnumerable<StoreRecord> records = withContent
+                ? await ReadContentAsync(page.Result.Select(point => point.Id), cancellationToken).ConfigureAwait(false)
+                : page.Result.Select(point => RecordOf(point.Payload, vectors: null));
+            foreach (StoreRecord record in records)
             {
-                yield return RecordOf(point.Payload, withContent ? point.Vectors : null);
+                yield return record;
             }
 
             offset = page.NextPageOffset;
@@ -224,6 +234,9 @@ public partial class QdrantStore : SemdisStoreBase
             },
         };
 
+        // The one nearest record comes with its content. Several are read one by one after the search.
+        bool withContent = limit == 1;
+
         // Exact: an approximate search with a filter can miss a stored answer.
         IReadOnlyList<ScoredPoint> found = await CallAsync(
             _client.QueryAsync(
@@ -232,12 +245,14 @@ public partial class QdrantStore : SemdisStoreBase
                 filter: filter,
                 searchParams: new SearchParams { Exact = true },
                 limit: (ulong)limit,
-                payloadSelector: true,
-                vectorsSelector: true,
+                payloadSelector: withContent,
+                vectorsSelector: withContent,
                 readConsistency: s_majority,
                 cancellationToken: cancellationToken),
             cancellationToken).ConfigureAwait(false);
-        return [.. found.Select(point => RecordOf(point.Payload, point.Vectors))];
+        return withContent
+            ? [.. found.Select(point => RecordOf(point.Payload, point.Vectors))]
+            : await ReadContentAsync(found.Select(point => point.Id), cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -288,6 +303,20 @@ public partial class QdrantStore : SemdisStoreBase
         {
             throw new OperationCanceledException(exception.Message, exception, cancellationToken);
         }
+    }
+
+    // The records of these points, in the same order. One that was deleted meanwhile is left out.
+    private async Task<IReadOnlyList<StoreRecord>> ReadContentAsync(IEnumerable<PointId> ids, CancellationToken cancellationToken)
+    {
+        var records = new List<StoreRecord>();
+        foreach (PointId[] some in ids.Chunk(QdrantConstants.Limits.ContentParallelism))
+        {
+            RetrievedPoint?[] points = await Task.WhenAll(some.Select(id =>
+                RetrieveAsync(_records, Guid.Parse(id.Uuid, CultureInfo.InvariantCulture), withPayload: true, withVectors: true, cancellationToken))).ConfigureAwait(false);
+            records.AddRange(points.OfType<RetrievedPoint>().Select(point => RecordOf(point.Payload, point.Vectors)));
+        }
+
+        return records;
     }
 
     private async Task<RetrievedPoint?> RetrieveAsync(string collection, Guid id, bool withPayload, bool withVectors, CancellationToken cancellationToken)
