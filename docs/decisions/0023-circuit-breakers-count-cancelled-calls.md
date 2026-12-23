@@ -27,6 +27,7 @@ Rejected: a resilience library such as Polly (a new dependency for everyone, and
 
 - In an outage only the first `FailureThreshold` requests, those already running, and one request per `BreakDuration` wait for a timeout.
 - Users who cancel can open a circuit if no other call is answered in between. The cost is one break without the cache, never a failed chat request.
+- The chat middleware cancels healthy calls as well. In Observe mode it stops a probe that is still running when the provider fails, or `MaxPostProviderWait` after the provider has answered. A provider that fails quickly `FailureThreshold` times in a row, such as with a rate limit, can therefore open the circuit of a healthy embedder or store. The cost is the same break without the cache. Avoiding it would need a way for the middleware to tell the breaker why it cancelled.
 - A dependency that fails only some calls, or a store whose semantic search alone is broken, does not open its circuit.
 - `CacheComposer` has one more optional constructor argument. Source stays compatible, but code compiled against an older preview must be rebuilt. A custom `ICacheComposer` must apply the embedder decorators itself.
 
