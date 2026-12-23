@@ -96,7 +96,7 @@ with your own traffic:
 
 - **One database store so far.** The in-memory store is per process and lost on restart. `Semdis.Storage.PostgreSql` keeps entries and scope versions in PostgreSQL, shared by every process; it has no size limits (use time to live and `AddSweeper()`). Other database stores are planned.
 - **Expired entries stay until something removes them.** That is a later write, eviction, `Compact()`, or the background sweeper if you turn it on with `AddSweeper()`.
-- **No circuit breaker.** A failing embedder is retried on every request (each call is bounded by a timeout).
+- **The circuit breaker is off by default.** Without `AddCircuitBreaker()`, a failing store or embedder is tried again on every request. In the chat middleware each of those tries is bounded by a timeout.
 - **Scope hashes are not keyed.** The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed. See the [privacy guide](https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md).
 - **Entries stay after a model change.** They are in a separate partition and never match, but they still use memory until evicted or removed.
 - **Served answers are text only.** A served answer has no token usage, model id or response id, and there is no staleness policy or token-savings metric for served hits yet (use `EntryTimeToLive` or a hit verifier).
@@ -107,7 +107,7 @@ with your own traffic:
 |---|---|---|
 | `Semdis.Abstractions` | Interfaces and contracts: `ISemdisCache`, the asynchronous `ISemdisStore`, scopes, entries, results, the component interfaces for extending the engine, and the helpers every store shares (the question normalizer and `EmbeddingValidator`) | System.Numerics.Tensors |
 | `Semdis.InMemory` | The in-memory store (`InMemoryStore`) and its default components | Abstractions, System.Numerics.Tensors |
-| `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings, embedding support, opt-in cache metrics (`AddMetrics`) and an opt-in sweeper for expired entries (`AddSweeper`) | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
+| `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings, embedding support, opt-in cache metrics (`AddMetrics`), an opt-in sweeper for expired entries (`AddSweeper`) and opt-in circuit breakers (`AddCircuitBreaker`) | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
 | `Semdis.Extensions.AI` | The `IChatClient` middleware (`UseSemdis`): passive Observe mode, opt-in Serve mode, scope resolution, request fingerprint, bypass rules, telemetry | Semdis, Microsoft.Extensions.AI |
 | `Semdis.Storage.PostgreSql` | A durable store on PostgreSQL with pgvector (`PgVectorStoreFactory`): exact and cosine lookup, tags, time to live and scope versions shared by every process. See [PostgreSQL with pgvector](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#postgresql-with-pgvector) | Abstractions, Npgsql |
 | `Semdis.Dashboard` | A local, read-only page that shows what the caches of an ASP.NET Core app are doing (`AddSemdisDashboard`, `MapSemdisDashboard`). See [dashboard](https://github.com/redd34/Semdis/blob/main/docs/components/dashboard/README.md) | Semdis, the ASP.NET Core shared framework |

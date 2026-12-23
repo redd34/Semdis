@@ -37,6 +37,7 @@
 |---|---|---|---|---|---|
 | `IEmbedder` | Abstractions | Turns text into a vector and reports model id and dimensions | `MeaiEmbedder` wrapping a Microsoft.Extensions.AI `IEmbeddingGenerator<string, Embedding<float>>` | `UseEmbedder(ctx => embedder)`, or `UseEmbeddingGenerator(...)`. See [embedders](embedders.md) | no |
 | `IEmbedderResolver` | Semdis | Decides which embedder a cache gets (precedence rules) | `EmbedderResolver` | Register your own in DI before `AddSemdis` | no |
+| `IEmbedderDecorator` | Semdis | Wraps the embedder of every cache in the container. Several apply in registration order, the last one outermost | none; `AddCircuitBreaker()` adds `CircuitBreakerDecorator` | `services.AddSingleton<IEmbedderDecorator, Mine>()` (DI path only) | yes |
 
 ### Facade and composition seams
 
@@ -44,9 +45,9 @@
 |---|---|---|---|---|---|
 | `ISemdisCache` / `ISemdisScopedCache` | Abstractions | The public, async cache API your application calls | `SemdisCache` / `SemdisScopedCache` | Implement them to build a remote client. See [servers and hosting](servers-and-hosting.md) | no |
 | `ISemdisCacheEngine` | Abstractions | Exposes `Store` and `Embedder` so the chat middleware can time each stage | `SemdisCache` | Implement it next to `ISemdisCache` | no |
-| `ISemdisStoreDecorator` | Abstractions | Wraps the store of every cache in the container, for example to measure or log it. Several apply in registration order, the last one outermost | none; `AddMetrics()` adds `MetricsStoreDecorator` | `services.AddSingleton<ISemdisStoreDecorator, Mine>()` (DI path only). See [store decorators](../components/hosting-and-di/README.md#store-decorators) | yes |
+| `ISemdisStoreDecorator` | Abstractions | Wraps the store of every cache in the container, for example to measure or log it. Several apply in registration order, the last one outermost | none; `AddMetrics()` adds `MetricsStoreDecorator`, `AddCircuitBreaker()` adds `CircuitBreakerDecorator` | `services.AddSingleton<ISemdisStoreDecorator, Mine>()` (DI path only). See [store decorators](../components/hosting-and-di/README.md#store-decorators) | yes |
 | `ISemdisCacheProvider` | Abstractions | Looks up named caches | `SemdisCacheProvider` | Register your own in DI | no |
-| `ICacheComposer` | Semdis | Builds the `SemdisCache` from options and components. Gets the store from the cache's store factory (`UseStore`, else `InMemoryStoreFactory`), then applies the store decorators | `CacheComposer` | Register your own in DI before `AddSemdis` (DI path only) | no |
+| `ICacheComposer` | Semdis | Builds the `SemdisCache` from options and components. Gets the store from the cache's store factory (`UseStore`, else `InMemoryStoreFactory`), then applies the store decorators. The embedder decorators come before that | `CacheComposer` | Register your own in DI before `AddSemdis` (DI path only) | no |
 | `IComponentRegistry`, `ISemdisCacheBuilder`, `ISemdisBuilder`, `ISemdisRegistrations`, `ISemdisCacheFactory` | Semdis | Build-time wiring. Replace only for deep changes | `ComponentRegistry`, `SemdisCacheBuilder`, `SemdisBuilder`, `SemdisRegistrations`, `SemdisCacheFactory` | Register an instance (registrations) or service before `AddSemdis` | no |
 
 ### Chat middleware seams (`Semdis.Extensions.AI`)

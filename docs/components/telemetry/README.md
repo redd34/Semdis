@@ -90,7 +90,7 @@ Exact lookups stand for requests, because the cache and the chat middleware both
 
 ### Errors and cancelled calls
 
-- **Errors have their own counter for a reason.** The first store call of a request is usually `GetScopeVersionAsync`, which is not a lookup. When a database is down, that call fails and no lookup ever runs, so the lookup counts alone look like no traffic. Alert on `semdis.cache.errors`.
+- **Errors have their own counter for a reason.** The first store call of a request is usually `GetScopeVersionAsync`, which is not a lookup. When a database is down, that call fails and no lookup ever runs, so the lookup counts alone look like no traffic. Alert on `semdis.cache.errors`. With [`AddCircuitBreaker()`](../hosting-and-di/README.md#circuit-breakers), whether refused calls count here depends on which of the two you add first.
 - A failed lookup or write counts twice on purpose: as `semdis.result=error` on its own instrument, and in `semdis.cache.errors`.
 - **`cancelled` is not an error.** It means the call's token was cancelled by anyone, including a stage deadline of the chat middleware. To tell deadlines apart, look at `semdis.chat.fallbacks` with `semdis.reason=timeout`.
 

@@ -2,7 +2,7 @@
 
 **What this is:** how the `Semdis` package plugs into a .NET application: `AddSemdis`, named caches, the two builders, how options are layered, how a cache is composed from its parts, how the embedder is chosen, which services you can replace, and what is checked at startup. Read it when you wire Semdis into `Program.cs`, when you want to swap a part (embedder, eviction policy, and so on), or before you add a new storage provider.
 
-All code is in `src/Semdis/`. The folders follow the namespaces: `DependencyInjection/`, `Composition/`, `Stores/`, `Embeddings/`, `Telemetry/`, `Sweeping/`, `Interfaces/` and `Constants/`. (The separate `Semdis.Testing` kit has its own namespaces `Semdis.Testing.Conformance`, `Semdis.Testing.Constants` and `Semdis.Testing.Interfaces`.) The exceptions are `SemdisServiceCollectionExtensions.cs` (`AddSemdis`), `SemdisMetricsBuilderExtensions.cs` (`AddMetrics`) and `SemdisSweeperBuilderExtensions.cs` (`AddSweeper`) in `src/Semdis/DependencyInjection/`, which use the namespace `Microsoft.Extensions.DependencyInjection` so that they show up in IntelliSense next to every other `AddX` method (a documented, suppressed IDE0130 warning).
+All code is in `src/Semdis/`. The folders follow the namespaces: `DependencyInjection/`, `Composition/`, `Stores/`, `Embeddings/`, `Telemetry/`, `Sweeping/`, `Resilience/`, `Interfaces/` and `Constants/`. (The separate `Semdis.Testing` kit has its own namespaces `Semdis.Testing.Conformance`, `Semdis.Testing.Constants` and `Semdis.Testing.Interfaces`.) The exceptions are `SemdisServiceCollectionExtensions.cs` (`AddSemdis`), `SemdisMetricsBuilderExtensions.cs` (`AddMetrics`), `SemdisSweeperBuilderExtensions.cs` (`AddSweeper`) and `SemdisCircuitBreakerBuilderExtensions.cs` (`AddCircuitBreaker`) in `src/Semdis/DependencyInjection/`, which use the namespace `Microsoft.Extensions.DependencyInjection` so that they show up in IntelliSense next to every other `AddX` method (a documented, suppressed IDE0130 warning).
 
 ## Quick start
 
@@ -61,7 +61,7 @@ Two builder interfaces, both in `src/Semdis/Interfaces/`, with public non-sealed
 | `ConfigureDefaults(Action<SemdisCacheOptions>)` | Adds an action applied to **every** cache's options, whether called before or after `AddCache`. |
 | `AddCache(string name, Action<ISemdisCacheBuilder>? configure = null)` | Registers a named cache. A null or empty name throws `ArgumentException`. A duplicate name throws `InvalidOperationException`. |
 
-The extension method `AddMetrics()` turns on [cache metrics](../telemetry/README.md#cache-metrics) for every cache of the container, and `AddSweeper()` turns on the [removal of expired entries on a timer](#removing-expired-entries-on-a-timer).
+The extension method `AddMetrics()` turns on [cache metrics](../telemetry/README.md#cache-metrics) for every cache of the container, `AddSweeper()` turns on the [removal of expired entries on a timer](#removing-expired-entries-on-a-timer), and `AddCircuitBreaker()` turns on the [circuit breakers](#circuit-breakers).
 
 For each `AddCache` the builder also registers `AddOptions<SemdisCacheOptions>(name)` with `ValidateDataAnnotations()` and `ValidateOnStart()`, and a **keyed singleton** `ISemdisCache` under the cache name.
 
@@ -133,7 +133,7 @@ The full list of options and defaults is on the [configuration](../configuration
 1. Your code resolves the keyed `ISemdisCache`.
 2. `SemdisCacheFactory.Create` reads `IOptionsMonitor<SemdisCacheOptions>.Get(name)` and builds a `CacheBuildContext` (name, options, registry, services, `TimeProvider`).
 3. `CacheComposer.Compose(context)` runs.
-4. It asks `IEmbedderResolver` for the `IEmbedder`.
+4. It asks `IEmbedderResolver` for the `IEmbedder`, and passes it through every registered `IEmbedderDecorator` in turn. With none registered, the embedder stays as it was resolved.
 5. It requires `SimilarityThreshold` and builds a `StoreSettings` record (threshold, exact-match mode, time to live and the three limits).
 6. **Store choice.** It uses the factory from `UseStore`/`UseInMemory` (`IComponentRegistry.StoreFactory`) or, if the cache did not choose one, the container's default `ISemdisStoreFactory`. That default is `InMemoryStoreFactory` unless you replaced it.
 7. **Capability check.** `IStoreCapabilityValidator` compares what the cache settings need with `ISemdisStoreFactory.Capabilities` and throws one plain `InvalidOperationException` that names the cache, each setting and each missing capability. Startup validation (below) reports it as "Semdis cache 'x' failed to start: ...".
@@ -150,13 +150,13 @@ The two context records, both `sealed record`, are the parts you see in your fac
 
 `GetComponentOptions<TOptions>()` only works while the cache is being composed. Calling it later throws `InvalidOperationException`.
 
-`CacheComposer`'s constructor takes five optional parameters (normalizer factory, embedder resolver, default store factory, capability validator, store decorators). With none given it builds the in-memory store, so the non-DI path behaves as before. `ICacheComposer.Compose` still returns the concrete `SemdisCache`.
+`CacheComposer`'s constructor takes six optional parameters (normalizer factory, embedder resolver, default store factory, capability validator, store decorators, embedder decorators). With none given it builds the in-memory store, so the non-DI path behaves as before. `ICacheComposer.Compose` still returns the concrete `SemdisCache`.
 
 > **Not built yet (PLANNED):** a real database provider, and choosing the store from `appsettings.json`. Only code registration (`UseStore`) exists, because a store type cannot safely be named from configuration yet. See the [storage providers guide](../../extending/storage-providers.md).
 
 ### Store decorators
 
-An `ISemdisStoreDecorator` (`Semdis.Abstractions`, experimental) wraps the store of **every** cache in the container, whatever store each one uses. `AddMetrics()` is built on it. Use it for anything that should sit between a cache and its store, such as logging or fault injection in tests.
+An `ISemdisStoreDecorator` (`Semdis.Abstractions`, experimental) wraps the store of **every** cache in the container, whatever store each one uses. `AddMetrics()` and `AddCircuitBreaker()` are built on it. Use it for anything that should sit between a cache and its store, such as logging or fault injection in tests.
 
 ```csharp
 public class SlowCallLogging(ILogger<SlowCallLogging> logger) : ISemdisStoreDecorator
@@ -173,6 +173,7 @@ services.AddSingleton<ISemdisStoreDecorator, SlowCallLogging>();   // before or 
 - `context` is what the store was created from, and `capabilities` is what its factory reports.
 - To leave a cache alone, return the `store` you were given. Returning `null` throws an `InvalidOperationException` that names the cache and the decorator.
 - `SemdisCache.Store` returns the outermost wrapper.
+- `IEmbedderDecorator` (`Semdis.Interfaces`, experimental) does the same for the embedder of every cache. The embedder it returns must keep the same `Identity`.
 - Decorators work only through the container. `SemdisCache.Create` ignores them, and an `ICacheComposer` of your own must apply them itself.
 
 Why it exists and why it has no base class: [ADR 0016](../../decisions/0016-cache-metrics-as-an-opt-in-store-decorator.md).
@@ -200,6 +201,37 @@ builder.Services.AddOptions<SemdisSweeperOptions>().Configure<ILogger<Program>>(
 - `SemdisCache.Create` has no container, so call `CompactAsync` yourself there.
 
 The timer uses the registered `TimeProvider`, so a test can advance it. To replace the sweeper, register your own transient `IExpirySweeper` before you call `AddSweeper()`. The settings are in the [configuration reference](../configuration/README.md#semdissweeperoptions), and [ADR 0022](../../decisions/0022-the-sweeper-lives-as-long-as-the-container.md) says why it is not an `IHostedService`.
+
+### Circuit breakers
+
+When a database or an embedding service is down, each request still tries it and waits for a timeout. `AddCircuitBreaker()` stops that: after several failures in a row the dependency is not called for a while, and then tried again with one call.
+
+```csharp
+builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
+    .AddCache("faq")
+    .AddCircuitBreaker(o =>                             // before or after AddCache
+    {
+        o.FailureThreshold = 5;                         // the default
+        o.BreakDuration = TimeSpan.FromSeconds(30);     // the default
+    });
+```
+
+| State | What happens to a call | What ends it |
+|---|---|---|
+| Closed | It is made as usual. | `FailureThreshold` failures in a row open the circuit. An answer starts the count again. |
+| Open | It throws `CircuitOpenException` at once, without reaching the dependency. | `BreakDuration` passes. |
+| Half-open | One call is made as a probe. The others still throw. | An answer closes the circuit. Otherwise the next probe comes one `BreakDuration` after this one. |
+
+- **It is off by default**, and covers every cache of the container. Each cache has two circuits, one for its store and one for its embedder. With only the embedder down, exact hits go on.
+- **For your code, an open circuit is one more failure of the dependency.** The [chat middleware](../chat-middleware/README.md#the-probe-and-deadlines) calls the model without the cache. `GetAsync`, `SetAsync` and `GetOrCreateAsync` throw where they threw before, with `CircuitOpenException` instead of the original error.
+- **A cancelled call counts as a failure**, because a timeout reaches the store or embedder as a cancelled token. The breaker cannot tell it from a user who gave up. A cache with little traffic whose users often cancel can therefore open its circuit while all is well, and goes without the cache for one break. Raise `FailureThreshold` if that happens. A call whose token was cancelled before it began does not count.
+- **What does not count:** `ArgumentException` and `CacheEntryTooLargeException`. They say that the input was wrong, not that the dependency is down.
+- **Removals always reach the store**, and so do `CompactAsync` and `GetStatsAsync`. They neither count nor close the circuit. An invalidation is never refused because lookups failed.
+- **Only failures in a row count.** A store that answers some calls and fails others stays in use.
+- **With `AddMetrics()`,** the order decides what is counted. With `AddCircuitBreaker()` first, refused store calls count in `semdis.cache.errors` with `error.type=CircuitOpenException`. With `AddMetrics()` first, only calls that reach the store are counted.
+- `SemdisCache.Create` has no container. Wrap the store and embedder yourself in `CircuitBreakerStore` and `CircuitBreakerEmbedder`, and pass them to the `SemdisCache` constructor.
+
+The breaker uses the registered `TimeProvider`. The settings are in the [configuration reference](../configuration/README.md#semdiscircuitbreakeroptions), and the reasons are in [ADR 0023](../../decisions/0023-circuit-breakers-count-cancelled-calls.md).
 
 ### Without dependency injection
 
@@ -249,6 +281,7 @@ Register your own implementation **before** `AddSemdis`. The default uses `TryAd
 | `ISemdisCacheFactory` | `SemdisCacheFactory` | `AddSingleton<ISemdisCacheFactory, Mine>()`. `Create` and `ResolveUnkeyed` are virtual. |
 | `ISemdisCacheProvider` | `SemdisCacheProvider` | `AddSingleton<ISemdisCacheProvider, Mine>()`. |
 | `IExpirySweeper` | `ExpirySweeper`, only with `AddSweeper()` | `AddTransient<IExpirySweeper, Mine>()` before `AddSweeper()`. It must be transient: each cache gets its own. |
+| `IEmbedderDecorator` | none; `AddCircuitBreaker()` adds `CircuitBreakerDecorator` | `AddSingleton<IEmbedderDecorator, Mine>()`. It adds to the embedder instead of replacing it, and you can register several. |
 | unkeyed `ISemdisCache` | resolves via the factory | register your own `ISemdisCache` first. |
 | `ISemdisRegistrations` | `SemdisRegistrations` | register an **instance** before `AddSemdis`: `AddSemdis` records caches into it before any container exists, so a type registration throws `InvalidOperationException`. |
 | `IValidateOptions<SemdisCacheOptions>` | `SemdisCacheOptionsValidator` | add more validators; they run alongside the default. |
@@ -276,13 +309,14 @@ Mistakes should surface when the app starts, not on the first user request. Thre
 
 | Folder in `src/Semdis/` | Namespace | Holds |
 |---|---|---|
-| `DependencyInjection/` | `Semdis.DependencyInjection` | builders, registrations, factory, provider, startup validator, `AddMetrics`, `AddSweeper` |
+| `DependencyInjection/` | `Semdis.DependencyInjection` | builders, registrations, factory, provider, startup validator, `AddMetrics`, `AddSweeper`, `AddCircuitBreaker` |
 | `Composition/` | `Semdis.Composition` | `CacheComposer`, `ComponentRegistry`, the two context records |
 | `Stores/` | `Semdis.Stores` | `InMemoryStoreFactory`, `ComposedStoreCreationContext`, `StoreCapabilityValidator` |
 | `Embeddings/` | `Semdis.Embeddings` | `EmbedderResolver`, `MeaiEmbedder` |
 | `Telemetry/` | `Semdis.Telemetry` | `MeteredStore`, `MetricsStoreDecorator`, `SemdisCacheTelemetry` |
 | `Sweeping/` | `Semdis.Sweeping` | `ExpirySweeper` |
-| `Interfaces/` | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ICacheComposer`, `IComponentRegistry`, `IStoreCapabilityValidator`, `IEmbedderResolver`, `ISemdisCacheFactory`, `ISemdisRegistrations`, `IRegisteredCacheBuilder`, `IExpirySweeper` |
+| `Resilience/` | `Semdis.Resilience` | `CircuitBreakerStore`, `CircuitBreakerEmbedder`, `CircuitBreakerDecorator`, `CircuitOpenException` |
+| `Interfaces/` | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ICacheComposer`, `IComponentRegistry`, `IStoreCapabilityValidator`, `IEmbedderResolver`, `ISemdisCacheFactory`, `ISemdisRegistrations`, `IRegisteredCacheBuilder`, `IExpirySweeper`, `IEmbedderDecorator` |
 | `Constants/` | `Semdis.Constants` | `SemdisConstants` (the one constants file) |
 | root | `Semdis` | `SemdisCache`, `SemdisScopedCache`, the options classes, `SemdisCacheOptionsValidator` |
 

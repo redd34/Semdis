@@ -6,6 +6,13 @@ namespace Semdis.Constants;
 /// <summary>Every constant of the Semdis package: limits, defaults, configuration section names and fixed messages.</summary>
 internal static class SemdisConstants
 {
+    /// <summary>Compiler diagnostics.</summary>
+    internal static class Diagnostics
+    {
+        /// <summary>Marks an extension point that may still change. The same id as in Semdis.Abstractions.</summary>
+        internal const string ExperimentalId = "SEMDIS001";
+    }
+
     /// <summary>Numeric limits.</summary>
     internal static class Limits
     {
@@ -26,6 +33,12 @@ internal static class SemdisConstants
 
         /// <summary>The longest time between two sweeps, in whole days. A timer takes a little over 49.</summary>
         internal const string MaxSweepInterval = "49.00:00:00";
+
+        /// <summary>The shortest time a circuit breaker stays open, as the text a range attribute takes.</summary>
+        internal const string MinBreakDuration = "00:00:01";
+
+        /// <summary>The longest time a circuit breaker stays open without trying again.</summary>
+        internal const string MaxBreakDuration = "1.00:00:00";
     }
 
     /// <summary>Default values.</summary>
@@ -42,6 +55,12 @@ internal static class SemdisConstants
 
         /// <summary>The time between two sweeps of a cache.</summary>
         internal static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(5);
+
+        /// <summary>The failures in a row that open a circuit breaker.</summary>
+        internal const int FailureThreshold = 5;
+
+        /// <summary>The time a circuit breaker stays open before it tries again.</summary>
+        internal static readonly TimeSpan BreakDuration = TimeSpan.FromSeconds(30);
     }
 
     /// <summary>Configuration section names.</summary>
@@ -230,6 +249,18 @@ internal static class SemdisConstants
 
         /// <summary>Composite format for a store decorator that returned no store: cache name, decorator type name.</summary>
         internal static readonly CompositeFormat StoreDecoratorReturnedNull = CompositeFormat.Parse("Cache '{0}': store decorator '{1}' returned null. Return the store it was given to leave it unchanged.");
+
+        /// <summary>Composite format for an embedder decorator that returned no embedder: cache name, decorator type name.</summary>
+        internal static readonly CompositeFormat EmbedderDecoratorReturnedNull = CompositeFormat.Parse("Cache '{0}': embedder decorator '{1}' returned null. Return the embedder it was given to leave it unchanged.");
+
+        /// <summary>Composite format for a store call refused by the circuit breaker: cache name.</summary>
+        internal static readonly CompositeFormat StoreCircuitOpen = CompositeFormat.Parse("Cache '{0}': the store failed several times in a row, so it is not called for now.");
+
+        /// <summary>Composite format for an embedder call refused by the circuit breaker: cache name.</summary>
+        internal static readonly CompositeFormat EmbedderCircuitOpen = CompositeFormat.Parse("Cache '{0}': the embedder failed several times in a row, so it is not called for now.");
+
+        /// <summary>Thrown when a circuit breaker built by hand gets settings it cannot work with.</summary>
+        internal const string CircuitBreakerOptionsNotPositive = "FailureThreshold and BreakDuration must be greater than zero.";
 
         /// <summary>Thrown when a sweeper is given a second cache.</summary>
         internal const string SweeperAlreadyStarted = "This sweeper was already started. Each cache needs its own.";

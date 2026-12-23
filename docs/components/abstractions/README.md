@@ -213,7 +213,7 @@ Why it matters: object ids and version tokens only mean something inside one pro
 
 ## Experimental SEMDIS001
 
-Fifteen types are marked `[Experimental("SEMDIS001")]`: `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `IQuestionNormalizerFactory`, `QuestionNormalizerBase`, `EvictionPolicyBase`, `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreSettings`, `StoreCreationContext` and `ISemdisStoreDecorator`. The id string lives in `AbstractionsConstants.Diagnostics.ExperimentalId`.
+Fifteen types are marked `[Experimental("SEMDIS001")]`: `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `IQuestionNormalizerFactory`, `QuestionNormalizerBase`, `EvictionPolicyBase`, `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreSettings`, `StoreCreationContext` and `ISemdisStoreDecorator`. The id string lives in `AbstractionsConstants.Diagnostics.ExperimentalId`. In the `Semdis` package, `IEmbedderDecorator` has the same mark.
 
 What it means for you:
 
