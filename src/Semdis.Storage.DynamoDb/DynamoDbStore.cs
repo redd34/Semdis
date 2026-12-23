@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using Amazon.DynamoDBv2;
@@ -74,8 +73,15 @@ public class DynamoDbStore : SemdisStoreBase
         _createTable = options.CreateTable;
         _allowEventuallyConsistentReplicas = options.AllowEventuallyConsistentReplicas;
 
-        // A hash of the UTF-16 code units: any name of any length gives a short prefix, and two different names never give one prefix.
-        _partitionPrefix = Convert.ToHexStringLower(SHA256.HashData(MemoryMarshal.AsBytes(context.CacheName.AsSpan()))) + DynamoDbConstants.Items.CacheSeparator;
+        // A hash of the UTF-16 code units, little-endian on every machine: any name of any length gives a short prefix, and two
+        // different names never give one prefix.
+        byte[] name = new byte[context.CacheName.Length * sizeof(char)];
+        for (int i = 0; i < context.CacheName.Length; i++)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(name.AsSpan(i * sizeof(char)), context.CacheName[i]);
+        }
+
+        _partitionPrefix = Convert.ToHexStringLower(SHA256.HashData(name)) + DynamoDbConstants.Items.CacheSeparator;
     }
 
     /// <inheritdoc/>
@@ -168,7 +174,8 @@ public class DynamoDbStore : SemdisStoreBase
 
         // The SDK sends a write again when its reply is lost, also one that was applied. So a write is conditional on the record that was
         // there before it: once applied, the condition no longer holds, and a record written since is never replaced by the second send.
-        // One case is left: a send that found no record passes again if a newer record was written and deleted in between.
+        // One case is left: if a newer record was written and deleted in between, the key is empty again and the old record is written
+        // back. An invalidation that targeted the old record still hides it.
         string sortKey = DynamoDbConstants.Items.RecordPrefix + record.Key;
         Dictionary<string, AttributeValue>? stored = await ReadItemAsync(record.Scope, sortKey, cancellationToken).ConfigureAwait(false);
         while (true)

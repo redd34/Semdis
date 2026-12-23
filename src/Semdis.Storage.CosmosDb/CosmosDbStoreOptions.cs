@@ -13,7 +13,11 @@ public class CosmosDbStoreOptions
     /// </summary>
     public string DatabaseId { get; set; } = CosmosDbConstants.Defaults.DatabaseId;
 
-    /// <summary>Gets or sets the start of each container name; the cache name follows it. Default <c>semdis_</c>.</summary>
+    /// <summary>
+    /// Gets or sets the start of each container name; the cache name follows it with nothing between them. So in one database no prefix
+    /// may be the start of another: <c>app_</c> with cache <c>eu_faq</c> and <c>app_eu_</c> with cache <c>faq</c> share their data.
+    /// Default <c>semdis_</c>.
+    /// </summary>
     public string ContainerPrefix { get; set; } = CosmosDbConstants.Defaults.ContainerPrefix;
 
     /// <summary>

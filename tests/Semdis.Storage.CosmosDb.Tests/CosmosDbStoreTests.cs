@@ -58,13 +58,20 @@ public sealed class CosmosDbStoreTests(CosmosDbFixture database)
         Assert.True(exception is null or InvalidOperationException);
     }
 
+    // Built in code: an attribute argument cannot hold an unpaired surrogate.
+    public static TheoryData<string, string, int> Unusable => new()
+    {
+        { "semdis", "a/b", 8 },
+        { "semdis", "trailing ", 8 },
+        { "data?base", "cache", 8 },
+        { "semdis", "a%20b", 8 },
+        { "data%41", "cache", 8 },
+        { "semdis", "a" + '\uD800', 8 },
+        { "semdis", "cache", 4097 },
+    };
+
     [Theory]
-    [InlineData("semdis", "a/b", 8)]
-    [InlineData("semdis", "trailing ", 8)]
-    [InlineData("data?base", "cache", 8)]
-    [InlineData("semdis", "a%20b", 8)]
-    [InlineData("data%41", "cache", 8)]
-    [InlineData("semdis", "cache", 4097)]
+    [MemberData(nameof(Unusable), DisableDiscoveryEnumeration = true)]
     public void UnusableNamesAndDimensionsAreRefused(string databaseId, string cacheName, int dimensions)
     {
         using var client = new CosmosClient("https://localhost:1/", Convert.ToBase64String(new byte[64]));

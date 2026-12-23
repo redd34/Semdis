@@ -39,6 +39,9 @@ internal static class SqliteConstants
         /// <summary>The format of the code of an encoded character.</summary>
         internal const string EscapeFormat = "x4";
 
+        /// <summary>The schema of the database file, before a table name.</summary>
+        internal const string Schema = "main.";
+
         /// <summary>The connection string keyword of the command timeout.</summary>
         internal const string DefaultTimeoutKeyword = "Default Timeout";
 
@@ -46,11 +49,14 @@ internal static class SqliteConstants
         internal const string WriteAheadLog = "wal";
     }
 
-    /// <summary>Limits that come from SQLite.</summary>
+    /// <summary>Limits of SQLite and of the store.</summary>
     internal static class Limits
     {
         /// <summary>The longest string, blob or row of the bundled SQLite, in bytes (<c>SQLITE_MAX_LENGTH</c>).</summary>
         internal const long MaxValueBytes = 1_000_000_000;
+
+        /// <summary>The records a listing reads at once.</summary>
+        internal const int ListPage = 256;
     }
 
     /// <summary>SQLite result codes.</summary>
@@ -110,8 +116,14 @@ internal static class SqliteConstants
         /// <summary>Lists the records of the cache without their content.</summary>
         internal const string ListAllWithoutContent = Columns + " FROM {0}";
 
-        /// <summary>Added to a listing to keep it to one scope.</summary>
-        internal const string InScope = " WHERE scope = $scope";
+        /// <summary>Added to a listing to start it after a record, in the order of the primary key.</summary>
+        internal const string AfterRecord = " WHERE (scope, key) > ($afterScope, $afterKey)";
+
+        /// <summary>Added after <see cref="AfterRecord"/> to keep a listing to one scope.</summary>
+        internal const string InScope = " AND scope = $scope";
+
+        /// <summary>Ends a listing.</summary>
+        internal const string Page = " ORDER BY scope, key LIMIT $limit";
 
         /// <summary>Whether a record is there.</summary>
         internal const string RecordExists = "SELECT EXISTS (SELECT 1 FROM {0} WHERE scope = $scope AND key = $key)";
@@ -136,6 +148,15 @@ internal static class SqliteConstants
     {
         /// <summary>The <c>$scope</c> parameter.</summary>
         internal const string Scope = "$scope";
+
+        /// <summary>The <c>$afterScope</c> parameter: the scope of the last record of the page before.</summary>
+        internal const string AfterScope = "$afterScope";
+
+        /// <summary>The <c>$afterKey</c> parameter: the key of the last record of the page before.</summary>
+        internal const string AfterKey = "$afterKey";
+
+        /// <summary>The <c>$limit</c> parameter.</summary>
+        internal const string Limit = "$limit";
 
         /// <summary>The <c>$key</c> parameter.</summary>
         internal const string Key = "$key";

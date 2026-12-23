@@ -125,6 +125,56 @@ public sealed class SqliteStoreTests : IDisposable
         }
     }
 
+    // SQLite looks for a table among the temporary ones first, and a pooled connection keeps those of whoever used it before.
+    [Fact]
+    public async Task TemporaryTableOnAPooledConnection_DoesNotHideAnInvalidation()
+    {
+        ISemdisStore store = Create();
+        await store.StoreAsync(s_scope, Question, s_answer, Axis(), cancellationToken: Ct);
+        await using (var connection = new SqliteConnection(_file.ConnectionString))
+        {
+            await connection.OpenAsync(Ct);
+            foreach (string table in new[] { "semdis_orders$records", "semdis_orders$states" })
+            {
+                await using SqliteCommand copy = connection.CreateCommand();
+                copy.CommandText = $"CREATE TEMP TABLE \"{table}\" AS SELECT * FROM main.\"{table}\"";
+                await copy.ExecuteNonQueryAsync(Ct);
+            }
+        }
+
+        // Another process, with connections of its own, removes the entry.
+        string other = _file.ConnectionString + ";Default Timeout=6";
+        Assert.Equal(1, await new SqliteStoreFactory(other).Create(Context("orders")).RemoveScopeAsync(s_scope, Ct));
+        DatabaseFile.Close(other);
+
+        Assert.False((await store.FindExactAsync(s_scope, Question, Ct)).IsHit);
+        Assert.Equal(1, await store.GetScopeVersionAsync(s_scope, Ct));
+    }
+
+    // More than one listing page. With a shared cache, an open reader locks its table against the deletes of the same removal.
+    [Theory]
+    [InlineData("")]
+    [InlineData(";Cache=Shared")]
+    public async Task RemovalOfManyEntries_DeletesWhileItLists(string setting)
+    {
+        string connectionString = _file.ConnectionString + setting;
+        ISemdisStore store = new SqliteStoreFactory(connectionString).Create(Context("orders"));
+        try
+        {
+            for (int i = 0; i < 260; i++)
+            {
+                await store.StoreAsync(s_scope, Question + i, s_answer, Axis(), cancellationToken: Ct);
+            }
+
+            Assert.Equal(260, await store.RemoveScopeAsync(s_scope, Ct));
+            Assert.Equal(0, (await store.GetStatsAsync(Ct)).EntryCount);
+        }
+        finally
+        {
+            DatabaseFile.Close(connectionString);
+        }
+    }
+
     [Theory]
     [InlineData("Data Source=:memory:")]
     [InlineData("Data Source=")]

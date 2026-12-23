@@ -184,18 +184,41 @@ public class SqliteStore : SemdisStoreBase
     protected override async IAsyncEnumerable<StoreRecord> ListRecordsAsync(string? scope, bool withContent, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         using SqliteConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        string sql = withContent ? SqliteConstants.Sql.ListAll : SqliteConstants.Sql.ListAllWithoutContent;
-        using SqliteCommand command = Command(connection, scope is null ? sql : sql + SqliteConstants.Sql.InScope, _records);
-        if (scope is not null)
+        string sql = (withContent ? SqliteConstants.Sql.ListAll : SqliteConstants.Sql.ListAllWithoutContent)
+            + SqliteConstants.Sql.AfterRecord
+            + (scope is null ? string.Empty : SqliteConstants.Sql.InScope)
+            + SqliteConstants.Sql.Page;
+        (string Scope, string Key) last = (string.Empty, string.Empty);
+        var page = new List<StoreRecord>();
+        do
         {
-            command.Parameters.AddWithValue(SqliteConstants.Parameters.Scope, scope);
-        }
+            // A page is read to its end before any of it is returned: the caller deletes records while it reads the list, and an open
+            // reader would lock the table against that when the connection string shares the cache.
+            page.Clear();
+            using (SqliteCommand command = Command(connection, sql, _records))
+            {
+                command.Parameters.AddWithValue(SqliteConstants.Parameters.AfterScope, last.Scope);
+                command.Parameters.AddWithValue(SqliteConstants.Parameters.AfterKey, last.Key);
+                command.Parameters.AddWithValue(SqliteConstants.Parameters.Limit, SqliteConstants.Limits.ListPage);
+                if (scope is not null)
+                {
+                    command.Parameters.AddWithValue(SqliteConstants.Parameters.Scope, scope);
+                }
 
-        using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            yield return Record(reader, withContent);
+                using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    page.Add(Record(reader, withContent));
+                }
+            }
+
+            foreach (StoreRecord record in page)
+            {
+                last = (record.Scope, record.Key);
+                yield return record;
+            }
         }
+        while (page.Count == SqliteConstants.Limits.ListPage);
     }
 
     /// <inheritdoc/>
@@ -226,8 +249,9 @@ public class SqliteStore : SemdisStoreBase
         return name.ToString();
     }
 
-    // The encoded name holds no quote character, so it needs no escaping here.
-    private static string Quote(string table) => SqliteConstants.Names.IdentifierQuote + table + SqliteConstants.Names.IdentifierQuote;
+    // The encoded name holds no quote character, so it needs no escaping here. The schema is named, or a temporary table of the same
+    // name on a pooled connection would be used instead of the one in the file.
+    private static string Quote(string table) => SqliteConstants.Names.Schema + SqliteConstants.Names.IdentifierQuote + table + SqliteConstants.Names.IdentifierQuote;
 
     private static SqliteCommand Command(SqliteConnection connection, string sql, string table)
     {

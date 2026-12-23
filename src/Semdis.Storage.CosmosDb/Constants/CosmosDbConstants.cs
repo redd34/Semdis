@@ -156,7 +156,7 @@ internal static class CosmosDbConstants
     {
         /// <summary>A database or container name Cosmos DB does not take: the name, the longest length.</summary>
         internal static readonly CompositeFormat InvalidName = CompositeFormat.Parse(
-            "'{0}' cannot name a Cosmos DB database or container: use 1 to {1} characters without '/', '\\', '?', '#', '%' or control characters, and no space at the end.");
+            "'{0}' cannot name a Cosmos DB database or container: use 1 to {1} characters without '/', '\\', '?', '#', '%', control characters or unpaired surrogates, and no space at the end.");
 
         /// <summary>The characters a name must not contain.</summary>
         internal const string ForbiddenNameCharacters = "/\\?#%";

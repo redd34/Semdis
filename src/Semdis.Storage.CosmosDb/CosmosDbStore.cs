@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Microsoft.Azure.Cosmos;
@@ -323,8 +324,10 @@ public class CosmosDbStore : SemdisStoreBase
         }
     }
 
+    // The SDK does not escape '%', and it sends an unpaired surrogate as U+FFFD: either could give two names one container.
     private static string RequireName(string name, string paramName) =>
         !string.IsNullOrEmpty(name)
+        && string.Equals(Encoding.UTF8.GetString(Encoding.UTF8.GetBytes(name)), name, StringComparison.Ordinal)
         && name.Length <= CosmosDbConstants.Limits.MaxNameLength
         && name[^1] != ' '
         && !name.Any(character => char.IsControl(character) || CosmosDbConstants.Messages.ForbiddenNameCharacters.Contains(character, StringComparison.Ordinal))
