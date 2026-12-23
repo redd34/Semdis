@@ -85,6 +85,44 @@ public sealed class CircuitBreakerTests
         }
     }
 
+    [Theory]
+    [InlineData(false)] // began before the circuit opened
+    [InlineData(true)] // the probe: the next break is counted from its start
+    public async Task A_Call_That_Fails_During_A_Break_Does_Not_Make_It_Longer(bool isProbe)
+    {
+        CircuitBreakerStore store = Breaker();
+        var answer = new TaskCompletionSource();
+        Task<long> slow;
+        if (isProbe)
+        {
+            Fail();
+            await FailTimes(store, 3);
+            _time.Advance(s_break);
+            slow = StartSlowCall();
+        }
+        else
+        {
+            slow = StartSlowCall();
+            Fail();
+            await FailTimes(store, 3);
+        }
+
+        _time.Advance(s_break / 2);
+        answer.SetException(new TimeoutException("down"));
+        await Assert.ThrowsAsync<TimeoutException>(() => slow);
+        Recover();
+        await Assert.ThrowsAsync<CircuitOpenException>(async () => await store.GetScopeVersionAsync(s_scope, Ct));
+
+        _time.Advance(s_break / 2);
+        Assert.Equal(7, await store.GetScopeVersionAsync(s_scope, Ct));
+
+        Task<long> StartSlowCall()
+        {
+            _inner.Behaviour = () => new ValueTask(answer.Task);
+            return store.GetScopeVersionAsync(s_scope, Ct).AsTask();
+        }
+    }
+
     [Fact]
     public async Task A_Success_In_Between_Starts_The_Count_Again()
     {
