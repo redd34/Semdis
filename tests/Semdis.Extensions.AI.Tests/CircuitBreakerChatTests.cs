@@ -58,7 +58,12 @@ public sealed class CircuitBreakerChatTests
             Task<ChatResponse> request = Ask(i);
             while (!request.IsCompleted)
             {
-                time.Advance(TimeSpan.FromMilliseconds(10));
+                // The clock moves only once the call hangs. Moved earlier, it can pass the stage deadline before the dependency is reached.
+                if (Volatile.Read(ref hung) == i)
+                {
+                    time.Advance(TimeSpan.FromMilliseconds(10));
+                }
+
                 await Task.Delay(1, ct);
             }
 
