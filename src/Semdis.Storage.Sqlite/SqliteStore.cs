@@ -185,9 +185,11 @@ public class SqliteStore : SemdisStoreBase
     {
         using SqliteConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         string sql = (withContent ? SqliteConstants.Sql.ListAll : SqliteConstants.Sql.ListAllWithoutContent)
-            + SqliteConstants.Sql.AfterRecord
-            + (scope is null ? string.Empty : SqliteConstants.Sql.InScope)
+            + (scope is null ? SqliteConstants.Sql.AfterRecord : SqliteConstants.Sql.AfterRecordInScope)
             + SqliteConstants.Sql.Page;
+
+        // A lookup compares the records with each other, so it takes them from one moment, in one statement.
+        int limit = withContent ? SqliteConstants.Limits.NoLimit : SqliteConstants.Limits.ListPage;
         (string Scope, string Key) last = (string.Empty, string.Empty);
         var page = new List<StoreRecord>();
         do
@@ -197,13 +199,9 @@ public class SqliteStore : SemdisStoreBase
             page.Clear();
             using (SqliteCommand command = Command(connection, sql, _records))
             {
-                command.Parameters.AddWithValue(SqliteConstants.Parameters.AfterScope, last.Scope);
+                command.Parameters.AddWithValue(SqliteConstants.Parameters.Scope, scope ?? last.Scope);
                 command.Parameters.AddWithValue(SqliteConstants.Parameters.AfterKey, last.Key);
-                command.Parameters.AddWithValue(SqliteConstants.Parameters.Limit, SqliteConstants.Limits.ListPage);
-                if (scope is not null)
-                {
-                    command.Parameters.AddWithValue(SqliteConstants.Parameters.Scope, scope);
-                }
+                command.Parameters.AddWithValue(SqliteConstants.Parameters.Limit, limit);
 
                 using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
                 while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -218,7 +216,7 @@ public class SqliteStore : SemdisStoreBase
                 yield return record;
             }
         }
-        while (page.Count == SqliteConstants.Limits.ListPage);
+        while (page.Count == limit);
     }
 
     /// <inheritdoc/>

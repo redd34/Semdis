@@ -55,8 +55,11 @@ internal static class SqliteConstants
         /// <summary>The longest string, blob or row of the bundled SQLite, in bytes (<c>SQLITE_MAX_LENGTH</c>).</summary>
         internal const long MaxValueBytes = 1_000_000_000;
 
-        /// <summary>The records a listing reads at once.</summary>
+        /// <summary>The records a listing without content reads at once.</summary>
         internal const int ListPage = 256;
+
+        /// <summary>The value of <c>LIMIT</c> that means none.</summary>
+        internal const int NoLimit = -1;
     }
 
     /// <summary>SQLite result codes.</summary>
@@ -117,10 +120,13 @@ internal static class SqliteConstants
         internal const string ListAllWithoutContent = Columns + " FROM {0}";
 
         /// <summary>Added to a listing to start it after a record, in the order of the primary key.</summary>
-        internal const string AfterRecord = " WHERE (scope, key) > ($afterScope, $afterKey)";
+        internal const string AfterRecord = " WHERE (scope, key) > ($scope, $afterKey)";
 
-        /// <summary>Added after <see cref="AfterRecord"/> to keep a listing to one scope.</summary>
-        internal const string InScope = " AND scope = $scope";
+        /// <summary>
+        /// The same within one scope. It is not <see cref="AfterRecord"/> with a condition on the scope: SQLite then goes through every
+        /// earlier record of the scope again for each page.
+        /// </summary>
+        internal const string AfterRecordInScope = " WHERE scope = $scope AND key > $afterKey";
 
         /// <summary>Ends a listing.</summary>
         internal const string Page = " ORDER BY scope, key LIMIT $limit";
@@ -148,9 +154,6 @@ internal static class SqliteConstants
     {
         /// <summary>The <c>$scope</c> parameter.</summary>
         internal const string Scope = "$scope";
-
-        /// <summary>The <c>$afterScope</c> parameter: the scope of the last record of the page before.</summary>
-        internal const string AfterScope = "$afterScope";
 
         /// <summary>The <c>$afterKey</c> parameter: the key of the last record of the page before.</summary>
         internal const string AfterKey = "$afterKey";
