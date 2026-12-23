@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using Semdis.Abstractions.Caching;
 using Semdis.Abstractions.Constants;
 using Semdis.Abstractions.Embeddings;
@@ -33,7 +33,7 @@ namespace Semdis.Abstractions.Stores;
 /// <item><description>A state read is linearizable: it sees every state write that completed before it began.</description></item>
 /// <item><description>A compare-and-swap of one state, and a guarded upsert of one record, are each atomic.</description></item>
 /// <item><description>Acknowledged writes are not lost, rolled back, expired or evicted. This and the first are what safety depends on.</description></item>
-/// <item><description>A completed record write is visible to every later read and listing: removal by id finds its entry by listing, and the removal counts come from listing. A search that lags behind only costs hits.</description></item>
+/// <item><description>A completed record write is visible to every later read and listing: removal by id finds its entry by listing, and the removal counts come from listing. The same holds for a search: one that lags behind misses answers, and can return one that was just replaced.</description></item>
 /// </list>
 /// <para>
 /// A write with a version token is ordered at its version check: an invalidation that commits during the write and does not target
@@ -108,7 +108,7 @@ public abstract partial class SemdisStoreBase : ISemdisStore
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(scope);
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
-        return (await ReadStateAsync(scope.Fingerprint, cancellationToken).ConfigureAwait(false))?.Version ?? 0;
+        return Ledger.VersionOf(await ReadStateAsync(scope.Fingerprint, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>
@@ -175,7 +175,8 @@ public abstract partial class SemdisStoreBase : ISemdisStore
 
     /// <summary>
     /// Lists every record of one scope, or of the whole cache, following all pages, each record once. Expired and invalidated records
-    /// are included. Other calls of this store's operations, such as <see cref="ReadStateAsync"/>, can run while the list is read.
+    /// are included. <see cref="ReadStateAsync"/> and <see cref="DeleteRecordsAsync"/> are called while the list is read, and a deleted
+    /// record must not make the list leave out another one.
     /// The list includes every record whose write completed before this call began, so read it with strong consistency:
     /// removal by id finds its entry here, and an entry the list leaves out stays readable.
     /// </summary>
@@ -202,8 +203,9 @@ public abstract partial class SemdisStoreBase : ISemdisStore
         return count;
     }
 
-    // The hash of the UTF-16 code units, so text of any length becomes a short name and no character is re-encoded.
-    private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(MemoryMarshal.AsBytes(text.AsSpan())));
+    // The hash of the UTF-16 code units, so text of any length becomes a short name. The byte order is fixed (little-endian), because
+    // the names are stored: another kind of machine must find the same marks. Every text here is well formed, so none is changed.
+    private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.Unicode.GetBytes(text)));
 
     private static void RequireWellFormed(string text, string paramName)
     {
@@ -284,7 +286,7 @@ public abstract partial class SemdisStoreBase : ISemdisStore
 
         var record = new StoreRecord(scope.Fingerprint, key, Guid.CreateVersion7(now), ScopeVersion: 0, question, response.Text, tags, vector, expiresAt);
         CacheEntry entry = EntryOf(scope, record);
-        long version = (await ReadStateAsync(record.Scope, cancellationToken).ConfigureAwait(false))?.Version ?? 0;
+        long version = Ledger.VersionOf(await ReadStateAsync(record.Scope, cancellationToken).ConfigureAwait(false));
 
         // Checked before the write: a rejected entry changes nothing.
         if (options?.ExpectedScopeVersion is { } expected && expected != version)

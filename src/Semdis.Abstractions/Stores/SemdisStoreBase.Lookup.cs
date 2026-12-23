@@ -40,30 +40,39 @@ public abstract partial class SemdisStoreBase
 
         float[] query = EmbeddingValidator.CreateNormalizedCopy(embedding.Span, scope.EmbeddingDimensions, nameof(embedding));
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
-        Ledger ledger = Ledger.Read(await ReadStateAsync(scope.Fingerprint, cancellationToken).ConfigureAwait(false));
         long now = Now();
+        long floor = 0;
 
         // The nearest records may be hidden ones that are not deleted yet, so ask for more until one can be read.
         int limit = AbstractionsConstants.Store.FirstSearchLimit;
         while (true)
         {
-            IReadOnlyList<StoreRecord> records = await SearchRecordsAsync(scope.Fingerprint, query, ledger.Floor, now, limit, cancellationToken).ConfigureAwait(false);
-            StoreRecord? best = null;
-            float bestScore = float.NegativeInfinity;
+            IReadOnlyList<StoreRecord> records = await SearchRecordsAsync(scope.Fingerprint, query, floor, now, limit, cancellationToken).ConfigureAwait(false);
             float lowest = float.PositiveInfinity;
+            var matches = new List<(StoreRecord Record, float Score)>();
             foreach (StoreRecord record in records)
             {
-                float score = Score(query, record.Embedding.Span);
+                float score = TensorPrimitives.Dot<float>(query, record.Embedding.Span);
                 lowest = MathF.Min(lowest, score);
-                if (score > bestScore && record.ExpiresAt > now && ledger.Shows(record))
+                if (record.ExpiresAt > now && Similarity(score) >= minimum)
                 {
-                    (best, bestScore) = (record, score);
+                    matches.Add((record, score));
                 }
             }
 
-            if (best is not null)
+            if (matches.Count > 0)
             {
-                return bestScore >= minimum ? CacheLookupResult.SemanticHit(EntryOf(scope, best), bestScore) : CacheLookupResult.Miss;
+                // The state is read after the records, as in an exact lookup: a record that was written late, after an invalidation of
+                // it, is never judged by a state from before that invalidation.
+                Ledger ledger = Ledger.Read(await ReadStateAsync(scope.Fingerprint, cancellationToken).ConfigureAwait(false));
+                floor = ledger.Floor;
+                foreach ((StoreRecord record, float score) in matches.OrderByDescending(match => match.Score))
+                {
+                    if (ledger.Shows(record))
+                    {
+                        return CacheLookupResult.SemanticHit(EntryOf(scope, record), Similarity(score));
+                    }
+                }
             }
 
             // Fewer than asked for, or more, means that these were all there are.
@@ -105,13 +114,9 @@ public abstract partial class SemdisStoreBase
             }
         }
 
-        return [.. found.OrderByDescending(record => Score(embedding.Span, record.Embedding.Span))];
+        return [.. found.OrderByDescending(record => TensorPrimitives.Dot(embedding.Span, record.Embedding.Span))];
     }
 
-    // Both vectors are unit length. A score that rounding left just under 1 is 1.
-    private static float Score(ReadOnlySpan<float> query, ReadOnlySpan<float> stored)
-    {
-        float score = TensorPrimitives.Dot(query, stored);
-        return score >= AbstractionsConstants.Store.RoundsToOne ? 1f : score;
-    }
+    // A score that rounding left just under 1 is 1. Candidates are ranked by the score before this, so the nearest one wins.
+    private static float Similarity(float score) => score >= AbstractionsConstants.Store.RoundsToOne ? 1f : score;
 }

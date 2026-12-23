@@ -72,7 +72,7 @@ public abstract partial class SemdisStoreBase
             if (record.ExpiresAt <= now)
             {
                 expired++;
-                garbage.Add(record);
+                await CollectAsync(garbage, record, cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
@@ -85,11 +85,15 @@ public abstract partial class SemdisStoreBase
 
             if (!ledger.Shows(record))
             {
-                garbage.Add(record);
+                await CollectAsync(garbage, record, cancellationToken).ConfigureAwait(false);
             }
         }
 
-        await DeleteInBatchesAsync(garbage, cancellationToken).ConfigureAwait(false);
+        if (garbage.Count > 0)
+        {
+            await DeleteRecordsAsync(garbage, cancellationToken).ConfigureAwait(false);
+        }
+
         return expired;
     }
 
@@ -180,20 +184,28 @@ public abstract partial class SemdisStoreBase
         {
             if (record.ScopeVersion < commit.Version && (tag is null || record.Tags.Contains(tag, StringComparer.Ordinal)))
             {
-                targeted.Add(record);
                 removed += commit.Previous.Shows(record) ? 1 : 0;
+                await CollectAsync(targeted, record, cancellationToken).ConfigureAwait(false);
             }
         }
 
-        await DeleteInBatchesAsync(targeted, cancellationToken).ConfigureAwait(false);
+        if (targeted.Count > 0)
+        {
+            await DeleteRecordsAsync(targeted, cancellationToken).ConfigureAwait(false);
+        }
+
         return removed;
     }
 
-    private async ValueTask DeleteInBatchesAsync(List<StoreRecord> records, CancellationToken cancellationToken)
+    // Adds a record to the batch to delete, and deletes a full batch while the listing goes on, so that a large cache is never held in
+    // memory and a cleanup that is interrupted has still done part of its work.
+    private async ValueTask CollectAsync(List<StoreRecord> batch, StoreRecord record, CancellationToken cancellationToken)
     {
-        foreach (StoreRecord[] batch in records.Chunk(AbstractionsConstants.Store.DeleteBatch))
+        batch.Add(record);
+        if (batch.Count == AbstractionsConstants.Store.DeleteBatch)
         {
-            await DeleteRecordsAsync(batch, cancellationToken).ConfigureAwait(false);
+            await DeleteRecordsAsync([.. batch], cancellationToken).ConfigureAwait(false);
+            batch.Clear();
         }
     }
 
@@ -217,12 +229,7 @@ public abstract partial class SemdisStoreBase
             using JsonDocument document = JsonDocument.Parse(state.Data);
             JsonElement root = document.RootElement;
 
-            // A state of another format can hide answers in ways that are not known here, so it is refused, never read in part.
-            if (!root.TryGetProperty(AbstractionsConstants.Store.FormatProperty, out JsonElement format) || format.GetInt32() != AbstractionsConstants.Store.StateFormat)
-            {
-                throw new InvalidOperationException(AbstractionsConstants.Messages.UnknownStateFormat);
-            }
-
+            RequireKnownFormat(root);
             foreach (JsonProperty mark in root.GetProperty(AbstractionsConstants.Store.MarksProperty).EnumerateObject())
             {
                 marks.Add(mark.Name, mark.Value.GetInt64());
@@ -234,6 +241,19 @@ public abstract partial class SemdisStoreBase
             }
 
             return new Ledger(root.GetProperty(AbstractionsConstants.Store.FloorProperty).GetInt64(), marks, writes);
+        }
+
+        // The version of a state that this version of the library knows how to read; 0 without a state.
+        public static long VersionOf(StoreScopeState? state)
+        {
+            if (state is null)
+            {
+                return 0;
+            }
+
+            using JsonDocument document = JsonDocument.Parse(state.Data);
+            RequireKnownFormat(document.RootElement);
+            return state.Version;
         }
 
         public string Write()
@@ -293,6 +313,15 @@ public abstract partial class SemdisStoreBase
                 Math.Max(Floor, newestFirst[AbstractionsConstants.Store.KeptMarks].Value),
                 newestFirst.Take(AbstractionsConstants.Store.KeptMarks).ToDictionary(StringComparer.Ordinal),
                 writes);
+        }
+
+        // A state of another format can hide answers in ways that are not known here, so it is refused, never read in part.
+        private static void RequireKnownFormat(JsonElement root)
+        {
+            if (!root.TryGetProperty(AbstractionsConstants.Store.FormatProperty, out JsonElement format) || format.GetInt32() != AbstractionsConstants.Store.StateFormat)
+            {
+                throw new InvalidOperationException(AbstractionsConstants.Messages.UnknownStateFormat);
+            }
         }
 
         private static string KeyMark(string key) => AbstractionsConstants.Store.KeyMarkPrefix + key;

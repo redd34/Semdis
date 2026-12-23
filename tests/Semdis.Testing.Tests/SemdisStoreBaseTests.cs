@@ -256,6 +256,9 @@ public sealed class SemdisStoreBaseTests
 
         // A later release wrote it: what it hides is not known here, so nothing is served and nothing is written over it.
         await Assert.ThrowsAsync<InvalidOperationException>(() => ExactAnswer(Question));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await _store.GetScopeVersionAsync(s_scope, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => TryPut(Question, "new", version: 1));
+        Assert.Equal(1, _database.CallsOf(SampleOperation.WriteRecord));
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await _store.RemoveByTagAsync(s_scope, Tag, Ct));
         Assert.Equal(state, await _database.ReadStateAsync(s_context.CacheName, s_scope.Fingerprint, Ct));
     }
@@ -360,6 +363,53 @@ public sealed class SemdisStoreBaseTests
 
         // The default search reads the whole scope, so it must do that once however many records are hidden.
         Assert.Equal(1, _database.CallsOf(SampleOperation.ListRecords) - listings);
+    }
+
+    // The lookup begins before the invalidation, and finds a targeted write that landed only after it.
+    [Theory]
+    [InlineData(Invalidation.Scope)]
+    [InlineData(Invalidation.Tag)]
+    public async Task ASemanticLookupJudgesALateWriteByTheStateAfterIt(Invalidation kind)
+    {
+        CacheEntry nearest = await Put(Question, "nearest", tag: Tag);
+        SamplePause write = _database.Pause(SampleOperation.WriteRecord);
+        Task<CacheEntry> late = Put(Other, "late", Near(), Tag).AsTask();
+        await Reached(write);
+        SamplePause search = _database.Pause(SampleOperation.ListRecords);
+        Task<CacheLookupResult> lookup = _store.FindSimilarAsync(s_scope, Axis(), cancellationToken: Ct).AsTask();
+        await Reached(search);
+
+        await Invalidate(kind, nearest.Id);
+        write.Release();
+        await late;
+        search.Release();
+
+        Assert.False((await lookup).IsHit);
+    }
+
+    // Both score within rounding of 1 and are reported as 1, but only one is the nearest.
+    [Fact]
+    public async Task TheNearestOfTwoAlmostIdenticalEntriesIsFound()
+    {
+        await Put(Other, "almost", [1f, 0.003f, 0f, 0f]);
+        CacheEntry same = await Put(Question, "same");
+
+        CacheLookupResult found = await _store.FindSimilarAsync(s_scope, Axis(), cancellationToken: Ct);
+
+        Assert.Equal(same.Id, found.Entry?.Id);
+        Assert.Equal(1f, found.Similarity);
+    }
+
+    // Marks are stored, so every version of the library, on every kind of machine, must give a tag the same name.
+    [Fact]
+    public async Task TheNameOfATagMarkIsFixed()
+    {
+        await _store.RemoveByTagAsync(s_scope, Tag, Ct);
+
+        StoreScopeState? state = await _database.ReadStateAsync(s_context.CacheName, s_scope.Fingerprint, Ct);
+
+        // SHA-256 of "refunds" in UTF-16, little-endian.
+        Assert.Contains("t:b8999de962cefdc2e022cc8f4efb869f3f72d042b3c128a4da1a9189e8d9a8e6", state?.Data, StringComparison.Ordinal);
     }
 
     [Fact]
