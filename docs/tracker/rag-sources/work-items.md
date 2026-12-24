@@ -5,14 +5,14 @@ Status is one of: To do, Doing, Done. Tick a criterion only after its check has 
 
 | # | Item | PR | Needs | Status |
 |---|---|---|---|---|
-| 1 | Decision records | A | none | Done, not pushed |
-| 2 | Source model and format | A | none | Done, not pushed |
-| 3 | Options and startup checks | A | 2 | Done, not pushed |
-| 4 | Guard store and entry limit | A | 2, 3 | Done, not pushed |
-| 5 | In-memory engine | A | 2 | Done, not pushed |
-| 6 | Six new stores | A | 2 | Done, not pushed |
-| 7 | PostgreSQL | A | 2, 3 | Done, not pushed |
-| 8 | Direct API and conformance kit | A | 4, 5, 6, 7 | Done, not pushed |
+| 1 | Decision records | A | none | Done, in PR 56 |
+| 2 | Source model and format | A | none | Done, in PR 56 |
+| 3 | Options and startup checks | A | 2 | Done, in PR 56 |
+| 4 | Guard store and entry limit | A | 2, 3 | Done, in PR 56 |
+| 5 | In-memory engine | A | 2 | Done, in PR 56 |
+| 6 | Six new stores | A | 2 | Done, in PR 56 |
+| 7 | PostgreSQL | A | 2, 3 | Done, in PR 56 |
+| 8 | Direct API and conformance kit | A | 4, 5, 6, 7 | Done, in PR 56 |
 | 9 | Save chat citations | B | PR A | To do |
 | 10 | Serve citations | B | 9 | To do |
 | 11 | Sources from the app | B | 9 | To do |
