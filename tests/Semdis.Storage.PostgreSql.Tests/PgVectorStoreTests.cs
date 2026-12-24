@@ -413,7 +413,7 @@ public sealed partial class PgVectorStoreTests(PostgresFixture database)
         Assert.Throws<ArgumentNullException>(() => new PgVectorStoreFactory(null!));
         Assert.Throws<ArgumentNullException>(() => new PgVectorStore(null!, Context("test", Dimensions)));
         Assert.Equal(
-            StoreCapabilities.Baseline | StoreCapabilities.Tags | StoreCapabilities.TimeToLive,
+            StoreCapabilities.Baseline | StoreCapabilities.Tags | StoreCapabilities.TimeToLive | StoreCapabilities.Sources,
             new PgVectorStoreFactory(NpgsqlDataSource.Create("Host=localhost")).Capabilities);
     }
 

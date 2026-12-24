@@ -67,7 +67,18 @@ public class PgVectorStore : ISemdisStore
         _entriesTable = schema + PostgreSqlConstants.Names.Dot + Quote(table);
         _versionsTable = schema + PostgreSqlConstants.Names.Dot + Quote(table + PostgreSqlConstants.Names.VersionsSuffix);
 
-        _names = [schema, _entriesTable, _versionsTable, table, _dimensions];
+        _names =
+        [
+            schema,
+            _entriesTable,
+            _versionsTable,
+            table,
+            _dimensions,
+            string.Empty, // the sources column in queries, once the table is known to have it
+            .. _settings.KeepSources
+                ? [Sql.SourcesColumn, Sql.SourcesValue, Sql.SourcesUpdate, Sql.VersionValueAfterSources]
+                : new object[] { string.Empty, string.Empty, string.Empty, Sql.VersionValue },
+        ];
         _indexes =
         [
             .. new[]
@@ -132,6 +143,7 @@ public class PgVectorStore : ISemdisStore
             Parameter(entry.Tags.ToArray()),
             new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = expiresAt is { } at ? at : DBNull.Value },
             Parameter(now),
+            .. _settings.KeepSources ? [new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)SourcesOf(entry) ?? DBNull.Value }] : Array.Empty<NpgsqlParameter>(),
             .. expected is { } version ? [Parameter(version)] : Array.Empty<NpgsqlParameter>(),
         ];
 
@@ -156,8 +168,8 @@ public class PgVectorStore : ISemdisStore
             [(Format(Sql.FindExact), [Parameter(scope.Fingerprint), Parameter(key), Parameter(Microseconds(_time.GetUtcNow()))])],
             row =>
             {
-                CacheEntry entry = ReadEntry(row, scope);
-                return IsKeyOf(key, entry.Question) ? CacheLookupResult.ExactHit(entry) : CacheLookupResult.Miss;
+                CacheEntry? entry = ReadEntry(row, scope, sourcesAt: 5);
+                return entry is not null && IsKeyOf(key, entry.Question) ? CacheLookupResult.ExactHit(entry) : CacheLookupResult.Miss;
             },
             CacheLookupResult.Miss,
             cancellationToken).ConfigureAwait(false);
@@ -185,7 +197,7 @@ public class PgVectorStore : ISemdisStore
                 // The threshold is always checked on the score of the returned row, so even an approximate search never gives a false hit.
                 float score = (float)row.GetDouble(5);
                 score = score >= PostgreSqlConstants.Limits.RoundsToOne ? 1f : score;
-                return score >= minimum ? CacheLookupResult.SemanticHit(ReadEntry(row, scope), score) : CacheLookupResult.Miss;
+                return score >= minimum && ReadEntry(row, scope, sourcesAt: 6) is { } entry ? CacheLookupResult.SemanticHit(entry, score) : CacheLookupResult.Miss;
             },
             CacheLookupResult.Miss,
             cancellationToken).ConfigureAwait(false);
@@ -281,13 +293,37 @@ public class PgVectorStore : ISemdisStore
             : throw new ArgumentException(string.Format(CultureInfo.InvariantCulture, PostgreSqlConstants.Messages.InvalidIdentifier, subject, name, maxLength), nameof(name));
     }
 
-    private static CacheEntry ReadEntry(NpgsqlDataReader row, CacheScope scope) => new(
-        row.GetGuid(0),
-        scope,
-        row.GetString(1),
-        new CachedResponse(row.GetString(2)),
-        row.GetFieldValue<string[]>(3),
-        row.IsDBNull(4) ? null : row.GetFieldValue<DateTimeOffset>(4));
+    // Null when the entry cannot be returned: its sources cannot be read, or it is only a list of sources and the cache keeps none any more.
+    private CacheEntry? ReadEntry(NpgsqlDataReader row, CacheScope scope, int sourcesAt)
+    {
+        Guid id = row.GetGuid(0);
+        string text = row.GetString(2);
+        DateTimeOffset? expiresAt = row.IsDBNull(4) ? null : row.GetFieldValue<DateTimeOffset>(4);
+        string? sources = row.FieldCount > sourcesAt && !row.IsDBNull(sourcesAt) ? SourcesOf(id, row.GetString(sourcesAt)) : null;
+        CachedResponse? response;
+        if (_settings.KeepSources || sources is null)
+        {
+            _ = CachedResponse.TryRestore(text, sources, out response);
+        }
+        else
+        {
+            response = text.Length > 0 ? new CachedResponse(text) : null;
+        }
+
+        return response is null ? null : new CacheEntry(id, scope, row.GetString(1), response, row.GetFieldValue<string[]>(3), expiresAt);
+    }
+
+    // The sources are kept with the id of their entry. A writer that does not know the column, such as an older version of the application or a
+    // cache that keeps no sources, replaces the answer and its id but leaves the column, and the old sources must not go with the new answer.
+    private static string? SourcesOf(CacheEntry entry) => entry.Response.SerializeSources() is { } sources
+        ? entry.Id.ToString(PostgreSqlConstants.Names.SourcesIdFormat) + PostgreSqlConstants.Names.SourcesIdSeparator + sources
+        : null;
+
+    private static string? SourcesOf(Guid entryId, string stored)
+    {
+        string prefix = entryId.ToString(PostgreSqlConstants.Names.SourcesIdFormat) + PostgreSqlConstants.Names.SourcesIdSeparator;
+        return stored.StartsWith(prefix, StringComparison.Ordinal) ? stored[prefix.Length..] : null;
+    }
 
     // The exact-match key is hashed, so a question of any length fits the unique btree index. The mode is part of it, so after a change
     // of ExactMatch an old row never gives a false exact hit. The UTF-16 code units are hashed as they are.
@@ -385,6 +421,9 @@ public class PgVectorStore : ISemdisStore
                 Format(Sql.CreateTagIndex),
                 Format(Sql.CreateExpiryIndex),
                 Format(Sql.CreateVersions),
+
+                // Last, so the limited wait for the table's lock applies to nothing else.
+                .. _settings.KeepSources && state is { Dimensions: not null, HasSources: false } ? [Sql.LimitLockWait, Format(Sql.AddSources)] : Array.Empty<string>(),
             ];
             try
             {
@@ -400,6 +439,11 @@ public class PgVectorStore : ISemdisStore
         }
 
         RequireIterativeScans(state);
+        if (_settings.KeepSources && state is { Dimensions: not null, HasSources: false })
+        {
+            throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, PostgreSqlConstants.Messages.SourcesMissing, _entriesTable, Format(Sql.AddSources)));
+        }
+
         if (!IsComplete(state))
         {
             throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, PostgreSqlConstants.Messages.TablesMissing, _entriesTable, _versionsTable));
@@ -410,16 +454,21 @@ public class PgVectorStore : ISemdisStore
             throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, PostgreSqlConstants.Messages.DimensionMismatch, _entriesTable, state.Dimensions, _dimensions));
         }
 
+        if (state.HasSources)
+        {
+            _names[5] = Sql.SourcesColumn;
+        }
+
         _schemaReady = true;
     }
 
     private ValueTask<SchemaState> ReadSchemaAsync(CancellationToken cancellationToken) => QueryAsync(
         [(Sql.ReadSchema, [Parameter(_entriesTable), Parameter(_versionsTable), Parameter(_indexes)])],
-        row => new SchemaState(row.IsDBNull(0) ? null : row.GetInt32(0), row.GetBoolean(1), row.GetInt64(2), row.IsDBNull(3) ? null : row.GetString(3)),
+        row => new SchemaState(row.IsDBNull(0) ? null : row.GetInt32(0), row.GetBoolean(1), row.GetInt64(2), row.IsDBNull(3) ? null : row.GetString(3), row.GetBoolean(4)),
         default,
         cancellationToken);
 
-    private bool IsComplete(SchemaState state) => state.Dimensions is not null && state.HasVersions && state.ValidIndexes == _indexes.Length && state.PgVector is not null;
+    private bool IsComplete(SchemaState state) => state.Dimensions is not null && state.HasVersions && state.ValidIndexes == _indexes.Length && state.PgVector is not null && (state.HasSources || !_settings.KeepSources);
 
     // pgvector before 0.8 has no iterative index scans, so a search filtered to a small scope of a large table can come back empty.
     private static void RequireIterativeScans(SchemaState state)
@@ -431,6 +480,7 @@ public class PgVectorStore : ISemdisStore
     }
 
     // What the catalog says about the cache's schema: the entries table's vector length (null unless it is a table), whether the versions
-    // table exists, how many of the expected indexes are valid, and the pgvector version (null when the extension is missing).
-    private readonly record struct SchemaState(int? Dimensions, bool HasVersions, long ValidIndexes, string? PgVector);
+    // table exists, how many of the expected indexes are valid, the pgvector version (null when the extension is missing),
+    // and whether the entries table has the column for sources.
+    private readonly record struct SchemaState(int? Dimensions, bool HasVersions, long ValidIndexes, string? PgVector, bool HasSources);
 }
