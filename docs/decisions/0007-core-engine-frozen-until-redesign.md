@@ -23,7 +23,7 @@ The engine may now change under these rules:
 - **Numbers from before and after** for lookups and writes. Lookups stay free of allocations.
 - Each of the steps 2 to 5 is agreed with the owner before it is built.
 
-First change under these rules: **sources count** ([ADR 0025](0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md)). `InMemoryStore.TryStore` adds the size of an answer's sources to the estimate, and drops them when `InMemoryStoreOptions.KeepSources` is off; `NormalizeTags` counts the tags of sources apart from the caller's. Locking, eviction and lookups are unchanged. On an Apple M4 Max with 1,000 entries of 384 dimensions, an exact hit took 49.7 ns (49.6 before), a semantic lookup 36.6 microseconds (36.7) and a replacing write 573 ns (563), with the same allocations.
+First change under these rules: **sources count** ([ADR 0025](0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md)). `InMemoryStore.TryStore` adds the size of an answer's sources to the estimate, and drops them when `InMemoryStoreOptions.KeepSources` is off; `NormalizeTags` counts the tags of sources apart from the caller's. Locking, eviction and lookups are unchanged. On an Apple M4 Max with 1,000 entries of 384 dimensions, an exact hit takes about 50 ns and a semantic lookup about 37 microseconds, both as before. A replacing write of about 600 ns takes 10 to 25 ns longer (2 to 4%). Allocations are the same.
 
 ## Context
 
