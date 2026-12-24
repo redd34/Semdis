@@ -4,7 +4,13 @@
     <Project Path="src/Semdis.Dashboard/Semdis.Dashboard.csproj" />
     <Project Path="src/Semdis.Extensions.AI/Semdis.Extensions.AI.csproj" />
     <Project Path="src/Semdis.InMemory/Semdis.InMemory.csproj" />
+    <Project Path="src/Semdis.Storage.CosmosDb/Semdis.Storage.CosmosDb.csproj" />
+    <Project Path="src/Semdis.Storage.DynamoDb/Semdis.Storage.DynamoDb.csproj" />
+    <Project Path="src/Semdis.Storage.MongoDb/Semdis.Storage.MongoDb.csproj" />
     <Project Path="src/Semdis.Storage.PostgreSql/Semdis.Storage.PostgreSql.csproj" />
+    <Project Path="src/Semdis.Storage.Qdrant/Semdis.Storage.Qdrant.csproj" />
+    <Project Path="src/Semdis.Storage.Redis/Semdis.Storage.Redis.csproj" />
+    <Project Path="src/Semdis.Storage.Sqlite/Semdis.Storage.Sqlite.csproj" />
     <Project Path="src/Semdis.Testing/Semdis.Testing.csproj" />
     <Project Path="src/Semdis/Semdis.csproj" />
   </Folder>
@@ -13,7 +19,13 @@
     <Project Path="tests/Semdis.Dashboard.Tests/Semdis.Dashboard.Tests.csproj" />
     <Project Path="tests/Semdis.Extensions.AI.Tests/Semdis.Extensions.AI.Tests.csproj" />
     <Project Path="tests/Semdis.InMemory.Tests/Semdis.InMemory.Tests.csproj" />
+    <Project Path="tests/Semdis.Storage.CosmosDb.Tests/Semdis.Storage.CosmosDb.Tests.csproj" />
+    <Project Path="tests/Semdis.Storage.DynamoDb.Tests/Semdis.Storage.DynamoDb.Tests.csproj" />
+    <Project Path="tests/Semdis.Storage.MongoDb.Tests/Semdis.Storage.MongoDb.Tests.csproj" />
     <Project Path="tests/Semdis.Storage.PostgreSql.Tests/Semdis.Storage.PostgreSql.Tests.csproj" />
+    <Project Path="tests/Semdis.Storage.Qdrant.Tests/Semdis.Storage.Qdrant.Tests.csproj" />
+    <Project Path="tests/Semdis.Storage.Redis.Tests/Semdis.Storage.Redis.Tests.csproj" />
+    <Project Path="tests/Semdis.Storage.Sqlite.Tests/Semdis.Storage.Sqlite.Tests.csproj" />
     <Project Path="tests/Semdis.Testing.SampleProvider/Semdis.Testing.SampleProvider.csproj" />
     <Project Path="tests/Semdis.Testing.Tests/Semdis.Testing.Tests.csproj" />
     <Project Path="tests/Semdis.Tests/Semdis.Tests.csproj" />

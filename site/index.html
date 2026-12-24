@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Semdis: a semantic cache for .NET and IChatClient</title>
-  <meta name="description" content="Semdis is an open-source semantic cache for .NET 10. It answers repeated and reworded questions without calling your model again, keeps every tenant apart, and stores answers in memory or in PostgreSQL.">
+  <meta name="description" content="Semdis is an open-source semantic cache for .NET 10. It answers repeated and reworded questions without calling your model again, keeps every tenant apart, and stores answers in memory or in a database.">
   <link rel="canonical" href="https://redd34.github.io/Semdis/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Semdis">
@@ -144,7 +144,7 @@ builder.Services.AddChatClient(myChatClient)
         <dl class="reasons">
           <div><dt>Every answer belongs to a scope</dt><dd>Tenant, permissions, knowledge revision, request context and embedding model all have to match before two questions are compared. You state the scope yourself; nothing is guessed.</dd></div>
           <div><dt>You can measure before you serve</dt><dd>Observe mode shows your real hit rate and the would-be answers on live traffic, and never changes a response.</dd></div>
-          <div><dt>The closest match is really the closest</dt><dd>Search is exact by default, in memory and in PostgreSQL. The faster two-step index gives the same entries and the same scores.</dd></div>
+          <div><dt>The closest match is really the closest</dt><dd>Search is exact by default, in memory and in every database store. The faster two-step index gives the same entries and the same scores.</dd></div>
           <div><dt>A broken cache does not break the chat</dt><dd>In the chat middleware every cache step has a deadline. If one fails or is slow, the request goes to your model.</dd></div>
         </dl>
       </div>
@@ -178,7 +178,7 @@ builder.Services.AddChatClient(myChatClient)
     <section>
       <div class="wrap">
         <h2>Before you rely on it</h2>
-        <p>Semdis is a preview, so the API can still change before 1.0. The in-memory store is lost on restart; <a href="https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#postgresql-with-pgvector">the PostgreSQL store</a> is shared by all your servers and survives one. Read the <a href="https://github.com/redd34/Semdis#known-limits">known limits</a> and the <a href="https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md">privacy guide</a>, and <a href="https://github.com/redd34/Semdis/blob/main/docs/guides/choosing-a-threshold.md">choose your threshold</a> on your own questions.</p>
+        <p>Semdis is a preview, so the API can still change before 1.0. The in-memory store is lost on restart; <a href="https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md">the database stores</a> (PostgreSQL, Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite) survive one. Read the <a href="https://github.com/redd34/Semdis#known-limits">known limits</a> and the <a href="https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md">privacy guide</a>, and <a href="https://github.com/redd34/Semdis/blob/main/docs/guides/choosing-a-threshold.md">choose your threshold</a> on your own questions.</p>
       </div>
     </section>
   </main>

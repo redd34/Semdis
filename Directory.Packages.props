@@ -29,7 +29,24 @@
     <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.1" Condition="'$(IsPackable)' != 'true' And '$(SemdisFloorDependencies)' != 'true'" />
     <!-- Npgsql 11 depends on Microsoft.Extensions.* 11.x, so the packed PostgreSQL store stays on 10.0.x like the other floors. -->
     <PackageVersion Include="Npgsql" Version="10.0.4" />
+    <!-- Database drivers of the other storage providers. None of them brings a Microsoft.Extensions package above the 10.0.x floor. -->
+    <PackageVersion Include="AWSSDK.DynamoDBv2" Version="4.1.100.1" />
+    <PackageVersion Include="Microsoft.Azure.Cosmos" Version="3.65.0" />
+    <!-- Microsoft.Azure.Cosmos needs a direct Newtonsoft.Json reference. -->
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+    <!-- Referenced directly so Qdrant.Client does not resolve an older one, which crashes a native AOT build. -->
+    <PackageVersion Include="Google.Protobuf" Version="3.37.1" />
+    <PackageVersion Include="Qdrant.Client" Version="1.21.0" />
+    <PackageVersion Include="StackExchange.Redis" Version="3.6.0" />
+    <PackageVersion Include="MongoDB.Driver" Version="3.14.2" />
+    <!-- Stays on the 10.0.x line like the other floors of the packed libraries. -->
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.CosmosDb" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.DynamoDb" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.Qdrant" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.Redis" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.MongoDb" Version="4.17.0" />
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="11.1.0" />
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.1" />

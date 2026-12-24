@@ -22,7 +22,13 @@
     <ProjectReference Include="..\..\src\Semdis.Extensions.AI\Semdis.Extensions.AI.csproj" />
     <ProjectReference Include="..\..\src\Semdis.Testing\Semdis.Testing.csproj" />
     <ProjectReference Include="..\..\src\Semdis.Dashboard\Semdis.Dashboard.csproj" />
+    <ProjectReference Include="..\..\src\Semdis.Storage.CosmosDb\Semdis.Storage.CosmosDb.csproj" />
+    <ProjectReference Include="..\..\src\Semdis.Storage.DynamoDb\Semdis.Storage.DynamoDb.csproj" />
+    <ProjectReference Include="..\..\src\Semdis.Storage.MongoDb\Semdis.Storage.MongoDb.csproj" />
     <ProjectReference Include="..\..\src\Semdis.Storage.PostgreSql\Semdis.Storage.PostgreSql.csproj" />
+    <ProjectReference Include="..\..\src\Semdis.Storage.Qdrant\Semdis.Storage.Qdrant.csproj" />
+    <ProjectReference Include="..\..\src\Semdis.Storage.Redis\Semdis.Storage.Redis.csproj" />
+    <ProjectReference Include="..\..\src\Semdis.Storage.Sqlite\Semdis.Storage.Sqlite.csproj" />
   </ItemGroup>
 
 </Project>

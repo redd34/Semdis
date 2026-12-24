@@ -6,7 +6,13 @@ using Semdis.Abstractions.Interfaces;
 using Semdis.Dashboard;
 using Semdis.Extensions.AI;
 using Semdis.InMemory;
+using Semdis.Storage.CosmosDb;
+using Semdis.Storage.DynamoDb;
+using Semdis.Storage.MongoDb;
 using Semdis.Storage.PostgreSql;
+using Semdis.Storage.Qdrant;
+using Semdis.Storage.Redis;
+using Semdis.Storage.Sqlite;
 using Semdis.Testing.Interfaces;
 
 namespace Semdis.Architecture.Tests;
@@ -23,19 +29,24 @@ public sealed class ArchitectureRulesTests
     private static readonly Assembly s_di = typeof(SemdisCache).Assembly;
     private static readonly Assembly s_chat = typeof(SemdisChatClient).Assembly;
     private static readonly Assembly s_testing = typeof(IStoreConformanceSuite).Assembly;
-    private static readonly Assembly s_postgreSql = typeof(PgVectorStore).Assembly;
+    private static readonly Assembly[] s_storage =
+    [
+        typeof(CosmosDbStore).Assembly,
+        typeof(DynamoDbStore).Assembly,
+        typeof(MongoDbStore).Assembly,
+        typeof(PgVectorStore).Assembly,
+        typeof(QdrantStore).Assembly,
+        typeof(RedisStore).Assembly,
+        typeof(SqliteStore).Assembly,
+    ];
+
     private static readonly Assembly s_dashboard = typeof(SemdisDashboardOptions).Assembly;
 
     private static readonly ArchUnitNET.Domain.Architecture s_architecture = new ArchLoader()
-        .LoadAssemblies(
-            s_abstractions,
-            s_inMemory,
-            s_di,
-            s_chat,
-            s_testing,
-            s_postgreSql,
-            s_dashboard)
+        .LoadAssemblies([s_abstractions, s_inMemory, s_di, s_chat, s_testing, s_dashboard, .. s_storage])
         .Build();
+
+    public static TheoryData<string> StoragePackages => [.. s_storage.Select(assembly => assembly.GetName().Name!)];
 
     [Fact]
     public void Abstractions_Depends_On_No_Other_Semdis_Assembly()
@@ -44,7 +55,7 @@ public sealed class ArchitectureRulesTests
                 .Or().ResideInAssembly(s_di)
                 .Or().ResideInAssembly(s_chat)
                 .Or().ResideInAssembly(s_testing)
-                .Or().ResideInAssembly(s_postgreSql))
+                .Or().ResideInAssembly(s_storage[0], s_storage[1..]))
             .Check(s_architecture);
 
     [Fact]
@@ -53,24 +64,28 @@ public sealed class ArchitectureRulesTests
             .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_di)
                 .Or().ResideInAssembly(s_chat)
                 .Or().ResideInAssembly(s_testing)
-                .Or().ResideInAssembly(s_postgreSql))
+                .Or().ResideInAssembly(s_storage[0], s_storage[1..]))
             .Check(s_architecture);
 
     [Fact]
-    public void Extensions_AI_Does_Not_Depend_On_PostgreSql()
+    public void Extensions_AI_Does_Not_Depend_On_A_Storage_Package()
         => ArchRuleDefinition.Types().That().ResideInAssembly(s_chat)
-            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_postgreSql))
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_storage[0], s_storage[1..]))
             .Check(s_architecture);
 
-    // A storage provider brings only its database driver, never an engine it does not use (docs/extending/storage-providers.md).
-    [Fact]
-    public void PostgreSql_Depends_Only_On_Abstractions()
-        => ArchRuleDefinition.Types().That().ResideInAssembly(s_postgreSql)
-            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
-                .Or().ResideInAssembly(s_di)
-                .Or().ResideInAssembly(s_chat)
-                .Or().ResideInAssembly(s_testing))
+    // A storage provider brings only its database driver, never an engine it does not use or another provider
+    // (docs/extending/storage-providers.md).
+    [Theory]
+    [MemberData(nameof(StoragePackages))]
+    public void A_Storage_Package_Depends_Only_On_Abstractions(string package)
+    {
+        Assembly storage = s_storage.Single(assembly => assembly.GetName().Name == package);
+        Assembly[] others = [s_inMemory, s_di, s_chat, s_testing, .. s_storage.Where(assembly => assembly != storage)];
+
+        ArchRuleDefinition.Types().That().ResideInAssembly(storage)
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(others[0], others[1..]))
             .Check(s_architecture);
+    }
 
     [Fact]
     public void Semdis_Does_Not_Depend_On_Extensions_AI()
@@ -86,9 +101,9 @@ public sealed class ArchitectureRulesTests
 
     // An application chooses a store provider; the packages it builds on never pull one in.
     [Fact]
-    public void Semdis_Does_Not_Depend_On_PostgreSql()
+    public void Semdis_Does_Not_Depend_On_A_Storage_Package()
         => ArchRuleDefinition.Types().That().ResideInAssembly(s_di)
-            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_postgreSql))
+            .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_storage[0], s_storage[1..]))
             .Check(s_architecture);
 
     [Fact]
@@ -97,7 +112,7 @@ public sealed class ArchitectureRulesTests
             .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
                 .Or().ResideInAssembly(s_di)
                 .Or().ResideInAssembly(s_chat)
-                .Or().ResideInAssembly(s_postgreSql))
+                .Or().ResideInAssembly(s_storage[0], s_storage[1..]))
             .Check(s_architecture);
 
     // The dashboard brings ASP.NET Core, which no application that only caches should have to load.
@@ -114,7 +129,7 @@ public sealed class ArchitectureRulesTests
             .Should().NotDependOnAny(ArchRuleDefinition.Types().That().ResideInAssembly(s_inMemory)
                 .Or().ResideInAssembly(s_chat)
                 .Or().ResideInAssembly(s_testing)
-                .Or().ResideInAssembly(s_postgreSql))
+                .Or().ResideInAssembly(s_storage[0], s_storage[1..]))
             .Check(s_architecture);
 
     // Overlaps StructureRulesTests.A_Every_Public_Interface_Lives_In_An_Interfaces_Namespace (reflection, stronger: also checks the reverse direction).

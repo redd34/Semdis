@@ -74,3 +74,21 @@ Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExpiredCloserEntryDoesNot
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsTags() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsTimeToLive() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.VectorsThatAreNotUnitLengthAreScoredByCosine() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.LargeScopeRemovalsCoverEveryEntry() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.OtherScopesDoNotCrowdOutAMatch() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.LongQuestionsThatDifferAtTheEndStayApart() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.UnusualTextIsKeptExactlyOrRefused() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.HugeTimeToLiveIsAccepted() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ConcurrentWritesOfOneQuestionLeaveOneEntry() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWritesNeverSurviveRemovalByTagOrId() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.RejectedReplaceKeepsTheOldEntry() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ConcurrentRemovalsOfOneEntryReportItOnce() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.SecondStoreInstanceSeesTheSameData() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.OpenSameCache() -> Semdis.Abstractions.Interfaces.ISemdisStore!
+virtual Semdis.Testing.Conformance.SemdisStoreConformanceTests.SharesDataBetweenStores.get -> bool
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.CachesDoNotShareEntries() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ConcurrentRemovalsByTagEachRaiseTheScopeVersion() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.RecordWritesNeverReplaceANewerVersion() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.StateWritesNeedTheNextVersion() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.DeletesNeedTheSameEntryId() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.SearchReturnsTheNearestQualifyingRecords() -> System.Threading.Tasks.Task!

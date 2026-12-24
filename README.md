@@ -7,8 +7,8 @@ Try it in your browser on the [project page](https://redd34.github.io/Semdis/).
 
 > **Status:** preview. The first preview on nuget.org was `0.1.0-preview.1`. Every version after it, and `main`, has an asynchronous store contract, which breaks anyone who implements `ISemdisStore` (see [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md) and [ADR 0014](https://github.com/redd34/Semdis/blob/main/docs/decisions/0014-async-store-contract.md)).
 >
-> What exists today: the in-memory store is complete, a PostgreSQL store with pgvector is in `Semdis.Storage.PostgreSql`, and the `IChatClient` middleware is in `Semdis.Extensions.AI`, with passive Observe mode (the default) and opt-in
-> Serve mode; other database providers are planned (see the [roadmap](https://github.com/redd34/Semdis/blob/main/docs/roadmap.md)). Any public API may change before 1.0: read [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md).
+> What exists today: the in-memory store is complete, there are database stores for PostgreSQL, Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite (see [storage providers](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md)), and the `IChatClient` middleware is in `Semdis.Extensions.AI`, with passive Observe mode (the default) and opt-in
+> Serve mode; what comes next is in the [roadmap](https://github.com/redd34/Semdis/blob/main/docs/roadmap.md). Any public API may change before 1.0: read [STABILITY.md](https://github.com/redd34/Semdis/blob/main/STABILITY.md).
 
 ```sh
 dotnet add package Semdis --prerelease
@@ -94,7 +94,7 @@ with your own traffic:
 
 ## Known limits
 
-- **One database store so far.** The in-memory store is per process and lost on restart. `Semdis.Storage.PostgreSql` keeps entries and scope versions in PostgreSQL, shared by every process; it has no size limits (use time to live and `CompactAsync` on a schedule). Other database stores are planned.
+- **The in-memory store is per process and lost on restart.** A database store keeps entries and scope versions in the database; none has size limits (use time to live and `CompactAsync` on a schedule). Except for PostgreSQL they are experimental, not in a released version yet, and tested against containers and emulators only. Each has its own needs and limits: see [storage providers](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md).
 - **No background sweeper.** Expired entries are removed by later writes, eviction or `Compact()`.
 - **No circuit breaker.** A failing embedder is retried on every request (each call is bounded by a timeout).
 - **Scope hashes are not keyed.** The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed. See the [privacy guide](https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md).
@@ -110,11 +110,17 @@ with your own traffic:
 | `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings, embedding support and opt-in cache metrics (`AddMetrics`) | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
 | `Semdis.Extensions.AI` | The `IChatClient` middleware (`UseSemdis`): passive Observe mode, opt-in Serve mode, scope resolution, request fingerprint, bypass rules, telemetry | Semdis, Microsoft.Extensions.AI |
 | `Semdis.Storage.PostgreSql` | A durable store on PostgreSQL with pgvector (`PgVectorStoreFactory`): exact and cosine lookup, tags, time to live and scope versions shared by every process. See [PostgreSQL with pgvector](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#postgresql-with-pgvector) | Abstractions, Npgsql |
+| `Semdis.Storage.CosmosDb` | A store on Azure Cosmos DB for NoSQL. Needs strong consistency by default. See [Azure Cosmos DB](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#azure-cosmos-db) | Abstractions, Microsoft.Azure.Cosmos, Newtonsoft.Json |
+| `Semdis.Storage.DynamoDb` | A store on Amazon DynamoDB, for small scopes. See [DynamoDB](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#dynamodb) | Abstractions, AWSSDK.DynamoDBv2 |
+| `Semdis.Storage.Qdrant` | A store on Qdrant 1.16 or later. See [Qdrant](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#qdrant) | Abstractions, Qdrant.Client, Google.Protobuf |
+| `Semdis.Storage.Redis` | A store on Redis 8 with vector sets. By default it refuses a server that does not write every change to disk, may evict keys, or has replicas. See [Redis 8](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#redis-8) | Abstractions, StackExchange.Redis |
+| `Semdis.Storage.MongoDb` | A store on MongoDB, for small scopes. See [MongoDB](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#mongodb) | Abstractions, MongoDB.Driver |
+| `Semdis.Storage.Sqlite` | A store in a SQLite file, for one host. See [SQLite](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#sqlite) | Abstractions, Microsoft.Data.Sqlite |
 | `Semdis.Dashboard` | A local, read-only page that shows what the caches of an ASP.NET Core app are doing (`AddSemdisDashboard`, `MapSemdisDashboard`). See [dashboard](https://github.com/redd34/Semdis/blob/main/docs/components/dashboard/README.md) | Semdis, the ASP.NET Core shared framework |
 | `Semdis.Testing` | The store conformance kit (`SemdisStoreConformanceTests`): an abstract xUnit v3 test class a store provider derives from to check its store against the `ISemdisStore` contract | Abstractions, xunit.v3.assert, xunit.v3.extensibility.core, Microsoft.Extensions.TimeProvider.Testing |
 
 Most apps reference `Semdis`. Store providers reference only `Semdis.Abstractions` and their database
-driver: `Semdis.Storage.PostgreSql` today, Cosmos DB and MongoDB later.
+driver. To write one, see [write a provider on `SemdisStoreBase`](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#write-a-provider-on-semdisstorebase).
 
 ## Using dependency injection
 

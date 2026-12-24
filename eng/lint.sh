@@ -91,6 +91,15 @@ if $mutation; then
   stryker_args=(--config-file stryker-config.json --output artifacts/stryker)
   [ -n "$project" ] && stryker_args+=(--project "$project.csproj")
   [ -n "${STRYKER_BREAK:-}" ] && stryker_args+=(--break-at "$STRYKER_BREAK")
+  # The store tests that start database containers also reference Semdis.Abstractions. Its mutants run on a copy of the solution without
+  # them: a set of containers for each test process costs far more time than those tests add. Stryker reads the project paths from the
+  # working directory, so the copy is in the root and removed afterwards.
+  if [ "$project" = "Semdis.Abstractions" ]; then
+    mutation_sln="Semdis.mutation.$$.slnx" # its own name, so two runs at once do not share it
+    trap 'rm -f "$mutation_sln"' EXIT
+    grep -Ev 'tests/Semdis\.Storage\.(CosmosDb|DynamoDb|MongoDb|Qdrant|Redis)\.Tests/' "$sln" > "$mutation_sln"
+    stryker_args+=(--solution "$mutation_sln")
+  fi
   dotnet dotnet-stryker "${stryker_args[@]}"
 fi
 

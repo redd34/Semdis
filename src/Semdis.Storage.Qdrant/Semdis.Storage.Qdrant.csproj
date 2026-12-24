@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Semdis store for Qdrant: a durable, shared semantic cache store with exact and cosine lookup, tags, time to live and scope versions.</Description>
+    <!-- Not $(PackageTags): the shared list says in-memory. -->
+    <PackageTags>semantic-cache;cache;embeddings;vector-similarity;llm;ai;qdrant</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Referenced directly so Qdrant.Client does not resolve an older one, which crashes a native AOT build. -->
+    <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="Qdrant.Client" />
+    <ProjectReference Include="..\Semdis.Abstractions\Semdis.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

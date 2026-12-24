@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Semdis store for Azure Cosmos DB for NoSQL: a durable, shared semantic cache store with exact and cosine lookup, tags, time to live and scope versions.</Description>
+    <!-- Not $(PackageTags): the shared list says in-memory. -->
+    <PackageTags>semantic-cache;cache;embeddings;vector-similarity;llm;ai;azure;cosmosdb</PackageTags>
+    <!-- The Cosmos DB SDK and Newtonsoft.Json give trim and native AOT warnings. -->
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Azure.Cosmos" />
+    <!-- The Cosmos DB SDK needs it at run time and does not bring it. -->
+    <PackageReference Include="Newtonsoft.Json" />
+    <ProjectReference Include="..\Semdis.Abstractions\Semdis.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

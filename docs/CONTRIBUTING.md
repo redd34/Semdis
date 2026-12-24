@@ -51,7 +51,7 @@ Future work is documented so we can design for it, but it must never read like i
 - In diagrams, planned parts have a dashed coral border and the word "Planned".
 - If something is unknown, say "unknown" or "not decided". Do not guess.
 
-Currently planned (see the extending section): storage providers for more databases through `ISemdisStore` (Azure Cosmos DB, MongoDB, Redis, Qdrant and others; PostgreSQL with pgvector exists), approximate vector indexes (HNSW, IVF), hybrid lexical matching, a standalone dockerized Semdis server, and richer serving policies (staleness, token-savings metrics) for the chat middleware.
+Currently planned (see the extending section): a store for SQL Server (the other stores, for PostgreSQL, Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite, exist), approximate vector indexes (HNSW, IVF), hybrid lexical matching, a standalone dockerized Semdis server, and richer serving policies (staleness, token-savings metrics) for the chat middleware.
 
 ## Diagrams
 

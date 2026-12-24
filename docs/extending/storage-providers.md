@@ -1,8 +1,8 @@
 # Storage providers
 
-**What this is:** the guide to building a database-backed store for Semdis, for example on PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis or Qdrant. It explains the contract a store must honour, how each database could map to it, and what in the repo gets in the way today. It also shows how to use the PostgreSQL store that ships today ([PostgreSQL with pgvector](#postgresql-with-pgvector)). Read it before you design or start a provider package, or before you put a cache on PostgreSQL.
+**What this is:** the guide to the database-backed stores of Semdis and to writing your own. It shows how to use each store that is in the repo ([PostgreSQL with pgvector](#postgresql-with-pgvector), [Azure Cosmos DB](#azure-cosmos-db), [DynamoDB](#dynamodb), [Qdrant](#qdrant), [Redis 8](#redis-8), [MongoDB](#mongodb) and [SQLite](#sqlite)), explains the contract a store must honour, and shows how to [write a provider on `SemdisStoreBase`](#write-a-provider-on-semdisstorebase). Read it before you put a cache on a database, or before you start a provider package.
 
-> **Status:** the plug-in seam is built and the store contract is asynchronous ([ADR 0014](../decisions/0014-async-store-contract.md), `0.1.0-preview.2`; the published `0.1.0-preview.1` has the old synchronous contract). A provider implements `ISemdisStore`, wraps it in an `ISemdisStoreFactory`, and registers it with `UseStore(...)`. A shared test kit (`Semdis.Testing`) checks the provider against the store contract. There are two stores: `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`) and the PostgreSQL store with pgvector, `Semdis.Storage.PostgreSql` (`src/Semdis.Storage.PostgreSql/PgVectorStore.cs`; see [PostgreSQL with pgvector](#postgresql-with-pgvector)). Everything below about other databases is a design guide. Database capabilities are summarised from general knowledge of each product and were **not** checked against vendor documentation while writing this page. Verify them before you build.
+> **Status:** the plug-in seam is built and the store contract is asynchronous ([ADR 0014](../decisions/0014-async-store-contract.md), `0.1.0-preview.2`; the published `0.1.0-preview.1` has the old synchronous contract). A provider implements `ISemdisStore`, usually by deriving from `SemdisStoreBase` ([ADR 0021](../decisions/0021-store-base-and-scope-ledger.md)), wraps it in an `ISemdisStoreFactory`, and registers it with `UseStore(...)`. A shared test kit (`Semdis.Testing`) checks the provider against the store contract. The repo has `InMemoryStore` and seven database stores. `SemdisStoreBase` and the six database stores built on it are not in a released version yet. Those six were tested against containers and emulators only, never against a managed cloud service.
 
 ![Where a database storage provider plugs in](../assets/images/extending/storage-provider-seam.svg)
 
@@ -16,7 +16,7 @@
 
 ## The contract you must honour
 
-`ISemdisStore` is in `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs`. Every operation returns a `ValueTask`, takes the embedding as `ReadOnlyMemory<float>` and ends with a `CancellationToken`, so a network store never has to block a thread. `SimilarityThreshold` stays a plain property. The behaviours below are what `InMemoryStore` does and what its tests assert. A provider must behave the same, or document where it differs.
+`ISemdisStore` is in `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs`. A store built on `SemdisStoreBase` gets the behaviour in the table from the base class; [writing one](#write-a-provider-on-semdisstorebase) needs much less of this page. Every operation returns a `ValueTask`, takes the embedding as `ReadOnlyMemory<float>` and ends with a `CancellationToken`, so a network store never has to block a thread. `SimilarityThreshold` stays a plain property. The behaviours below are what `InMemoryStore` does and what its tests assert. A provider must behave the same, or document where it differs.
 
 | Behaviour | What `InMemoryStore` does | What a provider must do |
 |---|---|---|
@@ -36,9 +36,17 @@
 | **Time** | Takes the time from the `TimeProvider` it was built with. | Take every timestamp (expiry, entry ids) from `StoreCreationContext.TimeProvider`, never from `DateTimeOffset.UtcNow`. The conformance kit moves a fake clock and checks expiry against it. |
 | **Concurrency** | Per-partition reader-writer locks. Lookups allocate nothing. | Your store is called by many threads. Do not hold a lock across a network call that could stall readers. |
 
+A database store may differ from `InMemoryStore` in five ways, and no other:
+
+- **Text is kept exactly or refused.** A database that cannot hold a character (U+0000, an unpaired surrogate) throws and stores nothing. It never changes the text.
+- **Removal counts and statistics may be approximate** when other calls run at the same time.
+- **A database item limit** may give `RejectedTooLarge` (`StoreAsync` throws `CacheEntryTooLargeException`) from a store that does not report `SizeLimits`.
+- **A versioned write is ordered at its version check.** In a store built on `SemdisStoreBase`, an invalidation that lands while the write is in flight and does not target the entry (another tag, another id) does not reject it. `InMemoryStore` and the PostgreSQL store reject such a write. A targeted entry is never readable in any store.
+- **The status of writes that race on one question may be approximate.** Two of them may both report `Stored`, and one that was applied and then replaced at once by a newer one may report `RejectedStaleScope`.
+
 ## PostgreSQL with pgvector
 
-`Semdis.Storage.PostgreSql` (`src/Semdis.Storage.PostgreSql`) is the first database store. It references `Semdis.Abstractions` and Npgsql only, and reports `Baseline | Tags | TimeToLive`. It passes the conformance kit against a real PostgreSQL with pgvector (`tests/Semdis.Storage.PostgreSql.Tests`; the four skipped kit tests are the two size-limit tests and the two refusal tests for capabilities it has). It needs **pgvector 0.8 or later**: the first call fails with a clear `InvalidOperationException` on an older version. Only the optional HNSW index relies on it (for iterative index scans), but the check always applies, so turning that index on never needs an upgrade.
+`Semdis.Storage.PostgreSql` (`src/Semdis.Storage.PostgreSql`) is the first database store. It references `Semdis.Abstractions` and Npgsql only, and reports `Baseline | Tags | TimeToLive`. It passes the conformance kit against a real PostgreSQL with pgvector (`tests/Semdis.Storage.PostgreSql.Tests`; the nine skipped kit tests are the two size-limit tests, the two refusal tests for capabilities it has, the four tests for stores built on `SemdisStoreBase`, and the second-instance test, which its kit class does not turn on). It implements `ISemdisStore` directly, with its own transaction design, not `SemdisStoreBase`. It needs **pgvector 0.8 or later**: the first call fails with a clear `InvalidOperationException` on an older version. Only the optional HNSW index relies on it (for iterative index scans), but the check always applies, so turning that index on never needs an upgrade.
 
 ### Register it
 
@@ -173,33 +181,244 @@ DROP INDEX CONCURRENTLY IF EXISTS "public"."semdis_orders$hnsw";
 - **Text PostgreSQL cannot store**: a question, answer or tag with U+0000 fails with a `PostgresException`, and one with an unpaired surrogate fails with Npgsql's `EncoderFallbackException`. Nothing is stored, and nothing is stored changed.
 - **Schema migration**: a changed vector length fails clearly, it is not migrated. There is no background expiry and no table partitioning.
 
-## Mapping to databases (design guide, to be verified)
+## The stores built on SemdisStoreBase
 
-The table lists, for each database, which feature could serve each need. It is a starting point for a design, not a promise.
+Six stores derive from [`SemdisStoreBase`](#write-a-provider-on-semdisstorebase). Each is its own package, `Semdis.Storage.<Db>`, that references `Semdis.Abstractions` and the database's driver only. They have this in common:
 
-| Need | pgvector (PostgreSQL) | Azure Cosmos DB (NoSQL) | MongoDB | Redis | Qdrant |
-|---|---|---|---|---|---|
-| Vector search, cosine | Cosine distance operator on a `vector` column; HNSW or IVFFlat index | Vector index and a vector distance function in queries | Atlas Vector Search (`$vectorSearch`) | Vector field in the search module; flat or HNSW index | Native, cosine distance per collection |
-| Scope isolation | `scope` column in a `WHERE` filter or partitioning | Partition key on the scope fingerprint | Filter field in the vector index | Tag field filter, or one index per scope | Payload filter on the scope fingerprint |
-| Exact key lookup | Unique index on (scope, storage key) | Query on a property; id from the key | Unique compound index | Hash or key by scope and key | Payload filter, or a separate key-value table |
-| TTL | `expires_at` column plus cleanup job | Native per-item time-to-live | TTL index on a date field | Native `EXPIRE` | Filter on an expiry payload, plus cleanup |
-| Delete by tag | Array column with GIN index, or join table | Query then delete, within a partition | Multikey index, `deleteMany` | Set per tag, delete members | Payload filter delete |
-| Atomic version and compare-and-store | Transaction with a counter row | ETag, or transactional batch in one partition | `findOneAndUpdate` plus a conditional insert | Lua script or transaction | Not obvious; keep the counter elsewhere |
-| Fits Semdis well because | One database for rows, vectors and versions | Global scale, native TTL | Familiar to document shops | Fast, native TTL, good for hot caches | Purpose-built vector engine |
-| Watch out for | You manage cleanup and index tuning | Throughput units cost money | Vector search is tied to specific MongoDB offerings | Memory cost; version counter must be atomic | The version counter needs a second system |
+- The factory reports `Baseline | Tags | TimeToLive`: no size limits and no in-memory component overrides. It never disposes the client you give it.
+- Their public types are `[Experimental("SEMDIS001")]`, like the base class, so add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to your project.
+- A semantic lookup is **exact** within its scope. No store uses an approximate index.
+- Expiry is decided with the cache's clock, never with the database's own time to live. Expired and invalidated entries that are still stored are deleted by `CompactAsync`; call it on a schedule. `GetStatsAsync` counts them too and reports a size of 0.
+- An exact hit reads the database twice (the record, then the scope's state), an exact miss once. A semantic lookup searches, and reads the state only when an entry matches. The chat middleware's `Timeouts.ExactLookup` (25 ms) also covers its read of the scope version, so a database over a network usually needs a longer one.
+- **Never restore the data of a cache to an older point in time while it is in use**, and never delete a scope state. A state that goes back can make removed answers readable again.
+- The cancellation token goes to the driver where the driver takes one.
+- Each is tested against one container or emulator (SQLite against a file). Managed cloud services, clusters, failover and power loss were not tried.
 
-Notes that apply to all of them:
+Register any of them like the PostgreSQL store, with a factory:
 
-- **Normalize or use cosine.** The in-memory index receives unit-length vectors and uses a dot product. If your database offers a cosine operator you can store the raw vector; if it offers only inner product or L2, store the unit-length copy.
-- **One embedding model per scope.** Model id and dimensions are part of the scope, so one table or collection can hold several models if every query filters by scope. Index dimensions may be fixed per column or collection. Plan for one table per dimension, or a dimension column with a partial index.
-- **Approximate search can miss.** HNSW and IVF are approximate. A semantic cache that misses sometimes is acceptable; one that returns the wrong answer is not. Always re-check the threshold on the score you read back.
+```csharp
+ISemdisCache cache = SemdisCache.Create("orders", b => b
+    .Configure(o => o.SimilarityThreshold = 0.9f)
+    .UseEmbeddingGenerator(generator)
+    .UseStore(factory));   // one of the factories below
+```
 
-## Package naming and layout (suggested)
+With dependency injection, register the client (and, if you want other settings, the options object), then select the factory type, for example `c.UseStore<CosmosDbStoreFactory>()`. The SQLite factory takes a connection string, so pass it the instance.
 
-- One package per database: `Semdis.Storage.PostgreSql`, `Semdis.Storage.CosmosDb`, `Semdis.Storage.MongoDb`, `Semdis.Storage.Redis`, `Semdis.Storage.Qdrant`. The pattern is `Semdis.Storage.<Db>`.
-- Each package references `Semdis.Abstractions` only (it now carries the normalizer, `EmbeddingValidator` and `System.Numerics.Tensors`). It must not reference `Semdis.InMemory` or `Semdis`, so users do not pull in engines they do not use.
-- Follow the repo rules: namespace equals folder, one `Constants/<Db>Constants.cs`, public types behind interfaces in an `Interfaces/` folder, an abstract `<Concept>Base` for any extension point you add, `sealed` only for value or result types.
-- The shared conformance suite already exists: the `Semdis.Testing` package. See [Run the conformance kit](#run-the-conformance-kit).
+### Azure Cosmos DB
+
+`Semdis.Storage.CosmosDb` (`src/Semdis.Storage.CosmosDb`), on `Microsoft.Azure.Cosmos`. Not AOT compatible.
+
+```csharp
+using Microsoft.Azure.Cosmos;
+using Semdis.Storage.CosmosDb;
+
+var client = new CosmosClient(connectionString);   // one for the application; you dispose it
+var factory = new CosmosDbStoreFactory(client);
+```
+
+**Needs.**
+
+- An account with **one write region**, and **strong consistency**, or bounded staleness with one region. The client must not ask for a weaker level. The store checks this on first use and throws otherwise. The default account level, session, is refused.
+- `CosmosDbStoreOptions.AllowWeakConsistency` accepts a weaker level. An invalidated answer can then be served for a while, and a removal by id can miss a new entry. It does not allow several write regions.
+- A database without shared throughput, which vector search does not support.
+- Other options: `DatabaseId` (`semdis`), `ContainerPrefix` (`semdis_`) and `CreateIfNotExists` (`true`). Each cache has its own container, partitioned by `/pk` (the scope), with a float32 cosine vector policy on `/embedding`, no vector index and no default time to live.
+
+**Cost.** A semantic lookup runs one query in one partition that compares every entry of the scope, so request units grow with the scope, and reads the scope's state when an entry matches. A write reads the state and creates the item; replacing one takes a second request. Statistics and compaction query every partition. Request units and latency were not measured on Azure. The store creates a container without a throughput setting, so create it yourself to choose one.
+
+**Limits.** An item, so an entry with its vector, is at most 2 MB. A scope is one logical partition, at most 20 GB. At most 4096 dimensions. A cache name, database id or container prefix may not hold `/`, `\`, `?`, `#`, `%`, control characters or unpaired surrogates. In one database no `ContainerPrefix` may be the start of another, or two caches can share a container: the prefix and the cache name are joined with nothing between them.
+
+Tested on the vNext emulator only, which does not report a container's vector policy.
+
+### DynamoDB
+
+`Semdis.Storage.DynamoDb` (`src/Semdis.Storage.DynamoDb`), on `AWSSDK.DynamoDBv2`. For **small scopes**.
+
+```csharp
+using Amazon.DynamoDBv2;
+using Semdis.Storage.DynamoDb;
+
+var client = new AmazonDynamoDBClient();   // you dispose it
+var factory = new DynamoDbStoreFactory(client);
+```
+
+**Needs.**
+
+- One table for every cache, with the string keys `pk` and `sk`. Options: `TableName` (`semdis`) and `CreateTable` (`true`, on-demand capacity).
+- The permissions `dynamodb:DescribeTable`, `GetItem`, `PutItem`, `DeleteItem`, `Query` and `Scan`, and `CreateTable` when the store creates the table.
+- One writing Region. A global table with multi-Region eventual consistency is refused unless `AllowEventuallyConsistentReplicas` is set; set it only when one Region does all reads and writes. It is checked on first use only.
+- No time to live attribute on the table, no DAX or other cache in front of it, and no point-in-time restore while the caches are in use.
+- The first operation waits up to about five minutes for a table that is not ready.
+
+**Cost.** The store does not use DynamoDB's vector index, which is approximate and eventually consistent. A semantic lookup reads **the whole scope** and scores it in the application. With 1,000 entries of 1,536 dimensions and short answers, one lookup read about 1,700 read units and took about 100 ms against DynamoDB local. That is over the chat middleware's default `Timeouts.SemanticLookup` (50 ms), so raise it, or keep scopes to about a hundred entries. Removal by id, tag or scope reads the whole scope; statistics and compaction scan the whole table; a write reads the item it replaces first.
+
+**Limits.** An entry must fit in one item of 400 KB. One partition, which is one scope, serves 3,000 read units a second (AWS's figure, not measured), unless DynamoDB splits it.
+
+Tested against DynamoDB local only. One rare case is left: if the AWS SDK sends a write again after its reply was lost, and in between a newer record was written **and** deleted, the old record is written back. Removing its scope, or the newer entry's id, still hides it; a removal by a tag that only the newer entry had does not.
+
+### Qdrant
+
+`Semdis.Storage.Qdrant` (`src/Semdis.Storage.Qdrant`), on `Qdrant.Client`. The store holds its version counter in Qdrant itself; no second system is needed.
+
+```csharp
+using Qdrant.Client;
+using Semdis.Storage.Qdrant;
+
+var client = new QdrantClient(new Uri("http://localhost:6334"));   // the gRPC port; you dispose it
+var factory = new QdrantStoreFactory(client);
+```
+
+**Needs.**
+
+- **Qdrant 1.16 or later** (conditional writes). An older server is refused.
+- Each cache has the collections `<prefix><cache>` and `<prefix><cache>$state`. Options: `CollectionPrefix` (`semdis_`) and `CreateCollections` (`true`). No prefix on a server may be the start of another, or two caches can meet.
+- Strict mode, where it is on, must allow exact search, a query limit of at least 256 and at least 200 filter conditions.
+- **One replica of each collection.** A replication factor above 1, or a shard copied to a second node, is refused on first use, because while replicas disagree Qdrant leaves a point out of a majority read, and a scope state that is left out looks like one that was never written: a removed answer can then be read. `QdrantStoreOptions.AllowReplication` accepts that risk. The store then raises each collection's write consistency factor to its replication factor, so a write fails when too few replicas are up; with `CreateCollections = false` a lower factor is refused.
+
+**Cost.** A lookup searches the scope with `exact=true`, so it grows with the scope. A write reads the scope's state, reads the point it replaces, upserts and reads back.
+
+**Limits.** A cache name holds ASCII letters, digits, `_` and `-`, and with the prefix at most 249 characters. Use names that differ in more than case. An entry must fit in one gRPC reply: over about 4 MB it can be stored but not read, unless you raise the client's receive limit.
+
+Tested on one node of Qdrant 1.20.0. **A cluster was not tested: do not rely on invalidation there without testing it.**
+
+### Redis 8
+
+`Semdis.Storage.Redis` (`src/Semdis.Storage.Redis`), on `StackExchange.Redis`, with the vector sets of Redis 8 and Lua scripts.
+
+```csharp
+using Semdis.Storage.Redis;
+using StackExchange.Redis;
+
+ConfigurationOptions configuration = ConfigurationOptions.Parse("localhost:6379");
+configuration.AllowAdmin = true;   // the store reads the server's durability settings
+ConnectionMultiplexer connection = await ConnectionMultiplexer.ConnectAsync(configuration);
+var factory = new RedisStoreFactory(connection);
+```
+
+**Needs.**
+
+- **Redis 8 or later** with vector sets (`VADD`). Servers without them are refused. Vector sets were introduced as beta.
+- A server that keeps what it acknowledged: `appendonly yes`, `appendfsync always`, `no-appendfsync-on-rewrite no`, no `allkeys-*` eviction and **no replicas**. **The default Redis configuration is refused.** `RedisStoreOptions.AllowDataLoss` accepts such a server; a removed answer can then come back after a crash or a failover.
+- `allowAdmin=true` and the right to run `CONFIG GET` and `INFO`, unless `AllowDataLoss` is set. The settings are read once. An ACL user's commands are listed in the XML documentation of `RedisStore`.
+- `aof-use-rdb-preamble yes` (the default), or Redis cannot rewrite its append-only file once a vector set exists. The store does not check it.
+- Options: `KeyPrefix` (`semdis`) and `AllowDataLoss` (`false`). All keys of a scope share one hash tag.
+
+**Cost.** A semantic lookup scores every vector of the scope inside the server, which blocks the server for that time. Every acknowledged write waits for the disk. A full server (`noeviction`) refuses new entries but still invalidates and removes.
+
+**Limits.** At most 65536 dimensions. A cache name may not hold `{`, `}` or `:`. The state of a scope is never removed. Replication is asynchronous, so **a failover can lose an acknowledged invalidation**. That is why replicas are refused by default. The store sees only a replica that is connected at its first use, so do not promote one that was disconnected then or added later.
+
+Tested on a single server and a one-node cluster. Several nodes, Sentinel and managed Redis were not tried.
+
+### MongoDB
+
+`Semdis.Storage.MongoDb` (`src/Semdis.Storage.MongoDb`), on `MongoDB.Driver`. Not AOT compatible.
+
+```csharp
+using MongoDB.Driver;
+using Semdis.Storage.MongoDb;
+
+IMongoDatabase database = new MongoClient("mongodb://localhost:27017").GetDatabase("app");
+var factory = new MongoDbStoreFactory(database);
+```
+
+**Needs.**
+
+- A standalone server, a replica set or a sharded cluster, where the two collections stay **unsharded** (the store creates them so). No replica set, transactions or vector search index are required.
+- Each cache has the collections `semdis_records_<cache>` and `semdis_state_<cache>`. The store has no options.
+- Rights to find, insert, update and remove in them, to list collections and indexes, to run `collStats` and to create an index. The `readWrite` role has them all.
+- Not the `local` database, and no capped or sharded collection, time to live index or extra unique index on the two collections. This is checked on first use.
+
+**Cost.** The store writes with majority, journaled write concern, whatever the client is set to, and reads from the primary. On a replica set or a sharded cluster it reads scope states, and lists records for removal and compaction, with **linearizable** read concern, so a replaced primary cannot answer from old data; each such read costs a round trip to a majority, and fails when no majority answers in time (10 seconds for a state, 60 for a listing). A semantic lookup reads every record of the scope and scores it in the application, so it suits small scopes.
+
+**Limits.** A document is at most 16 MB. A cache name may not hold `$`, a null character or `.system.`, and the namespace is at most 235 bytes. The kind of server is asked once, so restart the application after turning a standalone into a replica set. MongoDB promises linearizability for reads of one document, which a state read is; for listings the store relies on the server's check that it is still the primary. Lookups read the entries themselves with majority read concern, so while a primary is being replaced a lookup can return an answer that was **just replaced**, never one that was removed.
+
+Tested on a standalone server and a single-node replica set of MongoDB 8. A network partition of a three-node replica set was checked once by hand. A sharded cluster was tried with one shard only.
+
+### SQLite
+
+`Semdis.Storage.Sqlite` (`src/Semdis.Storage.Sqlite`), on `Microsoft.Data.Sqlite`. Durable storage with no server, for **one host**.
+
+```csharp
+using Semdis.Storage.Sqlite;
+
+var factory = new SqliteStoreFactory("Data Source=semdis.db");
+```
+
+**Needs.** A database file on a local disk; several processes of one host can share it. A network share does not work, and an in-memory or temporary database is refused. There are no options; each cache has two tables. The store commits with write-ahead logging, `synchronous=FULL` and `fullfsync=ON`.
+
+**Cost.** A semantic lookup reads every entry of its scope and scores it, so it is exact and grows with the scope. Only one write runs at a time in the whole file. On macOS a commit takes milliseconds because of `fullfsync`.
+
+**Limits.** The driver is synchronous: a call runs on the calling thread, and a wait for a lock does not observe cancellation. It lasts up to the connection string's `Default Timeout`, 30 seconds when it is not set, and then throws `SqliteException`. Writers are not served in turn, so **a burst of many writes can fail** and change nothing; with a wait of 5 seconds it happened with 50 or more concurrent writers on the test Mac, and with 16 on a Windows CI machine, where commits are slower. Raise `Default Timeout` for larger bursts, or lower it if a request must not wait that long. Removals take the same lock. An entry is at most 1,000,000,000 bytes.
+
+## How each database meets the contract
+
+| Database | Scope state compare-and-swap | Record write that never replaces a newer one | Semantic search | Item limit |
+|---|---|---|---|---|
+| PostgreSQL | A version row locked in a transaction | One upsert (its own design, see above) | SQL over the scope; optional HNSW | None checked by the store |
+| Cosmos DB | Create, then a batch with a filtered patch and a replace | Create, then a batch conditional on the stored version | `ORDER BY VectorDistance` in one partition | 2 MB |
+| DynamoDB | Conditional `PutItem` | `PutItem` conditional on the item read before it | The base's: read the scope, score in .NET | 400 KB |
+| Qdrant | Upsert with an update filter, then read back | Upsert with an update filter, then read back | Exact query with a scope filter | None checked by the store |
+| Redis 8 | Lua script | Lua script, with `VADD` | `VSIM ... TRUTH` with a filter | None checked by the store |
+| MongoDB | Insert, or replace filtered on the version | Upsert filtered on the version | The base's | 16 MB |
+| SQLite | `INSERT OR IGNORE`, or `UPDATE` filtered on the version | Upsert with a `WHERE` on the version | The base's | 1,000,000,000 bytes |
+
+## Write a provider on SemdisStoreBase
+
+`SemdisStoreBase` (`src/Semdis.Abstractions/Stores/SemdisStoreBase.cs`, experimental) implements the whole of `ISemdisStore`. You write how one database reads and writes two kinds of value:
+
+- `StoreScopeState`: one for each scope, holding a version and text that only the base reads. It says what has been invalidated.
+- `StoreRecord`: one entry, at most one for each pair of scope and key, stamped with the scope version its writer read.
+
+An invalidation is one write of the state, so it is atomic and survives a crash. Every read checks records against the state, and the hidden ones are deleted afterwards. No transactions are needed. The base does validation, exact-match keys, expiry, ids, scoring, the threshold, late-write rejection, removal and compaction. [ADR 0021](../decisions/0021-store-base-and-scope-ledger.md) says why it works.
+
+The XML documentation of these members is the contract; read it before you write one.
+
+| Member | What your database must do |
+|---|---|
+| `ReadStateAsync` | Return the scope's state, **linearizably**: it sees every state write that completed before it began. `null` when there is none. |
+| `TryWriteStateAsync` | Write the state atomically, only if the stored version is `state.Version - 1` (none counts as 0). Return `true` only if it was written. |
+| `ReadRecordAsync` | Return one record by scope and key, or `null`. |
+| `WriteRecordAsync` | Upsert atomically, unless the stored record has a greater `ScopeVersion`; then change nothing and return `Superseded`. |
+| `DeleteRecordsAsync` | Delete each record only if the stored one still has its `EntryId`. |
+| `ListRecordsAsync` | Return every record of a scope, or of the cache when the scope is `null`: every page, each once, strongly consistent. |
+| `InitializeAsync` (virtual) | Check or create the schema, and refuse a server that cannot keep the guarantees. |
+| `SearchRecordsAsync` (virtual) | Return the nearest qualifying records, exactly. The default lists the scope and scores it. |
+| `CountRecordsAsync` (virtual) | Count the cache's records. The default lists them. |
+
+The rules that are easy to get wrong:
+
+- **Keep caches apart.** Every read, write, delete, listing, count and search is confined to `context.CacheName`. A scope fingerprint does not include the cache name.
+- **Return `Superseded` only when a record with a greater `ScopeVersion` is stored.** The base writes a record once and never retries, so a wrong `Superseded` is a lost write that is reported as stored. A record that is gone when you read it back is not `Superseded`.
+- **A listing must include every record whose write completed before it began.** `RemoveAsync(id)` finds its entry by listing, and an entry it misses stays readable. The base deletes records while it reads a listing, and that must not make the listing skip others.
+- **One delete call can hold records of several scopes**, and only their scope, key and entry id may be read.
+- **`SearchRecordsAsync` returns at most `limit` records, or every qualifying one.** Any other count tells the base there are no more.
+- A state's `Data` is opaque text: return it unchanged. Return a record's vector bit for bit.
+- Throw `CacheEntryTooLargeException` for a hard item limit, before anything changes.
+
+### What the database must guarantee
+
+1. A state read is linearizable.
+2. A compare-and-swap of one record, and an upsert of one record guarded by a version, are each atomic.
+3. An acknowledged write is not lost, rolled back, expired or evicted.
+4. A completed record write is visible to every later read and listing. So is it to a search: one that lags misses answers, and can return one that was just replaced.
+
+The first and third are what safety depends on. An eventually consistent service, such as a search service with a delayed index and no conditional write, cannot qualify alone.
+
+### Add another database, such as SQL Server
+
+SQL Server and Azure SQL have no store yet. One would follow the same steps as any database:
+
+1. Create `src/Semdis.Storage.SqlServer` with a store, a factory deriving from `SemdisStoreFactoryBase`, `Constants/SqlServerConstants.cs`, options if it needs any, and the two `PublicAPI` files. It references `Semdis.Abstractions` and the driver. Add the driver to `Directory.Packages.props`.
+2. Map the members. The likely mapping, **not built or tested**: the state is a row updated with `UPDATE ... WHERE version = @previous`; the record write is an update-else-insert under a key-range lock that keeps a newer version; the default search reads vectors stored as `varbinary`, which has no dimension limit.
+3. Create `tests/Semdis.Storage.SqlServer.Tests` with a fixture that requires Docker when `SEMDIS_REQUIRE_DOCKER` is `true`, a kit class that returns `true` from `SharesDataBetweenStores`, and tests for what the kit cannot see.
+4. Add both projects to `Semdis.slnx`, add the package to the lists in `tests/Semdis.Architecture.Tests`, and add its section to this page.
+
+## Package naming and layout
+
+- One package per database, `Semdis.Storage.<Db>`.
+- Each references `Semdis.Abstractions` (which carries the base class, the normalizer and `EmbeddingValidator`) and the database's driver. It must not reference `Semdis.InMemory`, `Semdis` or another store, so users do not pull in engines they do not use. A test checks this.
+- Follow the repo rules: namespace equals folder, one `Constants/<Db>Constants.cs`, public types behind interfaces or a `*Base` class, `sealed` only for value or result types.
+- The shared conformance suite is the `Semdis.Testing` package. See [Run the conformance kit](#run-the-conformance-kit).
 
 ## The three parts of a provider
 
@@ -207,7 +426,7 @@ A provider is three small things.
 
 | Part | Contract | Where |
 |---|---|---|
-| The store | `ISemdisStore`: the lookups, writes and invalidation described above | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
+| The store | `ISemdisStore`: the lookups, writes and invalidation described above. Derive from `SemdisStoreBase` unless your database needs its own design | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs`, `src/Semdis.Abstractions/Stores/SemdisStoreBase.cs` |
 | The factory | `ISemdisStoreFactory`: builds one store per named cache and reports what the store can do | `src/Semdis.Abstractions/Interfaces/ISemdisStoreFactory.cs` |
 | Its capabilities | `StoreCapabilities`: a flags value reported by the factory | `src/Semdis.Abstractions/Stores/StoreCapabilities.cs` |
 
@@ -326,11 +545,11 @@ Provider settings (connection string, table name) can be read through `Configure
 
 `tests/Semdis.Testing.SampleProvider` is a complete provider built the way a package outside this repo would be: it references only `Semdis.Abstractions`. It is not shipped. Copy it as the template for a new provider. It shows:
 
-- `SampleStoreFactory` ([source](../../tests/Semdis.Testing.SampleProvider/SampleStoreFactory.cs)): derives from `SemdisStoreFactoryBase`, reports `Baseline | Tags | TimeToLive`, and passes `context.Settings` and `context.TimeProvider` to the store.
-- `SampleStore` ([source](../../tests/Semdis.Testing.SampleProvider/SampleStore.cs)): two "tables" keyed by `CacheScope.Fingerprint`, one for rows and one for per-scope version counters, with one lock standing in for a database transaction. It keys rows with `GetStorageKey` under a (scope, key) map compared with plain equality, checks the version and writes in one atomic step, never deletes a version counter, decides expiry on read from the injected clock, validates vectors with `EmbeddingValidator`, reports scores within 1e-5 of 1 as 1, and builds entries and results with the public `CacheEntry` constructor and the `StoreResult` factory methods.
-- Every call yields first, as a network call would, and then checks its token, so a cancelled call changes nothing.
+- `SampleStoreFactory` ([source](../../tests/Semdis.Testing.SampleProvider/SampleStoreFactory.cs)): derives from `SemdisStoreFactoryBase` and reports `Baseline | Tags | TimeToLive`.
+- `SampleStore` ([source](../../tests/Semdis.Testing.SampleProvider/SampleStore.cs)): derives from `SemdisStoreBase` and implements the six members and `InitializeAsync`, each in a few lines. It keeps every cache's data apart with `context.CacheName`, and leaves the content out of a listing that does not ask for it.
+- `SampleDatabase` ([source](../../tests/Semdis.Testing.SampleProvider/SampleDatabase.cs)): the "database", in memory, where each method is one atomic operation. A test can pause or fail any call, which is how `tests/Semdis.Testing.Tests` checks the races and crashes of the base class.
 
-`tests/Semdis.Testing.Tests` runs the whole conformance kit against it (`SampleStoreConformanceTests`). It passes every test and skips only the two size-limit tests and the two refusal tests.
+`tests/Semdis.Testing.Tests` runs the whole conformance kit against it (`SampleStoreConformanceTests`). It passes every test and skips only the two size-limit tests and the two refusal tests. For a store that implements `ISemdisStore` directly, read the PostgreSQL store.
 
 ## Run the conformance kit
 
@@ -354,7 +573,7 @@ That is the real kit class of the PostgreSQL store (`tests/Semdis.Storage.Postgr
 
 `CreateFactory` is called once per test. Every store a test creates is a separate cache: the kit names them `conformance_1`, `conformance_2` and so on (only `[a-z0-9_]`), counting per test, so two stores of one test never share a table even when their settings differ. The names repeat from test to test, so if your tests share a database, give each test an empty schema inside `CreateFactory`, or override the protected `CacheNameFor(int storeNumber)` to make the names unique. The kit gives the store a fake clock (`FakeTimeProvider`) through `StoreCreationContext.TimeProvider`, so your store must take its time from there.
 
-The kit's tests are asynchronous (`Task`-returning, with a `PutAsync` helper), and every store call gets the test's cancellation token. What the kit checks (57 tests): exact and semantic hits, cosine scoring of vectors that are not unit length, that a replaced entry takes the new tags and time to live, that an expired entry does not hide a live one further away, normalized exact matching, threshold inclusiveness, a per-call threshold, the best of several candidates, entry validation (empty question, wrong or invalid vectors, null arguments, bad tags), scope isolation for every scope field, `RemoveScopeAsync`, version tokens and late-write rejection, time to live with a fake clock (live one tick before the deadline, gone at it), per-entry time to live, `CompactAsync`, entry-count and per-entry byte limits, tags and `RemoveByTag`, the scope-checked `RemoveAsync(scope, entryId)`, and the `NotSupportedException` rule for missing capabilities.
+The kit's tests are asynchronous (`Task`-returning, with a `PutAsync` helper), and every store call gets the test's cancellation token. What the kit checks (73 tests): exact and semantic hits, cosine scoring of vectors that are not unit length, that a replaced entry takes the new tags and time to live, that an expired entry does not hide a live one further away, normalized exact matching, threshold inclusiveness, a per-call threshold, the best of several candidates, entry validation (empty question, wrong or invalid vectors, null arguments, bad tags), scope isolation for every scope field, `RemoveScopeAsync`, version tokens and late-write rejection, time to live with a fake clock (live one tick before the deadline, gone at it), per-entry time to live, `CompactAsync`, entry-count and per-entry byte limits, tags and `RemoveByTag`, the scope-checked `RemoveAsync(scope, entryId)`, and the `NotSupportedException` rule for missing capabilities.
 
 Six of the tests check the asynchronous contract (`src/Semdis.Testing/Conformance/SemdisStoreConformanceTests.Async.cs`):
 
@@ -367,9 +586,15 @@ Six of the tests check the asynchronous contract (`src/Semdis.Testing/Conformanc
 | `HitReturnsEntryAsStored` | The entry from `StoreAsync`, an exact hit and a semantic hit is the one stored: same id and scope, the question as given (not its key), the answer, the tags without duplicates, and the expiry from the store's clock. |
 | `LateWritesNeverSurviveConcurrentInvalidation` | Writes that carry a version token race a `RemoveScopeAsync`. Whatever the order, the scope is empty afterwards. A store that checks the version and then writes in a second step fails it. |
 
+Twelve more (`SemdisStoreConformanceTests.Robustness.cs`) check what a database makes hard: removals of 250 entries in one scope, 200 other scopes that hold the same vector, long questions that differ at the end, U+0000 and unpaired surrogates, a huge time to live, concurrent writes of one question, late writes that race a removal by tag or id, a rejected replace that must keep the old entry, two removals of one entry, caches that must not share data, concurrent removals by tag, and a second instance of one cache. The last one runs only when your class overrides `SharesDataBetweenStores` to return `true`, which every database provider should.
+
+Four tests (`SemdisStoreConformanceTests.Base.cs`) run only for a store that derives from `SemdisStoreBase`. They call its protected members directly: a record write never replaces a newer version, a state write needs the next version, a delete needs the same entry id, and a search returns the nearest qualifying records. Your provider needs no code for them.
+
 Tests for an optional capability are **skipped** when your factory does not report it. The baseline tests are never skipped. The kit is itself tested: `tests/Semdis.Testing.Tests` runs it against the real in-memory store and the reference provider (all pass), and against deliberately broken stores (each must fail the kit tests that cover its bug). The broken stores ignore scopes, expiry, tags, version tokens or the cancellation token, check the token only after the work, report every write as `Replaced`, score raw vectors without making them unit length, keep the old tags or time to live of a replaced entry, check expiry only after taking the closest entry, count removed entries in their stats, fold questions with NFKC, return the key instead of the question, check the version and then write in a second step, or accept tags and time to live they cannot keep. See [testing](../engineering/testing.md#the-store-conformance-kit).
 
 ## Version tokens (the hard part)
+
+A store built on `SemdisStoreBase` gets version tokens from the base class, which keeps one state for each scope in the database. This section is for a store that implements `ISemdisStore` itself.
 
 Why they exist: while a slow model call is in flight, someone may invalidate the scope. When the late answer arrives, the facade passes the version it saw before the call as `ExpectedScopeVersion`. If the version has moved, the store must refuse to save it (`RejectedStaleScope`). Without this, deleted or outdated answers come back to life.
 
@@ -384,8 +609,8 @@ In `InMemoryStore` the version is a per-process counter. A scope with no partiti
 
 Be honest about these before you promise a provider. They are facts about the current code. The earlier gaps (a synchronous contract, a `StoreResult` and `CacheEntry` that a provider could not build, and missing shared helpers) were closed by [ADR 0014](../decisions/0014-async-store-contract.md).
 
-1. **One database store so far.** PostgreSQL with pgvector ships ([below](#postgresql-with-pgvector)); Azure Cosmos DB, MongoDB and the others are planned (see the [roadmap](../roadmap.md)).
-2. **Scope versions are per process** for the in-memory store. A database provider needs a durable counter. See the section above. How a database store keeps a version that never goes backwards across processes is up to the provider; the PostgreSQL store's answer is [below](#how-the-compare-and-store-stays-race-free).
+1. **No store for SQL Server or Azure SQL**, and no database store has size limits (see the [roadmap](../roadmap.md)).
+2. **Scope versions are per process** for the in-memory store only. A database store needs a durable counter; `SemdisStoreBase` keeps one in the database, and the PostgreSQL store has [its own](#how-the-compare-and-store-stays-race-free).
 3. **Limits options are in-memory ideas.** `MaxEntries`, `MaxBytes` and `MaxEntryBytes` (`SemdisLimitsOptions`) are an in-memory budget presented as general options. A provider that does not report `SizeLimits` makes a cache that sets them fail at startup.
 4. **`Semdis` still references `Semdis.InMemory`**, so every app pulls the in-memory engine even when it uses another store (`src/Semdis/Semdis.csproj`).
 5. **`CacheEntry` keeps in-memory members** (`IsReferenced`, `MarkReferenced`, `TryClearReferenced`, `IsRemoved`, `EstimatedBytes`). They are documented as in-memory only; splitting them out waits for the engine redesign ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)).
@@ -406,8 +631,9 @@ Be honest about these before you promise a provider. They are facts about the cu
 Run the [conformance kit](#run-the-conformance-kit) first: it covers the contract. Then add your own tests for the parts the kit cannot see.
 
 - [ ] You started from the [reference provider](#start-from-the-reference-provider), or checked your store against each point it shows.
+- [ ] A store on `SemdisStoreBase`: your database gives the [four guarantees](#what-the-database-must-guarantee), and the kit class overrides `SharesDataBetweenStores`.
 - [ ] The kit passes (no failures; skips only for capabilities you honestly do not report).
-- [ ] Exact keys come from `IQuestionNormalizer.GetStorageKey`, under a unique (scope, key) index compared with plain equality.
+- [ ] At most one record for each (scope, key), compared with plain equality. A store that implements `ISemdisStore` itself takes the key from `IQuestionNormalizer.GetStorageKey`.
 - [ ] Every timestamp comes from `StoreCreationContext.TimeProvider`.
 - [ ] Every call passes its cancellation token to the driver, and a cancelled call changes nothing.
 - [ ] Semantic scores within 1e-5 of 1 are reported as 1.
@@ -426,5 +652,6 @@ Run the [conformance kit](#run-the-conformance-kit) first: it covers the contrac
 - [Components: hosting and DI](../components/hosting-and-di/README.md)
 - [ADR 0011: store factory and capabilities](../decisions/0011-store-factory-and-capabilities.md)
 - [ADR 0014: the store contract is asynchronous](../decisions/0014-async-store-contract.md)
+- [ADR 0021: the store base class and its scope ledger](../decisions/0021-store-base-and-scope-ledger.md)
 - [Code flow](../code-flow/README.md)
 - [Decisions](../decisions/README.md)

@@ -43,7 +43,7 @@ jobs:
       # The full gate: restore, format, build with analyzers, tests with coverage, Roslynator, pack and verify.
       - name: Quality gate
         env:
-          SEMDIS_REQUIRE_DOCKER: "true" # the PostgreSQL store tests must run, not skip, before a release
+          SEMDIS_REQUIRE_DOCKER: "true" # the database store tests must run, not skip, before a release
         run: bash eng/lint.sh
 
       - name: Verify packages match the tag

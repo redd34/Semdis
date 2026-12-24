@@ -49,7 +49,7 @@ Fix every analyzer finding, or turn a rule off with a comment that says why. Nev
 
 ## Adding a test
 
-Tests live in `tests/`, one project per package. Read [testing](docs/engineering/testing.md) first. The short version: no network, no real clocks, fixed synthetic vectors, and test names that say what happens.
+Tests live in `tests/`, one project per package. Read [testing](docs/engineering/testing.md) first. The short version: no network, no real clocks, fixed synthetic vectors, and test names that say what happens. The database stores' tests are the exception: they run against containers, and are skipped where Docker cannot run them.
 
 ## Reporting a bug
 

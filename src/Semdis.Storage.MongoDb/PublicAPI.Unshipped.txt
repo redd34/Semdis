@@ -1,0 +1,15 @@
+#nullable enable
+[SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.CountRecordsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long>
+[SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.DeleteRecordsAsync(System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>! records, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+[SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+[SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.ListRecordsAsync(string? scope, bool withContent, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Semdis.Abstractions.Stores.StoreRecord!>!
+[SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.ReadRecordAsync(string! scope, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreRecord?>
+[SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.ReadStateAsync(string! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreScopeState?>
+[SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.TryWriteStateAsync(string! scope, Semdis.Abstractions.Stores.StoreScopeState! state, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+[SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.WriteRecordAsync(Semdis.Abstractions.Stores.StoreRecord! record, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreWriteOutcome>
+[SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStoreFactory.Capabilities.get -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStoreFactory.CreateStore(Semdis.Abstractions.Stores.StoreCreationContext! context) -> Semdis.Abstractions.Interfaces.ISemdisStore!
+[SEMDIS001]Semdis.Storage.MongoDb.MongoDbStore
+[SEMDIS001]Semdis.Storage.MongoDb.MongoDbStore.MongoDbStore(MongoDB.Driver.IMongoDatabase! database, Semdis.Abstractions.Stores.StoreCreationContext! context) -> void
+[SEMDIS001]Semdis.Storage.MongoDb.MongoDbStoreFactory
+[SEMDIS001]Semdis.Storage.MongoDb.MongoDbStoreFactory.MongoDbStoreFactory(MongoDB.Driver.IMongoDatabase! database) -> void

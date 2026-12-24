@@ -1,6 +1,6 @@
 # Extending Semdis
 
-**What this is:** the guide to adding your own parts to Semdis: a different embedder, a smarter vector index, a chat rule, and (planned) a database store or a network server. Read this page first. It lists every extension point (a "seam"), says which one to use for which job, and links to a deeper guide for each area. Anything not built yet is marked **PLANNED**.
+**What this is:** the guide to adding your own parts to Semdis: a different embedder, a smarter vector index, a chat rule, a database store, or (planned) a network server. Read this page first. It lists every extension point (a "seam"), says which one to use for which job, and links to a deeper guide for each area. Anything not built yet is marked **PLANNED**.
 
 ## The extension model in five ideas
 
@@ -22,7 +22,7 @@
 
 | Seam | Package | What it is for | Default | Plug in | Exp. |
 |---|---|---|---|---|---|
-| `ISemdisStore` | Abstractions | Where entries live and how lookups run: exact, semantic, TTL, tags, scope versions. Fully asynchronous (`ValueTask`, `ReadOnlyMemory<float>`, a `CancellationToken` on every call) | `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`); `PgVectorStore` (`src/Semdis.Storage.PostgreSql/PgVectorStore.cs`) | `new SemdisCache(name, store, embedder)` by hand. `UseStore(factory)` on the builder (wrap your store in an `ISemdisStoreFactory`). See [storage providers](storage-providers.md) | no |
+| `ISemdisStore` | Abstractions | Where entries live and how lookups run: exact, semantic, TTL, tags, scope versions. Fully asynchronous (`ValueTask`, `ReadOnlyMemory<float>`, a `CancellationToken` on every call) | `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`); `PgVectorStore` (`src/Semdis.Storage.PostgreSql/PgVectorStore.cs`); the six stores on `SemdisStoreBase` | `new SemdisCache(name, store, embedder)` by hand. `UseStore(factory)` on the builder (wrap your store in an `ISemdisStoreFactory`). See [storage providers](storage-providers.md) | no |
 | `IVectorIndexFactory` / `IVectorIndex` | Abstractions | How the best semantic neighbour is found inside one scope | `FlatVectorIndexFactory` (exhaustive scan); `TwoStepVectorIndexFactory` ships too | `UseVectorIndex(ctx => factory)`, or `UseTwoStepIndex()` | yes |
 | `ISimilarityScorer` | InMemory (`Semdis.InMemory.Interfaces`) | The math inside `FlatVectorIndex<TScorer>` (a `struct` with static members) | `CosineUnitScorer` | Only by returning `new FlatVectorIndex<MyScorer>(dims)` from your own index factory | no |
 | `IMatchGuard` | Abstractions | A last yes/no check on the winning semantic candidate | none (accept everything) | `UseMatchGuard(ctx => guard)` | yes |
@@ -71,7 +71,7 @@ Details for each chat seam are in [chat policies](chat-policies.md).
 | I want to... | Implement or use | Guide |
 |---|---|---|
 | Use a different embedding model or vendor | `IEmbeddingGenerator<string, Embedding<float>>` (preferred) or `IEmbedder` | [embedders](embedders.md) |
-| Store entries in a database so they survive restarts or are shared | `ISemdisStore`: PostgreSQL with pgvector (`Semdis.Storage.PostgreSql`) today, other databases **PLANNED** | [storage providers](storage-providers.md#postgresql-with-pgvector) |
+| Store entries in a database so they survive restarts or are shared | A `Semdis.Storage.*` package (PostgreSQL, Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB, SQLite), or your own on `SemdisStoreBase` | [storage providers](storage-providers.md) |
 | Search faster with many entries (HNSW, IVF, quantization) | `IVectorIndexFactory` + `IVectorIndex` | [indexes and algorithms](indexes-and-algorithms.md) |
 | Change the similarity math of the flat scan | `ISimilarityScorer` struct in a custom index factory | [indexes and algorithms](indexes-and-algorithms.md) |
 | Reject near-misses that "feel" wrong | `IMatchGuard` | [indexes and algorithms](indexes-and-algorithms.md) |
@@ -105,8 +105,8 @@ These come from the project's engineering rules and are checked by `tests/Semdis
 
 Stated plainly so you do not go looking:
 
-- One database store exists: PostgreSQL with pgvector ([storage providers](storage-providers.md#postgresql-with-pgvector)). The store contract is ready for more ([ADR 0014](../decisions/0014-async-store-contract.md)).
-- Scope versions are per process for the in-memory store; a database provider needs a durable counter ([storage providers](storage-providers.md#gaps-in-the-repo-today)), as the PostgreSQL store keeps one.
+- There are database stores for PostgreSQL, Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite ([storage providers](storage-providers.md)). SQL Server has none yet, and no database store has size limits.
+- Scope versions are per process for the in-memory store; a database provider needs a durable counter ([storage providers](storage-providers.md#gaps-in-the-repo-today)), as `SemdisStoreBase` and the PostgreSQL store do.
 - A chat-middleware stage deadline cancels the store call's token and stops waiting for it, but cannot cut short a store call that blocks its thread. That is bounded only by the probe-level wait.
 - No sparse or lexical retrieval seam; `IMatchGuard` does not see the query text.
 - No staleness policy or built-in verifier for Serve mode; only the `IChatHitVerifier` hook exists.
@@ -117,7 +117,7 @@ Stated plainly so you do not go looking:
 | Page | Read it when |
 |---|---|
 | [Extension points (illustrated)](extension-points.html) | You want the picture first |
-| [Storage providers](storage-providers.md) | You want to back the cache with a database (PostgreSQL today, others PLANNED) |
+| [Storage providers](storage-providers.md) | You want to back the cache with a database, or write a provider |
 | [Indexes and algorithms](indexes-and-algorithms.md) | You want a faster index, a guard, a normalizer or an eviction policy |
 | [Embedders](embedders.md) | You want a different embedding source |
 | [Chat policies](chat-policies.md) | You want to change what the chat middleware caches |
