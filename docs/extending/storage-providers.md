@@ -179,7 +179,7 @@ DROP INDEX CONCURRENTLY IF EXISTS "public"."semdis_orders$hnsw";
 
 - **Size limits** (`MaxEntries`, `MaxBytes`, `MaxEntryBytes`) and the in-memory **component overrides**: the startup check refuses a cache that sets them. Use time to live and `AddSweeper()` instead.
 - **Text PostgreSQL cannot store**: a question, answer or tag with U+0000 fails with a `PostgresException`, and one with an unpaired surrogate fails with Npgsql's `EncoderFallbackException`. Nothing is stored, and nothing is stored changed.
-- **Schema migration**: a changed vector length fails clearly, it is not migrated. There is no background expiry and no table partitioning.
+- **Schema migration**: a changed vector length fails clearly, it is not migrated. There is no table partitioning.
 
 ## The stores built on SemdisStoreBase
 

@@ -139,7 +139,7 @@ The full list of options and defaults is on the [configuration](../configuration
 7. **Capability check.** `IStoreCapabilityValidator` compares what the cache settings need with `ISemdisStoreFactory.Capabilities` and throws one plain `InvalidOperationException` that names the cache, each setting and each missing capability. Startup validation (below) reports it as "Semdis cache 'x' failed to start: ...".
 8. **Create the store.** `factory.Create(new ComposedStoreCreationContext(...))` builds the store. For `InMemoryStoreFactory` this is the same code that used to live in the composer: it builds `InMemoryStoreOptions` from the settings and the optional components (normalizer, vector index, eviction policy, size estimator, match guard). The normalizer defaults to `IQuestionNormalizerFactory.Create(options.ExactMatch)`, a registered and replaceable service, so the `ExactMatch` option decides which normalizer you get. The other four are passed as `null` and the engine picks its own default.
 9. **Wrap the store.** Every registered `ISemdisStoreDecorator` gets the store in turn (see [store decorators](#store-decorators)). With none registered, the store stays as its factory made it.
-10. It returns `new SemdisCache(name, store, embedder)`. With `ShareConcurrentMisses` on, it also gives the cache a table of running misses, with a normalizer made the same way as in step 8.
+10. It returns `new SemdisCache(name, store, embedder)`. With `ShareConcurrentMisses` on, it also gives the cache a table of running misses, with the normalizer that the store uses: made the same way as in step 8 for a store with `ComponentOverrides`, and the default one for any other store.
 
 The two context records, both `sealed record`, are the parts you see in your factory lambdas:
 
@@ -180,7 +180,7 @@ Why it exists and why it has no base class: [ADR 0016](../../decisions/0016-cach
 
 ### Removing expired entries on a timer
 
-An expired entry is never returned, but it takes up memory or disk until something removes it: a later write or eviction in the in-memory store, and only `CompactAsync` in PostgreSQL. `AddSweeper()` calls `CompactAsync` on a timer, for every cache of the container and any store.
+An expired entry is never returned, but it takes up memory or disk until something removes it: a later write or eviction in the in-memory store, and only `CompactAsync` in the database stores. `AddSweeper()` calls `CompactAsync` on a timer, for every cache of the container and any store.
 
 ```csharp
 builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
@@ -198,6 +198,7 @@ builder.Services.AddOptions<SemdisSweeperOptions>().Configure<ILogger<Program>>(
 - **Caches do not affect each other.** Each has its own timer. A slow sweep delays only the next sweep of the same cache.
 - **A failed sweep** calls `OnError`, and the cache is tried again after the next interval. It never stops the application. Without `OnError`, and without `AddMetrics()` (which counts it as an error), you will not see it.
 - **Several processes on one PostgreSQL database** may all sweep. They skip rows that another one holds.
+- **On the other database stores a sweep goes through every entry of the cache,** and reads the state of each scope with live entries. DynamoDB scans the whole table and Cosmos DB queries every partition, and both charge for it. Every process sweeps on its own, so the cost grows with the number of processes. Set a longer `Interval` there, or call `CompactAsync` from one scheduled job instead. See the cost notes in [storage providers](../../extending/storage-providers.md).
 - `SemdisCache.Create` has no container, so call `CompactAsync` yourself there.
 
 The timer uses the registered `TimeProvider`, so a test can advance it. To replace the sweeper, register your own transient `IExpirySweeper` before you call `AddSweeper()`. The settings are in the [configuration reference](../configuration/README.md#semdissweeperoptions), and [ADR 0022](../../decisions/0022-the-sweeper-lives-as-long-as-the-container.md) says why it is not an `IHostedService`.
@@ -243,7 +244,7 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
 ```
 
 - **It is off by default.** It can also be set in configuration, and works with `SemdisCache.Create`.
-- **What is shared:** calls with the same scope, the same question as the exact lookup compares it (the storage key of the normalizer), and the same scope version. A call made after an invalidation has another version, so it does not get an answer that was started before.
+- **What is shared:** calls with the same scope, the same question as the exact lookup compares it (the storage key of the normalizer that the store uses), and the same scope version. A call made after an invalidation has another version, so it does not get an answer that was started before.
 - **The first caller decides.** Its factory, state, tags and time to live are used for everyone. Put everything that changes the answer in the scope, as you must for the cache anyway.
 - **Cancelling one caller does not cancel the others.** That caller gets its `OperationCanceledException` at once. The token of your factory is cancelled only when every caller has gone.
 - **After a caller has cancelled, nobody new joins that call.** A timeout is a cancellation too, so the call may be hanging, and the next caller starts a new one. Those already waiting keep the old one until their own deadline. The price is at most one more factory call for each caller that cancels. A [circuit breaker](#circuit-breakers) counts a hanging embedder or store once for each shared call, when its last caller gives up.
@@ -253,6 +254,7 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
 - **It works within one cache instance.** Processes that share a database do not see each other's calls, so each of them can still call the model once for the same question.
 - **The [chat middleware](../chat-middleware/README.md) does not use it.** Neither do `GetAsync` and `SetAsync`.
 - **With `AddMetrics()`,** each caller still counts its own exact miss, but only the shared call makes a semantic lookup and a write.
+- **The database stores always use the default normalizer,** so a replaced `IQuestionNormalizerFactory` does not change what is shared with them. If you pass your own `InMemoryStoreFactory` to `UseStore`, give it the same `IQuestionNormalizerFactory` that is registered; `UseInMemory()` does that for you.
 - **A normalizer of your own must support `GetStorageKey`.** If it does not, creating the cache fails with `NotSupportedException`.
 
 The code is `src/Semdis/Concurrency/SharedCalls.cs`, and the reasons are in [ADR 0024](../../decisions/0024-shared-misses-belong-to-all-their-callers.md).
