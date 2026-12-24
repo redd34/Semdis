@@ -9,11 +9,11 @@ internal static class ConformanceRunner
 {
     private const string DynamicSkipPrefix = "$XunitDynamicSkip$";
 
-    public static async Task<IReadOnlyList<string>> FailedTests(Func<ISemdisStoreFactory> factory) => (await Run(factory)).Failed;
+    public static async Task<IReadOnlyList<string>> FailedTests(Func<ISemdisStoreFactory> factory, bool sharesData = false) => (await Run(factory, sharesData)).Failed;
 
-    public static async Task<IReadOnlyList<string>> SkippedTests(Func<ISemdisStoreFactory> factory) => (await Run(factory)).Skipped;
+    public static async Task<IReadOnlyList<string>> SkippedTests(Func<ISemdisStoreFactory> factory, bool sharesData = false) => (await Run(factory, sharesData)).Skipped;
 
-    private static async Task<(List<string> Failed, List<string> Skipped)> Run(Func<ISemdisStoreFactory> factory)
+    private static async Task<(List<string> Failed, List<string> Skipped)> Run(Func<ISemdisStoreFactory> factory, bool sharesData)
     {
         var failed = new List<string>();
         var skipped = new List<string>();
@@ -29,7 +29,7 @@ internal static class ConformanceRunner
                 throw new NotSupportedException($"Kit test {fact.Name} returns {fact.ReturnType.Name}; ConformanceRunner only runs void and Task tests.");
             }
 
-            var suite = new DelegateConformanceSuite(factory);
+            var suite = new DelegateConformanceSuite(factory, sharesData);
             Exception? error = null;
             try
             {

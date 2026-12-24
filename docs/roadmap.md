@@ -13,7 +13,7 @@ Status markers:
 
 ## Where we are
 
-The in-memory store, the PostgreSQL store with pgvector, the cache facade, dependency injection, the `IChatClient` middleware in Observe mode and opt-in Serve mode, cache metrics and the local dashboard are **DONE**. See the [overview](overview/README.md) and the [changelog](../CHANGELOG.md).
+The in-memory store, database stores for PostgreSQL, Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite, the cache facade, dependency injection, the `IChatClient` middleware in Observe mode and opt-in Serve mode, cache metrics and the local dashboard are **DONE**. See the [overview](overview/README.md) and the [changelog](../CHANGELOG.md).
 
 ## This checkpoint: three tracks
 
@@ -45,14 +45,15 @@ Each store is its own package that references only `Semdis.Abstractions`. See [s
 | Order | Store | Status |
 |---|---|---|
 | 1 | PostgreSQL with pgvector: `Semdis.Storage.PostgreSql`, see [PostgreSQL with pgvector](extending/storage-providers.md#postgresql-with-pgvector) | DONE |
-| 2 | Azure Cosmos DB | PLANNED |
-| 3 | MongoDB | PLANNED |
-| 4 | Redis | PLANNED |
-| 5 | Qdrant | PLANNED |
-| 6 | SQL Server | PLANNED |
-| 7 | SQLite | PLANNED |
+| 2 | [Azure Cosmos DB](extending/storage-providers.md#azure-cosmos-db) | DONE |
+| 3 | [MongoDB](extending/storage-providers.md#mongodb) | DONE |
+| 4 | [Redis 8](extending/storage-providers.md#redis-8) | DONE |
+| 5 | [Qdrant](extending/storage-providers.md#qdrant) | DONE |
+| 6 | [DynamoDB](extending/storage-providers.md#dynamodb) | DONE |
+| 7 | [SQLite](extending/storage-providers.md#sqlite) | DONE |
+| 8 | SQL Server and Azure SQL ([how to add it](extending/storage-providers.md#add-another-database-such-as-sql-server)) | PLANNED |
 
-pgvector, Cosmos DB and MongoDB come before Redis, Qdrant, SQL Server and SQLite.
+The stores from 2 to 7 are built on `SemdisStoreBase` ([ADR 0021](decisions/0021-store-base-and-scope-ledger.md)). They are tested against containers and emulators, not yet against managed services or clusters. SQL Server is not built yet: its container image runs on x64 only, so it could not be checked where the others were.
 
 ## Later
 

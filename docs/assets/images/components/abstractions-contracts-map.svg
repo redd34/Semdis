@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" role="img" aria-labelledby="acm-t acm-d">
 <title id="acm-t">Contracts in Semdis.Abstractions</title>
-<desc id="acm-d">Three groups of interfaces: the app-facing cache, the engine pair of store and embedder, and the experimental store plug-ins. InMemoryStore implements ISemdisStore; other providers are planned.</desc>
+<desc id="acm-d">Three groups of interfaces: the app-facing cache, the engine pair of store and embedder, and the experimental store plug-ins. InMemoryStore implements ISemdisStore, and so do the database store packages.</desc>
 <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#002C3E"/></marker></defs>
 <rect width="1000" height="560" fill="#F7F8F3"/>
 <text x="155" y="30" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#002C3E" text-anchor="middle">App-facing cache</text>
@@ -51,9 +51,9 @@
 <rect x="725" y="330" width="240" height="52" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2"/>
 <text x="845.0" y="351.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">IQuestionNormalizer</text>
 <text x="845.0" y="372.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">base: QuestionNormalizerBase</text>
-<rect x="710" y="450" width="270" height="70" rx="10" fill="#FFFFFF" stroke="#F7444E" stroke-width="3" stroke-dasharray="8 6"/>
+<rect x="710" y="450" width="270" height="70" rx="10" fill="#FFFFFF" stroke="#002C3E" stroke-width="2"/>
 <text x="845.0" y="470.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="#002C3E" text-anchor="middle">Other store providers</text>
-<text x="845.0" y="491.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">Planned: database stores</text>
-<text x="845.0" y="511.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">would implement ISemdisStore</text>
+<text x="845.0" y="491.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">one package per database</text>
+<text x="845.0" y="511.0" font-family="Atkinson Hyperlegible Next, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" fill="#002C3E" text-anchor="middle">implement ISemdisStore</text>
 <path d="M710 485 L680 485 L680 372 L620 372" fill="none" stroke="#002C3E" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#arr)"/>
 </svg>

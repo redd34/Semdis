@@ -6,6 +6,11 @@ namespace Semdis.Abstractions.Results;
 /// <summary>
 /// The outcome of <see cref="ISemdisStore.TryStoreAsync"/>.
 /// </summary>
+/// <remarks>
+/// A database store may report approximately on writes of one question that run at the same time: two may both report
+/// <see cref="Stored"/>, a write that another one replaced at once may never have been readable, and one that was readable for a moment
+/// before a newer one replaced it may report <see cref="RejectedStaleScope"/>.
+/// </remarks>
 public enum StoreStatus
 {
     /// <summary>No outcome: the status of a <see langword="default"/> <see cref="StoreResult"/>. Nothing was stored.</summary>

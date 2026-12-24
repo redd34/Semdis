@@ -4,7 +4,7 @@
 
 Paths below are relative to the repository root. The engine in `src/Semdis.InMemory` is frozen while the owner plans a redesign, so flows 2 to 7 describe it as it is today. Anything that does not exist yet is marked PLANNED.
 
-> **PLANNED - not built yet:** more database store providers (Azure Cosmos DB, MongoDB, Redis, Qdrant and others; the plug-in seam exists, and the PostgreSQL store with pgvector uses it, see [PostgreSQL with pgvector](../extending/storage-providers.md#postgresql-with-pgvector)), more vector index algorithms (HNSW, IVF, quantization), a hybrid lexical guard, a standalone dockerized server, and richer serving policies for the chat middleware (a staleness policy and token-savings metrics). The flows below only describe what exists today.
+> **PLANNED - not built yet:** a SQL Server store (the plug-in seam exists, and the other database stores use it, see [storage providers](../extending/storage-providers.md)), more vector index algorithms (HNSW, IVF, quantization), a hybrid lexical guard, a standalone dockerized server, and richer serving policies for the chat middleware (a staleness policy and token-savings metrics). The flows below only describe what exists today.
 
 ## The big picture
 

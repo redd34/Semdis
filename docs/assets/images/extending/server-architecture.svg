@@ -43,7 +43,7 @@
   <text class="label" x="500.0" y="298.0" text-anchor="middle">ISemdisStore</text>
   <text class="sub14" x="500.0" y="318.0" text-anchor="middle">InMemoryStore exists today;</text>
   <text class="sub14" x="500.0" y="338.0" text-anchor="middle">shared store needed to scale out</text>
-  <rect class="planned" x="20" y="250" width="270" height="120" rx="10"/>
+  <rect class="box" x="20" y="250" width="270" height="120" rx="10"/>
   <text class="label" x="155.0" y="298.0" text-anchor="middle">Database provider</text>
   <text class="sub14" x="155.0" y="318.0" text-anchor="middle">pgvector, Cosmos DB, MongoDB,</text>
   <text class="sub14" x="155.0" y="338.0" text-anchor="middle">Redis, Qdrant</text>

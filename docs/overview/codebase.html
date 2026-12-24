@@ -45,7 +45,7 @@
 
       <div class="callout planned">
         <span class="callout-title">Store providers</span>
-        <p>The dashed box stands for store providers. <code>CacheComposer</code> (<code>src/Semdis/Composition/CacheComposer.cs</code>) asks an <code>ISemdisStoreFactory</code> for each cache's store, so a provider plugs in with <code>UseStore</code>. The first provider exists: <code>Semdis.Storage.PostgreSql</code> (PostgreSQL with pgvector, <code>src/Semdis.Storage.PostgreSql/</code>, see <a href="../extending/storage-providers.md#postgresql-with-pgvector">PostgreSQL with pgvector</a>). Nothing for Cosmos DB, MongoDB, Redis or Qdrant exists yet.</p>
+        <p>The dashed box stands for store providers. <code>CacheComposer</code> (<code>src/Semdis/Composition/CacheComposer.cs</code>) asks an <code>ISemdisStoreFactory</code> for each cache's store, so a provider plugs in with <code>UseStore</code>. The first provider exists: <code>Semdis.Storage.PostgreSql</code> (PostgreSQL with pgvector, <code>src/Semdis.Storage.PostgreSql/</code>, see <a href="../extending/storage-providers.md#postgresql-with-pgvector">PostgreSQL with pgvector</a>). Stores for Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite are packages of their own, built on <code>SemdisStoreBase</code>.</p>
       </div>
 
       <h2>3. One lookup in one picture</h2>
@@ -117,6 +117,8 @@
 
       <h3>Semdis.Storage.PostgreSql</h3>
       <p>The PostgreSQL store with pgvector. Depends on Abstractions and Npgsql. Path: <code>src/Semdis.Storage.PostgreSql/</code>: <code>PgVectorStoreFactory</code>, <code>PgVectorStore</code>, <code>PgVectorStoreOptions</code> and <code>Constants/PostgreSqlConstants</code> (internal; it holds the SQL).</p>
+      <h3>The other Semdis.Storage packages</h3>
+      <p>Stores for Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite. Each depends on Abstractions and its database driver. Path: <code>src/Semdis.Storage.&lt;Db&gt;/</code>: a store deriving from <code>SemdisStoreBase</code>, a factory, options where it has any, and <code>Constants/</code>. See <a href="../extending/storage-providers.md#the-stores-built-on-semdisstorebase">the database stores</a>.</p>
       <h3>Semdis.Dashboard</h3>
       <p>A local, read-only page that shows the metrics of an ASP.NET Core app (<a href="../components/dashboard/README.md">dashboard</a>). Depends on Semdis and ASP.NET Core; nothing depends on it, and it is not in the figures above. Path: <code>src/Semdis.Dashboard/</code>: <code>Hosting/</code> (<code>AddSemdisDashboard</code>, <code>MapSemdisDashboard</code>, the request checks), <code>Collection/</code> (<code>MetricsCollector</code>), <code>Page/</code> (the HTML, CSS and script), <code>Interfaces/</code>, <code>Constants/</code> and <code>SemdisDashboardOptions</code>.</p>
       <h3>Semdis.Testing (test kit)</h3>

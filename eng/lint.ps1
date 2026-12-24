@@ -91,7 +91,19 @@ if ($Mutation) {
     $strykerArgs = @('--config-file', 'stryker-config.json', '--output', 'artifacts/stryker')
     if ($Project) { $strykerArgs += @('--project', "$Project.csproj") }
     if ($env:STRYKER_BREAK) { $strykerArgs += @('--break-at', $env:STRYKER_BREAK) }
-    Invoke-Checked dotnet dotnet-stryker @strykerArgs
+    # The store tests that start database containers also reference Semdis.Abstractions. Its mutants run on a copy of the solution without
+    # them: a set of containers for each test process costs far more time than those tests add. Stryker reads the project paths from the
+    # working directory, so the copy is in the root and removed afterwards.
+    $mutationSln = $null
+    if ($Project -eq 'Semdis.Abstractions') {
+        $mutationSln = "Semdis.mutation.$PID.slnx" # its own name, so two runs at once do not share it
+        Get-Content $sln |
+            Where-Object { $_ -notmatch 'tests/Semdis\.Storage\.(CosmosDb|DynamoDb|MongoDb|Qdrant|Redis)\.Tests/' } |
+            Set-Content $mutationSln
+        $strykerArgs += @('--solution', $mutationSln)
+    }
+    try { Invoke-Checked dotnet dotnet-stryker @strykerArgs }
+    finally { if ($mutationSln) { Remove-Item -Force $mutationSln -ErrorAction SilentlyContinue } }
 }
 
 Step 'All checks passed'

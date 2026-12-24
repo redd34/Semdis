@@ -1,0 +1,26 @@
+#nullable enable
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStore
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStore.CosmosDbStore(Microsoft.Azure.Cosmos.CosmosClient! client, Semdis.Abstractions.Stores.StoreCreationContext! context, Semdis.Storage.CosmosDb.CosmosDbStoreOptions? options = null) -> void
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStoreFactory
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStoreFactory.CosmosDbStoreFactory(Microsoft.Azure.Cosmos.CosmosClient! client, Semdis.Storage.CosmosDb.CosmosDbStoreOptions? options = null) -> void
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStoreOptions
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStoreOptions.AllowWeakConsistency.get -> bool
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStoreOptions.AllowWeakConsistency.set -> void
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStoreOptions.ContainerPrefix.get -> string!
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStoreOptions.ContainerPrefix.set -> void
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStoreOptions.CosmosDbStoreOptions() -> void
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStoreOptions.CreateIfNotExists.get -> bool
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStoreOptions.CreateIfNotExists.set -> void
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStoreOptions.DatabaseId.get -> string!
+[SEMDIS001]Semdis.Storage.CosmosDb.CosmosDbStoreOptions.DatabaseId.set -> void
+[SEMDIS001]override Semdis.Storage.CosmosDb.CosmosDbStore.CountRecordsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long>
+[SEMDIS001]override Semdis.Storage.CosmosDb.CosmosDbStore.DeleteRecordsAsync(System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>! records, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+[SEMDIS001]override Semdis.Storage.CosmosDb.CosmosDbStore.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+[SEMDIS001]override Semdis.Storage.CosmosDb.CosmosDbStore.ListRecordsAsync(string? scope, bool withContent, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Semdis.Abstractions.Stores.StoreRecord!>!
+[SEMDIS001]override Semdis.Storage.CosmosDb.CosmosDbStore.ReadRecordAsync(string! scope, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreRecord?>
+[SEMDIS001]override Semdis.Storage.CosmosDb.CosmosDbStore.ReadStateAsync(string! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreScopeState?>
+[SEMDIS001]override Semdis.Storage.CosmosDb.CosmosDbStore.SearchRecordsAsync(string! scope, System.ReadOnlyMemory<float> embedding, long minScopeVersion, long now, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>!>
+[SEMDIS001]override Semdis.Storage.CosmosDb.CosmosDbStore.TryWriteStateAsync(string! scope, Semdis.Abstractions.Stores.StoreScopeState! state, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+[SEMDIS001]override Semdis.Storage.CosmosDb.CosmosDbStore.WriteRecordAsync(Semdis.Abstractions.Stores.StoreRecord! record, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreWriteOutcome>
+[SEMDIS001]override Semdis.Storage.CosmosDb.CosmosDbStoreFactory.Capabilities.get -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]override Semdis.Storage.CosmosDb.CosmosDbStoreFactory.CreateStore(Semdis.Abstractions.Stores.StoreCreationContext! context) -> Semdis.Abstractions.Interfaces.ISemdisStore!

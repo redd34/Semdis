@@ -318,3 +318,72 @@ static Semdis.Abstractions.Results.StoreStats.operator ==(Semdis.Abstractions.Re
 [SEMDIS001]virtual Semdis.Abstractions.Matching.QuestionNormalizerBase.GetStorageKey(string! question) -> string!
 [SEMDIS001]Semdis.Abstractions.Interfaces.ISemdisStoreDecorator
 [SEMDIS001]Semdis.Abstractions.Interfaces.ISemdisStoreDecorator.Decorate(Semdis.Abstractions.Stores.StoreCreationContext! context, Semdis.Abstractions.Stores.StoreCapabilities capabilities, Semdis.Abstractions.Interfaces.ISemdisStore! store) -> Semdis.Abstractions.Interfaces.ISemdisStore!
+[SEMDIS001]Semdis.Abstractions.Stores.StoreWriteOutcome
+[SEMDIS001]Semdis.Abstractions.Stores.StoreWriteOutcome.Inserted = 0 -> Semdis.Abstractions.Stores.StoreWriteOutcome
+[SEMDIS001]Semdis.Abstractions.Stores.StoreWriteOutcome.Replaced = 1 -> Semdis.Abstractions.Stores.StoreWriteOutcome
+[SEMDIS001]Semdis.Abstractions.Stores.StoreWriteOutcome.Superseded = 2 -> Semdis.Abstractions.Stores.StoreWriteOutcome
+[SEMDIS001]Semdis.Abstractions.Stores.StoreScopeState
+[SEMDIS001]override Semdis.Abstractions.Stores.StoreScopeState.ToString() -> string!
+[SEMDIS001]static Semdis.Abstractions.Stores.StoreScopeState.operator !=(Semdis.Abstractions.Stores.StoreScopeState? left, Semdis.Abstractions.Stores.StoreScopeState? right) -> bool
+[SEMDIS001]static Semdis.Abstractions.Stores.StoreScopeState.operator ==(Semdis.Abstractions.Stores.StoreScopeState? left, Semdis.Abstractions.Stores.StoreScopeState? right) -> bool
+[SEMDIS001]override Semdis.Abstractions.Stores.StoreScopeState.GetHashCode() -> int
+[SEMDIS001]Semdis.Abstractions.Stores.StoreScopeState.Data.get -> string!
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Scope.get -> string!
+[SEMDIS001]override Semdis.Abstractions.Stores.StoreScopeState.Equals(object? obj) -> bool
+[SEMDIS001]Semdis.Abstractions.Stores.StoreScopeState.Data.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreScopeState.Equals(Semdis.Abstractions.Stores.StoreScopeState? other) -> bool
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Scope.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Key.get -> string!
+[SEMDIS001]Semdis.Abstractions.Stores.StoreScopeState.<Clone>$() -> Semdis.Abstractions.Stores.StoreScopeState!
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.ScopeVersion.get -> long
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.EntryId.get -> System.Guid
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Response.get -> string!
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Key.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Question.get -> string!
+[SEMDIS001]Semdis.Abstractions.Stores.StoreScopeState.Deconstruct(out long Version, out string! Data) -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.EntryId.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.ScopeVersion.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Tags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Response.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Question.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Tags.init -> void
+[SEMDIS001]override Semdis.Abstractions.Stores.StoreRecord.ToString() -> string!
+[SEMDIS001]static Semdis.Abstractions.Stores.StoreRecord.operator !=(Semdis.Abstractions.Stores.StoreRecord? left, Semdis.Abstractions.Stores.StoreRecord? right) -> bool
+[SEMDIS001]static Semdis.Abstractions.Stores.StoreRecord.operator ==(Semdis.Abstractions.Stores.StoreRecord? left, Semdis.Abstractions.Stores.StoreRecord? right) -> bool
+[SEMDIS001]override Semdis.Abstractions.Stores.StoreRecord.GetHashCode() -> int
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Embedding.get -> System.ReadOnlyMemory<float>
+[SEMDIS001]override Semdis.Abstractions.Stores.StoreRecord.Equals(object? obj) -> bool
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Embedding.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Equals(Semdis.Abstractions.Stores.StoreRecord? other) -> bool
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.<Clone>$() -> Semdis.Abstractions.Stores.StoreRecord!
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Deconstruct(out string! Scope, out string! Key, out System.Guid EntryId, out long ScopeVersion, out string! Question, out string! Response, out System.Collections.Generic.IReadOnlyList<string!>! Tags, out System.ReadOnlyMemory<float> Embedding, out long ExpiresAt) -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreScopeState.Version.get -> long
+[SEMDIS001]const Semdis.Abstractions.Stores.StoreRecord.NeverExpires = 9007199254740991 -> long
+[SEMDIS001]Semdis.Abstractions.Stores.StoreScopeState.Version.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.ExpiresAt.get -> long
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.ExpiresAt.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.SemdisStoreBase(Semdis.Abstractions.Stores.StoreCreationContext! context) -> void
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.SimilarityThreshold.get -> float
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.StoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheEntry!>
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.GetStatsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreStats>
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.TryStoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreResult>
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.FindExactAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.StoreRecord(string! Scope, string! Key, System.Guid EntryId, long ScopeVersion, string! Question, string! Response, System.Collections.Generic.IReadOnlyList<string!>! Tags, System.ReadOnlyMemory<float> Embedding, long ExpiresAt) -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreScopeState.StoreScopeState(long Version, string! Data) -> void
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.FindSimilarAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlyMemory<float> embedding, float? threshold = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.GetScopeVersionAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<long>
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.RemoveAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Guid entryId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.RemoveScopeAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.RemoveByTagAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! tag, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.CompactAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+[SEMDIS001]virtual Semdis.Abstractions.Stores.SemdisStoreBase.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+[SEMDIS001]abstract Semdis.Abstractions.Stores.SemdisStoreBase.ReadStateAsync(string! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreScopeState?>
+[SEMDIS001]abstract Semdis.Abstractions.Stores.SemdisStoreBase.TryWriteStateAsync(string! scope, Semdis.Abstractions.Stores.StoreScopeState! state, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+[SEMDIS001]abstract Semdis.Abstractions.Stores.SemdisStoreBase.ReadRecordAsync(string! scope, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreRecord?>
+[SEMDIS001]abstract Semdis.Abstractions.Stores.SemdisStoreBase.WriteRecordAsync(Semdis.Abstractions.Stores.StoreRecord! record, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreWriteOutcome>
+[SEMDIS001]abstract Semdis.Abstractions.Stores.SemdisStoreBase.DeleteRecordsAsync(System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>! records, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+[SEMDIS001]abstract Semdis.Abstractions.Stores.SemdisStoreBase.ListRecordsAsync(string? scope, bool withContent, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Semdis.Abstractions.Stores.StoreRecord!>!
+[SEMDIS001]virtual Semdis.Abstractions.Stores.SemdisStoreBase.SearchRecordsAsync(string! scope, System.ReadOnlyMemory<float> embedding, long minScopeVersion, long now, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>!>
+[SEMDIS001]virtual Semdis.Abstractions.Stores.SemdisStoreBase.CountRecordsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long>

@@ -5,7 +5,13 @@ using Semdis.Dashboard;
 using Semdis.Extensions.AI;
 using Semdis.Extensions.AI.Interfaces;
 using Semdis.InMemory;
+using Semdis.Storage.CosmosDb;
+using Semdis.Storage.DynamoDb;
+using Semdis.Storage.MongoDb;
 using Semdis.Storage.PostgreSql;
+using Semdis.Storage.Qdrant;
+using Semdis.Storage.Redis;
+using Semdis.Storage.Sqlite;
 using Semdis.Testing.Interfaces;
 
 namespace Semdis.Architecture.Tests;
@@ -27,6 +33,12 @@ public sealed class StructureRulesTests
         typeof(SemdisChatClient).Assembly, // Semdis.Extensions.AI
         typeof(IStoreConformanceSuite).Assembly, // Semdis.Testing
         typeof(PgVectorStore).Assembly,  // Semdis.Storage.PostgreSql
+        typeof(CosmosDbStore).Assembly,  // Semdis.Storage.CosmosDb
+        typeof(DynamoDbStore).Assembly,  // Semdis.Storage.DynamoDb
+        typeof(MongoDbStore).Assembly,   // Semdis.Storage.MongoDb
+        typeof(QdrantStore).Assembly,    // Semdis.Storage.Qdrant
+        typeof(RedisStore).Assembly,     // Semdis.Storage.Redis
+        typeof(SqliteStore).Assembly,    // Semdis.Storage.Sqlite
         typeof(SemdisDashboardOptions).Assembly, // Semdis.Dashboard
     ];
 
@@ -45,6 +57,10 @@ public sealed class StructureRulesTests
         "Semdis.Abstractions.Caching.CacheEntryOptions",
         "Semdis.InMemory.InMemoryStoreOptions",
         "Semdis.Storage.PostgreSql.PgVectorStoreOptions",
+        "Semdis.Storage.CosmosDb.CosmosDbStoreOptions",
+        "Semdis.Storage.DynamoDb.DynamoDbStoreOptions",
+        "Semdis.Storage.Qdrant.QdrantStoreOptions",
+        "Semdis.Storage.Redis.RedisStoreOptions",
         "Semdis.SemdisCacheOptions",
         "Semdis.SemdisEmbeddingOptions",
         "Semdis.SemdisLimitsOptions",
@@ -121,6 +137,12 @@ public sealed class StructureRulesTests
         "Semdis.Extensions.AI.Constants.ChatConstants",
         "Semdis.Testing.Constants.SemdisTestingConstants",
         "Semdis.Storage.PostgreSql.Constants.PostgreSqlConstants",
+        "Semdis.Storage.CosmosDb.Constants.CosmosDbConstants",
+        "Semdis.Storage.DynamoDb.Constants.DynamoDbConstants",
+        "Semdis.Storage.MongoDb.Constants.MongoDbConstants",
+        "Semdis.Storage.Qdrant.Constants.QdrantConstants",
+        "Semdis.Storage.Redis.Constants.RedisConstants",
+        "Semdis.Storage.Sqlite.Constants.SqliteConstants",
         "Semdis.Dashboard.Constants.DashboardConstants",
         // Source-generated [LoggerMessage] holders.
         "Semdis.Extensions.AI.Telemetry.SemdisChatLog",
@@ -145,6 +167,7 @@ public sealed class StructureRulesTests
     [
         ("Semdis.Abstractions.Matching.QuestionNormalizerBase", typeof(IQuestionNormalizer)),
         ("Semdis.Abstractions.Eviction.EvictionPolicyBase", typeof(IEvictionPolicy)),
+        ("Semdis.Abstractions.Stores.SemdisStoreBase", typeof(ISemdisStore)),
         ("Semdis.Abstractions.Stores.SemdisStoreFactoryBase", typeof(ISemdisStoreFactory)),
         ("Semdis.Extensions.AI.Admission.ChatAdmissionPolicyBase", typeof(IChatAdmissionPolicy)),
         ("Semdis.Extensions.AI.Eligibility.ChatEligibilityPolicyBase", typeof(IChatEligibilityPolicy)),

@@ -211,7 +211,7 @@ public sealed class CacheScope : IEquatable<CacheScope>
         return value;
     }
 
-    private static bool IsWellFormedUtf16(string value)
+    internal static bool IsWellFormedUtf16(string value)
     {
         int i = 0;
         while (i < value.Length)

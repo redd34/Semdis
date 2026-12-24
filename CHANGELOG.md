@@ -4,7 +4,7 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
-Fixes for defects found by trying Semdis the way a new user would, and for two ways Serve mode could return a wrong answer. Some changes can affect an upgrade: exact matching of text on several lines, a stricter store conformance kit, the lifetime of a hit verifier, a new member of `ISemdisChatBuilder`, and build failures with some service providers of your own (one that gives no keyed services, or one that wraps the root provider).
+Fixes for defects found by trying Semdis the way a new user would, and for two ways Serve mode could return a wrong answer. Some changes can affect an upgrade: exact matching of text on several lines, a stricter store conformance kit, the lifetime of a hit verifier, a new member of `ISemdisChatBuilder`, and build failures with some service providers of your own (one that gives no keyed services, or one that wraps the root provider). Also new: `SemdisStoreBase`, and database stores for Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite.
 
 ### Security
 
@@ -13,6 +13,9 @@ Fixes for defects found by trying Semdis the way a new user would, and for two w
 
 ### Added
 
+- Six database stores, each a package of its own: `Semdis.Storage.CosmosDb`, `Semdis.Storage.DynamoDb`, `Semdis.Storage.Qdrant`, `Semdis.Storage.Redis`, `Semdis.Storage.MongoDb` and `Semdis.Storage.Sqlite`. They keep tags, time to live and scope versions, search a scope exactly, and have no size limits. They are experimental (`SEMDIS001`) and tested against containers and emulators, not managed services or clusters. Read what each needs, costs and cannot do before you use it: [storage providers](docs/extending/storage-providers.md#the-stores-built-on-semdisstorebase).
+- `SemdisStoreBase` (experimental): a template for a database store, with `StoreRecord`, `StoreScopeState` and `StoreWriteOutcome`. A provider implements six members; the base does validation, expiry, scoring, invalidation and late-write rejection. See [write a provider](docs/extending/storage-providers.md#write-a-provider-on-semdisstorebase) and [ADR 0021](docs/decisions/0021-store-base-and-scope-ledger.md).
+- `Semdis.Testing`: `SharesDataBetweenStores` and `OpenSameCache`, for a store whose instances share data.
 - `ChatCacheOutcome.MatchedEntry` and `StoredEntry`: handles (`IChatEntryHandle`) that remove one cached chat answer without showing its scope. A handle works only in the process that created it, and there is still no tenant-wide erase. See [removing a cached answer](docs/components/chat-middleware/README.md#removing-a-cached-answer).
 - `ChatCacheOutcome.MatchedQuestion`: with `CaptureText` on, the cached question a hit matched, cut to `MaxCapturedChars`, so you can review matches in Observe mode. It comes from an earlier request in the same scope, so it may be another user's text. It is never added to metrics, traces or logs.
 - `UseQuestionSelector` on the chat builder: marks the question inside a user message that also holds other text, such as retrieved context. Only the question is matched, and the text around it separates entries. Without it, shared context makes different questions look alike. A message in which it finds no question bypasses. See [select the question](docs/components/chat-middleware/README.md#context-in-the-user-message-select-the-question).
@@ -29,9 +32,11 @@ Fixes for defects found by trying Semdis the way a new user would, and for two w
 - Building a chat client from the root provider no longer creates a scope resolver or hit verifier to try it. A missing resolver still fails at that point. One that cannot be created now shows as `scope_error` on each request, and a verifier that cannot be created rejects each hit as `verifier_error`.
 - **Breaking for your own `ISemdisChatBuilder` implementations:** the interface has a new member, `UseQuestionSelector`. Code that only calls the builder is not affected.
 - **Exact matching keeps the layout of text on several lines.** Line breaks, indentation and the spaces inside each line now count, so a multi-line question no longer matches its one-line form. Line endings (CRLF, CR, LF), white space at the end of each line and blank lines around the text are still ignored, and text on one line matches as before. Multi-line entries that older versions stored in PostgreSQL miss on exact lookup. See [ADR 0019](docs/decisions/0019-multi-line-text-keeps-its-layout.md).
-- `Semdis.Testing`: four new conformance tests (57 in all) fail a store that scores vectors without making them unit length, keeps the old tags or time to live when an entry is replaced, or lets an expired entry hide a live one. The exact-match test now also covers text on several lines, so a store that joins lines fails. A third-party store that passed before may newly fail.
+- `Semdis.Testing`: four new conformance tests fail a store that scores vectors without making them unit length, keeps the old tags or time to live when an entry is replaced, or lets an expired entry hide a live one. The exact-match test now also covers text on several lines, so a store that joins lines fails. A third-party store that passed before may newly fail.
 - The `NothingCached` warning (event 2017) for `unknown_options` names the options type and the unknown properties, never their values.
 - When an embedding generator reports no vector size, as the common OpenAI and Ollama adapters do, the error names the model and says how to give the size.
+- `Semdis.Testing`: sixteen more conformance tests (73 in all) check what a database makes hard, such as large scopes, unusual text, separate caches, and the members of a `SemdisStoreBase` provider. A third-party store that passed before may newly fail.
+- A store may now differ from the in-memory one in these ways: it keeps text exactly or refuses it; its removal counts and statistics may be approximate under concurrency, as may the status of writes that race on one question; it may give `RejectedTooLarge`, or throw `CacheEntryTooLargeException`, for a database item limit without reporting `SizeLimits`; and a versioned write is ordered at its version check, so in a `SemdisStoreBase` store an invalidation that does not target the entry and lands during the write does not reject it.
 
 ### Fixed
 

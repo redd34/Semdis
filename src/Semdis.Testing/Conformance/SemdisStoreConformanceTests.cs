@@ -20,6 +20,7 @@ namespace Semdis.Testing.Conformance;
 public abstract partial class SemdisStoreConformanceTests : IStoreConformanceSuite
 {
     private ISemdisStoreFactory? _factory;
+    private StoreCreationContext? _lastContext;
     private int _storesCreated;
 
     /// <summary>Gets the fake clock handed to the store. Move it with <see cref="FakeTimeProvider.Advance"/> to test expiry.</summary>
@@ -36,6 +37,12 @@ public abstract partial class SemdisStoreConformanceTests : IStoreConformanceSui
 
     private ISemdisStoreFactory Factory => _factory ??= CreateFactory();
 
+    /// <summary>
+    /// Gets whether two stores that the factory creates for one cache see the same data, as stores on one database do. The default is
+    /// <see langword="false"/>, which skips the tests that open a second store.
+    /// </summary>
+    protected virtual bool SharesDataBetweenStores => false;
+
     /// <inheritdoc/>
     public abstract ISemdisStoreFactory CreateFactory();
 
@@ -49,14 +56,23 @@ public abstract partial class SemdisStoreConformanceTests : IStoreConformanceSui
     /// <returns>The store.</returns>
     protected ISemdisStore CreateStore(StoreSettings? settings = null)
     {
-        var context = new StoreCreationContext(
+        _lastContext = new StoreCreationContext(
             CacheNameFor(++_storesCreated),
             settings ?? DefaultSettings,
             new EmbedderIdentity(SemdisTestingConstants.Cache.Model, SemdisTestingConstants.Cache.Dimensions),
             Services: null,
             Clock);
-        return Factory.Create(context);
+        return Factory.Create(_lastContext);
     }
+
+    /// <summary>
+    /// Creates a second store for the cache of the last <see cref="CreateStore"/> call, with the same settings and clock, as another
+    /// instance of the application would.
+    /// </summary>
+    /// <returns>The store.</returns>
+    /// <exception cref="InvalidOperationException">No store was created yet.</exception>
+    protected ISemdisStore OpenSameCache()
+        => Factory.Create(_lastContext ?? throw new InvalidOperationException(SemdisTestingConstants.Messages.NoStoreYet));
 
     /// <summary>
     /// Names the cache of a store a test creates. Every store of a test is a separate cache, even when two have different settings,

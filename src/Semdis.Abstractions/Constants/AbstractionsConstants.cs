@@ -13,6 +13,76 @@ internal static class AbstractionsConstants
 
         /// <summary>The longest tag allowed, in characters.</summary>
         internal const int MaxTagLength = 128;
+
+        /// <summary>The expiry of a stored record that never expires, in microseconds since 1970: 2^53 - 1.</summary>
+        internal const long NeverExpires = 9007199254740991;
+    }
+
+    /// <summary>The protocol of the store base class.</summary>
+    internal static class Store
+    {
+        /// <summary>The most times one invalidation tries to write the scope state.</summary>
+        internal const int MaxInvalidationAttempts = 100;
+
+        /// <summary>The number of attempts of one invalidation that follow a lost one at once, before a random wait is added.</summary>
+        internal const int ImmediateInvalidationAttempts = 8;
+
+        /// <summary>The longest random wait after a lost attempt: 1 millisecond at first, doubled each time up to this.</summary>
+        internal const int MaxInvalidationDelayMilliseconds = 1000;
+
+        /// <summary>The most times that first millisecond is doubled, which keeps the shift in range.</summary>
+        internal const int MaxDelayDoublings = 10;
+
+        /// <summary>How many of the latest state writes a scope state remembers, so a writer can tell that its write was applied.</summary>
+        internal const int RecentWrites = 16;
+
+        /// <summary>The format of the id of one state write.</summary>
+        internal const string WriteIdFormat = "N";
+
+        /// <summary>The most marks a scope state holds before the oldest are folded into its floor.</summary>
+        internal const int MaxMarks = 128;
+
+        /// <summary>The number of marks left after that.</summary>
+        internal const int KeptMarks = 64;
+
+        /// <summary>The most records one delete call is given.</summary>
+        internal const int DeleteBatch = 100;
+
+        /// <summary>The number of records a semantic lookup asks for first.</summary>
+        internal const int FirstSearchLimit = 1;
+
+        /// <summary>The factor the number grows by when every record asked for is hidden.</summary>
+        internal const int SearchLimitGrowth = 8;
+
+        /// <summary>How far below the threshold a database's lowest score may be while the lookup still asks for more records.</summary>
+        internal const float SearchScoreSlack = 1e-4f;
+
+        /// <summary>Semantic scores at least this large are reported as exactly 1.</summary>
+        internal const float RoundsToOne = 1f - 1e-5f;
+
+        /// <summary>The mark of one exact-match key: this prefix, then the key.</summary>
+        internal const string KeyMarkPrefix = "k:";
+
+        /// <summary>The mark of one tag: this prefix, then the tag's hash.</summary>
+        internal const string TagMarkPrefix = "t:";
+
+        /// <summary>Between the exact-match mode and the storage key in the text that is hashed to a record key.</summary>
+        internal const char ModeSeparator = ':';
+
+        /// <summary>The state property for the format of the state.</summary>
+        internal const string FormatProperty = "format";
+
+        /// <summary>The format of the state. Any change to what a state can say takes a new number.</summary>
+        internal const int StateFormat = 1;
+
+        /// <summary>The state property for the version below which every record is invalidated.</summary>
+        internal const string FloorProperty = "floor";
+
+        /// <summary>The state property for the marks.</summary>
+        internal const string MarksProperty = "marks";
+
+        /// <summary>The state property for the latest write ids.</summary>
+        internal const string WritesProperty = "writes";
     }
 
     /// <summary>Values used to fingerprint a cache scope.</summary>
@@ -72,6 +142,21 @@ internal static class AbstractionsConstants
 
         /// <summary>Message for a zero or vanishingly small embedding.</summary>
         internal const string EmbeddingZeroOrTooSmall = "The embedding is a zero vector or its magnitude is too small.";
+
+        /// <summary>Message for a version token given to the store method that cannot report a stale scope.</summary>
+        internal const string StoreCannotReportStaleScope = "StoreAsync cannot report a stale scope. Use TryStoreAsync with ExpectedScopeVersion.";
+
+        /// <summary>Message for a question that has no storage key.</summary>
+        internal const string QuestionOnlyWhiteSpace = "The question is only white space.";
+
+        /// <summary>Message for a similarity threshold outside its range.</summary>
+        internal const string SimilarityThreshold = "The similarity threshold must be greater than 0 and at most 1.";
+
+        /// <summary>Message for a scope state that another format of this package wrote.</summary>
+        internal const string UnknownStateFormat = "The scope state has a format that this version of Semdis.Abstractions does not know. Upgrade every instance that uses this database.";
+
+        /// <summary>Message for an invalidation whose state write never succeeded.</summary>
+        internal const string InvalidationNotCommitted = "The invalidation could not be confirmed: the scope state was not written after many attempts.";
     }
 
     /// <summary>Text characters used when canonicalizing questions.</summary>

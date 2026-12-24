@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" role="img" aria-labelledby="t d">
   <title id="t">Semdis package dependencies</title>
-  <desc id="d">Four Semdis runtime packages stacked top to bottom. Semdis.Extensions.AI depends on Semdis, which depends on Semdis.InMemory, which depends on Semdis.Abstractions. Abstractions references no other Semdis package, only System.Numerics.Tensors. Teal boxes on the right show the NuGet packages each one uses. A dashed box shows planned store providers that would depend only on Abstractions.</desc>
+  <desc id="d">Four Semdis runtime packages stacked top to bottom. Semdis.Extensions.AI depends on Semdis, which depends on Semdis.InMemory, which depends on Semdis.Abstractions. Abstractions references no other Semdis package, only System.Numerics.Tensors. Teal boxes on the right show the NuGet packages each one uses. A box shows the seven database store packages, which depend only on Abstractions.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#002C3E"/>
@@ -65,12 +65,12 @@
   <path class="arrow" d="M382,405 L576,405"/>
   <path class="arrow" d="M382,565 L770,565 L770,464"/>
 
-  <rect class="planned" x="580" y="510" width="380" height="110" rx="10"/>
+  <rect class="box" x="580" y="510" width="380" height="110" rx="10"/>
   <text class="label" x="770" y="556" text-anchor="middle">Store providers</text>
-  <text class="sub" x="770" y="582" text-anchor="middle">Planned: PostgreSQL, Cosmos DB,</text>
-  <text class="sub" x="770" y="602" text-anchor="middle">MongoDB, Redis, Qdrant</text>
+  <text class="sub" x="770" y="582" text-anchor="middle">PostgreSQL, Cosmos DB, DynamoDB,</text>
+  <text class="sub" x="770" y="602" text-anchor="middle">Qdrant, Redis, MongoDB, SQLite</text>
   <path class="arrow" d="M576,565 L382,565"/>
-  <text class="sub" x="480" y="555" text-anchor="middle">would reference</text>
+  <text class="sub" x="480" y="555" text-anchor="middle">reference</text>
 
   <text class="sub" x="40" y="668">Arrows point from a package to what it depends on. Transitive references are not drawn.</text>
 </svg>

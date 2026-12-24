@@ -1,4 +1,6 @@
+using Semdis.Abstractions.Caching;
 using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Scoping;
 using Semdis.Abstractions.Stores;
 using Semdis.Stores;
 using Semdis.Testing.Conformance;
@@ -33,7 +35,7 @@ public sealed class BrokenStoreDetectionTests
             return store;
         });
 
-        Assert.Empty(await ConformanceRunner.FailedTests(() => { stores.Clear(); return Factory(); }));
+        Assert.Empty(await ConformanceRunner.FailedTests(() => { stores.Clear(); return Factory(); }, sharesData: true));
         Assert.All(names, name => Assert.Matches("^[a-z0-9_]+$", name));
         Assert.Contains(names, name => name != names[0]);
     }
@@ -48,6 +50,7 @@ public sealed class BrokenStoreDetectionTests
                 nameof(SemdisStoreConformanceTests.EveryScopeFieldIsolatesEntries),
                 nameof(SemdisStoreConformanceTests.ExactLookupNeverCrossesScopes),
                 nameof(SemdisStoreConformanceTests.HitReturnsEntryAsStored),
+                nameof(SemdisStoreConformanceTests.OtherScopesDoNotCrowdOutAMatch),
                 nameof(SemdisStoreConformanceTests.RemoveByTagIsScopedToOneScope),
                 nameof(SemdisStoreConformanceTests.RemoveScopeOnlyAffectsThatScope),
                 nameof(SemdisStoreConformanceTests.ScopedRemoveNeverCrossesScopes),
@@ -81,14 +84,18 @@ public sealed class BrokenStoreDetectionTests
         Assert.Equal(
             [
                 nameof(SemdisStoreConformanceTests.CancelledTokenStopsEveryCallAndChangesNothing),
+                nameof(SemdisStoreConformanceTests.ConcurrentRemovalsByTagEachRaiseTheScopeVersion),
                 nameof(SemdisStoreConformanceTests.DuplicateTagsAreCollapsed),
                 nameof(SemdisStoreConformanceTests.HitReturnsEntryAsStored),
                 nameof(SemdisStoreConformanceTests.InvalidTagsAreRejected),
+                nameof(SemdisStoreConformanceTests.LargeScopeRemovalsCoverEveryEntry),
+                nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveRemovalByTagOrId),
                 nameof(SemdisStoreConformanceTests.RemoveByTagIsScopedToOneScope),
                 nameof(SemdisStoreConformanceTests.RemoveByTagRejectsLateWrites),
                 nameof(SemdisStoreConformanceTests.RemoveByTagRemovesTaggedEntries),
                 nameof(SemdisStoreConformanceTests.RemoveByUnknownTagRemovesNothing),
                 nameof(SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsTags),
+                nameof(SemdisStoreConformanceTests.UnusualTextIsKeptExactlyOrRefused),
             ],
             failed.Order(StringComparer.Ordinal));
     }
@@ -101,8 +108,11 @@ public sealed class BrokenStoreDetectionTests
         Assert.Equal(
             [
                 nameof(SemdisStoreConformanceTests.CancelledTokenStopsEveryCallAndChangesNothing),
+                nameof(SemdisStoreConformanceTests.ConcurrentRemovalsByTagEachRaiseTheScopeVersion),
                 nameof(SemdisStoreConformanceTests.LateWriteIsRejectedAfterInvalidation),
                 nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentInvalidation),
+                nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveRemovalByTagOrId),
+                nameof(SemdisStoreConformanceTests.RejectedReplaceKeepsTheOldEntry),
                 nameof(SemdisStoreConformanceTests.RemoveByTagRejectsLateWrites),
                 nameof(SemdisStoreConformanceTests.RemoveByUnknownTagRemovesNothing),
                 nameof(SemdisStoreConformanceTests.RemoveEntryChangesScopeVersion),
@@ -147,7 +157,7 @@ public sealed class BrokenStoreDetectionTests
     [Fact]
     public async Task SampleProviderPassesEveryKitTestAndSkipsOnlyWhatItLacks()
     {
-        Assert.Empty(await ConformanceRunner.FailedTests(() => new SampleStoreFactory()));
+        Assert.Empty(await ConformanceRunner.FailedTests(() => new SampleStoreFactory(), sharesData: true));
         Assert.Equal(
             [
                 nameof(SemdisStoreConformanceTests.EntryLimitEvictsOlderEntries),
@@ -155,7 +165,26 @@ public sealed class BrokenStoreDetectionTests
                 nameof(SemdisStoreConformanceTests.StoreWithoutTagsRefusesTags),
                 nameof(SemdisStoreConformanceTests.StoreWithoutTimeToLiveRefusesTimeToLive),
             ],
-            (await ConformanceRunner.SkippedTests(() => new SampleStoreFactory())).Order(StringComparer.Ordinal));
+            (await ConformanceRunner.SkippedTests(() => new SampleStoreFactory(), sharesData: true)).Order(StringComparer.Ordinal));
+    }
+
+    // The same, for the rules of a provider built on SemdisStoreBase and for keeping caches apart.
+    [Theory]
+    [InlineData(Flaw.UnguardedRecordWrite, nameof(SemdisStoreConformanceTests.RecordWritesNeverReplaceANewerVersion))]
+    [InlineData(Flaw.CheckThenWriteState, nameof(SemdisStoreConformanceTests.ConcurrentRemovalsByTagEachRaiseTheScopeVersion), nameof(SemdisStoreConformanceTests.ConcurrentRemovalsOfOneEntryReportItOnce))]
+    [InlineData(Flaw.DeleteIgnoresEntryId, nameof(SemdisStoreConformanceTests.DeletesNeedTheSameEntryId))]
+    [InlineData(Flaw.DeleteKeepsOtherScopes, nameof(SemdisStoreConformanceTests.DeletesNeedTheSameEntryId))]
+    [InlineData(Flaw.SearchReturnsOne, nameof(SemdisStoreConformanceTests.SearchReturnsTheNearestQualifyingRecords))]
+    [InlineData(Flaw.SharedByEveryCache, nameof(SemdisStoreConformanceTests.CachesDoNotShareEntries))]
+    public async Task StoreBaseProviderThatBreaksARuleFailsItsTests(Flaw flaw, params string[] expected)
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() =>
+        {
+            var database = new SampleDatabase();
+            return new BrokenStoreFactory(context => new FlawedStore(database, context, flaw), new SampleStoreFactory().Capabilities);
+        });
+
+        Assert.Equal(expected, failed.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -250,6 +279,7 @@ public sealed class BrokenStoreDetectionTests
         Assert.Equal(
             [
                 nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentInvalidation),
+                nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveRemovalByTagOrId),
             ],
             failed.Order(StringComparer.Ordinal));
     }
@@ -298,6 +328,134 @@ public sealed class BrokenStoreDetectionTests
         Assert.Equal(
             [
                 nameof(SemdisStoreConformanceTests.ExpiredCloserEntryDoesNotHideLiveEntry),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task StoreThatRemovesOnlyTheFirstPageFailsLargeRemovalTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new FirstPageStore(inner)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.LargeScopeRemovalsCoverEveryEntry),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task StoreThatFiltersByScopeAfterTheSearchFailsCrowdingTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new CrowdedSearchStore(inner)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.OtherScopesDoNotCrowdOutAMatch),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task StoreThatCutsLongKeysFailsLongQuestionTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new TruncatingKeyStore(inner)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.LongQuestionsThatDifferAtTheEndStayApart),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task StoreThatSilentlyChangesUnusualTextFailsTextTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new ByteTextStore(inner)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.UnusualTextIsKeptExactlyOrRefused),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task StoreThatOverflowsOnAHugeTimeToLiveFailsTimeToLiveTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => new BrokenStoreFactory(context => new OverflowingExpiryStore(new InMemoryStoreFactory().Create(context), context.TimeProvider)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.HugeTimeToLiveIsAccepted),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task StoreThatInsertsConcurrentWritesTwiceFailsOneEntryTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new DuplicatingStore(inner)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.ConcurrentWritesOfOneQuestionLeaveOneEntry),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task StoreThatDeletesTheOldEntryOfARejectedWriteFailsRejectedReplaceTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new DestroyingReplaceStore(inner)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.RejectedReplaceKeepsTheOldEntry),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task StoreThatReportsOneRemovalTwiceFailsRemovalTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new SharedRemovalStore(inner)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.ConcurrentRemovalsOfOneEntryReportItOnce),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    // Every store of the in-memory factory has data of its own, so claiming that two share it is wrong.
+    [Fact]
+    public async Task StoreThatDoesNotShareDataFailsSecondInstanceTest()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => new InMemoryStoreFactory(), sharesData: true);
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.SecondStoreInstanceSeesTheSameData),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    // The older stress test removes whole scopes and writes new, untagged entries; each case is broken only on a path it never takes.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StoreThatGuardsOnlySomeWritesFailsLateWriteRemovalTest(bool taggedWrites)
+    {
+        Func<ISemdisStore, CacheScope, string, CacheEntryOptions, ValueTask<bool>> unguarded = taggedWrites
+            ? (_, _, _, options) => ValueTask.FromResult(options.Tags is not null)
+            : async (inner, scope, question, _) => (await inner.FindExactAsync(scope, question)).IsHit;
+
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new CheckThenWriteStore(inner, unguarded)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveRemovalByTagOrId),
             ],
             failed.Order(StringComparer.Ordinal));
     }
