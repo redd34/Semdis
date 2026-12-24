@@ -67,14 +67,17 @@ public class CacheComposer(
                 ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.StoreDecoratorReturnedNull, context.Name, decorator.GetType().Name));
         }
 
-        return new SemdisCache(context.Name, store, embedder) { SharedCalls = options.ShareConcurrentMisses ? CreateSharedCalls(component) : null };
+        return new SemdisCache(context.Name, store, embedder) { SharedCalls = options.ShareConcurrentMisses ? CreateSharedCalls(component, storeFactory.Capabilities) : null };
     }
 
-    // The same normalizer the store gets, so questions are identical here exactly when the exact lookup says so.
-    private SharedCalls CreateSharedCalls(ComponentContext component)
+    // The normalizer the store compares questions with. A store without component overrides, such as every database store, always uses the
+    // default one: a coarser normalizer here would give a caller the answer to a question that the store keeps apart.
+    private SharedCalls CreateSharedCalls(ComponentContext component, StoreCapabilities capabilities)
     {
-        IQuestionNormalizer normalizer = component.Registry?.Normalizer?.Invoke(component)
-            ?? (normalizerFactory ?? new QuestionNormalizerFactory()).Create(component.Options.ExactMatch);
+        IQuestionNormalizerFactory factory = capabilities.HasFlag(StoreCapabilities.ComponentOverrides) && normalizerFactory is not null
+            ? normalizerFactory
+            : new QuestionNormalizerFactory();
+        IQuestionNormalizer normalizer = component.Registry?.Normalizer?.Invoke(component) ?? factory.Create(component.Options.ExactMatch);
         _ = normalizer.GetStorageKey(component.CacheName); // a normalizer without storage keys fails here, not on the first miss
         return new SharedCalls(normalizer);
     }

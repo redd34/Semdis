@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Semdis.Abstractions.Stores;
 
 namespace Semdis.Tests;
 
@@ -314,6 +315,30 @@ public sealed class SharedMissTests
     }
 
     [Fact]
+    public async Task A_Store_Without_Component_Overrides_Shares_By_The_Default_Normalizer()
+    {
+        // Such a store always compares questions with the default normalizer, whatever factory is registered.
+        await using ServiceProvider services = new ServiceCollection()
+            .AddSingleton<IQuestionNormalizerFactory>(new CaseIgnoringNormalizerFactory())
+            .AddSemdis()
+            .AddCache("faq", c => c
+                .Configure(o => { o.SimilarityThreshold = 0.9999f; o.ShareConcurrentMisses = true; })
+                .UseEmbedder(_ => new CoverageCallbackEmbedder())
+                .UseStore(new LimitedStoreFactory(StoreCapabilities.Baseline)))
+            .Services.BuildServiceProvider();
+        ISemdisScopedCache handle = services.GetRequiredService<ISemdisCacheProvider>().GetCache("faq").ForScope(CoverageHelpers.Scope);
+        var model = new PendingModel();
+
+        Task<CachedResponse> first = model.Ask(handle, Question, Ct);
+        Task<CachedResponse> second = model.Ask(handle, Question.ToUpperInvariant(), Ct);
+        await model.CallsReach(2);
+        model.Answer("portal");
+
+        await Task.WhenAll(first, second).WaitAsync(s_deadline, Ct);
+        Assert.Equal(2, model.Calls);
+    }
+
+    [Fact]
     public void A_Normalizer_Without_Storage_Keys_Fails_When_The_Cache_Is_Created()
     {
         Assert.Throws<NotSupportedException>(() => NewCache(configure: b => b.UseNormalizer(_ => new KeylessNormalizer())));
@@ -374,6 +399,12 @@ public sealed class SharedMissTests
             Assert.True(_release.Wait(s_deadline, Ct));
             return 1;
         }
+    }
+
+    /// <summary>Makes every normalizer ignore case, which the default does not.</summary>
+    private sealed class CaseIgnoringNormalizerFactory : IQuestionNormalizerFactory
+    {
+        public IQuestionNormalizer Create(ExactMatchMode mode) => new CoverageCountingNormalizer();
     }
 
     /// <summary>Compares keys in a way that has no matching storage key.</summary>
