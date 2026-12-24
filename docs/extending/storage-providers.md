@@ -29,7 +29,8 @@
 | **Tags** | Up to 16 tags, each up to 128 characters (`AbstractionsConstants.Limits`). `RemoveByTagAsync(scope, tag)` deletes by exact tag and always bumps the scope version, even when nothing matched. | Index tags (join table, array column, set, or payload filter). Keep the "bump even if nothing matched" rule: a late write may still carry that tag. |
 | **Scope version** | `GetScopeVersionAsync` returns a number that rises on `RemoveScopeAsync`, `RemoveByTagAsync` and a successful `RemoveAsync`. `TryStoreAsync` with `CacheEntryOptions.ExpectedScopeVersion` returns `RejectedStaleScope` if the number moved. | Keep a **durable, monotonic** counter per scope and do the compare-and-store atomically. See "Version tokens" below. |
 | **Ids** | The store assigns a v7 `Guid` per entry. The only remove on the contract is `RemoveAsync(scope, id)`. It removes the entry only if it belongs to that scope; otherwise it returns `false` and changes nothing, not even a version. (`InMemoryStore` also has a store-wide `Remove(Guid)` as its own admin method; it is not part of `ISemdisStore`.) The scope handle's `RemoveAsync(id)` calls it. | Generate `Guid.CreateVersion7()`. Filter the delete by scope and id together (for example `WHERE scope = @scope AND id = @id`), and bump the version only when a row was deleted. |
-| **Size limits** | `ISizeEstimator`, `MaxEntryBytes`, `MaxBytes`, `MaxEntries`, eviction. Too-large entries give `RejectedTooLarge` (`StoreAsync` throws `CacheEntryTooLargeException`). | Optional (`StoreCapabilities.SizeLimits`). If you do not report it, a startup check refuses a cache that sets a limit. |
+| **Size limits** | `ISizeEstimator`, `MaxEntryBytes`, `MaxBytes`, `MaxEntries`, eviction. Too-large entries give `RejectedTooLarge` (`StoreAsync` throws `CacheEntryTooLargeException`). | Optional (`StoreCapabilities.SizeLimits`). If you do not report it, a startup check refuses a cache that sets `MaxEntries` or `MaxBytes`, and the cache itself checks `MaxEntryBytes` before it calls you. |
+| **Sources** | `CachedResponse.Sources` is kept and returned with the answer. | Optional (`StoreCapabilities.Sources`). Keep the text of `CachedResponse.SerializeSources()` in one field and rebuild the answer with `CachedResponse.TryRestore`; when that fails, report a miss. A replacing write must also replace or clear the field. `StoreSettings.KeepSources` says whether the cache can have any. |
 | **Results** | `StoreAsync` returns a `CacheEntry`. `TryStoreAsync` returns a `StoreResult` with a `StoreStatus`. Lookups return `CacheLookupResult.ExactHit`, `SemanticHit` or `Miss`. | Same. Build results with `StoreResult.Stored`, `Replaced`, `RejectedTooLarge` and `RejectedStaleScope`, entries with the public `CacheEntry` constructor, and throw `CacheEntryTooLargeException(estimatedBytes, limitBytes)` from `StoreAsync`. See [Building results and entries](#building-results-and-entries). |
 | **Counters** | `GetStatsAsync` returns a `StoreStats` (`EntryCount`, `EstimatedBytes`). The count includes expired-but-not-removed entries. | Approximate values are acceptable for a remote store. Document the cost. |
 | **Cancellation** | Each async member checks its token first and returns a completed `ValueTask`. | Pass the token to your driver. Honour it before you start work, so a cancelled call changes nothing. The chat middleware cancels it when a stage deadline passes (see gap 6 below). |
@@ -90,6 +91,7 @@ CREATE TABLE IF NOT EXISTS "public"."semdis_orders" (
     tags text[] NOT NULL,                -- validated, de-duplicated
     expires_at timestamptz,              -- NULL never expires
     created_at timestamptz NOT NULL,
+    sources text,                        -- the entry id, a colon and the sources of the answer; NULL without any
     CONSTRAINT "semdis_orders$pkey" PRIMARY KEY (id),
     CONSTRAINT "semdis_orders$key" UNIQUE (scope, key_hash));
 CREATE INDEX IF NOT EXISTS "semdis_orders$tags" ON "public"."semdis_orders" USING gin (tags);
@@ -107,6 +109,18 @@ CREATE INDEX IF NOT EXISTS "semdis_orders$hnsw" ON "public"."semdis_orders" USIN
 
 Every name but the entries table ends in a suffix that starts with `$`, a character a cache name cannot contain, so the names of two caches never meet (caches `foo` and `foo_hnsw`, or `x` and `x_versions`, coexist with all their objects).
 If the table exists with another vector length (the embedder changed), the first call fails with an `InvalidOperationException` that names both lengths; the store never migrates data. Use a new cache name, or drop both tables.
+
+### Sources of answers
+
+A table made by an earlier version has no `sources` column. A cache that saves no sources uses it unchanged. When a cache first saves sources ([`Sources:Save`](../components/configuration/README.md#semdissourceoptions-sources)), the store adds the column; with `CreateSchema = false` the first call fails with the statement to run:
+
+```sql
+ALTER TABLE "public"."semdis_orders" ADD COLUMN IF NOT EXISTS sources text;
+```
+
+- It changes only the catalog, but it needs an exclusive lock for a moment. The store waits at most 5 seconds for it, fails the call if a long query holds the table, and tries again on the next call.
+- Instances of an earlier version can go on using the table. When one of them replaces an answer it leaves the column, so the store keeps the entry's id with the sources and ignores sources of another entry.
+- On an Apple M4 Max with a local PostgreSQL 18 and 2,000 entries of 384 dimensions in one scope, sources of 2 KB did not change the lookup times (0.3 ms exact, 0.8 ms semantic). Sources of 64 KB, the default limit, made them 0.5 and 1.2 ms, and a write 2 ms instead of about 1.
 
 ### Storage of the vectors
 
@@ -177,7 +191,7 @@ DROP INDEX CONCURRENTLY IF EXISTS "public"."semdis_orders$hnsw";
 
 ### Not supported
 
-- **Size limits** (`MaxEntries`, `MaxBytes`, `MaxEntryBytes`) and the in-memory **component overrides**: the startup check refuses a cache that sets them. Use time to live and `AddSweeper()` instead.
+- **Size limits** (`MaxEntries`, `MaxBytes`) and the in-memory **component overrides**: the startup check refuses a cache that sets them. Use time to live and `AddSweeper()` instead.
 - **Text PostgreSQL cannot store**: a question, answer or tag with U+0000 fails with a `PostgresException`, and one with an unpaired surrogate fails with Npgsql's `EncoderFallbackException`. Nothing is stored, and nothing is stored changed.
 - **Schema migration**: a changed vector length fails clearly, it is not migrated. There is no table partitioning.
 
@@ -185,7 +199,7 @@ DROP INDEX CONCURRENTLY IF EXISTS "public"."semdis_orders$hnsw";
 
 Six stores derive from [`SemdisStoreBase`](#write-a-provider-on-semdisstorebase). Each is its own package, `Semdis.Storage.<Db>`, that references `Semdis.Abstractions` and the database's driver only. They have this in common:
 
-- The factory reports `Baseline | Tags | TimeToLive`: no size limits and no in-memory component overrides. It never disposes the client you give it.
+- The factory reports `Baseline | Tags | TimeToLive | Sources`: no size limits and no in-memory component overrides. It never disposes the client you give it.
 - Their public types are `[Experimental("SEMDIS001")]`, like the base class, so add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to your project.
 - A semantic lookup is **exact** within its scope. No store uses an approximate index.
 - Expiry is decided with the cache's clock, never with the database's own time to live. Expired and invalidated entries that are still stored are deleted by `CompactAsync`; call it on a schedule. `GetStatsAsync` counts them too and reports a size of 0.
@@ -367,7 +381,7 @@ var factory = new SqliteStoreFactory("Data Source=semdis.db");
 `SemdisStoreBase` (`src/Semdis.Abstractions/Stores/SemdisStoreBase.cs`, experimental) implements the whole of `ISemdisStore`. You write how one database reads and writes two kinds of value:
 
 - `StoreScopeState`: one for each scope, holding a version and text that only the base reads. It says what has been invalidated.
-- `StoreRecord`: one entry, at most one for each pair of scope and key, stamped with the scope version its writer read.
+- `StoreRecord`: one entry, at most one for each pair of scope and key, stamped with the scope version its writer read. `Sources` is an opaque text that may be `null`: keep it unchanged, and let a write without sources clear the old ones.
 
 An invalidation is one write of the state, so it is atomic and survives a crash. Every read checks records against the state, and the hidden ones are deleted afterwards. No transactions are needed. The base does validation, exact-match keys, expiry, ids, scoring, the threshold, late-write rejection, removal and compaction. [ADR 0021](../decisions/0021-store-base-and-scope-ledger.md) says why it works.
 
@@ -487,7 +501,8 @@ public async ValueTask<StoreResult> TryStoreAsync(
 | `ScopeVersions` | Keeps version tokens and rejects late writes | Always (part of `Baseline`) |
 | `Tags` | Per-entry tags and `RemoveByTag` | An entry is stored with tags |
 | `TimeToLive` | Expiry after a time to live | The cache sets `TimeToLive`, or an entry sets its own |
-| `SizeLimits` | Enforces `MaxEntries`, `MaxBytes`, `MaxEntryBytes` | The cache sets one of the limits |
+| `SizeLimits` | Enforces `MaxEntries`, `MaxBytes`, `MaxEntryBytes` | The cache sets `MaxEntries` or `MaxBytes` |
+| `Sources` | Keeps the sources of an answer | The cache sets `Sources:Save` |
 | `ComponentOverrides` | Accepts `UseNormalizer`, `UseVectorIndex`, `UseEvictionPolicy`, `UseSizeEstimator`, `UseMatchGuard` | Any of those is configured |
 
 `Baseline` is `SemanticSearch | ExactMatch | ScopeVersions`. It is mandatory because the cache facade always does an exact lookup, then a semantic lookup, and always passes a scope version token when it stores an answer. A store that cannot do these cannot work, so it fails at startup.
@@ -611,9 +626,9 @@ Be honest about these before you promise a provider. They are facts about the cu
 
 1. **No store for SQL Server or Azure SQL**, and no database store has size limits (see the [roadmap](../roadmap.md)).
 2. **Scope versions are per process** for the in-memory store only. A database store needs a durable counter; `SemdisStoreBase` keeps one in the database, and the PostgreSQL store has [its own](#how-the-compare-and-store-stays-race-free).
-3. **Limits options are in-memory ideas.** `MaxEntries`, `MaxBytes` and `MaxEntryBytes` (`SemdisLimitsOptions`) are an in-memory budget presented as general options. A provider that does not report `SizeLimits` makes a cache that sets them fail at startup.
+3. **Limits options are in-memory ideas.** `MaxEntries` and `MaxBytes` (`SemdisLimitsOptions`) are an in-memory budget presented as general options. A provider that does not report `SizeLimits` makes a cache that sets them fail at startup. `MaxEntryBytes` works with every store.
 4. **`Semdis` still references `Semdis.InMemory`**, so every app pulls the in-memory engine even when it uses another store (`src/Semdis/Semdis.csproj`).
-5. **`CacheEntry` keeps in-memory members** (`IsReferenced`, `MarkReferenced`, `TryClearReferenced`, `IsRemoved`, `EstimatedBytes`). They are documented as in-memory only; splitting them out waits for the engine redesign ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)).
+5. **`CacheEntry` keeps in-memory members** (`IsReferenced`, `MarkReferenced`, `TryClearReferenced`, `IsRemoved`, `EstimatedBytes`). They are documented as in-memory only; splitting them out is step 5 of the engine plan ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)).
 6. **The chat middleware bounds a store by its deadlines, but cannot stop a store that blocks.** Each store stage of the chat middleware (`Semdis.Extensions.AI`) passes the store a cancellation token. A call that goes asynchronous is raced against the stage deadline; when the deadline wins, the stage times out and the token is cancelled. So honour the token: pass it to your driver, so an abandoned query stops. The scope version is read inside the exact lookup stage, before the lookup, so with a database store `Timeouts.ExactLookup` covers two round trips. Its default of 25 ms fits the in-memory store and usually needs raising. A call that blocks its thread instead of going asynchronous cannot be cut short: it is bounded only by the probe-level wait (`TotalPreProviderBudget` or `MaxPostProviderWait`), not per stage. Admission writes run off the caller's thread and get a token of their own, not linked to the caller's, that is cancelled at the `Admission` deadline or when the caller cancels. See [chat middleware](../components/chat-middleware/README.md).
 
 ## What is in-memory-specific today

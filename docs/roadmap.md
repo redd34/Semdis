@@ -60,9 +60,10 @@ The stores from 2 to 7 are built on `SemdisStoreBase` ([ADR 0021](decisions/0021
 | Item | What it is | Status |
 |---|---|---|
 | Standalone server | A dockerized Semdis server other languages can call. See [servers and hosting](extending/servers-and-hosting.md). | PLANNED |
-| Engine redesign | The owner will redesign the core in-memory engine ([ADR 0007](decisions/0007-core-engine-frozen-until-redesign.md)). Nothing changes in its logic until then. | PLANNED |
-| Eviction counter | A metric for evicted entries. It needs a change inside the engine, so it comes with the redesign. Today evictions are [not counted](components/telemetry/README.md#removals-and-evictions). | PLANNED |
-| Lexical and sparse guards | Extra checks that can veto a match (for example, matching key words). They come after the engine redesign. See [indexes and algorithms](extending/indexes-and-algorithms.md). | PLANNED |
+| Sources of answers | Save the documents an answer came from: ids, references or passages, set for each cache ([ADR 0025](decisions/0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md)). The stores and the cache API are done; citations in the chat middleware are not. | IN PROGRESS |
+| Engine steps 2 to 5 | Better match checks, scans that do not block writers, exact limits, and smaller contracts ([ADR 0007](decisions/0007-core-engine-frozen-until-redesign.md)). Step 1, the faster scan, is done. | PLANNED |
+| Eviction counter | A metric for evicted entries. It needs a change inside the engine. Today evictions are [not counted](components/telemetry/README.md#removals-and-evictions). | PLANNED |
+| Lexical and sparse guards | Extra checks that can veto a match (for example, matching key words). They need step 2 of the engine. See [indexes and algorithms](extending/indexes-and-algorithms.md). | PLANNED |
 | Durable agents guide and sample | How to use Semdis inside agent frameworks ([ADR 0008](decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md)). | PLANNED |
 | Background sweeper | `AddSweeper()` removes expired entries of every cache on a timer. See [hosting and DI](components/hosting-and-di/README.md#removing-expired-entries-on-a-timer) and [ADR 0022](decisions/0022-the-sweeper-lives-as-long-as-the-container.md). | DONE |
 | Circuit breaker | `AddCircuitBreaker()` stops calling a failing store or embedder for a while. See [hosting and DI](components/hosting-and-di/README.md#circuit-breakers) and [ADR 0023](decisions/0023-circuit-breakers-count-cancelled-calls.md). | DONE |

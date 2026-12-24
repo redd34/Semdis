@@ -64,7 +64,7 @@
         <table>
           <thead><tr><th>Folder</th><th>What is in it</th></tr></thead>
           <tbody>
-            <tr><td><code>Interfaces/</code></td><td>15 interfaces: <code>ISemdisCache</code>, <code>ISemdisScopedCache</code>, <code>ISemdisStore</code> (asynchronous), <code>ISemdisStoreFactory</code>, <code>ISemdisStoreDecorator</code>, <code>ISemdisCacheEngine</code>, <code>ISemdisCacheProvider</code>, <code>IEmbedder</code>, <code>IQuestionNormalizer</code>, <code>IQuestionNormalizerFactory</code>, <code>IEvictionPolicy</code>, <code>ISizeEstimator</code>, <code>IVectorIndex</code>, <code>IVectorIndexFactory</code>, <code>IMatchGuard</code></td></tr>
+            <tr><td><code>Interfaces/</code></td><td>16 interfaces: <code>ISemdisCache</code>, <code>ISemdisScopedCache</code>, <code>ISemdisStore</code> (asynchronous), <code>ISemdisStoreFactory</code>, <code>ISemdisStoreDecorator</code>, <code>ISemdisCacheEngine</code>, <code>ISemdisCacheProvider</code>, <code>IEmbedder</code>, <code>IQuestionNormalizer</code>, <code>IQuestionNormalizerFactory</code>, <code>IEvictionPolicy</code>, <code>ISizeEstimator</code>, <code>IVectorIndex</code>, <code>IVectorIndexFactory</code>, <code>IMatchGuard</code>, <code>ISourcePolicy</code></td></tr>
             <tr><td><code>Scoping/</code></td><td><code>SemdisScope</code> (what you write) and <code>CacheScope</code> (what the engine keys on)</td></tr>
             <tr><td><code>Results/</code></td><td><code>CacheEntry</code>, <code>CachedResponse</code>, <code>CacheLookupResult</code>, <code>CacheMatchKind</code>, <code>StoreResult</code>, <code>StoreStatus</code>, <code>StoreStats</code>, <code>CacheEntryTooLargeException</code></td></tr>
             <tr><td><code>Caching/</code></td><td><code>CacheEntryOptions</code> (TTL, tags, expected scope version), <code>SemdisScopedCacheExtensions</code></td></tr>
@@ -78,7 +78,7 @@
       </div>
 
       <h3>Semdis.InMemory</h3>
-      <p>The engine. Depends on Abstractions and <code>System.Numerics.Tensors</code>. Path: <code>src/Semdis.InMemory/</code>. Core engine logic here is frozen until the owner's redesign (a project policy, not a marker in the code).</p>
+      <p>The engine. Depends on Abstractions and <code>System.Numerics.Tensors</code>. Path: <code>src/Semdis.InMemory/</code>. It changes in small, measured steps (ADR 0007).</p>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Folder</th><th>What is in it</th></tr></thead>

@@ -57,7 +57,7 @@ Four counters, two histograms and four observable gauges. Every one carries the 
 |---|---|---|---|---|
 | `semdis.cache.lookups` | Counter | `{lookup}` | `semdis.stage`, `semdis.result` | Store lookups. One request makes one or two: exact, then semantic if exact found nothing |
 | `semdis.cache.lookup.duration` | Histogram | `s` | `semdis.stage`, `semdis.result` | Time in the store. Embedding is not included |
-| `semdis.cache.writes` | Counter | `{write}` | `semdis.result` | Store writes |
+| `semdis.cache.writes` | Counter | `{write}` | `semdis.result`, `semdis.reason` | Store writes |
 | `semdis.cache.write.duration` | Histogram | `s` | `semdis.result` | Time in the store |
 | `semdis.cache.removals` | Counter | `{entry}` | `semdis.reason` | Entries removed on request or by compaction |
 | `semdis.cache.errors` | Counter | `{error}` | `semdis.operation`, `error.type` | Store calls that threw |
@@ -70,7 +70,8 @@ Four counters, two histograms and four observable gauges. Every one carries the 
 |---|---|
 | `semdis.stage` | `exact`, `semantic` |
 | `semdis.result` on lookups | `hit`, `miss`, `cancelled`, `error` |
-| `semdis.result` on writes | `stored`, `replaced`, `rejected_too_large`, `rejected_stale_scope`, `cancelled`, `error` |
+| `semdis.result` on writes | `stored`, `replaced`, `rejected_too_large`, `rejected_stale_scope`, `rejected_by_policy`, `cancelled`, `error` |
+| `semdis.reason` on writes | Only with `rejected_too_large`, when a limit on sources or a database store's entry limit refused: `source_count`, `passage_length`, `source_bytes`, `entry_bytes` |
 | `semdis.reason` on removals | `entry`, `tag`, `scope`, `expired` |
 | `semdis.operation` | `version`, `exact`, `semantic`, `write`, `remove`, `compact` |
 | `error.type` | The exception type name, for example `TimeoutException`. Never the message |

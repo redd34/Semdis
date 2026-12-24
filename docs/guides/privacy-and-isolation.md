@@ -83,12 +83,23 @@ Where the data lives depends on the store. Semdis encrypts nothing itself.
 |---|---|---|
 | The question text | Plain text | Needed for exact matching. |
 | The cached answer text | Plain text | Returned on a hit. |
-| Tags | Plain text | Used to remove groups of entries. |
+| Tags | Plain text | Used to remove groups of entries. A tag the cache adds for a source holds an unkeyed hash of its id. |
+| Sources of the answer | Plain text | Only when `Sources:Save` is set, and only the parts it names. See [below](#sources-of-answers). |
 | The vector | Floats | An embedding can leak some meaning of the text. Treat it like the text. |
 | The scope | In memory: plain strings on the entry. PostgreSQL: only the fingerprint below | Four strings plus the model and dimensions. |
 | Scope fingerprint | SHA-256 hash | An **unkeyed** hash: anyone who can read it can try guesses. A low-entropy value such as a tenant id `1` or `acme` can be recovered by guessing. Do not treat the fingerprint as secret. |
 
 Logs, metrics and traces do not include question text, vectors, credentials, tenant ids or fingerprint values by default. If you set `CaptureText = true` in the chat options, a truncated question is added to the outcome, one activity tag and a debug log. After a hit, the outcome also carries the cached question that matched (`MatchedQuestion`): an earlier request from the same scope, so possibly another user's words. Semdis puts that one on the outcome only. Leave it off in production. Details: [telemetry](../components/telemetry/README.md) and [chat middleware](../components/chat-middleware/README.md).
+
+## Sources of answers
+
+A cache can save the documents an answer came from ([settings](../components/configuration/README.md#semdissourceoptions-sources)). By default it saves none.
+
+- **A list of documents says that they exist.** Everyone who shares the scope can see it. Put people who may read different documents in different scopes (`AuthorizationScope`).
+- **Metadata is dropped unless you name the field**, so a payload cannot bring in a field you did not think of. Name as few as you need.
+- **Save the least that works.** `Passages` puts text of your documents in one more place, with its own backups.
+- **The limits stop floods.** They do not stop a small passage that is wrong or was planted. Against that: keep scopes narrow, refuse documents you do not trust with an `ISourcePolicy`, compare `CachedSource.Version` with the current version before you use a hit, and remove a bad document's answers with `RemoveBySourceAsync`.
+- **`RemoveBySourceAsync` works in one scope.** Call it for each scope that may have used the document.
 
 ## What metrics and the dashboard show
 
