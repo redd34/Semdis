@@ -11,6 +11,8 @@ Defaults on this page come from the constants files, so they are the real values
 | `SemdisCacheOptions` | `Semdis` | One named cache: threshold, matching mode, TTL | `src/Semdis/SemdisCacheOptions.cs` |
 | `SemdisLimitsOptions` | `Semdis` | Size limits, at `SemdisCacheOptions.Limits` | `src/Semdis/SemdisLimitsOptions.cs` |
 | `SemdisEmbeddingOptions` | `Semdis` | Embedding model identity, at `SemdisCacheOptions.Embedding` | `src/Semdis/SemdisEmbeddingOptions.cs` |
+| `SemdisSweeperOptions` | `Semdis` | The background removal of expired entries, turned on with `AddSweeper()` | `src/Semdis/SemdisSweeperOptions.cs` |
+| `SemdisCircuitBreakerOptions` | `Semdis` | The circuit breakers in front of the store and the embedder, turned on with `AddCircuitBreaker()` | `src/Semdis/SemdisCircuitBreakerOptions.cs` |
 | `InMemoryStoreOptions` | `Semdis.InMemory` | The engine itself. You set it directly only when you build an `InMemoryStore` by hand. `CacheComposer` fills it from `SemdisCacheOptions`. | `src/Semdis.InMemory/InMemoryStoreOptions.cs` |
 | `TwoStepIndexOptions` | `Semdis.InMemory` | The two-step vector index of one cache, turned on with `UseTwoStepIndex()` | `src/Semdis.InMemory/Indexing/TwoStepIndexOptions.cs` |
 | `SemdisChatOptions` | `Semdis.Extensions.AI` | The chat middleware of one cache, with `Timeouts` and `Bypass` inside | `src/Semdis.Extensions.AI/Options/SemdisChatOptions.cs` |
@@ -27,6 +29,7 @@ Config path: `Semdis:Defaults:<name>` (all caches) or `Semdis:Caches:{cacheName}
 | `SimilarityThreshold` | `float?` | none, **required** | Minimum cosine similarity the nearest entry must reach for a semantic hit. There is no default on purpose: the right value depends on your embedding model and your data. | greater than 0 and at most 1 |
 | `ExactMatch` | `ExactMatchMode` | `Normalized` (`SemdisConstants.Defaults.ExactMatch`) | How the exact lookup compares question text. | `Normalized`, `NormalizedIgnoreCase`, `Ordinal` |
 | `TimeToLive` | `TimeSpan?` | `null` (no expiry) | How long entries live. A single entry can override it. | positive, or `Timeout.InfiniteTimeSpan` |
+| `ShareConcurrentMisses` | `bool` | `false` | Concurrent `GetOrCreateAsync` calls that miss with the same question in the same scope share one embedding and one factory call. Read once, when the cache is created. See [sharing concurrent misses](../hosting-and-di/README.md#sharing-concurrent-misses). | |
 | `Limits` | `SemdisLimitsOptions` | all unlimited | See next table. | |
 | `Embedding` | `SemdisEmbeddingOptions` | all from the generator | See the table after next. | |
 
@@ -55,6 +58,25 @@ These describe the embedding model. They are optional when your generator report
 | `ModelId` | `string?` | `null`: taken from the generator's metadata | Model name. It becomes part of every scope, so changing it starts an empty partition. | not blank after resolution; must equal the generator's model id when both are known (ordinal compare) |
 | `Dimensions` | `int?` | `null`: taken from the generator's metadata | Vector length. Also part of every scope. | greater than 0 after resolution; must equal the metadata value when both are known |
 | `GeneratorKey` | `string?` | `null` | Key of the `IEmbeddingGenerator<string, Embedding<float>>` in DI (looked up as a keyed service). Config can only supply a string. | a registered key |
+
+### SemdisSweeperOptions
+
+One set for every cache of the container. Set it with `AddSweeper(o => ...)`, or bind a section yourself with `services.Configure<SemdisSweeperOptions>(section)`: the `Semdis` section is not read for it. It is read when a cache is created, so a later change has no effect.
+
+| Name | Type | Default | Meaning | Valid range |
+|---|---|---|---|---|
+| `Interval` | `TimeSpan` | 5 minutes | Time between two sweeps of a cache. The first sweep runs one interval after the cache is created. | 1 second to 49 days |
+| `OnError` | `Action<string, Exception>?` | `null` | Called with the cache name and the exception when a sweep fails, for example to log it. Code only. It may run for several caches at once, and what it throws is ignored. | |
+
+### SemdisCircuitBreakerOptions
+
+One set for every cache of the container. Set it with `AddCircuitBreaker(o => ...)`, or bind a section yourself with `services.Configure<SemdisCircuitBreakerOptions>(section)`: the `Semdis` section is not read for it. It is read when a cache is created, so a later change has no effect. See [circuit breakers](../hosting-and-di/README.md#circuit-breakers).
+
+| Name | Type | Default | Meaning | Valid range |
+|---|---|---|---|---|
+| `FailureThreshold` | `int` | 5 | Failures in a row after which the store or embedder is no longer called. A cancelled call counts only if it was too slow. | 1 or more |
+| `BreakDuration` | `TimeSpan` | 30 seconds | How long it is then left alone before one call tries it again. | 1 second to 1 day |
+| `MinCancelledCallDuration` | `TimeSpan` | 1 second | How long a call must have run for its cancellation to count as a failure. Set it to your own timeout if that is shorter. Zero counts every cancelled call. The deadlines of the chat middleware always count. | 0 to 1 day |
 
 ### Fixed values in SemdisConstants
 
@@ -323,6 +345,8 @@ When the same value is set in several places, the later layer wins: config `Defa
 | `SemdisCacheOptions` DataAnnotations | `SimilarityThreshold` outside 0 to 1 | `OptionsValidationException` at startup (or first resolve without a host) |
 | `SemdisCacheOptionsValidator` | missing threshold, undefined `ExactMatch`, bad TTL, non-positive limits, `MaxEntryBytes` above `MaxBytes` | all failures listed together, each naming the cache |
 | `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, `ReplayChunkChars` outside 1 to 4096, `ServeSimilarityThreshold` outside (0, 1] or below the cache's threshold (only when the middleware can read it), negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
+| `SemdisSweeperOptions` DataAnnotations | `Interval` outside 1 second to 49 days | `OptionsValidationException` at startup (or first resolve without a host) |
+| `SemdisCircuitBreakerOptions` DataAnnotations | `FailureThreshold` below 1, `BreakDuration` outside 1 second to 1 day, or `MinCancelledCallDuration` outside 0 to 1 day | `OptionsValidationException` at startup (or first resolve without a host) |
 | `InMemoryStoreOptions` setters and `InMemoryStore` constructor | a bad value, or `MaxEntryBytes` above `MaxBytes` | `ArgumentOutOfRangeException` / `ArgumentException` at construction |
 | `TwoStepIndexOptions` | `MinEntries` below 128, `SliceDimensions` not a positive multiple of 64 | `OptionsValidationException` when the cache is first composed (at startup with a host); `ValidationException` from `SemdisCache.Create`; `ArgumentException` from the `TwoStepVectorIndexFactory` constructor |
 | Embedder resolution | blank model id, missing dimensions, config versus metadata conflict | `InvalidOperationException` when the cache is first composed |

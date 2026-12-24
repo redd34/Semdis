@@ -154,6 +154,8 @@ Semdis.SemdisCacheOptions.ExactMatch.get -> Semdis.Abstractions.Matching.ExactMa
 Semdis.SemdisCacheOptions.ExactMatch.set -> void
 Semdis.SemdisCacheOptions.Limits.get -> Semdis.SemdisLimitsOptions!
 Semdis.SemdisCacheOptions.SemdisCacheOptions() -> void
+Semdis.SemdisCacheOptions.ShareConcurrentMisses.get -> bool
+Semdis.SemdisCacheOptions.ShareConcurrentMisses.set -> void
 Semdis.SemdisCacheOptions.SimilarityThreshold.get -> float?
 Semdis.SemdisCacheOptions.SimilarityThreshold.set -> void
 Semdis.SemdisCacheOptions.TimeToLive.get -> System.TimeSpan?
@@ -257,7 +259,7 @@ virtual Semdis.DependencyInjection.SemdisCacheBuilder.UseStore(System.Func<Semdi
 virtual Semdis.DependencyInjection.SemdisCacheBuilder.UseStore<TFactory>() -> Semdis.Interfaces.ISemdisCacheBuilder!
 virtual Semdis.Stores.StoreCapabilityValidator.Validate(string! cacheName, Semdis.SemdisCacheOptions! options, Semdis.Interfaces.IComponentRegistry! registry, Semdis.Abstractions.Interfaces.ISemdisStoreFactory! factory) -> void
 Microsoft.Extensions.DependencyInjection.SemdisMetricsBuilderExtensions
-Semdis.Composition.CacheComposer.CacheComposer(Semdis.Abstractions.Interfaces.IQuestionNormalizerFactory? normalizerFactory = null, Semdis.Interfaces.IEmbedderResolver? embedderResolver = null, Semdis.Abstractions.Interfaces.ISemdisStoreFactory? defaultStoreFactory = null, Semdis.Interfaces.IStoreCapabilityValidator? capabilityValidator = null, System.Collections.Generic.IEnumerable<Semdis.Abstractions.Interfaces.ISemdisStoreDecorator!>? storeDecorators = null) -> void
+Semdis.Composition.CacheComposer.CacheComposer(Semdis.Abstractions.Interfaces.IQuestionNormalizerFactory? normalizerFactory = null, Semdis.Interfaces.IEmbedderResolver? embedderResolver = null, Semdis.Abstractions.Interfaces.ISemdisStoreFactory? defaultStoreFactory = null, Semdis.Interfaces.IStoreCapabilityValidator? capabilityValidator = null, System.Collections.Generic.IEnumerable<Semdis.Abstractions.Interfaces.ISemdisStoreDecorator!>? storeDecorators = null, System.Collections.Generic.IEnumerable<Semdis.Interfaces.IEmbedderDecorator!>? embedderDecorators = null) -> void
 Semdis.Telemetry.MeteredStore
 Semdis.Telemetry.MeteredStore.CompactAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 Semdis.Telemetry.MeteredStore.FindExactAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
@@ -278,3 +280,64 @@ Semdis.Telemetry.SemdisCacheTelemetry
 const Semdis.Telemetry.SemdisCacheTelemetry.SourceName = "Semdis" -> string!
 static Microsoft.Extensions.DependencyInjection.SemdisMetricsBuilderExtensions.AddMetrics(this Semdis.Interfaces.ISemdisBuilder! builder) -> Semdis.Interfaces.ISemdisBuilder!
 virtual Semdis.Telemetry.MetricsStoreDecorator.Decorate(Semdis.Abstractions.Stores.StoreCreationContext! context, Semdis.Abstractions.Stores.StoreCapabilities capabilities, Semdis.Abstractions.Interfaces.ISemdisStore! store) -> Semdis.Abstractions.Interfaces.ISemdisStore!
+Microsoft.Extensions.DependencyInjection.SemdisSweeperBuilderExtensions
+Semdis.Interfaces.IExpirySweeper
+Semdis.Interfaces.IExpirySweeper.Start(Semdis.Abstractions.Interfaces.ISemdisCache! cache) -> void
+Semdis.SemdisSweeperOptions
+Semdis.SemdisSweeperOptions.Interval.get -> System.TimeSpan
+Semdis.SemdisSweeperOptions.Interval.set -> void
+Semdis.SemdisSweeperOptions.OnError.get -> System.Action<string!, System.Exception!>?
+Semdis.SemdisSweeperOptions.OnError.set -> void
+Semdis.SemdisSweeperOptions.SemdisSweeperOptions() -> void
+Semdis.Sweeping.ExpirySweeper
+Semdis.Sweeping.ExpirySweeper.Dispose() -> void
+Semdis.Sweeping.ExpirySweeper.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Semdis.Sweeping.ExpirySweeper.ExpirySweeper(Microsoft.Extensions.Options.IOptions<Semdis.SemdisSweeperOptions!>! options, System.TimeProvider? timeProvider = null) -> void
+static Microsoft.Extensions.DependencyInjection.SemdisSweeperBuilderExtensions.AddSweeper(this Semdis.Interfaces.ISemdisBuilder! builder, System.Action<Semdis.SemdisSweeperOptions!>? configure = null) -> Semdis.Interfaces.ISemdisBuilder!
+virtual Semdis.Sweeping.ExpirySweeper.Dispose(bool disposing) -> void
+virtual Semdis.Sweeping.ExpirySweeper.Start(Semdis.Abstractions.Interfaces.ISemdisCache! cache) -> void
+Microsoft.Extensions.DependencyInjection.SemdisCircuitBreakerBuilderExtensions
+Semdis.Resilience.CircuitBreakerDecorator
+Semdis.Resilience.CircuitBreakerDecorator.CircuitBreakerDecorator(Microsoft.Extensions.Options.IOptions<Semdis.SemdisCircuitBreakerOptions!>! options) -> void
+Semdis.Resilience.CircuitBreakerEmbedder
+Semdis.Resilience.CircuitBreakerEmbedder.CircuitBreakerEmbedder(Semdis.Abstractions.Interfaces.IEmbedder! inner, string! cacheName, Semdis.SemdisCircuitBreakerOptions! options, System.TimeProvider? timeProvider = null) -> void
+Semdis.Resilience.CircuitBreakerEmbedder.EmbedAsync(string! text, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.ReadOnlyMemory<float>>
+Semdis.Resilience.CircuitBreakerEmbedder.Identity.get -> Semdis.Abstractions.Embeddings.EmbedderIdentity
+Semdis.Resilience.CircuitBreakerEmbedder.Inner.get -> Semdis.Abstractions.Interfaces.IEmbedder!
+Semdis.Resilience.CircuitBreakerStore
+Semdis.Resilience.CircuitBreakerStore.CircuitBreakerStore(Semdis.Abstractions.Interfaces.ISemdisStore! inner, string! cacheName, Semdis.SemdisCircuitBreakerOptions! options, System.TimeProvider? timeProvider = null) -> void
+Semdis.Resilience.CircuitBreakerStore.CompactAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Resilience.CircuitBreakerStore.FindExactAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
+Semdis.Resilience.CircuitBreakerStore.FindSimilarAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlyMemory<float> embedding, float? threshold = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
+Semdis.Resilience.CircuitBreakerStore.GetScopeVersionAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<long>
+Semdis.Resilience.CircuitBreakerStore.GetStatsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreStats>
+Semdis.Resilience.CircuitBreakerStore.Inner.get -> Semdis.Abstractions.Interfaces.ISemdisStore!
+Semdis.Resilience.CircuitBreakerStore.RemoveAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Guid entryId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+Semdis.Resilience.CircuitBreakerStore.RemoveByTagAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! tag, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Resilience.CircuitBreakerStore.RemoveScopeAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Resilience.CircuitBreakerStore.SimilarityThreshold.get -> float
+Semdis.Resilience.CircuitBreakerStore.StoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheEntry!>
+Semdis.Resilience.CircuitBreakerStore.TryStoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreResult>
+Semdis.Resilience.CircuitOpenException
+Semdis.Resilience.CircuitOpenException.CircuitOpenException() -> void
+Semdis.Resilience.CircuitOpenException.CircuitOpenException(string! message) -> void
+Semdis.Resilience.CircuitOpenException.CircuitOpenException(string! message, System.Exception! innerException) -> void
+Semdis.SemdisCircuitBreakerOptions
+Semdis.SemdisCircuitBreakerOptions.BreakDuration.get -> System.TimeSpan
+Semdis.SemdisCircuitBreakerOptions.BreakDuration.set -> void
+Semdis.SemdisCircuitBreakerOptions.FailureThreshold.get -> int
+Semdis.SemdisCircuitBreakerOptions.FailureThreshold.set -> void
+Semdis.SemdisCircuitBreakerOptions.MinCancelledCallDuration.get -> System.TimeSpan
+Semdis.SemdisCircuitBreakerOptions.MinCancelledCallDuration.set -> void
+Semdis.SemdisCircuitBreakerOptions.SemdisCircuitBreakerOptions() -> void
+[SEMDIS001]Semdis.Resilience.CallDeadline
+[SEMDIS001]Semdis.Resilience.CallDeadline.CallDeadline(System.TimeProvider! timeProvider, System.TimeSpan timeout, System.Threading.CancellationToken timer = default(System.Threading.CancellationToken)) -> void
+[SEMDIS001]Semdis.Resilience.CallDeadline.HasPassed.get -> bool
+[SEMDIS001]Semdis.Resilience.CallDeadline.MarkPassed() -> void
+[SEMDIS001]static Semdis.Resilience.CallDeadline.Current.get -> Semdis.Resilience.CallDeadline?
+[SEMDIS001]static Semdis.Resilience.CallDeadline.Current.set -> void
+[SEMDIS001]Semdis.Interfaces.IEmbedderDecorator
+[SEMDIS001]Semdis.Interfaces.IEmbedderDecorator.Decorate(Semdis.Composition.ComponentContext! context, Semdis.Abstractions.Interfaces.IEmbedder! embedder) -> Semdis.Abstractions.Interfaces.IEmbedder!
+static Microsoft.Extensions.DependencyInjection.SemdisCircuitBreakerBuilderExtensions.AddCircuitBreaker(this Semdis.Interfaces.ISemdisBuilder! builder, System.Action<Semdis.SemdisCircuitBreakerOptions!>? configure = null) -> Semdis.Interfaces.ISemdisBuilder!
+virtual Semdis.Resilience.CircuitBreakerDecorator.Decorate(Semdis.Abstractions.Stores.StoreCreationContext! context, Semdis.Abstractions.Stores.StoreCapabilities capabilities, Semdis.Abstractions.Interfaces.ISemdisStore! store) -> Semdis.Abstractions.Interfaces.ISemdisStore!
+virtual Semdis.Resilience.CircuitBreakerDecorator.Decorate(Semdis.Composition.ComponentContext! context, Semdis.Abstractions.Interfaces.IEmbedder! embedder) -> Semdis.Abstractions.Interfaces.IEmbedder!

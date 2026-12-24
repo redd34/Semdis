@@ -9,6 +9,7 @@ using Semdis.Extensions.AI.Eligibility;
 using Semdis.Extensions.AI.Interfaces;
 using Semdis.Extensions.AI.Observation;
 using Semdis.Extensions.AI.Options;
+using Semdis.Resilience;
 
 namespace Semdis.Extensions.AI.Runtime;
 
@@ -397,6 +398,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             {
                 Deadline d = Deadline.Start(rt.TimeProvider, deadline, CancellationToken.None);
                 CancellationToken token = d.Token;
+                CallDeadline announced = d.Announce(rt.TimeProvider, deadline);
                 string question = prepared.Question;
 
                 // The deadline token is only cooperative: run the call off the caller's stack and race it against the clock, so a cache that blocks or ignores
@@ -410,6 +412,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
                 }
                 catch (TimeoutException)
                 {
+                    announced.MarkPassed();
                     throw new OperationCanceledException();
                 }
                 finally
@@ -433,6 +436,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
                 ReadOnlyMemory<float> vector = probe.Vector;
                 Deadline d = Deadline.Start(rt.TimeProvider, deadline, CancellationToken.None);
                 CancellationToken token = d.Token;
+                CallDeadline announced = d.Announce(rt.TimeProvider, deadline);
                 Task<StoreResult> run = Task.Run(() => store.TryStoreAsync(cacheScope, question, new CachedResponse(text), vector, entryOptions, token).AsTask(), CancellationToken.None);
                 StoreResult result;
                 try
@@ -441,6 +445,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
                 }
                 catch (TimeoutException)
                 {
+                    announced.MarkPassed();
                     throw new OperationCanceledException();
                 }
                 finally

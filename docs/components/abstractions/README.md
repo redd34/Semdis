@@ -61,7 +61,7 @@ The interfaces fall into three groups: what the app calls, the engine parts (the
 
 `SemdisScopedCacheExtensions.GetOrCreateAsync` (in `Caching/`) is a small overload for factories that need no state. It forwards to the stateful method with a static lambda so it does not allocate a closure.
 
-Once the factory of `GetOrCreateAsync` returns, its answer is always returned: the write ignores the caller's cancellation, and a store failure only means the answer is not cached. `SetAsync` still throws when the store fails, because storing is what its caller asked for. Both read the scope version before other store work, unless `CacheEntryOptions.ExpectedScopeVersion` is supplied; a supplied version is used as it is and not read again (`src/Semdis/SemdisScopedCache.cs`).
+Once the factory of `GetOrCreateAsync` returns, its answer is always returned: the write ignores the caller's cancellation, and a store failure only means the answer is not cached. `SetAsync` still throws when the store fails, because storing is what its caller asked for. Both read the scope version before other store work, unless `CacheEntryOptions.ExpectedScopeVersion` is supplied; a supplied version is used as it is and not read again (`src/Semdis/SemdisScopedCache.cs`). A cache can let concurrent identical misses [share one factory call](../hosting-and-di/README.md#sharing-concurrent-misses).
 
 ### Engine parts
 
@@ -213,7 +213,7 @@ Why it matters: object ids and version tokens only mean something inside one pro
 
 ## Experimental SEMDIS001
 
-Fifteen types are marked `[Experimental("SEMDIS001")]`: `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `IQuestionNormalizerFactory`, `QuestionNormalizerBase`, `EvictionPolicyBase`, `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreSettings`, `StoreCreationContext` and `ISemdisStoreDecorator`. The id string lives in `AbstractionsConstants.Diagnostics.ExperimentalId`.
+Fifteen types are marked `[Experimental("SEMDIS001")]`: `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `IQuestionNormalizerFactory`, `QuestionNormalizerBase`, `EvictionPolicyBase`, `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreSettings`, `StoreCreationContext` and `ISemdisStoreDecorator`. The id string lives in `AbstractionsConstants.Diagnostics.ExperimentalId`. In the `Semdis` package, `IEmbedderDecorator` has the same mark.
 
 What it means for you:
 

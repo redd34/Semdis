@@ -21,7 +21,7 @@ internal static class CoverageHelpers
     }
 }
 
-/// <summary>A hand-advanced clock; the Semdis.Tests project does not reference the testing package.</summary>
+/// <summary>A hand-advanced clock without timers. Tests that need timers use FakeTimeProvider.</summary>
 internal sealed class CoverageTimeProvider : TimeProvider
 {
     private DateTimeOffset _utcNow = new(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);

@@ -171,15 +171,15 @@ DROP INDEX CONCURRENTLY IF EXISTS "public"."semdis_orders$hnsw";
 
 ### Operational notes
 
-- **Expiry cleanup.** Expired rows are never returned, but they stay on disk until `CompactAsync` deletes them. Call it on a schedule (for example from a hosted service), not on the request path. It deletes in batches of 1,000 rows in id order and skips rows another session holds (`FOR UPDATE SKIP LOCKED`), so several instances can compact at once and compaction never deadlocks with an invalidation; it checks cancellation between batches.
+- **Expiry cleanup.** Expired rows are never returned, but they stay on disk until `CompactAsync` deletes them. Turn on [`AddSweeper()`](../components/hosting-and-di/README.md#removing-expired-entries-on-a-timer), or call it on a schedule of your own, not on the request path. It deletes in batches of 1,000 rows in id order and skips rows another session holds (`FOR UPDATE SKIP LOCKED`), so several instances can compact at once and compaction never deadlocks with an invalidation; it checks cancellation between batches.
 - **Connection pooling.** Every operation borrows a connection from the data source for one round trip (one statement, or one batch in an implicit transaction) and returns it; nothing is held across awaits. Size `Maximum Pool Size` for your concurrency. Versioned writes and invalidations of the same scope queue on that scope's version row, which is held only for one short statement.
 - **Cancellation** is passed to Npgsql, which cancels a running command on the server.
 
 ### Not supported
 
-- **Size limits** (`MaxEntries`, `MaxBytes`, `MaxEntryBytes`) and the in-memory **component overrides**: the startup check refuses a cache that sets them. Use time to live and `CompactAsync` instead.
+- **Size limits** (`MaxEntries`, `MaxBytes`, `MaxEntryBytes`) and the in-memory **component overrides**: the startup check refuses a cache that sets them. Use time to live and `AddSweeper()` instead.
 - **Text PostgreSQL cannot store**: a question, answer or tag with U+0000 fails with a `PostgresException`, and one with an unpaired surrogate fails with Npgsql's `EncoderFallbackException`. Nothing is stored, and nothing is stored changed.
-- **Schema migration**: a changed vector length fails clearly, it is not migrated. There is no background expiry and no table partitioning.
+- **Schema migration**: a changed vector length fails clearly, it is not migrated. There is no table partitioning.
 
 ## The stores built on SemdisStoreBase
 

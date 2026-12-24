@@ -1,3 +1,5 @@
+using Semdis.Resilience;
+
 namespace Semdis.Extensions.AI.Runtime;
 
 /// <summary>A deadline token driven by a <see cref="TimeProvider"/> and linked to a parent token. The parent (the caller) is never replaced by this token for provider calls.</summary>
@@ -46,6 +48,20 @@ public readonly struct Deadline : IDisposable, IEquatable<Deadline>
     {
         CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(parent);
         return new Deadline(null, linked, linked.Token);
+    }
+
+    /// <summary>
+    /// Tells the circuit breakers about this deadline, for the calls made by the current <c>async</c> method, so that they can tell a timeout from a
+    /// caller that left or a probe that was stopped.
+    /// </summary>
+    /// <param name="timeProvider">The time provider that drives the deadline.</param>
+    /// <param name="timeout">The timeout.</param>
+    /// <returns>What the breakers see. A caller that races the call against the clock marks it when the clock wins.</returns>
+    internal CallDeadline Announce(TimeProvider timeProvider, TimeSpan timeout)
+    {
+        var deadline = new CallDeadline(timeProvider, timeout, _deadline?.Token ?? CancellationToken.None);
+        CallDeadline.Current = deadline;
+        return deadline;
     }
 
     /// <summary>Determines whether two deadlines are the same deadline.</summary>

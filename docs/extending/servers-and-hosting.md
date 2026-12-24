@@ -109,7 +109,7 @@ public class RemoteScopedCache(HttpClient http, SemdisScope scope) : ISemdisScop
 Two things to note:
 
 - **`CacheEntry` can be built on a client, but it is a heavy type to ship.** Its public constructor is `(id, scope, question, response, tags, expiresAt)` (`src/Semdis.Abstractions/Results/CacheEntry.cs`), so a client no longer has to invent a canonical key or an embedding; such an entry has an empty `Embedding`. It still carries in-memory-only members (`IsReferenced`, `EstimatedBytes` and others). A slimmer public result type (for example a record of id, text and tags) would still be cleaner on the wire.
-- **No single-flight.** Even in-process, `GetOrCreateAsync` does no request coalescing, so ten simultaneous identical questions can all call the model. A server could add this protection one day. It does not exist anywhere now.
+- **No single-flight across processes.** In one process, [`ShareConcurrentMisses`](../components/hosting-and-di/README.md#sharing-concurrent-misses) lets simultaneous identical `GetOrCreateAsync` calls share one model call. Ten processes can still each make one. A server could add that protection one day. It does not exist now.
 
 ### The chat middleware with a remote cache
 

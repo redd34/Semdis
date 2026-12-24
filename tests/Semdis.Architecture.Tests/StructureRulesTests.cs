@@ -51,6 +51,7 @@ public sealed class StructureRulesTests
         "Semdis.Abstractions.Scoping.CacheScope", // equality value type; IEquatable<T> is a capability, not a service contract
         "Semdis.Extensions.AI.Eligibility.ChatRequestView",
         "Semdis.Extensions.AI.Runtime.ChatProbe",
+        "Semdis.Resilience.CallDeadline",
         "Semdis.Extensions.AI.Runtime.ChatRuntimeSettings",
         "Semdis.Extensions.AI.Runtime.PreparedChatRequest",
         // Options POCOs and their nested option groups: pure data bound from configuration or set by callers.
@@ -64,6 +65,8 @@ public sealed class StructureRulesTests
         "Semdis.SemdisCacheOptions",
         "Semdis.SemdisEmbeddingOptions",
         "Semdis.SemdisLimitsOptions",
+        "Semdis.SemdisSweeperOptions",
+        "Semdis.SemdisCircuitBreakerOptions",
         "Semdis.Dashboard.SemdisDashboardOptions",
         "Semdis.Extensions.AI.Options.SemdisChatOptions",
         "Semdis.Extensions.AI.Options.SemdisChatBypassToggles",
@@ -96,6 +99,10 @@ public sealed class StructureRulesTests
         "Semdis.InMemory.Partitioning.Partition",
         "Semdis.InMemory.Expiry.ExpiryTracker",
         "Semdis.InMemory.Indexing.CompressedVectors",
+        // The state machine behind the public store and embedder wrappers.
+        "Semdis.Resilience.CircuitBreaker",
+        // The table of running misses behind the public scope handle.
+        "Semdis.Concurrency.SharedCalls",
         // Internal bookkeeping of the dashboard's metrics collector, on the path of every measurement.
         "Semdis.Dashboard.Collection.InstrumentSeries",
         "Semdis.Dashboard.Collection.MetricSeries",
@@ -116,6 +123,10 @@ public sealed class StructureRulesTests
         "Semdis.InMemory.Indexing.CompressedQuery",
         "Semdis.InMemory.Indexing.TwoStepLayout",
         "Semdis.InMemory.Indexing.SignedByteDotProduct",
+        // The state machine behind the public store and embedder wrappers.
+        "Semdis.Resilience.CircuitBreaker",
+        // The table of running misses behind the public scope handle.
+        "Semdis.Concurrency.SharedCalls",
         // Internal bookkeeping of the dashboard's metrics collector.
         "Semdis.Dashboard.Collection.InstrumentSeries",
         "Semdis.Dashboard.Collection.MetricSeries",
@@ -146,6 +157,8 @@ public sealed class StructureRulesTests
         "Microsoft.Extensions.DependencyInjection.SemdisChatServiceCollectionExtensions",
         "Microsoft.Extensions.AI.SemdisChatClientBuilderExtensions",
         "Microsoft.Extensions.DependencyInjection.SemdisMetricsBuilderExtensions",
+        "Microsoft.Extensions.DependencyInjection.SemdisSweeperBuilderExtensions",
+        "Microsoft.Extensions.DependencyInjection.SemdisCircuitBreakerBuilderExtensions",
         "Microsoft.Extensions.DependencyInjection.SemdisDashboardServiceCollectionExtensions",
         "Microsoft.AspNetCore.Builder.SemdisDashboardEndpointRouteBuilderExtensions",
     };

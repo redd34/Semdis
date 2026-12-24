@@ -1,6 +1,8 @@
 using System.Globalization;
 using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Matching;
 using Semdis.Abstractions.Stores;
+using Semdis.Concurrency;
 using Semdis.Constants;
 using Semdis.Embeddings;
 using Semdis.Interfaces;
@@ -14,17 +16,20 @@ namespace Semdis.Composition;
 /// <param name="defaultStoreFactory">The store factory used when a cache does not choose one. <see langword="null"/> means the in-memory store.</param>
 /// <param name="capabilityValidator">Checks that the store supports the cache settings. <see langword="null"/> means <see cref="StoreCapabilityValidator"/>.</param>
 /// <param name="storeDecorators">Wrap each new store, in this order. <see langword="null"/> or empty leaves every store as its factory made it.</param>
+/// <param name="embedderDecorators">Wrap each resolved embedder, in this order. <see langword="null"/> or empty leaves every embedder as it was resolved.</param>
 public class CacheComposer(
     IQuestionNormalizerFactory? normalizerFactory = null,
     IEmbedderResolver? embedderResolver = null,
     ISemdisStoreFactory? defaultStoreFactory = null,
     IStoreCapabilityValidator? capabilityValidator = null,
-    IEnumerable<ISemdisStoreDecorator>? storeDecorators = null) : ICacheComposer
+    IEnumerable<ISemdisStoreDecorator>? storeDecorators = null,
+    IEnumerable<IEmbedderDecorator>? embedderDecorators = null) : ICacheComposer
 {
     private readonly IEmbedderResolver _embedderResolver = embedderResolver ?? new EmbedderResolver();
     private readonly ISemdisStoreFactory _defaultStoreFactory = defaultStoreFactory ?? new InMemoryStoreFactory(normalizerFactory);
     private readonly IStoreCapabilityValidator _capabilityValidator = capabilityValidator ?? new StoreCapabilityValidator();
     private readonly ISemdisStoreDecorator[] _storeDecorators = storeDecorators?.ToArray() ?? [];
+    private readonly IEmbedderDecorator[] _embedderDecorators = embedderDecorators?.ToArray() ?? [];
 
     /// <inheritdoc/>
     public virtual SemdisCache Compose(CacheBuildContext context)
@@ -35,6 +40,11 @@ public class CacheComposer(
         var component = new ComponentContext(context.Name, context.Services, context.TimeProvider, options) { Registry = registry };
 
         IEmbedder embedder = _embedderResolver.Resolve(context, component);
+        foreach (IEmbedderDecorator decorator in _embedderDecorators)
+        {
+            embedder = decorator.Decorate(component, embedder)
+                ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.EmbedderDecoratorReturnedNull, context.Name, decorator.GetType().Name));
+        }
 
         var settings = new StoreSettings(
             options.SimilarityThreshold ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.SimilarityThresholdRequired, context.Name)),
@@ -57,6 +67,18 @@ public class CacheComposer(
                 ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.StoreDecoratorReturnedNull, context.Name, decorator.GetType().Name));
         }
 
-        return new SemdisCache(context.Name, store, embedder);
+        return new SemdisCache(context.Name, store, embedder) { SharedCalls = options.ShareConcurrentMisses ? CreateSharedCalls(component, storeFactory.Capabilities) : null };
+    }
+
+    // The normalizer the store compares questions with. A store without component overrides, such as every database store, always uses the
+    // default one: a coarser normalizer here would give a caller the answer to a question that the store keeps apart.
+    private SharedCalls CreateSharedCalls(ComponentContext component, StoreCapabilities capabilities)
+    {
+        IQuestionNormalizerFactory factory = capabilities.HasFlag(StoreCapabilities.ComponentOverrides) && normalizerFactory is not null
+            ? normalizerFactory
+            : new QuestionNormalizerFactory();
+        IQuestionNormalizer normalizer = component.Registry?.Normalizer?.Invoke(component) ?? factory.Create(component.Options.ExactMatch);
+        _ = normalizer.GetStorageKey(component.CacheName); // a normalizer without storage keys fails here, not on the first miss
+        return new SharedCalls(normalizer);
     }
 }

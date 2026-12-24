@@ -29,7 +29,12 @@ public class SemdisBuilder(IServiceCollection services, ISemdisRegistrations reg
         configure?.Invoke(cache);
 
         Services.AddOptions<SemdisCacheOptions>(name).ValidateDataAnnotations().ValidateOnStart();
-        Services.AddKeyedSingleton<ISemdisCache>(name, (sp, key) => sp.GetRequiredService<ISemdisCacheFactory>().Create(sp, (string)key!));
+        Services.AddKeyedSingleton<ISemdisCache>(name, (sp, key) =>
+        {
+            ISemdisCache created = sp.GetRequiredService<ISemdisCacheFactory>().Create(sp, (string)key!);
+            sp.GetService<IExpirySweeper>()?.Start(created); // registered by AddSweeper only
+            return created;
+        });
         return this;
     }
 }

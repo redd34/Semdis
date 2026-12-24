@@ -44,7 +44,7 @@ Source: `src/Semdis.InMemory/Indexing/FlatVectorIndex.cs`, `src/Semdis.InMemory/
 
 ![Sequence diagram: GetOrCreateAsync reads the scope version, tries FindExactAsync, embeds once, tries FindSimilarAsync, calls the caller's factory, stores with the expected version.](../assets/images/code-flow/get-or-create.svg)
 
-Look up exactly, embed once, look up semantically, and only on a full miss call your factory and store the result. The vector from the lookup is reused for the store. Once the factory returns you always get its answer, even if the store rejects the entry, the write fails or you cancelled after the factory returned. A supplied `ExpectedScopeVersion` is used as it is and not read again.
+Look up exactly, embed once, look up semantically, and only on a full miss call your factory and store the result. The vector from the lookup is reused for the store. Once the factory returns you always get its answer, even if the store rejects the entry, the write fails or you cancelled after the factory returned. A supplied `ExpectedScopeVersion` is used as it is and not read again. With `ShareConcurrentMisses` on, concurrent identical misses run everything after the exact lookup [once, for all of them](../components/hosting-and-di/README.md#sharing-concurrent-misses).
 Source: `src/Semdis/SemdisScopedCache.cs` (`GetOrCreateAsync`).
 
 ## 6. Invalidation and late-write protection
@@ -60,7 +60,7 @@ Source: `src/Semdis.InMemory/InMemoryStore.cs` (`Remove`, `RemoveByTag`, `Remove
 
 ![Two lanes: expiry (stamp, queue, ignore, drain) and eviction (check budget, drop expired, pick a victim, unlink).](../assets/images/code-flow/eviction-and-expiry.svg)
 
-There is no background thread. Expired entries are hidden from lookups at once and removed later by writes (up to 64 each), by eviction, or by `CompactAsync`. When `MaxEntries` or `MaxBytes` is exceeded, expired entries go first, then the CLOCK policy picks victims until the store is within budget.
+There is no background thread, unless [`AddSweeper()`](../components/hosting-and-di/README.md#removing-expired-entries-on-a-timer) calls `CompactAsync` on a timer. Expired entries are hidden from lookups at once and removed later by writes (up to 64 each), by eviction, or by `CompactAsync`. When `MaxEntries` or `MaxBytes` is exceeded, expired entries go first, then the CLOCK policy picks victims until the store is within budget.
 Source: `src/Semdis.InMemory/Expiry/ExpiryTracker.cs`, `src/Semdis.InMemory/Eviction/ClockEvictionPolicy.cs`.
 
 ## 8. Chat middleware: Observe mode, non-streaming

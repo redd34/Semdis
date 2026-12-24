@@ -19,6 +19,7 @@ Why start with Observe: you can find out how much a semantic cache would save, o
 ## What it does not do (yet)
 
 - In Observe and Bypass it never serves a cached answer. Only `Serve` does, and only when you set it (`src/Semdis.Extensions.AI/Options/SemdisChatMode.cs`).
+- It does not share provider calls. Identical requests that miss at the same moment each call the provider, also when the cache has [`ShareConcurrentMisses`](../hosting-and-di/README.md#sharing-concurrent-misses) on ([ADR 0024](../../decisions/0024-shared-misses-belong-to-all-their-callers.md)).
 - It does not retry, rewrite or reorder your messages or options.
 - It does not rebuild token usage, model id or reasoning for a served answer. A served answer is text only (see [what is rebuilt](#what-a-served-response-contains)).
 
@@ -280,6 +281,8 @@ Probe stages and default deadlines (`src/Semdis.Extensions.AI/Options/SemdisChat
 | `TotalPreProviderBudget` | 400 ms | Sequential and Serve modes. Counted from the start of the request, so it bounds every stage before the provider |
 
 The validator requires each lookup timeout to be above zero, at most 30 seconds, and at most the pre-provider budget. A timeout never reaches the provider: the deadline token is separate from the caller's token.
+
+In an outage every request pays the deadline of the stage that fails. [`AddCircuitBreaker()`](../hosting-and-di/README.md#circuit-breakers) limits that to the first few requests. After those the stage fails at once, with fallback reason `error`, and the provider is called as usual.
 
 The store stages (exact lookup, semantic lookup, admission) give the store a token that is cancelled at the stage deadline. A store call that goes asynchronous is raced against the deadline, so the stage ends on time even if the store ignores the token; the token is released only when the call ends, and a late fault is observed. A store call that completes synchronously, like the in-memory store's, cannot be cut short: a store that blocks its thread is bounded by the probe-level wait (`TotalPreProviderBudget` or `MaxPostProviderWait`), not per stage. A lookup that completes after its deadline is counted as a timeout, logged (event 2008) and its result discarded. A failed scope version read is a cache failure of the exact stage (`CacheUnavailable`, stage `exact`, reason `error`), not a scope failure.
 

@@ -139,12 +139,14 @@ A type's namespace is the assembly name plus the folder path. So `src/Semdis.Abs
 
 Why: if you can see a type, you can guess its folder, and the other way round. There is no giant `Semdis` namespace holding everything.
 
-There are six deliberate exceptions. They are extension methods placed in Microsoft namespaces so they show up with the usual `using` lines:
+There are eight deliberate exceptions. They are extension methods placed in Microsoft namespaces so they show up with the usual `using` lines:
 
 | Method | Namespace | File |
 |---|---|---|
 | `AddSemdis` | `Microsoft.Extensions.DependencyInjection` | `src/Semdis/DependencyInjection/SemdisServiceCollectionExtensions.cs` |
 | `AddMetrics` | `Microsoft.Extensions.DependencyInjection` | `src/Semdis/DependencyInjection/SemdisMetricsBuilderExtensions.cs` |
+| `AddSweeper` | `Microsoft.Extensions.DependencyInjection` | `src/Semdis/DependencyInjection/SemdisSweeperBuilderExtensions.cs` |
+| `AddCircuitBreaker` | `Microsoft.Extensions.DependencyInjection` | `src/Semdis/DependencyInjection/SemdisCircuitBreakerBuilderExtensions.cs` |
 | `AddSemdisChat`, `AddSemdisOutcomeObserver<T>` | `Microsoft.Extensions.DependencyInjection` | `src/Semdis.Extensions.AI/SemdisChatServiceCollectionExtensions.cs` |
 | `UseSemdis` | `Microsoft.Extensions.AI` | `src/Semdis.Extensions.AI/SemdisChatClientBuilderExtensions.cs` |
 | `AddSemdisDashboard` | `Microsoft.Extensions.DependencyInjection` | `src/Semdis.Dashboard/Hosting/SemdisDashboardServiceCollectionExtensions.cs` |
