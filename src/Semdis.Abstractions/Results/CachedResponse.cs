@@ -71,7 +71,7 @@ public sealed class CachedResponse
 
     /// <summary>Gets the answer alone, for a store or cache that keeps no sources.</summary>
     /// <returns>This response when it has no sources, otherwise a new one.</returns>
-    /// <exception cref="InvalidOperationException">There is no answer, only a list of sources.</exception>
+    /// <exception cref="CacheEntryRefusedException">There is no answer, only a list of sources.</exception>
     public CachedResponse WithoutSources()
     {
         if (Sources.Count == 0)
@@ -79,7 +79,7 @@ public sealed class CachedResponse
             return this;
         }
 
-        return HasAnswer ? new CachedResponse(Text) : throw new InvalidOperationException(AbstractionsConstants.Messages.SourcesNotKept);
+        return HasAnswer ? new CachedResponse(Text) : throw new CacheEntryRefusedException(AbstractionsConstants.Messages.SourcesNotKept);
     }
 
     /// <summary>

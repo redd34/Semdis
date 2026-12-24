@@ -98,7 +98,7 @@ public class MeteredStore : ISemdisStore
             throw;
         }
 
-        SemdisCacheTelemetry.RecordWrite(_cacheName, WriteResult(result.Status), start, result.Reason is { } reason && SemdisConstants.Rejections.SizeCodes.Contains(reason) ? reason : null);
+        SemdisCacheTelemetry.RecordWrite(_cacheName, WriteResult(result.Status), start, result is { Status: StoreStatus.RejectedTooLarge, Reason: { } reason } && SemdisConstants.Rejections.SizeCodes.Contains(reason) ? reason : null);
         return result;
     }
 

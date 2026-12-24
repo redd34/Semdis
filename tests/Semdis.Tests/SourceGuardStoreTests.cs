@@ -86,7 +86,7 @@ public sealed class SourceGuardStoreTests
         SourceGuardStore none = Guard(SemdisSourceContent.None);
 
         Assert.False((await none.FindExactAsync(s_scope, Question, Ct)).IsHit);
-        await Assert.ThrowsAsync<InvalidOperationException>(async () => await none.TryStoreAsync(s_scope, "other", new CachedResponse([Full()]), s_vector, cancellationToken: Ct));
+        await Assert.ThrowsAsync<CacheEntryRefusedException>(async () => await none.TryStoreAsync(s_scope, "other", new CachedResponse([Full()]), s_vector, cancellationToken: Ct));
     }
 
     public static TheoryData<string, Action<SemdisSourceOptions>, CachedSource[], CachedSource[]> Limits

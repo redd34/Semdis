@@ -90,7 +90,7 @@ internal static class PostgreSqlConstants
     /// The SQL. Identifiers are validated and quoted before they are put into a format; every value is a positional parameter.
     /// Format arguments: {0} the quoted schema, {1} the quoted entries table, {2} the quoted versions table, {3} the bare entries
     /// table name (for index names), {4} the vector dimensions, and, when the table has the column for sources, {5} it in a column
-    /// list, {6} its value and {7} its update; {8} is the parameter with the expected scope version.
+    /// list, {6} its value and {7} its update; {8} is the parameter with the expected scope version and {9} reads the sources.
     /// </summary>
     internal static class Sql
     {
@@ -129,6 +129,12 @@ internal static class PostgreSqlConstants
         /// that does not know the column can go on using the table.
         /// </summary>
         internal const string AddSources = "ALTER TABLE {1} ADD COLUMN IF NOT EXISTS sources text";
+
+        /// <summary>
+        /// In a query of a table that had no column for the sources when this store first looked. Another instance may have added it since and saved a
+        /// list without an answer, which must not be read as an empty answer. A column that is still missing gives null.
+        /// </summary>
+        internal const string LateSources = ", CASE WHEN response = '' THEN to_jsonb(e) ->> 'sources' END";
 
         /// <summary>In the column list of a query or a write: the sources.</summary>
         internal const string SourcesColumn = ", sources";
@@ -174,11 +180,11 @@ internal static class PostgreSqlConstants
 
         /// <summary>Finds a live entry by scope ($1) and key hash ($2) at time $3.</summary>
         internal const string FindExact =
-            "SELECT id, question, response, tags, expires_at{5} FROM {1} WHERE scope = $1 AND key_hash = $2 AND (expires_at IS NULL OR expires_at > $3)";
+            "SELECT id, question, response, tags, expires_at{9} FROM {1} AS e WHERE scope = $1 AND key_hash = $2 AND (expires_at IS NULL OR expires_at > $3)";
 
         /// <summary>The live entries of scope $1 at time $3, with their inner product with the unit vector $2.</summary>
         private const string SelectSimilar =
-            "SELECT id, question, response, tags, expires_at, -(embedding <#> $2::vector){5} FROM {1} WHERE scope = $1 AND (expires_at IS NULL OR expires_at > $3) ";
+            "SELECT id, question, response, tags, expires_at, -(embedding <#> $2::vector){9} FROM {1} AS e WHERE scope = $1 AND (expires_at IS NULL OR expires_at > $3) ";
 
         /// <summary>
         /// Finds the entry with the largest product, exactly. An HNSW index only serves an ascending ORDER BY of the bare distance operator, so

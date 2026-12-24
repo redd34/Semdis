@@ -50,7 +50,7 @@ public sealed class CachedSourceTests
 
         Assert.Same(plain, plain.WithoutSources());
         Assert.Empty(new CachedResponse("a", [new CachedSource("b")]).WithoutSources().Sources);
-        Assert.Throws<InvalidOperationException>(() => new CachedResponse([new CachedSource("b")]).WithoutSources());
+        Assert.Throws<CacheEntryRefusedException>(() => new CachedResponse([new CachedSource("b")]).WithoutSources());
     }
 
     // A store that writes the whole response as JSON could do so before there were sources.
@@ -65,7 +65,7 @@ public sealed class CachedSourceTests
         CacheEntry entry = store.Store(TestData.Scope(), "q", new CachedResponse("a", [new CachedSource("b")]), Vector());
 
         Assert.Empty(entry.Response.Sources);
-        Assert.Throws<InvalidOperationException>(() => store.Store(TestData.Scope(), "q", new CachedResponse([new CachedSource("b")]), Vector()));
+        Assert.Throws<CacheEntryRefusedException>(() => store.Store(TestData.Scope(), "q", new CachedResponse([new CachedSource("b")]), Vector()));
     }
 
     [Fact]

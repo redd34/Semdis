@@ -80,6 +80,7 @@ public class PgVectorStore : ISemdisStore
             string.Empty,
             string.Empty,
             Sql.VersionValue,
+            Sql.LateSources,
         ];
         _indexes =
         [
@@ -274,7 +275,7 @@ public class PgVectorStore : ISemdisStore
 
     private static string Format(string sql, object[] names) => string.Format(CultureInfo.InvariantCulture, sql, names);
 
-    private static bool WritesSources(object[] names) => ((string)names[^1]).Equals(Sql.VersionValueAfterSources, StringComparison.Ordinal);
+    private static bool WritesSources(object[] names) => names.Contains(Sql.SourcesValue);
 
     private static NpgsqlParameter<T> Parameter<T>(T value) => new() { TypedValue = value };
 
@@ -310,7 +311,7 @@ public class PgVectorStore : ISemdisStore
         string text = row.GetString(2);
         DateTimeOffset? expiresAt = row.IsDBNull(4) ? null : row.GetFieldValue<DateTimeOffset>(4);
         string? sources = null;
-        if (row.FieldCount > sourcesAt && !row.IsDBNull(sourcesAt) && !TryReadSources(id, row.GetString(sourcesAt), out sources))
+        if (!row.IsDBNull(sourcesAt) && !TryReadSources(id, row.GetString(sourcesAt), out sources))
         {
             return null;
         }
@@ -430,11 +431,12 @@ public class PgVectorStore : ISemdisStore
         {
             RequireIterativeScans(state);
 
-            // When only the column is missing, nothing else runs: even CREATE INDEX IF NOT EXISTS waits for a lock on the table.
+            // When only the column is missing, nothing else runs: even CREATE INDEX IF NOT EXISTS waits for a lock on the table. The limit then
+            // comes first, so that instances behind the one that waits for the table give up as well.
             string[] addSources = _settings.KeepSources && !state.HasSources ? [Sql.LimitLockWait, Format(Sql.AddSources)] : [];
             string[] vectorIndex = _useHnswIndex ? [Format(Sql.CreateVectorIndex)] : [];
             string[] ddl = IsComplete(state with { HasSources = true })
-                ? [Sql.LockSchema, .. addSources]
+                ? [Sql.LimitLockWait, Sql.LockSchema, Format(Sql.AddSources)]
                 : [
                     Sql.LockSchema,
                     Sql.CreateExtension,
@@ -479,7 +481,7 @@ public class PgVectorStore : ISemdisStore
 
         if (state.HasSources)
         {
-            _names = [.. _names[..5], Sql.SourcesColumn, Sql.SourcesValue, Sql.SourcesUpdate, Sql.VersionValueAfterSources];
+            _names = [.. _names[..5], Sql.SourcesColumn, Sql.SourcesValue, Sql.SourcesUpdate, Sql.VersionValueAfterSources, Sql.SourcesColumn];
         }
 
         _schemaReady = true;

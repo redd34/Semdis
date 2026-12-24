@@ -118,8 +118,9 @@ A table made by an earlier version has no `sources` column. A cache that saves n
 ALTER TABLE "public"."semdis_orders" ADD COLUMN IF NOT EXISTS sources text;
 ```
 
-- It changes only the catalog, but it needs the owner of the table and an exclusive lock for a moment. The store waits at most 5 seconds for it, fails the call if a long query holds the table, and tries again on the next call.
+- It changes only the catalog, but it needs the owner of the table and an exclusive lock for a moment. The store waits at most 5 seconds for it, and as long for another instance that is adding it. Then the call fails, and the next call tries again.
 - **Upgrade every instance before you set `Sources:Save`.** An earlier version works with the new column, but it cannot read an entry with more than 16 tags (its own and one for each document), and takes a list without an answer for an empty answer. When one of them replaces an answer it leaves the column, so the store keeps the entry's id with the sources and ignores sources of another entry.
+- **An instance that is already running when another one adds the column** goes on without it until it restarts. It returns answers without sources, does not take a list for an answer, and leaves the old sources in the row of an answer it replaces, where they are ignored.
 - On an Apple M4 Max with a local PostgreSQL 18 and 2,000 entries of 384 dimensions in one scope, sources of 2 KB did not change the lookup times (0.3 ms exact, 0.8 ms semantic). Sources of 64 KB, the default limit, made them 0.5 and 1.2 ms, and a write 2 ms instead of about 1.
 
 ### Storage of the vectors

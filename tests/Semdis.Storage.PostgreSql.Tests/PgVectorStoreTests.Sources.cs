@@ -1,6 +1,8 @@
+using System.Globalization;
 using Npgsql;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Results;
+using Semdis.Abstractions.Scoping;
 
 namespace Semdis.Storage.PostgreSql.Tests;
 
@@ -48,15 +50,21 @@ public sealed partial class PgVectorStoreTests
     public async Task OldTable_GetsTheColumn_WhenTheCacheSavesSources_AndKeepsItsRows()
     {
         string schema = await OldTableAsync();
+        CacheScope lists = ScopeFor("lists");
         ISemdisStore old = Open(schema, keepSources: false);
         await old.StoreAsync(s_scope, "old", s_answer, Axis(), cancellationToken: Ct);
 
         ISemdisStore store = Open(schema, keepSources: true);
         await store.StoreAsync(s_scope, Question, s_withSource, Axis(), cancellationToken: Ct);
+        await store.StoreAsync(lists, "list", new CachedResponse([new CachedSource("a")]), Axis(), cancellationToken: Ct);
 
         Assert.Empty((await store.FindExactAsync(s_scope, "old", Ct)).Entry!.Response.Sources);
         Assert.Single((await store.FindExactAsync(s_scope, Question, Ct)).Entry!.Response.Sources);
-        Assert.True((await old.FindExactAsync(s_scope, Question, Ct)).IsHit); // an instance that started before the column was added
+
+        // An instance that started before the column was added. It must not take a list for an empty answer.
+        Assert.True((await old.FindExactAsync(s_scope, Question, Ct)).IsHit);
+        Assert.False((await old.FindExactAsync(lists, "list", Ct)).IsHit);
+        Assert.False((await old.FindSimilarAsync(lists, Axis(), cancellationToken: Ct)).IsHit);
     }
 
     [Fact]
@@ -106,16 +114,18 @@ public sealed partial class PgVectorStoreTests
         Assert.False((await store.FindSimilarAsync(s_scope, Axis(), cancellationToken: Ct)).IsHit);
     }
 
-    // A waiting ALTER TABLE makes every later query of the table wait behind it, so it must give up soon.
-    [Fact]
-    public async Task ColumnIsNotWaitedForLong_WhenTheTableIsInUse_AndIsAddedLater()
+    // A waiting ALTER TABLE makes every later query of the table wait behind it, so it must give up soon. So must the instances behind it.
+    [Theory]
+    [InlineData("DELETE FROM \"{0}\".\"semdis_test\"")]
+    [InlineData("SELECT pg_advisory_xact_lock(6004223744205390739)")]
+    public async Task ColumnIsNotWaitedForLong_WhenSomeoneHoldsALock_AndIsAddedLater(string holdLock)
     {
         string schema = await OldTableAsync();
         ISemdisStore store = Open(schema, keepSources: true);
         await using (NpgsqlConnection busy = await database.DataSource.OpenConnectionAsync(Ct))
         {
             await using NpgsqlTransaction writing = await busy.BeginTransactionAsync(Ct);
-            await using var write = new NpgsqlCommand($"DELETE FROM \"{schema}\".\"semdis_test\"", busy, writing);
+            await using var write = new NpgsqlCommand(string.Format(CultureInfo.InvariantCulture, holdLock, schema), busy, writing);
             await write.ExecuteNonQueryAsync(Ct);
 
             PostgresException error = await Assert.ThrowsAsync<PostgresException>(async () => await store.GetStatsAsync(Ct).AsTask().WaitAsync(TimeSpan.FromSeconds(20), Ct));

@@ -85,12 +85,17 @@ internal sealed class CircuitBreaker
 
         if (!watched || watch.Unregister())
         {
+            if (result is StoreResult { Status: StoreStatus.RejectedTooLarge or StoreStatus.RejectedByPolicy })
+            {
+                return result; // refused before the database was asked, so it says nothing about the database, however long it took
+            }
+
             // A call that held its thread was not watched, so its deadline may have passed unseen.
             if (cancellationToken.IsCancellationRequested || deadline is { HasPassed: true })
             {
                 RecordCancelled(start, deadline);
             }
-            else if (result is not StoreResult { Status: StoreStatus.RejectedTooLarge or StoreStatus.RejectedByPolicy }) // refused before the database was asked
+            else
             {
                 RecordSuccess();
             }

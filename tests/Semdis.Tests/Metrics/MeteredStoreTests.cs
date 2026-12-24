@@ -77,9 +77,12 @@ public sealed class MeteredStoreTests : IDisposable
         await Store.TryStoreAsync(s_scope, "q", s_response, new float[2], cancellationToken: Ct);
         _inner.WriteResult = StoreResult.RejectedTooLarge(10) with { Reason = "text of a store of someone else" };
         await Store.TryStoreAsync(s_scope, "q", s_response, new float[2], cancellationToken: Ct);
+        _inner.WriteResult = StoreResult.RejectedByPolicy("source_count"); // a code of the application that happens to be the same
+        await Store.TryStoreAsync(s_scope, "q", s_response, new float[2], cancellationToken: Ct);
 
         Assert.Contains("semdis.cache.writes semdis.result=rejected_too_large;semdis.reason=source_count; 1", _metrics.SeriesOf(Name));
         Assert.Contains("semdis.cache.writes semdis.result=rejected_too_large; 1", _metrics.SeriesOf(Name));
+        Assert.Contains("semdis.cache.writes semdis.result=rejected_by_policy; 1", _metrics.SeriesOf(Name));
     }
 
     [Theory]

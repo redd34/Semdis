@@ -95,7 +95,7 @@ Logs, metrics and traces do not include question text, vectors, credentials, ten
 
 A cache can save the documents an answer came from ([settings](../components/configuration/README.md#semdissourceoptions-sources)). By default it saves none.
 
-- **A list of documents says that they exist.** Everyone who shares the scope can see it. Put people who may read different documents in different scopes (`AuthorizationScope`).
+- **A list of documents says that they exist.** Everyone who shares the scope can see it. Put people who may read different documents in different scopes (`AuthorizationScope`). With `ShareConcurrentMisses`, people who ask the same question at the same moment also get the sources that are not saved.
 - **Metadata is dropped unless you name the field**, so a payload cannot bring in a field you did not think of. A field you name is saved with everything nested in it. Name as few as you need.
 - **Save the least that works.** `Passages` puts text of your documents in one more place, with its own backups.
 - **The limits stop floods.** They do not stop a small passage that is wrong or was planted. Against that: keep scopes narrow, refuse documents you do not trust with an `ISourcePolicy`, compare `CachedSource.Version` with the current version before you use a hit, and remove a bad document's answers with `RemoveBySourceAsync`.

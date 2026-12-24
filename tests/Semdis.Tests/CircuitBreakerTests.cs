@@ -360,6 +360,23 @@ public sealed class CircuitBreakerTests
     }
 
     [Fact]
+    public async Task A_Write_Refused_After_Its_Deadline_Is_Not_A_Failure_Of_The_Store()
+    {
+        CircuitBreakerStore store = Breaker(threshold: 1);
+        using var deadline = new CancellationTokenSource(s_slow, _time);
+        _inner.WriteResult = StoreResult.RejectedByPolicy("untrusted");
+        _inner.Behaviour = () =>
+        {
+            _time.Advance(s_slow); // a slow policy
+            return ValueTask.CompletedTask;
+        };
+        await store.TryStoreAsync(s_scope, "q", new CachedResponse("a"), s_vector, cancellationToken: deadline.Token);
+
+        Recover();
+        Assert.Equal(7, await store.GetScopeVersionAsync(s_scope, Ct));
+    }
+
+    [Fact]
     public async Task Lookups_And_Writes_Stop_But_Removals_And_Maintenance_Always_Reach_The_Store()
     {
         CircuitBreakerStore store = Breaker(threshold: 1);
