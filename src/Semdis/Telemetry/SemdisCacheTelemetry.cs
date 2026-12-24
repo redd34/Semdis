@@ -54,12 +54,19 @@ public static class SemdisCacheTelemetry
         s_lookups.Add(1, cache, stageTag, resultTag);
     }
 
-    internal static void RecordWrite(string cacheName, string result, long start)
+    internal static void RecordWrite(string cacheName, string result, long start, string? reason = null)
     {
         KeyValuePair<string, object?> cache = CacheTag(cacheName);
         var resultTag = new KeyValuePair<string, object?>(SemdisConstants.Telemetry.Tags.Result, result);
         s_writeDuration.Record(Stopwatch.GetElapsedTime(start).TotalSeconds, cache, resultTag);
-        s_writes.Add(1, cache, resultTag);
+        if (reason is null)
+        {
+            s_writes.Add(1, cache, resultTag);
+        }
+        else
+        {
+            s_writes.Add(1, cache, resultTag, new KeyValuePair<string, object?>(SemdisConstants.Telemetry.Tags.Reason, reason));
+        }
     }
 
     internal static void RecordRemovals(string cacheName, string reason, int count)

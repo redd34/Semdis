@@ -148,6 +148,7 @@ public class RedisStore : SemdisStoreBase
                 record.Question,
                 record.Response,
                 BytesOf(record.Embedding.Span),
+                record.Sources ?? string.Empty, // always written, so a replaced record does not keep the sources of the old one
             ],
             cancellationToken).ConfigureAwait(false);
         return (StoreWriteOutcome)(int)outcome;
@@ -352,7 +353,10 @@ public class RedisStore : SemdisStoreBase
             content ? values[5].ToString() : string.Empty,
             ReadTags(values[3]),
             content ? VectorOf(((ReadOnlyMemory<byte>)values[6]).Span) : default(ReadOnlyMemory<float>),
-            (long)values[2]);
+            (long)values[2])
+        {
+            Sources = content && !values[7].IsNullOrEmpty ? values[7].ToString() : null,
+        };
     }
 
     private string Tag(string scope) => RedisConstants.Keys.TagStart + _cache + RedisConstants.Keys.Separator + scope + RedisConstants.Keys.TagEnd;

@@ -138,6 +138,7 @@ public class SqliteStore : SemdisStoreBase
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Version, record.ScopeVersion);
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Question, record.Question);
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Response, record.Response);
+            upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Sources, (object?)record.Sources ?? DBNull.Value);
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Tags, WriteTags(record.Tags));
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Embedding, BytesOf(record.Embedding.Span));
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Expires, record.ExpiresAt);
@@ -151,7 +152,7 @@ public class SqliteStore : SemdisStoreBase
         }
         catch (SqliteException exception) when (exception.SqliteErrorCode == SqliteConstants.ErrorCodes.TooBig)
         {
-            long bytes = Encoding.UTF8.GetByteCount(record.Question) + (long)Encoding.UTF8.GetByteCount(record.Response) + ((long)record.Embedding.Length * sizeof(float));
+            long bytes = Encoding.UTF8.GetByteCount(record.Question) + (long)Encoding.UTF8.GetByteCount(record.Response) + Encoding.UTF8.GetByteCount(record.Sources ?? string.Empty) + ((long)record.Embedding.Length * sizeof(float));
             throw new CacheEntryTooLargeException(bytes, SqliteConstants.Limits.MaxValueBytes);
         }
     }
@@ -261,15 +262,17 @@ public class SqliteStore : SemdisStoreBase
     {
         string question = string.Empty;
         string response = string.Empty;
+        string? sources = null;
         float[] embedding = [];
         if (withContent)
         {
             question = reader.GetString(6);
             response = reader.GetString(7);
             embedding = VectorOf(reader.GetFieldValue<byte[]>(8));
+            sources = reader.IsDBNull(9) ? null : reader.GetString(9);
         }
 
-        return new StoreRecord(reader.GetString(0), reader.GetString(1), reader.GetGuid(2), reader.GetInt64(3), question, response, ReadTags(reader.GetString(4)), embedding, reader.GetInt64(5));
+        return new StoreRecord(reader.GetString(0), reader.GetString(1), reader.GetGuid(2), reader.GetInt64(3), question, response, ReadTags(reader.GetString(4)), embedding, reader.GetInt64(5)) { Sources = sources };
     }
 
     private static byte[] BytesOf(ReadOnlySpan<float> vector)

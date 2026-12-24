@@ -53,7 +53,7 @@ public sealed class MongoDbStoreTests(MongoDbFixture server, MongoDbReplicaSetFi
     {
         var store = new MongoDbStore(server.NewDatabase(), Context("large"));
         CacheEntry old = await store.StoreAsync(s_scope, Question, new CachedResponse("Five days."), s_vector, cancellationToken: Token);
-        var tooLarge = new CachedResponse(new string('a', 16 * 1024 * 1024));
+        var tooLarge = new CachedResponse(new string('a', 9 * 1024 * 1024), [new CachedSource("a") { Passage = new string('p', 9 * 1024 * 1024) }]); // each part alone would fit
 
         StoreResult result = await store.TryStoreAsync(s_scope, Question, tooLarge, s_vector, cancellationToken: Token);
 
@@ -170,7 +170,7 @@ public sealed class MongoDbStoreTests(MongoDbFixture server, MongoDbReplicaSetFi
 
     private static StoreCreationContext Context(string cache) => new(
         cache,
-        new StoreSettings(0.9f, ExactMatchMode.Normalized, TimeToLive: null, MaxEntries: null, MaxBytes: null, MaxEntryBytes: null),
+        new StoreSettings(0.9f, ExactMatchMode.Normalized, TimeToLive: null, MaxEntries: null, MaxBytes: null, MaxEntryBytes: null) { KeepSources = true },
         new EmbedderIdentity("model", 2),
         Services: null,
         TimeProvider.System);

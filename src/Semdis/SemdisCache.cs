@@ -34,6 +34,12 @@ public partial class SemdisCache : ISemdisCache, ISemdisCacheEngine
     /// <summary>Gets the running misses that identical ones join, or <see langword="null"/> when misses are not shared. One table for every handle, because handles are not unique for a scope.</summary>
     internal SharedCalls? SharedCalls { get; init; }
 
+    /// <summary>Gets a value indicating whether the cache saves the sources of answers. When it does not, they are dropped before the store sees them.</summary>
+    public bool KeepsSources { get; init; }
+
+    /// <summary>Gets a value indicating whether entries can be removed by the id of a source.</summary>
+    public bool RemovesBySource { get; init; }
+
     /// <inheritdoc/>
     public ISemdisScopedCache ForScope(SemdisScope scope)
     {

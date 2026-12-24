@@ -67,6 +67,14 @@ public interface ISemdisCacheBuilder
     /// <returns>This builder.</returns>
     ISemdisCacheBuilder UseMatchGuard(Func<ComponentContext, IMatchGuard> factory);
 
+    /// <summary>
+    /// Uses a policy that decides whether an answer may be cached with its sources. It runs only when the cache saves sources (<see cref="SemdisCacheOptions.Sources"/>),
+    /// with every store. One instance serves the whole cache, so it must not keep anything of one request or user.
+    /// </summary>
+    /// <param name="factory">Creates the policy, once. It must not return <see langword="null"/>.</param>
+    /// <returns>This builder.</returns>
+    ISemdisCacheBuilder UseSourcePolicy(Func<ComponentContext, ISourcePolicy> factory);
+
     /// <summary>Uses a specific store factory for this cache. Different caches can use different factories.</summary>
     /// <param name="factory">The store factory.</param>
     /// <returns>This builder.</returns>

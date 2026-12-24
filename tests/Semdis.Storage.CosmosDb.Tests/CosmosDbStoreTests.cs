@@ -141,7 +141,9 @@ public sealed class CosmosDbStoreTests(CosmosDbFixture database)
         float[] vector = [1, 0, 0, 0, 0, 0, 0, 0];
         CacheEntry old = await store.StoreAsync(scope, "question", new CachedResponse("answer"), vector, cancellationToken: Token);
 
-        StoreResult result = await store.TryStoreAsync(scope, "question", new CachedResponse(new string('x', 2_100_000)), vector, cancellationToken: Token);
+        // Each part alone would fit.
+        var tooLarge = new CachedResponse(new string('x', 1_100_000), [new CachedSource("a") { Passage = new string('p', 1_100_000) }]);
+        StoreResult result = await store.TryStoreAsync(scope, "question", tooLarge, vector, cancellationToken: Token);
 
         Assert.Equal(StoreStatus.RejectedTooLarge, result.Status);
         Assert.Equal(old.Id, (await store.FindExactAsync(scope, "question", Token)).Entry?.Id);
@@ -227,7 +229,7 @@ public sealed class CosmosDbStoreTests(CosmosDbFixture database)
 
     private static StoreCreationContext Context(string cacheName, int dimensions) => new(
         cacheName,
-        new StoreSettings(0.9f, ExactMatchMode.Normalized, TimeToLive: null, MaxEntries: null, MaxBytes: null, MaxEntryBytes: null),
+        new StoreSettings(0.9f, ExactMatchMode.Normalized, TimeToLive: null, MaxEntries: null, MaxBytes: null, MaxEntryBytes: null) { KeepSources = true },
         new EmbedderIdentity("test-model", dimensions),
         Services: null,
         TimeProvider.System);

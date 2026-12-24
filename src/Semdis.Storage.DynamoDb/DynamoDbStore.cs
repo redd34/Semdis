@@ -412,6 +412,11 @@ public class DynamoDbStore : SemdisStoreBase
             item.Add(DynamoDbConstants.Attributes.Tags, new AttributeValue { L = [.. record.Tags.Select(tag => new AttributeValue { S = tag })] });
         }
 
+        if (record.Sources is not null)
+        {
+            item.Add(DynamoDbConstants.Attributes.Sources, new AttributeValue { S = record.Sources });
+        }
+
         return item;
     }
 
@@ -424,7 +429,10 @@ public class DynamoDbStore : SemdisStoreBase
         withContent ? item[DynamoDbConstants.Attributes.Response].S : string.Empty,
         item.TryGetValue(DynamoDbConstants.Attributes.Tags, out AttributeValue? tags) ? [.. tags.L.Select(tag => tag.S)] : [],
         withContent ? VectorOf(item[DynamoDbConstants.Attributes.Embedding].B.ToArray()) : default(ReadOnlyMemory<float>),
-        Number(item, DynamoDbConstants.Attributes.ExpiresAt));
+        Number(item, DynamoDbConstants.Attributes.ExpiresAt))
+    {
+        Sources = item.TryGetValue(DynamoDbConstants.Attributes.Sources, out AttributeValue? sources) ? sources.S : null,
+    };
 
     private async IAsyncEnumerable<StoreRecord> QueryRecordsAsync(string scope, bool withContent, [EnumeratorCancellation] CancellationToken cancellationToken)
     {

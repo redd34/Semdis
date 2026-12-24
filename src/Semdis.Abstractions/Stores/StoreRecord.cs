@@ -29,6 +29,12 @@ public sealed record StoreRecord(
     ReadOnlyMemory<float> Embedding,
     long ExpiresAt)
 {
+    /// <summary>
+    /// Gets the sources of the answer as <see cref="Results.CachedResponse.SerializeSources"/> wrote them, or <see langword="null"/> when it has none.
+    /// Keep the text unchanged. A record written before a provider kept sources has none.
+    /// </summary>
+    public string? Sources { get; init; }
+
     /// <summary>The <see cref="ExpiresAt"/> of an entry that never expires: 2^53 - 1, which JSON, Lua and a double all hold exactly.</summary>
     public const long NeverExpires = AbstractionsConstants.Limits.NeverExpires;
 }

@@ -82,6 +82,7 @@ static Semdis.InMemory.InMemoryStoreComponents.operator ==(Semdis.InMemory.InMem
 static Semdis.InMemory.Indexing.CosineUnitScorer.Finish(float bestRawScore, float queryNorm) -> float
 static Semdis.InMemory.Indexing.CosineUnitScorer.Score(System.ReadOnlySpan<float> query, float[]! unitVector) -> float
 static Semdis.InMemory.Sizing.DefaultSizeEstimator.EstimateEntryBytes(string! question, string! canonicalKey, string! response, int dimensions, string![]! tags, bool hasExpiry) -> long
+static Semdis.InMemory.Sizing.DefaultSizeEstimator.EstimateSourceBytes(System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CachedSource!>! sources) -> long
 Semdis.InMemory.InMemoryStore.CompactAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 Semdis.InMemory.InMemoryStore.FindExactAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
 Semdis.InMemory.InMemoryStore.FindSimilarAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlyMemory<float> embedding, float? threshold = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>

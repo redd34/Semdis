@@ -55,7 +55,7 @@ public sealed class SqliteStoreTests : IDisposable
     private const int Dimensions = 8;
     private const string Question = "How do I return an item?";
 
-    private static readonly StoreSettings s_settings = new(0.9f, ExactMatchMode.Normalized, TimeToLive: null, MaxEntries: null, MaxBytes: null, MaxEntryBytes: null);
+    private static readonly StoreSettings s_settings = new(0.9f, ExactMatchMode.Normalized, TimeToLive: null, MaxEntries: null, MaxBytes: null, MaxEntryBytes: null) { KeepSources = true };
     private static readonly CachedResponse s_answer = new("Start a return from the Orders page.");
     private static readonly CacheScope s_scope = new()
     {
@@ -227,7 +227,7 @@ public sealed class SqliteStoreTests : IDisposable
     {
         ISemdisStore store = Create();
         CacheEntry old = await store.StoreAsync(s_scope, Question, s_answer, Axis(), cancellationToken: Ct);
-        var large = new CachedResponse(new string('a', 4000));
+        var large = new CachedResponse(new string('a', 1500), [new CachedSource("a") { Passage = new string('p', 1500) }]); // each part alone would fit
 
         // The real limit is a gigabyte. The store runs one call at a time here, so it takes this connection from the pool again.
         await using (var connection = new SqliteConnection(_file.ConnectionString))

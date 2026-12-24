@@ -70,6 +70,21 @@ internal static class SemdisConstants
 
         /// <summary>The time a call must have run for its cancellation to count as a failure.</summary>
         internal static readonly TimeSpan MinCancelledCallDuration = TimeSpan.FromSeconds(1);
+
+        /// <summary>What is saved of the sources of an answer.</summary>
+        internal const SemdisSourceContent SaveSources = SemdisSourceContent.None;
+
+        /// <summary>The most sources of one answer.</summary>
+        internal const int MaxSources = 20;
+
+        /// <summary>The longest passage of a source, in characters.</summary>
+        internal const int MaxPassageChars = 2000;
+
+        /// <summary>The most bytes the sources of one answer take together: 64 KB.</summary>
+        internal const int MaxSourceBytes = 65536;
+
+        /// <summary>Whether entries can be removed by the id of a source.</summary>
+        internal const bool AllowRemovalBySource = true;
     }
 
     /// <summary>Configuration section names.</summary>
@@ -100,8 +115,11 @@ internal static class SemdisConstants
         /// <summary>The total-bytes limit.</summary>
         internal const string MaxBytes = "Limits.MaxBytes";
 
-        /// <summary>The single-entry bytes limit.</summary>
-        internal const string MaxEntryBytes = "Limits.MaxEntryBytes";
+        /// <summary>What is saved of sources.</summary>
+        internal const string SaveSources = "Sources.Save";
+
+        /// <summary>Removal by the id of a source.</summary>
+        internal const string AllowRemovalBySource = "Sources.AllowRemovalBySource";
 
         /// <summary>The question normalizer override.</summary>
         internal const string UseNormalizer = "UseNormalizer";
@@ -117,6 +135,28 @@ internal static class SemdisConstants
 
         /// <summary>The match guard override.</summary>
         internal const string UseMatchGuard = "UseMatchGuard";
+    }
+
+    /// <summary>Codes that say why the sources of an answer kept it out of the cache.</summary>
+    internal static class Rejections
+    {
+        /// <summary>Too many sources.</summary>
+        internal const string SourceCount = "source_count";
+
+        /// <summary>A passage is too long.</summary>
+        internal const string PassageLength = "passage_length";
+
+        /// <summary>The sources take too many bytes together.</summary>
+        internal const string SourceBytes = "source_bytes";
+
+        /// <summary>The whole entry takes too many bytes.</summary>
+        internal const string EntryBytes = "entry_bytes";
+
+        /// <summary>The source policy refused and gave no code.</summary>
+        internal const string Policy = "source_policy";
+
+        /// <summary>The source policy threw.</summary>
+        internal const string PolicyError = "source_policy_error";
     }
 
     /// <summary>Metric names, units, tags and values. The meter name and the shared tag keys match the chat middleware's.</summary>
@@ -212,6 +252,7 @@ internal static class SemdisConstants
             internal const string Replaced = "replaced";
             internal const string RejectedTooLarge = "rejected_too_large";
             internal const string RejectedStaleScope = "rejected_stale_scope";
+            internal const string RejectedByPolicy = "rejected_by_policy";
             internal const string ReasonEntry = "entry";
             internal const string ReasonTag = "tag";
             internal const string ReasonScope = "scope";
@@ -273,6 +314,18 @@ internal static class SemdisConstants
 
         /// <summary>Thrown when a sweeper is given a second cache.</summary>
         internal const string SweeperAlreadyStarted = "This sweeper was already started. Each cache needs its own.";
+
+        /// <summary>Composite format for a list of sources given to a cache that saves none of them: cache name.</summary>
+        internal static readonly CompositeFormat SourcesNotSaved = CompositeFormat.Parse("Cache '{0}': a response without an answer has only sources, and this cache saves none. Set Sources:Save.");
+
+        /// <summary>Composite format for a removal by source that cannot find anything: cache name.</summary>
+        internal static readonly CompositeFormat RemovalBySourceOff = CompositeFormat.Parse("Cache '{0}': entries cannot be removed by source. Set Sources:Save, and leave Sources:AllowRemovalBySource on.");
+
+        /// <summary>Composite format for a UseSourcePolicy factory that returned no policy: cache name.</summary>
+        internal static readonly CompositeFormat SourcePolicyNull = CompositeFormat.Parse("Cache '{0}': the UseSourcePolicy factory returned null.");
+
+        /// <summary>Composite format for an answer kept out of the cache: the code of the reason.</summary>
+        internal static readonly CompositeFormat EntryRefused = CompositeFormat.Parse("The answer was not cached: {0}.");
 
         /// <summary>Reported when the startup check cannot find the cache provider.</summary>
         internal const string ProviderNotRegistered = "ISemdisCacheProvider is not registered.";

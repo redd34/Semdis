@@ -95,10 +95,31 @@ public sealed class BrokenStoreDetectionTests
                 nameof(SemdisStoreConformanceTests.RemoveByTagRemovesTaggedEntries),
                 nameof(SemdisStoreConformanceTests.RemoveByUnknownTagRemovesNothing),
                 nameof(SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsTags),
+                nameof(SemdisStoreConformanceTests.TagsOfSourcesDoNotUseUpTheTagsOfTheCaller),
                 nameof(SemdisStoreConformanceTests.UnusualTextIsKeptExactlyOrRefused),
             ],
             failed.Order(StringComparer.Ordinal));
     }
+
+    [Fact]
+    public async Task StoreThatDropsSourcesFailsTheSourceTests()
+    {
+        IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new SourceDroppingStore(inner)));
+
+        Assert.Equal(
+            [
+                nameof(SemdisStoreConformanceTests.HitReturnsTheSourcesAsStored),
+                nameof(SemdisStoreConformanceTests.ListOfSourcesWithoutAnAnswerIsFound),
+                nameof(SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsSources),
+            ],
+            failed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task StoreThatKeepsTheSourcesOfAReplacedAnswerFailsTheReplacementTest()
+        => Assert.Equal(
+            [nameof(SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsSources)],
+            await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => new SourceKeepingStore(inner))));
 
     [Fact]
     public async Task StoreThatIgnoresVersionTokensFailsLateWriteTests()

@@ -67,6 +67,7 @@ public sealed class StructureRulesTests
         "Semdis.SemdisLimitsOptions",
         "Semdis.SemdisSweeperOptions",
         "Semdis.SemdisCircuitBreakerOptions",
+        "Semdis.SemdisSourceOptions",
         "Semdis.Dashboard.SemdisDashboardOptions",
         "Semdis.Extensions.AI.Options.SemdisChatOptions",
         "Semdis.Extensions.AI.Options.SemdisChatBypassToggles",

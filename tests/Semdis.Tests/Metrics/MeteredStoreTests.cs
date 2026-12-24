@@ -29,6 +29,7 @@ public sealed class MeteredStoreTests : IDisposable
         { nameof(StoreStatus.Replaced), "replaced" },
         { nameof(StoreStatus.RejectedTooLarge), "rejected_too_large" },
         { nameof(StoreStatus.RejectedStaleScope), "rejected_stale_scope" },
+        { nameof(StoreStatus.RejectedByPolicy), "rejected_by_policy" },
         { nameof(StoreStatus.None), "error" },
     };
 
@@ -68,6 +69,16 @@ public sealed class MeteredStoreTests : IDisposable
             _metrics.SeriesOf(Name));
     }
 
+    [Fact]
+    public async Task The_Limit_An_Answer_Is_Over_Is_Counted()
+    {
+        _inner.WriteResult = StoreResult.RejectedTooLarge(10) with { Reason = "source_count" };
+
+        await Store.TryStoreAsync(s_scope, "q", s_response, new float[2], cancellationToken: Ct);
+
+        Assert.Contains("semdis.cache.writes semdis.result=rejected_too_large;semdis.reason=source_count; 1", _metrics.SeriesOf(Name));
+    }
+
     [Theory]
     [MemberData(nameof(Writes))]
     public async Task TryStore_Records_Its_Status(string status, string result)
@@ -78,6 +89,7 @@ public sealed class MeteredStoreTests : IDisposable
             StoreStatus.Replaced => StoreResult.Replaced(StubStore.Entry),
             StoreStatus.RejectedTooLarge => StoreResult.RejectedTooLarge(10),
             StoreStatus.RejectedStaleScope => StoreResult.RejectedStaleScope(),
+            StoreStatus.RejectedByPolicy => StoreResult.RejectedByPolicy("a code of the application, which could be anything"),
             _ => default,
         };
 

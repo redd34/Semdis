@@ -32,4 +32,7 @@ public enum StoreStatus
     /// so the answer may be stale. Nothing changed.
     /// </summary>
     RejectedStaleScope = 3,
+
+    /// <summary>The cache's source policy refused the sources of the answer. Nothing changed.</summary>
+    RejectedByPolicy = 4,
 }

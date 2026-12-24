@@ -32,6 +32,9 @@ public enum StoreCapabilities
     /// <summary>The store accepts in-memory component overrides such as a custom vector index or eviction policy.</summary>
     ComponentOverrides = 64,
 
+    /// <summary>The store keeps the sources of an answer (<see cref="Results.CachedResponse.Sources"/>).</summary>
+    Sources = 128,
+
     /// <summary>What the cache facade always needs: exact lookup, semantic lookup and scope versions. Every store must report it.</summary>
     Baseline = SemanticSearch | ExactMatch | ScopeVersions,
 }

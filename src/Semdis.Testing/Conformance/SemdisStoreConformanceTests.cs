@@ -33,7 +33,10 @@ public abstract partial class SemdisStoreConformanceTests : IStoreConformanceSui
         TimeToLive: null,
         MaxEntries: null,
         MaxBytes: null,
-        MaxEntryBytes: null);
+        MaxEntryBytes: null)
+    {
+        KeepSources = true,
+    };
 
     private ISemdisStoreFactory Factory => _factory ??= CreateFactory();
 

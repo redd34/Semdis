@@ -89,6 +89,9 @@ internal static class DynamoDbConstants
         /// <summary>The answer of a record.</summary>
         internal const string Response = "r";
 
+        /// <summary>The sources of the answer of a record. Left out when it has none.</summary>
+        internal const string Sources = "src";
+
         /// <summary>The tags of a record. Left out when it has none.</summary>
         internal const string Tags = "t";
 

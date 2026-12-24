@@ -42,7 +42,8 @@ public class StoreCapabilityValidator : IStoreCapabilityValidator
         Require(options.TimeToLive is { } ttl && ttl != Timeout.InfiniteTimeSpan, SemdisConstants.Settings.TimeToLive, Set(options.TimeToLive), StoreCapabilities.TimeToLive);
         Require(options.Limits.MaxEntries is not null, SemdisConstants.Settings.MaxEntries, Set(options.Limits.MaxEntries), StoreCapabilities.SizeLimits);
         Require(options.Limits.MaxBytes is not null, SemdisConstants.Settings.MaxBytes, Set(options.Limits.MaxBytes), StoreCapabilities.SizeLimits);
-        Require(options.Limits.MaxEntryBytes is not null, SemdisConstants.Settings.MaxEntryBytes, Set(options.Limits.MaxEntryBytes), StoreCapabilities.SizeLimits);
+        Require(options.Sources.Save != SemdisSourceContent.None, SemdisConstants.Settings.SaveSources, Set(options.Sources.Save), StoreCapabilities.Sources);
+        Require(options.Sources is { Save: not SemdisSourceContent.None, AllowRemovalBySource: true }, SemdisConstants.Settings.AllowRemovalBySource, Set(options.Sources.AllowRemovalBySource), StoreCapabilities.Tags);
         Require(registry.Normalizer is not null, SemdisConstants.Settings.UseNormalizer, SemdisConstants.Messages.IsConfigured, StoreCapabilities.ComponentOverrides);
         Require(registry.VectorIndex is not null, SemdisConstants.Settings.UseVectorIndex, SemdisConstants.Messages.IsConfigured, StoreCapabilities.ComponentOverrides);
         Require(registry.EvictionPolicy is not null, SemdisConstants.Settings.UseEvictionPolicy, SemdisConstants.Messages.IsConfigured, StoreCapabilities.ComponentOverrides);

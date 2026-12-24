@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Semdis.Abstractions.Caching;
 using Semdis.Constants;
 
 namespace Semdis;
@@ -40,6 +41,27 @@ public class SemdisCacheOptionsValidator : IValidateOptions<SemdisCacheOptions>
         if (limits.MaxEntryBytes is { } entryBytes && limits.MaxBytes is { } totalBytes && entryBytes > totalBytes)
         {
             failures.Add($"Cache '{cache}': Limits:MaxEntryBytes ({entryBytes}) must not exceed Limits:MaxBytes ({totalBytes}).");
+        }
+
+        SemdisSourceOptions sources = options.Sources;
+        if (!Enum.IsDefined(sources.Save))
+        {
+            failures.Add($"Cache '{cache}': Sources:Save is not a defined value.");
+        }
+
+        if (sources.MaxSources is < 1 or > CacheEntryOptions.MaxSources)
+        {
+            failures.Add($"Cache '{cache}': Sources:MaxSources must be from 1 to {CacheEntryOptions.MaxSources}, but was {sources.MaxSources}.");
+        }
+
+        if (sources.MaxPassageChars < 1 || sources.MaxTotalBytes < 1)
+        {
+            failures.Add($"Cache '{cache}': Sources:MaxPassageChars and Sources:MaxTotalBytes must be positive.");
+        }
+
+        if (sources.MetadataFields.Count > 0 && sources.Save == SemdisSourceContent.Ids)
+        {
+            failures.Add($"Cache '{cache}': Sources:MetadataFields is set, but Sources:Save is Ids, which saves no metadata. Use References or Passages.");
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

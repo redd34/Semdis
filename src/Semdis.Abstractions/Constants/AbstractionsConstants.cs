@@ -14,8 +14,63 @@ internal static class AbstractionsConstants
         /// <summary>The longest tag allowed, in characters.</summary>
         internal const int MaxTagLength = 128;
 
+        /// <summary>The most sources one entry may have, and so the most source tags it may carry beside its own tags.</summary>
+        internal const int MaxSources = 64;
+
+        /// <summary>The longest id of a source, in characters.</summary>
+        internal const int MaxSourceIdLength = 512;
+
+        /// <summary>The longest link of a source, in characters.</summary>
+        internal const int MaxSourceUriLength = 2048;
+
+        /// <summary>The longest title of a source, in characters.</summary>
+        internal const int MaxSourceTitleLength = 512;
+
+        /// <summary>The longest version of a source, in characters.</summary>
+        internal const int MaxSourceVersionLength = 128;
+
         /// <summary>The expiry of a stored record that never expires, in microseconds since 1970: 2^53 - 1.</summary>
         internal const long NeverExpires = 9007199254740991;
+    }
+
+    /// <summary>The stored form of the sources of an entry.</summary>
+    internal static class Sources
+    {
+        /// <summary>The start of the tag an entry carries for each source; the hash of the source's id follows.</summary>
+        internal const string TagPrefix = "semdis:source:";
+
+        /// <summary>The property for the format number.</summary>
+        internal const string FormatProperty = "v";
+
+        /// <summary>The format. A reader that does not know the number reports a miss, so any change to what a source can say takes a new one.</summary>
+        internal const int Format = 1;
+
+        /// <summary>The deepest nesting that is read back. Metadata values may be nested.</summary>
+        internal const int MaxDepth = 1000;
+
+        /// <summary>The property for the list of sources.</summary>
+        internal const string ListProperty = "s";
+
+        /// <summary>The property for a source's id.</summary>
+        internal const string IdProperty = "id";
+
+        /// <summary>The property for a source's link.</summary>
+        internal const string UriProperty = "uri";
+
+        /// <summary>The property for a source's title.</summary>
+        internal const string TitleProperty = "title";
+
+        /// <summary>The property for a source's version.</summary>
+        internal const string VersionProperty = "version";
+
+        /// <summary>The property for a source's passage.</summary>
+        internal const string PassageProperty = "passage";
+
+        /// <summary>The property for the parts of the answer that cite a source.</summary>
+        internal const string CitationsProperty = "at";
+
+        /// <summary>The property for a source's other fields.</summary>
+        internal const string MetadataProperty = "meta";
     }
 
     /// <summary>The protocol of the store base class.</summary>
@@ -103,6 +158,24 @@ internal static class AbstractionsConstants
     {
         /// <summary>Message for text that contains an unpaired surrogate.</summary>
         internal const string UnpairedSurrogate = "The value contains an unpaired surrogate character.";
+
+        /// <summary>Composite format for a part of a source that is too long: the most characters allowed.</summary>
+        internal const string SourceTextTooLongFormat = "The value must be at most {0} characters.";
+
+        /// <summary>The parsed form of <see cref="SourceTextTooLongFormat"/>, cached for repeated use.</summary>
+        internal static readonly CompositeFormat SourceTextTooLong = CompositeFormat.Parse(SourceTextTooLongFormat);
+
+        /// <summary>Message for a citation that is not a part of a text.</summary>
+        internal const string SourceSpanInvalid = "A citation must not start before the answer or end before it starts.";
+
+        /// <summary>Message for a metadata value that is a default JsonElement.</summary>
+        internal const string SourceMetadataUndefined = "A metadata value must be a JSON value, not a default JsonElement.";
+
+        /// <summary>Message for a list of sources with a null in it.</summary>
+        internal const string SourceNull = "A source is null.";
+
+        /// <summary>Message for a response with neither an answer nor a source.</summary>
+        internal const string NoAnswerAndNoSources = "A response without an answer must have at least one source.";
 
         /// <summary>Message for a canonical form that never fit the growing buffer.</summary>
         internal const string CanonicalFormTooLong = "The canonical form did not fit the buffer after repeated growth.";

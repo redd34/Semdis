@@ -18,7 +18,7 @@ public class ByteTextStore(ISemdisStore inner) : DelegatingStore(inner)
         => base.StoreAsync(
             scope,
             Stored(question),
-            response is null ? null! : new CachedResponse(Stored(response.Text)),
+            response is null ? null! : new CachedResponse(Stored(response.Text), response.Sources),
             embedding,
             options?.Tags is null ? options : new CacheEntryOptions { Tags = [.. options.Tags.Select(Stored)], TimeToLive = options.TimeToLive },
             cancellationToken);

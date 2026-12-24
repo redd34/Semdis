@@ -36,6 +36,9 @@ public class SemdisCacheOptions
     /// <summary>Gets the size limits.</summary>
     public SemdisLimitsOptions Limits { get; } = new();
 
+    /// <summary>Gets what is saved of the documents that answers came from.</summary>
+    public SemdisSourceOptions Sources { get; } = new();
+
     /// <summary>Gets the embedding model settings.</summary>
     public SemdisEmbeddingOptions Embedding { get; } = new();
 }

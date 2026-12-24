@@ -250,7 +250,8 @@ public partial class InMemoryStore : ISemdisStore
             // Otherwise the lifetime is beyond the clock's range, which is the same as never expiring.
         }
 
-        long bytes = _sizeEstimator.Estimate(question, canonicalKey, response.Text, vector.Length, tags, expiresAtTimestamp != long.MaxValue);
+        long bytes = _sizeEstimator.Estimate(question, canonicalKey, response.Text, vector.Length, tags, expiresAtTimestamp != long.MaxValue)
+            + DefaultSizeEstimator.EstimateSourceBytes(response.Sources);
         if (_maxEntryBytes is long cap && bytes > cap)
         {
             return new StoreResult(StoreStatus.RejectedTooLarge, null, bytes);
@@ -775,7 +776,7 @@ public partial class InMemoryStore : ISemdisStore
             }
         }
 
-        return unique.Count <= CacheEntryOptions.MaxTags
+        return !CacheEntryOptions.HasTooMany(unique)
             ? [.. unique]
             : throw new ArgumentException($"An entry may have at most {CacheEntryOptions.MaxTags} tags.", paramName);
     }
