@@ -74,7 +74,7 @@ internal sealed class CircuitBreaker
                 {
                     RecordCancelled(start, deadline);
                 }
-                else if (ex is not (ArgumentException or CacheEntryTooLargeException)) // these say that the caller passed something wrong
+                else if (ex is not (ArgumentException or CacheEntryTooLargeException or CacheEntryRefusedException)) // these say that the caller passed something wrong
                 {
                     RecordFailure();
                 }
@@ -90,7 +90,7 @@ internal sealed class CircuitBreaker
             {
                 RecordCancelled(start, deadline);
             }
-            else
+            else if (result is not StoreResult { Status: StoreStatus.RejectedTooLarge or StoreStatus.RejectedByPolicy }) // refused before the database was asked
             {
                 RecordSuccess();
             }

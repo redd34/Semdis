@@ -46,7 +46,7 @@ public class SourceGuardStore(string cacheName, ISemdisStore inner, SemdisSource
         }
 
         string message = string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.EntryRefused, rejection.Reason);
-        throw rejection.Status == StoreStatus.RejectedTooLarge ? new CacheEntryTooLargeException(message) : new InvalidOperationException(message);
+        throw rejection.Status == StoreStatus.RejectedTooLarge ? new CacheEntryTooLargeException(message) : new CacheEntryRefusedException(message);
     }
 
     /// <inheritdoc/>

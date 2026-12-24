@@ -28,7 +28,7 @@ Each namespace follows its folder. Public types sit behind interfaces, and all i
 | `Eviction/` | `Semdis.Abstractions.Eviction` | `EvictionPolicyBase` |
 | `Indexing/` | `Semdis.Abstractions.Indexing` | `VectorMatch` |
 | `Matching/` | `Semdis.Abstractions.Matching` | `ExactMatchMode`, `MatchCandidate`, `QuestionNormalizerBase`, `UnicodeQuestionNormalizer`, `OrdinalQuestionNormalizer`, `QuestionNormalizerFactory` (and the internal `QuestionKey`) |
-| `Results/` | `Semdis.Abstractions.Results` | `CacheEntry`, `CachedResponse`, `CachedSource`, `CachedSourceSpan`, `CacheLookupResult`, `CacheMatchKind`, `StoreResult`, `StoreStatus`, `StoreStats`, `CacheEntryTooLargeException` |
+| `Results/` | `Semdis.Abstractions.Results` | `CacheEntry`, `CachedResponse`, `CachedSource`, `CachedSourceSpan`, `CacheLookupResult`, `CacheMatchKind`, `StoreResult`, `StoreStatus`, `StoreStats`, `CacheEntryTooLargeException`, `CacheEntryRefusedException` |
 | `Scoping/` | `Semdis.Abstractions.Scoping` | `CacheScope`, `SemdisScope` |
 | `Sources/` | `Semdis.Abstractions.Sources` | `SourcePolicyContext`, `SourceDecision`: what an `ISourcePolicy` gets and returns |
 | `Stores/` | `Semdis.Abstractions.Stores` | `StoreCapabilities`, `StoreSettings`, `StoreCreationContext`, `SemdisStoreFactoryBase` |
@@ -143,9 +143,10 @@ Folder: `src/Semdis.Abstractions/Results/`.
 | `CacheLookupResult` | readonly struct | `Entry`, `MatchKind`, `Similarity`, `IsHit`. `CacheLookupResult.Miss` is `default`. Built with `ExactHit(entry)` (similarity 1) or `SemanticHit(entry, similarity)`. |
 | `CacheMatchKind` | enum | `None = 0`, `Exact = 1`, `Semantic = 2`. |
 | `StoreResult` | readonly struct | `Status`, `Entry`, `EstimatedBytes`, `IsStored` (true when `Entry` is not null). A store builds it with the factories `Stored(entry, bytes)`, `Replaced(entry, bytes)`, `RejectedTooLarge(bytes)` and `RejectedStaleScope(bytes)`. `default(StoreResult)` has status `None` and is not a success. |
-| `StoreStatus` | enum | `None = -1`, `Stored = 0`, `Replaced = 1`, `RejectedTooLarge = 2`, `RejectedStaleScope = 3`. |
+| `StoreStatus` | enum | `None = -1`, `Stored = 0`, `Replaced = 1`, `RejectedTooLarge = 2`, `RejectedStaleScope = 3`, `RejectedByPolicy = 4`. |
 | `StoreStats` | readonly record struct | `EntryCount` and `EstimatedBytes`, returned by `GetStatsAsync`. A remote store may return approximations. |
 | `CacheEntryTooLargeException` | sealed exception | Thrown by `StoreAsync` (not `TryStoreAsync`) when the entry is over the per-entry cap. Has `EstimatedBytes` and `LimitBytes`. Its `(long, long)` constructor is public, so a provider can throw it. |
+| `CacheEntryRefusedException` | sealed exception | Thrown by `StoreAsync` (not `TryStoreAsync`) when a rule of the cache, such as its source policy, refuses the entry. |
 
 Why these are `sealed` or structs: they are plain data. Nothing should subclass them, and structs for the lookup and store results mean a hit or a miss allocates nothing. Behaviour that people may want to change is behind an interface instead.
 

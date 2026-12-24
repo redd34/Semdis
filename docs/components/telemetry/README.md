@@ -98,7 +98,7 @@ Exact lookups stand for requests, because the cache and the chat middleware both
 ### Writes
 
 - `StoreAsync` does not say whether it replaced an entry, so it always counts as `stored`. The cache itself writes with `TryStoreAsync`, which does say.
-- `rejected_too_large` also covers the `CacheEntryTooLargeException` that `StoreAsync` throws. It is a rejection, not an error.
+- `rejected_too_large` also covers the `CacheEntryTooLargeException` that `StoreAsync` throws, and `rejected_by_policy` its `CacheEntryRefusedException`. They are rejections, not errors.
 - A store that returns `default(StoreResult)` counts as `error`: nothing was stored and nobody said why.
 
 ### Removals and evictions

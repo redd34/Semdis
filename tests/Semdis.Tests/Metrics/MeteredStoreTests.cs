@@ -105,6 +105,7 @@ public sealed class MeteredStoreTests : IDisposable
     [Theory]
     [InlineData("", "stored", false)]
     [InlineData(nameof(CacheEntryTooLargeException), "rejected_too_large", false)]
+    [InlineData(nameof(CacheEntryRefusedException), "rejected_by_policy", false)]
     [InlineData(nameof(OperationCanceledException), "cancelled", false)]
     [InlineData(nameof(TimeoutException), "error", true)]
     public async Task Store_Records_The_Outcome_And_Passes_Exceptions_On(string exception, string result, bool isError)
@@ -200,6 +201,7 @@ public sealed class MeteredStoreTests : IDisposable
             "" => null,
             nameof(TimeoutException) => new TimeoutException(),
             nameof(OperationCanceledException) => new OperationCanceledException(),
+            nameof(CacheEntryRefusedException) => new CacheEntryRefusedException(),
             _ => new CacheEntryTooLargeException(2, 1),
         };
         if (thrown is not null)

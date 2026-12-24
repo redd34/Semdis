@@ -377,6 +377,10 @@ Semdis.Abstractions.Interfaces.ISemdisScopedCache.GetScopeVersionAsync(System.Th
 Semdis.Abstractions.Interfaces.ISourcePolicy
 Semdis.Abstractions.Interfaces.ISourcePolicy.Evaluate(Semdis.Abstractions.Sources.SourcePolicyContext! context) -> Semdis.Abstractions.Sources.SourceDecision
 Semdis.Abstractions.Results.CacheEntry.CacheEntry(System.Guid id, Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.Collections.Generic.IReadOnlyCollection<string!>? tags = null, System.DateTimeOffset? expiresAt = null) -> void
+Semdis.Abstractions.Results.CacheEntryRefusedException
+Semdis.Abstractions.Results.CacheEntryRefusedException.CacheEntryRefusedException() -> void
+Semdis.Abstractions.Results.CacheEntryRefusedException.CacheEntryRefusedException(string! message) -> void
+Semdis.Abstractions.Results.CacheEntryRefusedException.CacheEntryRefusedException(string! message, System.Exception! innerException) -> void
 Semdis.Abstractions.Results.CacheEntryTooLargeException.CacheEntryTooLargeException(long estimatedBytes, long limitBytes) -> void
 Semdis.Abstractions.Results.StoreStatus.None = -1 -> Semdis.Abstractions.Results.StoreStatus
 static Semdis.Abstractions.Results.StoreResult.RejectedStaleScope(long estimatedBytes = 0) -> Semdis.Abstractions.Results.StoreResult

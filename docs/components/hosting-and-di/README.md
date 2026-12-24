@@ -230,7 +230,7 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
   - **In the chat middleware** a call counts when the deadline of its stage has passed. A user who leaves does not count, and neither does a lookup that Observe mode stops because the model call has failed or was done first.
   - **When you call the cache yourself** a cancelled call counts if it had run for `MinCancelledCallDuration`, 1 second by default. **If your own timeout is shorter, set the option to that timeout**, or calls that hang never open the circuit. Zero counts every cancelled call.
   - Other cancelled calls count neither as a failure nor as an answer. An answer that comes after the deadline does not count as one either.
-- **What does not count:** `ArgumentException` and `CacheEntryTooLargeException`. They say that the input was wrong, not that the dependency is down.
+- **What does not count:** `ArgumentException`, `CacheEntryTooLargeException` and `CacheEntryRefusedException`. They say that the input was wrong, not that the dependency is down. A write that a limit or the source policy refuses also does not count as an answer, because the database was not asked.
 - **Removals always reach the store**, and so do `CompactAsync` and `GetStatsAsync`. They neither count nor close the circuit. An invalidation is never refused because lookups failed.
 - **Only failures in a row count.** A store that answers some calls and fails others stays in use.
 - **With `AddMetrics()`,** the order decides what is counted. With `AddCircuitBreaker()` first, refused store calls count in `semdis.cache.errors` with `error.type=CircuitOpenException`. With `AddMetrics()` first, only calls that reach the store are counted.

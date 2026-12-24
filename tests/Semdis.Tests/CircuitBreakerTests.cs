@@ -334,9 +334,29 @@ public sealed class CircuitBreakerTests
         await Assert.ThrowsAsync<ArgumentException>(async () => await store.FindSimilarAsync(s_scope, s_vector, cancellationToken: Ct));
         Fail(() => new CacheEntryTooLargeException(2, 1));
         await Assert.ThrowsAsync<CacheEntryTooLargeException>(async () => await store.StoreAsync(s_scope, "q", new CachedResponse("a"), s_vector, cancellationToken: Ct));
+        Fail(() => new CacheEntryRefusedException());
+        await Assert.ThrowsAsync<CacheEntryRefusedException>(async () => await store.StoreAsync(s_scope, "q", new CachedResponse("a"), s_vector, cancellationToken: Ct));
 
         Recover();
         Assert.Equal(7, await store.GetScopeVersionAsync(s_scope, Ct));
+    }
+
+    [Theory]
+    [InlineData(nameof(StoreStatus.RejectedTooLarge))]
+    [InlineData(nameof(StoreStatus.RejectedByPolicy))]
+    public async Task A_Refused_Write_Is_Not_An_Answer_Of_The_Store(string status)
+    {
+        CircuitBreakerStore store = Breaker(threshold: 2);
+        Fail();
+        await FailTimes(store, 1);
+        Recover();
+        _inner.WriteResult = status == nameof(StoreStatus.RejectedByPolicy) ? StoreResult.RejectedByPolicy("untrusted") : StoreResult.RejectedTooLarge(10);
+        await store.TryStoreAsync(s_scope, "q", new CachedResponse("a"), s_vector, cancellationToken: Ct); // refused before the database is asked
+
+        Fail();
+        await FailTimes(store, 1);
+
+        await Assert.ThrowsAsync<CircuitOpenException>(async () => await store.GetScopeVersionAsync(s_scope, Ct));
     }
 
     [Fact]

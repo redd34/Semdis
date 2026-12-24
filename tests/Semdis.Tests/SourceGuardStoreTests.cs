@@ -130,7 +130,7 @@ public sealed class SourceGuardStoreTests
 
         Assert.Equal((StoreStatus.RejectedByPolicy, reason), (refused.Status, refused.Reason));
         Assert.False((await _inner.FindExactAsync(s_scope, Question, Ct)).IsHit);
-        await Assert.ThrowsAsync<InvalidOperationException>(async () => await store.StoreAsync(s_scope, Question, new CachedResponse("answer", [Full()]), s_vector, cancellationToken: Ct));
+        await Assert.ThrowsAsync<CacheEntryRefusedException>(async () => await store.StoreAsync(s_scope, Question, new CachedResponse("answer", [Full()]), s_vector, cancellationToken: Ct));
     }
 
     [Fact]

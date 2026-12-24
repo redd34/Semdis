@@ -278,6 +278,12 @@ public class MeteredStore : ISemdisStore
             return;
         }
 
+        if (exception is CacheEntryRefusedException)
+        {
+            SemdisCacheTelemetry.RecordWrite(_cacheName, SemdisConstants.Telemetry.Values.RejectedByPolicy, start);
+            return;
+        }
+
         SemdisCacheTelemetry.RecordWrite(_cacheName, exception is OperationCanceledException ? SemdisConstants.Telemetry.Values.Cancelled : SemdisConstants.Telemetry.Values.Error, start);
         RecordError(SemdisConstants.Telemetry.Values.OperationWrite, exception);
     }
