@@ -14,7 +14,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 | [0004](0004-observe-mode-default-calls-provider-once.md) | Observe mode is the default and must call the provider exactly once | Accepted |
 | [0005](0005-cache-scope-partitions-and-sha256-fingerprint.md) | Cache scope partitions and the SHA-256 scope fingerprint | Accepted |
 | [0006](0006-normalized-exact-matching-no-added-latency.md) | Normalized exact matching must not add latency | Accepted (amended by 0019) |
-| [0007](0007-core-engine-frozen-until-redesign.md) | The core in-memory engine is frozen until a redesign | Accepted (redesign planned, not specified) |
+| [0007](0007-core-engine-frozen-until-redesign.md) | The in-memory engine changes in small, measured steps | Accepted (freeze lifted 2026-12-24) |
 | [0008](0008-durable-agents-semdis-in-the-agent-chat-client.md) | Durable agents: Semdis lives in the agent's `IChatClient`, no durable-entity store | Accepted as guidance |
 | [0009](0009-unset-temperature-defaults-to-bypass.md) | A request with no temperature bypasses by default | **Proposed / open** |
 | [0010](0010-lint-and-quality-tooling.md) | Lint and quality tooling | Accepted |
@@ -32,6 +32,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 | [0022](0022-the-sweeper-lives-as-long-as-the-container.md) | The sweeper lives as long as the container, not as a hosted service | Accepted |
 | [0023](0023-circuit-breakers-count-cancelled-calls.md) | Circuit breakers wrap the store and the embedder, and count cancelled calls that were too slow | Accepted |
 | [0024](0024-shared-misses-belong-to-all-their-callers.md) | A shared miss belongs to all its callers | Accepted |
+| [0025](0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md) | What is saved of a source is set per cache and guarded in one place | Accepted |
 
 ## Statuses
 
@@ -43,7 +44,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 
 ## How to add a record
 
-1. Copy the shape of an existing record. The next number is 0025.
+1. Copy the shape of an existing record. The next number is 0026.
 2. Name the file `NNNN-kebab-title.md`. Numbers are never reused.
 3. Use these sections: **Status**, **Context**, **Decision**, **Consequences**, then **Related**.
 4. Keep it to one decision, one to two pages. Ground it in code: cite repo-relative paths and, where it helps, the commit hash.

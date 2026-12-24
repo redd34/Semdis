@@ -23,7 +23,7 @@ Some types are marked `[Experimental("SEMDIS001")]`. They are the extension poin
 
 - They may **change or be removed in any release**, including a preview or patch.
 - Using the built-in components needs nothing. Implementing your own interface reports warning `SEMDIS001`. To opt in, add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to your project.
-- The engine behind them is planned to be redesigned, so expect these to move first.
+- The engine behind them is changing in small steps ([ADR 0007](docs/decisions/0007-core-engine-frozen-until-redesign.md)), so expect these to move first.
 
 ## How breaking changes are announced
 
@@ -37,4 +37,4 @@ Where possible, a member is first marked `[Obsolete]` for at least one preview b
 
 ## What 1.0 will mean
 
-We plan to call it 1.0 when: at least one database store ships beside the in-memory one (done), the experimental markers can be removed or kept on purpose, and the public API has been used for real for a while. 1.0 does not wait for the in-memory engine redesign: that work sits behind `ISemdisStore` and the experimental interfaces, so it can land in a later version. From 1.0 on, we follow semantic versioning: breaking changes only in a new major version.
+We plan to call it 1.0 when: at least one database store ships beside the in-memory one (done), the experimental markers can be removed or kept on purpose, and the public API has been used for real for a while. 1.0 does not wait for all the planned steps of the in-memory engine: that work sits behind `ISemdisStore` and the experimental interfaces, so it can land in a later version. From 1.0 on, we follow semantic versioning: breaking changes only in a new major version.

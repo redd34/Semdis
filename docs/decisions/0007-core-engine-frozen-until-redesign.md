@@ -1,8 +1,29 @@
-# ADR 0007: The core in-memory engine is frozen until a redesign
+# ADR 0007: The in-memory engine changes in small, measured steps
 
-**What this is:** the decision to leave the logic of `Semdis.InMemory` alone, apart from mechanical changes, until the owner redesigns it. Read it before you "improve" `InMemoryStore.cs` or satisfy a linter by rewriting engine code.
+**What this is:** how the logic of `Semdis.InMemory` may change. Until 2026-12-24 it was frozen until a redesign. Read it before you "improve" `InMemoryStore.cs` or satisfy a linter by rewriting engine code.
 
-- **Status:** Accepted, with the redesign itself **planned and not yet specified**. The commits record the freeze: `4762f2a` says "No cache logic changes: engine files only get namespaces, extracted constants with identical values, unsealing and base-class overrides", and `d4202c7` says "No changes under src/Semdis.InMemory". The `.editorconfig` states it directly.
+- **Status:** Accepted. **Amended 2026-12-24:** the freeze is lifted. The rest of this record is the history of the freeze.
+
+## Amendment of 2026-12-24
+
+The redesign was proposed as five small steps in [issue 42](https://github.com/redd34/Semdis/issues/42). Step 1 is done, steps 2 to 5 are open.
+
+| Step | State |
+|---|---|
+| 1. Faster scan | Done as the opt-in two-step index ([ADR 0018](0018-two-step-index-is-opt-in-and-exact.md)) |
+| 2. Better match checks: several candidates, outside the lock, with the question text | Open |
+| 3. Scans that do not block writers | Open. Measure again first |
+| 4. Exact entry limits and capacity for each tenant | Open ([issue 27](https://github.com/redd34/Semdis/issues/27)) |
+| 5. Smaller contracts: in-memory bookkeeping out of `CacheEntry` | Open. It should land before 1.0 |
+
+The engine may now change under these rules:
+
+- **One small change at a time**, for a reason written down here or in a record of its own. Not to satisfy a linter.
+- The existing engine tests and the conformance kit pass unchanged, unless the change is to a contract.
+- **Numbers from before and after** for lookups and writes. Lookups stay free of allocations.
+- Each of the steps 2 to 5 is agreed with the owner before it is built.
+
+First change under these rules: **sources count** ([ADR 0025](0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md)). `InMemoryStore.TryStore` adds the size of an answer's sources to the estimate, and `NormalizeTags` counts the tags of sources apart from the caller's. Locking, eviction and lookups are unchanged. On an Apple M4 Max with 1,000 entries of 384 dimensions, an exact hit took 49.7 ns (49.6 before), a semantic lookup 36.6 microseconds (36.7) and a replacing write 573 ns (563), with the same allocations.
 
 ## Context
 
@@ -10,7 +31,7 @@ The engine is the part of Semdis with the strictest promises: thread-safe (one r
 
 ## Decision
 
-- Do not change engine logic in `src/Semdis.InMemory` until the redesign. Allowed: namespace moves, constants extraction with identical values, unsealing, base-class overrides (what the restructure did).
+- (Until the amendment above.) Do not change engine logic in `src/Semdis.InMemory` until the redesign. Allowed: namespace moves, constants extraction with identical values, unsealing, base-class overrides (what the restructure did).
 - When an analyzer flags engine code, **configure that rule off for the file with a reason** instead of rewriting. The existing examples are in `.editorconfig`: `InMemoryStore.cs` (`S3267`, `S1121`, some ReSharper rules) and `QuestionKey.cs`. The comment there reads: "rewriting these would change engine logic or structure, which is frozen until the planned engine redesign."
 - New behaviour goes **around** the engine (the `Semdis` facade, the chat middleware, new components behind the existing interfaces), not inside it.
 - The contracts in `Semdis.Abstractions` (`ISemdisStore`, `ISemdisCacheEngine`, the component interfaces) are the stable seam. The component interfaces are `[Experimental("SEMDIS001")]` until 1.0, so they can still change when the redesign lands.
@@ -21,9 +42,6 @@ The engine is the part of Semdis with the strictest promises: thread-safe (one r
 - Bugs in the engine are the exception: raise them with the owner first.
 - Documentation of the engine ([components: cache engine](../components/cache-engine/README.md)) describes the code as it is today and will need a rewrite after the redesign.
 - Provider work (databases, new index algorithms) should target the interfaces, not the internals of `InMemoryStore`.
-- What the redesign will look like is **not decided or documented anywhere in the repository**.
-
-> **PLANNED - not built yet:** the engine redesign. Do not treat anything in this docs section as a design for it.
 
 ## Exceptions
 

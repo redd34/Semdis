@@ -162,7 +162,7 @@ These are project rules. The full version lives in the [engineering section](../
 - Extension points come with an abstract `<Concept>Base` template class (for example `QuestionNormalizerBase`, `EvictionPolicyBase`).
 - `sealed` is only for value-like and result types, exceptions, equality records, and the internal engine bookkeeping types on an allowlist (enforced in `tests/Semdis.Architecture.Tests/StructureRulesTests.cs`).
 - `internal` is only for bookkeeping in the engine and the dashboard's collector, the constants classes and the `LoggerMessage` holders.
-- Core engine logic in `Semdis.InMemory` is frozen until the owner's redesign. This is a project policy; nothing in the code marks it.
+- The engine in `Semdis.InMemory` changes in small steps, each with tests and measurements ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)).
 
 ## Key entry points
 

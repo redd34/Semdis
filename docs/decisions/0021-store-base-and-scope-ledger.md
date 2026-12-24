@@ -54,7 +54,7 @@ The floor, each live mark and the version only rise, because a state is only rep
 - Records hidden by an interrupted removal stay until `CompactAsync`, and statistics count them.
 - **Losing a scope state, or restoring an older copy, can make removed answers readable again** on any database.
 - The repo has two protocols: this one, and the transactions of the PostgreSQL store, which did not change.
-- The conformance kit is stricter (73 tests), so a third-party store that passed before may newly fail.
+- The conformance kit is stricter (73 tests when this was decided), so a third-party store that passed before may newly fail.
 - SQL Server has no store yet.
 - The six stores are tested against containers and emulators, not managed services or clusters. Mutation testing has no leg for them yet.
 

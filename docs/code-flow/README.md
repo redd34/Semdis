@@ -2,7 +2,7 @@
 
 **What this is:** the eleven main paths a request takes through Semdis, each with a diagram and a short summary. Read this page for a quick tour. For the full version, with a step table (type, method and file for every step) and "why it works this way" notes, open the illustrated page: [`index.html`](index.html). Locally, open that file in a browser; on GitHub, view it from a clone or a docs site, because GitHub shows HTML as source.
 
-Paths below are relative to the repository root. The engine in `src/Semdis.InMemory` is frozen while the owner plans a redesign, so flows 2 to 7 describe it as it is today. Anything that does not exist yet is marked PLANNED.
+Paths below are relative to the repository root. Flows 2 to 7 describe the engine in `src/Semdis.InMemory` as it is today; it changes in small steps ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)). Anything that does not exist yet is marked PLANNED.
 
 > **PLANNED - not built yet:** a SQL Server store (the plug-in seam exists, and the other database stores use it, see [storage providers](../extending/storage-providers.md)), more vector index algorithms (HNSW, IVF, quantization), a hybrid lexical guard, a standalone dockerized server, and richer serving policies for the chat middleware (a staleness policy and token-savings metrics). The flows below only describe what exists today.
 
