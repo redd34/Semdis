@@ -37,7 +37,7 @@ public class PgVectorStore : ISemdisStore
     private readonly IQuestionNormalizer _normalizer;
     private readonly string _entriesTable;
     private readonly string _versionsTable;
-    private readonly object[] _names;
+    private volatile object[] _names;
     private readonly string[] _indexes;
     private volatile bool _schemaReady;
 
@@ -74,10 +74,12 @@ public class PgVectorStore : ISemdisStore
             _versionsTable,
             table,
             _dimensions,
-            string.Empty, // the sources column in queries, once the table is known to have it
-            .. _settings.KeepSources
-                ? [Sql.SourcesColumn, Sql.SourcesValue, Sql.SourcesUpdate, Sql.VersionValueAfterSources]
-                : new object[] { string.Empty, string.Empty, string.Empty, Sql.VersionValue },
+
+            // Changed once the table is known to have the column for sources.
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            Sql.VersionValue,
         ];
         _indexes =
         [
@@ -125,6 +127,7 @@ public class PgVectorStore : ISemdisStore
         ArgumentNullException.ThrowIfNull(scope);
         byte[] key = KeyOf(question);
         ArgumentNullException.ThrowIfNull(response);
+        response = _settings.KeepSources ? response : response.WithoutSources();
         options?.Validate(nameof(options));
 
         float[] vector = EmbeddingValidator.CreateNormalizedCopy(embedding.Span, scope.EmbeddingDimensions, nameof(embedding));
@@ -132,6 +135,11 @@ public class PgVectorStore : ISemdisStore
         DateTimeOffset? expiresAt = ExpiresAt(now, options?.TimeToLive ?? _settings.TimeToLive);
         var entry = new CacheEntry(Guid.CreateVersion7(now), scope, question, response, options?.Tags, expiresAt); // the constructor drops duplicate tags
         long? expected = options?.ExpectedScopeVersion;
+        await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
+
+        // Read once, so the statement and its parameters agree. A table that has the column gets a value also from a cache that keeps no
+        // sources: null, so the sources of the answer it replaces do not stay in the database.
+        object[] names = _names;
         NpgsqlParameter[] parameters =
         [
             Parameter(entry.Id),
@@ -143,15 +151,13 @@ public class PgVectorStore : ISemdisStore
             Parameter(entry.Tags.ToArray()),
             new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = expiresAt is { } at ? at : DBNull.Value },
             Parameter(now),
-            .. _settings.KeepSources ? [new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)SourcesOf(entry) ?? DBNull.Value }] : Array.Empty<NpgsqlParameter>(),
+            .. WritesSources(names) ? [new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)SourcesOf(entry) ?? DBNull.Value }] : Array.Empty<NpgsqlParameter>(),
             .. expected is { } version ? [Parameter(version)] : Array.Empty<NpgsqlParameter>(),
         ];
 
-        await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
-
         // The statement returns whether the row is new; no row means the version check failed and nothing was written.
         return await QueryAsync(
-            [(expected is null ? Format(Sql.Store) : Format(Sql.StoreIfVersion), parameters)],
+            [(Format(expected is null ? Sql.Store : Sql.StoreIfVersion, names), parameters)],
             row => row.GetBoolean(0) ? StoreResult.Stored(entry) : StoreResult.Replaced(entry),
             StoreResult.RejectedStaleScope(),
             cancellationToken).ConfigureAwait(false);
@@ -264,7 +270,11 @@ public class PgVectorStore : ISemdisStore
     }
 
     // Puts the validated, quoted names and the vector length into a SQL template.
-    private string Format(string sql) => string.Format(CultureInfo.InvariantCulture, sql, _names);
+    private string Format(string sql) => Format(sql, _names);
+
+    private static string Format(string sql, object[] names) => string.Format(CultureInfo.InvariantCulture, sql, names);
+
+    private static bool WritesSources(object[] names) => ((string)names[^1]).Equals(Sql.VersionValueAfterSources, StringComparison.Ordinal);
 
     private static NpgsqlParameter<T> Parameter<T>(T value) => new() { TypedValue = value };
 
@@ -299,7 +309,12 @@ public class PgVectorStore : ISemdisStore
         Guid id = row.GetGuid(0);
         string text = row.GetString(2);
         DateTimeOffset? expiresAt = row.IsDBNull(4) ? null : row.GetFieldValue<DateTimeOffset>(4);
-        string? sources = row.FieldCount > sourcesAt && !row.IsDBNull(sourcesAt) ? SourcesOf(id, row.GetString(sourcesAt)) : null;
+        string? sources = null;
+        if (row.FieldCount > sourcesAt && !row.IsDBNull(sourcesAt) && !TryReadSources(id, row.GetString(sourcesAt), out sources))
+        {
+            return null;
+        }
+
         CachedResponse? response;
         if (_settings.KeepSources || sources is null)
         {
@@ -313,16 +328,19 @@ public class PgVectorStore : ISemdisStore
         return response is null ? null : new CacheEntry(id, scope, row.GetString(1), response, row.GetFieldValue<string[]>(3), expiresAt);
     }
 
-    // The sources are kept with the id of their entry. A writer that does not know the column, such as an older version of the application or a
-    // cache that keeps no sources, replaces the answer and its id but leaves the column, and the old sources must not go with the new answer.
+    // The sources are kept with the id of their entry. A writer that does not know the column, an older version of the
+    // application, replaces the answer and its id but leaves the column, and the old sources must not go with the new answer.
     private static string? SourcesOf(CacheEntry entry) => entry.Response.SerializeSources() is { } sources
         ? entry.Id.ToString(PostgreSqlConstants.Names.SourcesIdFormat) + PostgreSqlConstants.Names.SourcesIdSeparator + sources
         : null;
 
-    private static string? SourcesOf(Guid entryId, string stored)
+    // False when the text is not one this store wrote. The sources of another entry are read, and are none of this one's.
+    private static bool TryReadSources(Guid entryId, string stored, out string? sources)
     {
-        string prefix = entryId.ToString(PostgreSqlConstants.Names.SourcesIdFormat) + PostgreSqlConstants.Names.SourcesIdSeparator;
-        return stored.StartsWith(prefix, StringComparison.Ordinal) ? stored[prefix.Length..] : null;
+        int separator = stored.IndexOf(PostgreSqlConstants.Names.SourcesIdSeparator, StringComparison.Ordinal);
+        bool valid = Guid.TryParseExact(stored.AsSpan(0, Math.Max(separator, 0)), PostgreSqlConstants.Names.SourcesIdFormat, out Guid owner);
+        sources = valid && owner == entryId ? stored[(separator + 1)..] : null;
+        return valid;
     }
 
     // The exact-match key is hashed, so a question of any length fits the unique btree index. The mode is part of it, so after a change
@@ -411,20 +429,25 @@ public class PgVectorStore : ISemdisStore
         if (!IsComplete(state) && _createSchema)
         {
             RequireIterativeScans(state);
-            string[] ddl =
-            [
-                Sql.LockSchema,
-                Sql.CreateExtension,
-                Format(Sql.CreateSchema),
-                Format(Sql.CreateEntries),
-                .. _useHnswIndex ? [Format(Sql.CreateVectorIndex)] : Array.Empty<string>(),
-                Format(Sql.CreateTagIndex),
-                Format(Sql.CreateExpiryIndex),
-                Format(Sql.CreateVersions),
 
-                // Last, so the limited wait for the table's lock applies to nothing else.
-                .. _settings.KeepSources && state is { Dimensions: not null, HasSources: false } ? [Sql.LimitLockWait, Format(Sql.AddSources)] : Array.Empty<string>(),
-            ];
+            // When only the column is missing, nothing else runs: even CREATE INDEX IF NOT EXISTS waits for a lock on the table.
+            string[] addSources = _settings.KeepSources && !state.HasSources ? [Sql.LimitLockWait, Format(Sql.AddSources)] : [];
+            string[] vectorIndex = _useHnswIndex ? [Format(Sql.CreateVectorIndex)] : [];
+            string[] ddl = IsComplete(state with { HasSources = true })
+                ? [Sql.LockSchema, .. addSources]
+                : [
+                    Sql.LockSchema,
+                    Sql.CreateExtension,
+                    Format(Sql.CreateSchema),
+                    Format(Sql.CreateEntries),
+                    .. vectorIndex,
+                    Format(Sql.CreateTagIndex),
+                    Format(Sql.CreateExpiryIndex),
+                    Format(Sql.CreateVersions),
+
+                    // Also for a table that did not exist a moment ago: an older version of the application may have just made it.
+                    .. addSources,
+                ];
             try
             {
                 await ExecuteAsync([.. ddl.Select(sql => (sql, Array.Empty<NpgsqlParameter>()))], cancellationToken).ConfigureAwait(false);
@@ -456,7 +479,7 @@ public class PgVectorStore : ISemdisStore
 
         if (state.HasSources)
         {
-            _names[5] = Sql.SourcesColumn;
+            _names = [.. _names[..5], Sql.SourcesColumn, Sql.SourcesValue, Sql.SourcesUpdate, Sql.VersionValueAfterSources];
         }
 
         _schemaReady = true;

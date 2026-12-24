@@ -36,6 +36,8 @@ Semdis.InMemory.InMemoryStoreOptions
 Semdis.InMemory.InMemoryStoreOptions.ExactMatch.get -> Semdis.Abstractions.Matching.ExactMatchMode
 Semdis.InMemory.InMemoryStoreOptions.ExactMatch.init -> void
 Semdis.InMemory.InMemoryStoreOptions.InMemoryStoreOptions() -> void
+Semdis.InMemory.InMemoryStoreOptions.KeepSources.get -> bool
+Semdis.InMemory.InMemoryStoreOptions.KeepSources.init -> void
 Semdis.InMemory.InMemoryStoreOptions.MaxBytes.get -> long?
 Semdis.InMemory.InMemoryStoreOptions.MaxBytes.init -> void
 Semdis.InMemory.InMemoryStoreOptions.MaxEntries.get -> int?

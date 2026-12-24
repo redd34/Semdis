@@ -1,7 +1,9 @@
+using System.Buffers;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Semdis.Abstractions.Constants;
 using Semdis.Abstractions.Scoping;
@@ -15,6 +17,8 @@ namespace Semdis.Abstractions.Results;
 /// <remarks>Several sources of one entry may have the same id, such as two passages of one document.</remarks>
 public sealed record CachedSource
 {
+    private static readonly JsonWriterOptions s_plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     /// <summary>The longest <see cref="Id"/>, in characters.</summary>
     public const int MaxIdLength = AbstractionsConstants.Limits.MaxSourceIdLength;
 
@@ -92,7 +96,7 @@ public sealed record CachedSource
     /// the fields that its settings name.
     /// </summary>
     /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">A name is not well-formed text, or a value is a <see langword="default"/> <see cref="JsonElement"/>.</exception>
+    /// <exception cref="ArgumentException">A name or a text in a value is not well formed, a value is a <see langword="default"/> <see cref="JsonElement"/>, or one is nested more than 64 levels deep.</exception>
     public IReadOnlyDictionary<string, JsonElement> Metadata
     {
         get;
@@ -103,11 +107,7 @@ public sealed record CachedSource
             foreach ((string name, JsonElement element) in value)
             {
                 Checked(name, int.MaxValue, nameof(Metadata));
-
-                // A clone does not depend on the document the caller parsed, which the caller may dispose.
-                copy.Add(name, element.ValueKind == JsonValueKind.Undefined
-                    ? throw new ArgumentException(AbstractionsConstants.Messages.SourceMetadataUndefined, nameof(value))
-                    : element.Clone());
+                copy.Add(name, Plain(element));
             }
 
             field = copy.AsReadOnly();
@@ -118,6 +118,27 @@ public sealed record CachedSource
     /// Gets the tag that an entry carries for this source when its cache allows removal by source. It holds a hash of <see cref="Id"/>, not the id.
     /// </summary>
     public string RemovalTag => AbstractionsConstants.Sources.TagPrefix + Convert.ToHexStringLower(SHA256.HashData(Encoding.Unicode.GetBytes(Id)));
+
+    // Written out and parsed again, so what is kept is strict JSON that is always read back: the caller's parser may have allowed comments,
+    // trailing commas or more depth. The copy also does not depend on the caller's document, which may be disposed.
+    private static JsonElement Plain(JsonElement element)
+    {
+        try
+        {
+            var buffer = new ArrayBufferWriter<byte>();
+            using (var json = new Utf8JsonWriter(buffer, s_plain))
+            {
+                element.WriteTo(json);
+            }
+
+            using JsonDocument document = JsonDocument.Parse(buffer.WrittenMemory, new JsonDocumentOptions { MaxDepth = AbstractionsConstants.Sources.MaxMetadataDepth });
+            return document.RootElement.Clone();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or JsonException or ArgumentException)
+        {
+            throw new ArgumentException(string.Format(CultureInfo.InvariantCulture, AbstractionsConstants.Messages.SourceMetadataInvalid, AbstractionsConstants.Sources.MaxMetadataDepth), nameof(element), exception);
+        }
+    }
 
     private static string? Checked(string? value, int maxLength, string name)
     {

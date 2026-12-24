@@ -98,8 +98,7 @@ public class MeteredStore : ISemdisStore
             throw;
         }
 
-        // Only the codes of the size limits are a closed set. A policy writes its own, which could be anything.
-        SemdisCacheTelemetry.RecordWrite(_cacheName, WriteResult(result.Status), start, result.Status == StoreStatus.RejectedTooLarge ? result.Reason : null);
+        SemdisCacheTelemetry.RecordWrite(_cacheName, WriteResult(result.Status), start, result.Reason is { } reason && SemdisConstants.Rejections.SizeCodes.Contains(reason) ? reason : null);
         return result;
     }
 

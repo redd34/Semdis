@@ -276,6 +276,7 @@ public abstract partial class SemdisStoreBase : ISemdisStore
         ArgumentNullException.ThrowIfNull(scope);
         string key = KeyOf(question);
         ArgumentNullException.ThrowIfNull(response);
+        response = _settings.KeepSources ? response : response.WithoutSources();
         RequireWellFormed(response.Text, nameof(response));
         options?.Validate(nameof(options));
         string[] tags = [.. (options?.Tags ?? []).Distinct(StringComparer.Ordinal)];
@@ -296,7 +297,7 @@ public abstract partial class SemdisStoreBase : ISemdisStore
             expiresAt = from + Math.Min(timeToLive.Ticks / TimeSpan.TicksPerMicrosecond, StoreRecord.NeverExpires - from);
         }
 
-        var record = new StoreRecord(scope.Fingerprint, key, Guid.CreateVersion7(now), ScopeVersion: 0, question, response.Text, tags, vector, expiresAt) { Sources = _settings.KeepSources ? response.SerializeSources() : null };
+        var record = new StoreRecord(scope.Fingerprint, key, Guid.CreateVersion7(now), ScopeVersion: 0, question, response.Text, tags, vector, expiresAt) { Sources = response.SerializeSources() };
         CacheEntry entry = EntryOf(scope, record, response);
         long version = Ledger.VersionOf(await ReadStateAsync(record.Scope, cancellationToken).ConfigureAwait(false));
 

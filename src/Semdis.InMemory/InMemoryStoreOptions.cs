@@ -131,6 +131,9 @@ public class InMemoryStoreOptions
         }
     }
 
+    /// <summary>Gets a value indicating whether the sources of an answer are kept with it. When <see langword="false"/> they are dropped, and a list of sources without an answer is refused.</summary>
+    public bool KeepSources { get; init; } = true;
+
     /// <summary>Gets the clock used for expiry. The default is <see cref="TimeProvider.System"/>.</summary>
     /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
     public TimeProvider TimeProvider

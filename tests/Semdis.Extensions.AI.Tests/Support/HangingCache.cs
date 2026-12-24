@@ -46,6 +46,8 @@ internal sealed class HangingScoped(ISemdisScopedCache inner, HangingCache owner
 
     public ValueTask<int> RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) => inner.RemoveByTagAsync(tag, cancellationToken);
 
+    public ValueTask<int> RemoveBySourceAsync(string sourceId, CancellationToken cancellationToken = default) => inner.RemoveBySourceAsync(sourceId, cancellationToken);
+
     public ValueTask<int> InvalidateScopeAsync(CancellationToken cancellationToken = default) => inner.InvalidateScopeAsync(cancellationToken);
 
     private async ValueTask<long> AfterAsync(ValueTask step, CancellationToken cancellationToken)

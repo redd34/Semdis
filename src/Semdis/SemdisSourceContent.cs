@@ -1,6 +1,10 @@
 namespace Semdis;
 
 /// <summary>What a cache saves of each source of an answer.</summary>
+/// <remarks>
+/// The configuration binder adds up names that are separated by commas. The values are chosen so that no sum is a defined value: such a setting
+/// fails at startup and never saves more than was meant.
+/// </remarks>
 public enum SemdisSourceContent
 {
     /// <summary>Nothing.</summary>
@@ -13,5 +17,5 @@ public enum SemdisSourceContent
     References = 2,
 
     /// <summary>Also the passage.</summary>
-    Passages = 3,
+    Passages = 4,
 }

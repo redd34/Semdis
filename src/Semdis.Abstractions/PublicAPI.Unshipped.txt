@@ -98,6 +98,7 @@ Semdis.Abstractions.Results.CachedResponse.HasAnswer.get -> bool
 Semdis.Abstractions.Results.CachedResponse.SerializeSources() -> string?
 Semdis.Abstractions.Results.CachedResponse.Sources.get -> System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CachedSource!>!
 Semdis.Abstractions.Results.CachedResponse.Text.get -> string!
+Semdis.Abstractions.Results.CachedResponse.WithoutSources() -> Semdis.Abstractions.Results.CachedResponse!
 Semdis.Abstractions.Results.CachedSource.<Clone>$() -> Semdis.Abstractions.Results.CachedSource!
 Semdis.Abstractions.Results.CachedSource.CachedSource(string! id) -> void
 Semdis.Abstractions.Results.CachedSource.Citations.get -> System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CachedSourceSpan>!

@@ -47,7 +47,7 @@ A database store may differ from `InMemoryStore` in five ways, and no other:
 
 ## PostgreSQL with pgvector
 
-`Semdis.Storage.PostgreSql` (`src/Semdis.Storage.PostgreSql`) is the first database store. It references `Semdis.Abstractions` and Npgsql only, and reports `Baseline | Tags | TimeToLive`. It passes the conformance kit against a real PostgreSQL with pgvector (`tests/Semdis.Storage.PostgreSql.Tests`; the nine skipped kit tests are the two size-limit tests, the two refusal tests for capabilities it has, the four tests for stores built on `SemdisStoreBase`, and the second-instance test, which its kit class does not turn on). It implements `ISemdisStore` directly, with its own transaction design, not `SemdisStoreBase`. It needs **pgvector 0.8 or later**: the first call fails with a clear `InvalidOperationException` on an older version. Only the optional HNSW index relies on it (for iterative index scans), but the check always applies, so turning that index on never needs an upgrade.
+`Semdis.Storage.PostgreSql` (`src/Semdis.Storage.PostgreSql`) is the first database store. It references `Semdis.Abstractions` and Npgsql only, and reports `Baseline | Tags | TimeToLive | Sources`. It passes the conformance kit against a real PostgreSQL with pgvector (`tests/Semdis.Storage.PostgreSql.Tests`; the nine skipped kit tests are the two size-limit tests, the two refusal tests for capabilities it has, the four tests for stores built on `SemdisStoreBase`, and the second-instance test, which its kit class does not turn on). It implements `ISemdisStore` directly, with its own transaction design, not `SemdisStoreBase`. It needs **pgvector 0.8 or later**: the first call fails with a clear `InvalidOperationException` on an older version. Only the optional HNSW index relies on it (for iterative index scans), but the check always applies, so turning that index on never needs an upgrade.
 
 ### Register it
 
@@ -118,8 +118,8 @@ A table made by an earlier version has no `sources` column. A cache that saves n
 ALTER TABLE "public"."semdis_orders" ADD COLUMN IF NOT EXISTS sources text;
 ```
 
-- It changes only the catalog, but it needs an exclusive lock for a moment. The store waits at most 5 seconds for it, fails the call if a long query holds the table, and tries again on the next call.
-- Instances of an earlier version can go on using the table. When one of them replaces an answer it leaves the column, so the store keeps the entry's id with the sources and ignores sources of another entry.
+- It changes only the catalog, but it needs the owner of the table and an exclusive lock for a moment. The store waits at most 5 seconds for it, fails the call if a long query holds the table, and tries again on the next call.
+- **Upgrade every instance before you set `Sources:Save`.** An earlier version works with the new column, but it cannot read an entry with more than 16 tags (its own and one for each document), and takes a list without an answer for an empty answer. When one of them replaces an answer it leaves the column, so the store keeps the entry's id with the sources and ignores sources of another entry.
 - On an Apple M4 Max with a local PostgreSQL 18 and 2,000 entries of 384 dimensions in one scope, sources of 2 KB did not change the lookup times (0.3 ms exact, 0.8 ms semantic). Sources of 64 KB, the default limit, made them 0.5 and 1.2 ms, and a write 2 ms instead of about 1.
 
 ### Storage of the vectors
@@ -449,7 +449,7 @@ Why a factory and not just a store? To build a store you need the cache name, th
 | Member | What it is for |
 |---|---|
 | `CacheName` | Name the table, collection or key prefix. |
-| `Settings` | A `StoreSettings` record: `SimilarityThreshold`, `ExactMatch`, `TimeToLive`, `MaxEntries`, `MaxBytes`, `MaxEntryBytes`. It lives in `Semdis.Abstractions`, so your package needs no other Semdis package. |
+| `Settings` | A `StoreSettings` record: `SimilarityThreshold`, `ExactMatch`, `TimeToLive`, `MaxEntries`, `MaxBytes`, `MaxEntryBytes`, `KeepSources`. It lives in `Semdis.Abstractions`, so your package needs no other Semdis package. |
 | `Embedder` | `EmbedderIdentity`: the model id and the vector length. |
 | `Services` | The container, or `null` when the cache is built without dependency injection. Read connection strings and clients from it. |
 | `TimeProvider` | The clock. Use it for expiry so tests can move time. |
@@ -560,7 +560,7 @@ Provider settings (connection string, table name) can be read through `Configure
 
 `tests/Semdis.Testing.SampleProvider` is a complete provider built the way a package outside this repo would be: it references only `Semdis.Abstractions`. It is not shipped. Copy it as the template for a new provider. It shows:
 
-- `SampleStoreFactory` ([source](../../tests/Semdis.Testing.SampleProvider/SampleStoreFactory.cs)): derives from `SemdisStoreFactoryBase` and reports `Baseline | Tags | TimeToLive`.
+- `SampleStoreFactory` ([source](../../tests/Semdis.Testing.SampleProvider/SampleStoreFactory.cs)): derives from `SemdisStoreFactoryBase` and reports `Baseline | Tags | TimeToLive | Sources`.
 - `SampleStore` ([source](../../tests/Semdis.Testing.SampleProvider/SampleStore.cs)): derives from `SemdisStoreBase` and implements the six members and `InitializeAsync`, each in a few lines. It keeps every cache's data apart with `context.CacheName`, and leaves the content out of a listing that does not ask for it.
 - `SampleDatabase` ([source](../../tests/Semdis.Testing.SampleProvider/SampleDatabase.cs)): the "database", in memory, where each method is one atomic operation. A test can pause or fail any call, which is how `tests/Semdis.Testing.Tests` checks the races and crashes of the base class.
 

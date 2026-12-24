@@ -83,7 +83,10 @@ public sealed class SourceGuardStoreTests
     {
         await _inner.StoreAsync(s_scope, Question, new CachedResponse([Full()]), s_vector, cancellationToken: Ct);
 
-        Assert.False((await Guard(SemdisSourceContent.None).FindExactAsync(s_scope, Question, Ct)).IsHit);
+        SourceGuardStore none = Guard(SemdisSourceContent.None);
+
+        Assert.False((await none.FindExactAsync(s_scope, Question, Ct)).IsHit);
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await none.TryStoreAsync(s_scope, "other", new CachedResponse([Full()]), s_vector, cancellationToken: Ct));
     }
 
     public static TheoryData<string, Action<SemdisSourceOptions>, CachedSource[], CachedSource[]> Limits
@@ -166,9 +169,10 @@ public sealed class SourceGuardStoreTests
     [Fact]
     public async Task Entry_Limit_Counts_The_Text_The_Vector_The_Tags_And_The_Sources()
     {
-        var response = new CachedResponse("é", [new CachedSource("a")]);
-        long bytes = Question.Length + 2 + (8 * sizeof(float)) + "own".Length + response.SerializeSources()!.Length;
-        ValueTask<StoreResult> Store(long limit) => Guard(SemdisSourceContent.Ids, o => o.AllowRemovalBySource = false, maxEntryBytes: limit)
+        // Two passages of one document give one tag, which the entry keeps once.
+        var response = new CachedResponse("é", [new CachedSource("a"), new CachedSource("a")]);
+        long bytes = Question.Length + 2 + (8 * sizeof(float)) + "own".Length + response.Sources[0].RemovalTag.Length + response.SerializeSources()!.Length;
+        ValueTask<StoreResult> Store(long limit) => Guard(SemdisSourceContent.Ids, maxEntryBytes: limit)
             .TryStoreAsync(s_scope, Question, response, s_vector, new CacheEntryOptions { Tags = ["own"] }, Ct);
 
         StoreResult refused = await Store(bytes - 1);

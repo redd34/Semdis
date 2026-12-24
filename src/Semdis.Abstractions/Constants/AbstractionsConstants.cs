@@ -45,8 +45,11 @@ internal static class AbstractionsConstants
         /// <summary>The format. A reader that does not know the number reports a miss, so any change to what a source can say takes a new one.</summary>
         internal const int Format = 1;
 
-        /// <summary>The deepest nesting that is read back. Metadata values may be nested.</summary>
-        internal const int MaxDepth = 1000;
+        /// <summary>The deepest nesting of one metadata value.</summary>
+        internal const int MaxMetadataDepth = 64;
+
+        /// <summary>The deepest nesting that is read back: a metadata value inside the list of sources.</summary>
+        internal const int MaxDepth = MaxMetadataDepth + 8;
 
         /// <summary>The property for the list of sources.</summary>
         internal const string ListProperty = "s";
@@ -168,8 +171,14 @@ internal static class AbstractionsConstants
         /// <summary>Message for a citation that is not a part of a text.</summary>
         internal const string SourceSpanInvalid = "A citation must not start before the answer or end before it starts.";
 
-        /// <summary>Message for a metadata value that is a default JsonElement.</summary>
-        internal const string SourceMetadataUndefined = "A metadata value must be a JSON value, not a default JsonElement.";
+        /// <summary>Composite format for a metadata value that cannot be kept: the deepest nesting allowed.</summary>
+        internal const string SourceMetadataInvalidFormat = "A metadata value must be a JSON value with well-formed text, nested at most {0} levels deep.";
+
+        /// <summary>The parsed form of <see cref="SourceMetadataInvalidFormat"/>, cached for repeated use.</summary>
+        internal static readonly CompositeFormat SourceMetadataInvalid = CompositeFormat.Parse(SourceMetadataInvalidFormat);
+
+        /// <summary>Message for a list of sources given to a store whose cache keeps none.</summary>
+        internal const string SourcesNotKept = "The response has no answer, only sources, and the cache saves none.";
 
         /// <summary>Message for a list of sources with a null in it.</summary>
         internal const string SourceNull = "A source is null.";

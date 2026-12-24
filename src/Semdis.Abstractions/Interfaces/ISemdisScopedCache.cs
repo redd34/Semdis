@@ -66,7 +66,7 @@ public interface ISemdisScopedCache
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The number removed.</returns>
     /// <exception cref="InvalidOperationException">The cache does not save sources, or its settings do not allow removal by source.</exception>
-    ValueTask<int> RemoveBySourceAsync(string sourceId, CancellationToken cancellationToken = default) => RemoveByTagAsync(new CachedSource(sourceId).RemovalTag, cancellationToken);
+    ValueTask<int> RemoveBySourceAsync(string sourceId, CancellationToken cancellationToken = default);
 
     /// <summary>Removes every entry in the scope and invalidates in-flight stores.</summary>
     /// <param name="cancellationToken">A cancellation token.</param>

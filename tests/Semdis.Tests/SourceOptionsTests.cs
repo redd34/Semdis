@@ -53,6 +53,15 @@ public sealed class SourceOptionsTests
         Assert.Equal(["department", "page"], sources.MetadataFields.Order(StringComparer.Ordinal));
     }
 
+    // The binder adds up the names. The sum must not be a setting that saves more than either of them.
+    [Theory]
+    [InlineData("Ids, References")]
+    [InlineData("Ids, Passages")]
+    [InlineData("References, Passages")]
+    [InlineData("Everything")]
+    public void Value_That_Is_Not_One_Name_Fails(string save)
+        => Assert.ThrowsAny<Exception>(() => Read(new() { ["Semdis:Caches:docs:Sources:Save"] = save }));
+
     public static TheoryData<string, Action<SemdisSourceOptions>> Invalid => new()
     {
         { "Sources:Save", o => o.Save = (SemdisSourceContent)9 },

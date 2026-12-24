@@ -73,20 +73,57 @@ public sealed partial class PgVectorStoreTests
         Assert.Equal(0, (await store.GetStatsAsync(Ct)).EntryCount);
     }
 
-    // The writer that does not use the column sends what an older version sends: it replaces the answer and its id, and leaves the column.
+    // What an older version of the application does: it replaces the answer and its id, and leaves the column it does not know.
     [Fact]
-    public async Task AnswerReplacedByAWriterThatDoesNotKnowTheColumn_DoesNotGetTheSourcesOfTheOldAnswer()
+    public async Task AnswerReplacedByAnOlderVersion_DoesNotGetTheSourcesOfTheOldAnswer()
     {
         database.RequireDatabase();
         string schema = database.NewSchema();
         ISemdisStore store = Open(schema, keepSources: true);
         await store.StoreAsync(s_scope, Question, s_withSource, Axis(), cancellationToken: Ct);
 
-        await Open(schema, keepSources: false).StoreAsync(s_scope, Question, s_answer, Axis(), cancellationToken: Ct);
+        await ExecuteAsync(database.DataSource, $"UPDATE \"{schema}\".\"semdis_test\" SET id = gen_random_uuid(), response = 'newer'");
 
         CachedResponse found = (await store.FindExactAsync(s_scope, Question, Ct)).Entry!.Response;
-        Assert.Equal(s_answer.Text, found.Text);
+        Assert.Equal("newer", found.Text);
         Assert.Empty(found.Sources);
+    }
+
+    [Theory]
+    [InlineData("sources || '}'")]
+    [InlineData("substr(sources, 5)")]
+    [InlineData("'x'")]
+    public async Task SourcesThatCannotBeRead_MakeTheEntryAMiss(string damaged)
+    {
+        database.RequireDatabase();
+        string schema = database.NewSchema();
+        ISemdisStore store = Open(schema, keepSources: true);
+        await store.StoreAsync(s_scope, Question, s_withSource, Axis(), cancellationToken: Ct);
+
+        await ExecuteAsync(database.DataSource, $"UPDATE \"{schema}\".\"semdis_test\" SET sources = {damaged}");
+
+        Assert.False((await store.FindExactAsync(s_scope, Question, Ct)).IsHit);
+        Assert.False((await store.FindSimilarAsync(s_scope, Axis(), cancellationToken: Ct)).IsHit);
+    }
+
+    // A waiting ALTER TABLE makes every later query of the table wait behind it, so it must give up soon.
+    [Fact]
+    public async Task ColumnIsNotWaitedForLong_WhenTheTableIsInUse_AndIsAddedLater()
+    {
+        string schema = await OldTableAsync();
+        ISemdisStore store = Open(schema, keepSources: true);
+        await using (NpgsqlConnection busy = await database.DataSource.OpenConnectionAsync(Ct))
+        {
+            await using NpgsqlTransaction writing = await busy.BeginTransactionAsync(Ct);
+            await using var write = new NpgsqlCommand($"DELETE FROM \"{schema}\".\"semdis_test\"", busy, writing);
+            await write.ExecuteNonQueryAsync(Ct);
+
+            PostgresException error = await Assert.ThrowsAsync<PostgresException>(async () => await store.GetStatsAsync(Ct).AsTask().WaitAsync(TimeSpan.FromSeconds(20), Ct));
+            Assert.Equal(PostgresErrorCodes.LockNotAvailable, error.SqlState);
+        }
+
+        Assert.Equal(0, (await store.GetStatsAsync(Ct)).EntryCount);
+        Assert.True(await HasColumnAsync(schema));
     }
 
     [Fact]
@@ -102,5 +139,10 @@ public sealed partial class PgVectorStoreTests
 
         Assert.Empty((await now.FindExactAsync(s_scope, Question, Ct)).Entry!.Response.Sources);
         Assert.False((await now.FindExactAsync(s_scope, "list", Ct)).IsHit);
+
+        // An answer it replaces does not leave its sources in the database.
+        await now.StoreAsync(s_scope, Question, s_answer, Axis(), cancellationToken: Ct);
+        await using NpgsqlCommand left = database.DataSource.CreateCommand($"SELECT count(sources) FROM \"{schema}\".\"semdis_test\" WHERE question = '{Question.Replace("'", "''", StringComparison.Ordinal)}'");
+        Assert.Equal(0L, await left.ExecuteScalarAsync(Ct));
     }
 }

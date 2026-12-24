@@ -56,11 +56,11 @@ What the cache saves of the documents an answer came from (`CachedResponse.Sourc
 | Name | Type | Default | Meaning | Valid range |
 |---|---|---|---|---|
 | `Save` | `SemdisSourceContent` | `None` | What is saved of each source; see the next table. | a defined value; the store must report `StoreCapabilities.Sources` |
-| `MetadataFields` | `ISet<string>` | empty | The metadata fields that are saved. Every other field is dropped. The names of all layers are added together; call `Clear` in code to start again. | empty when `Save` is `Ids` |
+| `MetadataFields` | `ISet<string>` | empty | The metadata fields that are saved. Every other field is dropped; a named field is saved with everything nested in it. The names of all layers are added together; call `Clear` in code to start again. | empty when `Save` is `Ids` |
 | `MaxSources` | `int` | 20 | Most sources of one answer. | 1 to 64 |
 | `MaxPassageChars` | `int` | 2000 | Longest passage. | greater than 0 |
 | `MaxTotalBytes` | `int` | 65536 | Most bytes the sources of one answer take together, as they are stored. | greater than 0 |
-| `AllowRemovalBySource` | `bool` | `true` | Adds a tag for each document to the entry, so `RemoveBySourceAsync` can find it. Turn it off if you never remove by document. | needs a store with tags |
+| `AllowRemovalBySource` | `bool` | `true` | Adds a tag for each document to the entry, so `RemoveBySourceAsync` can find it. Turn it off if you never remove by document. Entries written while it is off are not found later. | needs a store with tags |
 
 | `Save` | What is saved |
 |---|---|
@@ -88,10 +88,11 @@ CacheLookupResult hit = await cache.GetAsync(question);   // hit.Entry.Response.
 await cache.RemoveBySourceAsync("kb/returns.md");         // the document changed: every answer of this scope that used it goes
 ```
 
-- **An answer that breaks a limit is not cached**, and nothing is cut short. `SetAsync` returns `null`, `GetOrCreateAsync` still returns the answer, and the write is counted as `rejected_too_large` with the reason.
+- **An answer that breaks a limit is not cached**, and nothing is cut short. `SetAsync` returns `null`, `GetOrCreateAsync` still returns the answer, and the write is counted as `rejected_too_large`, with the reason when a limit of `Sources` refused.
 - **Only a list of documents** can be cached too: `new CachedResponse(sources)`, with `HasAnswer` `false`. Use a cache of its own for it, because one question has one entry.
 - **Your own rule** decides last: `c.UseSourcePolicy(_ => new TrustedSourcesOnly())`, an `ISourcePolicy`. It must be fast and do no I/O. If it throws, the answer is not cached.
-- A stricter `Save` also holds for entries written before it. A looser one does not bring back what was not saved.
+- A stricter `Save` also holds for entries written before it. A looser one does not bring back what was not saved. The limits and the policy apply to writes only.
+- **Upgrade every instance first, then set `Save`.** An earlier version that shares the database cannot read an entry with more than 16 tags, and takes a list without an answer for an empty answer.
 - The limits stop floods, not a small wrong passage. See [what protects you](../../guides/privacy-and-isolation.md#sources-of-answers).
 
 ### SemdisEmbeddingOptions (`Embedding`)

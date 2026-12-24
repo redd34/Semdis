@@ -69,6 +69,25 @@ public sealed class ServeWrongAnswerTests
         Assert.All(rig.Observer.Outcomes, o => Assert.Equal("non_text", o.AdmissionCode));
     }
 
+    // An application can put a list of documents without an answer into the cache of its chat. It is not an empty answer.
+    [Fact]
+    public async Task List_of_sources_without_an_answer_is_never_served()
+    {
+        using var rig = Rig.Serve(cache: o => o.Sources.Save = SemdisSourceContent.Ids);
+        CacheScope? scope = null;
+        rig.Store.OnFindExact = seen => scope = seen;
+        await rig.SendAsync(Question);
+        float[] vector = new float[scope!.EmbeddingDimensions];
+        vector[0] = 1f;
+        await rig.Store.Inner.StoreAsync(scope, Question, new CachedResponse([new CachedSource("a")]), vector, cancellationToken: TestContext.Current.CancellationToken);
+
+        ChatResponse response = await rig.SendAsync(Question);
+
+        Assert.NotEmpty(response.Text);
+        Assert.Equal(2, rig.Inner.Calls);
+        Assert.Equal("no_answer", rig.Observer.Outcomes[1].RejectionCode);
+    }
+
     // ---------------------------------------------------------------- Tools
 
     [Fact]

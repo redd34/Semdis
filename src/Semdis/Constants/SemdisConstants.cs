@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text;
 using Semdis.Abstractions.Matching;
 
@@ -157,6 +158,9 @@ internal static class SemdisConstants
 
         /// <summary>The source policy threw.</summary>
         internal const string PolicyError = "source_policy_error";
+
+        /// <summary>The codes of the size limits. Metrics report no other, because a store of someone else could give any text.</summary>
+        internal static readonly FrozenSet<string> SizeCodes = FrozenSet.ToFrozenSet([SourceCount, PassageLength, SourceBytes, EntryBytes], StringComparer.Ordinal);
     }
 
     /// <summary>Metric names, units, tags and values. The meter name and the shared tag keys match the chat middleware's.</summary>

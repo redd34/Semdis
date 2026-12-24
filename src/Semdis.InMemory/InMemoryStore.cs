@@ -100,6 +100,7 @@ public partial class InMemoryStore : ISemdisStore
     private readonly IEvictionPolicy _eviction;
     private readonly bool _evictionObservesAccess;
     private readonly ISizeEstimator _sizeEstimator;
+    private readonly bool _keepSources;
     private readonly ExpiryTracker _expiry = new();
     private readonly TimeSpan? _defaultTimeToLive;
     private readonly int? _maxEntries;
@@ -153,6 +154,7 @@ public partial class InMemoryStore : ISemdisStore
         _maxEntries = options.MaxEntries;
         _maxBytes = options.MaxBytes;
         _maxEntryBytes = options.MaxEntryBytes ?? options.MaxBytes;
+        _keepSources = options.KeepSources;
         _time = options.TimeProvider;
     }
 
@@ -229,6 +231,7 @@ public partial class InMemoryStore : ISemdisStore
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrEmpty(question);
         ArgumentNullException.ThrowIfNull(response);
+        response = _keepSources ? response : response.WithoutSources();
         float[] vector = EmbeddingValidator.CreateNormalizedCopy(embedding, scope.EmbeddingDimensions, nameof(embedding));
         string canonicalKey = CanonicalKeyForStore(question);
         string[] tags = NormalizeTags(options?.Tags, nameof(options));
@@ -250,8 +253,9 @@ public partial class InMemoryStore : ISemdisStore
             // Otherwise the lifetime is beyond the clock's range, which is the same as never expiring.
         }
 
-        long bytes = _sizeEstimator.Estimate(question, canonicalKey, response.Text, vector.Length, tags, expiresAtTimestamp != long.MaxValue)
-            + DefaultSizeEstimator.EstimateSourceBytes(response.Sources);
+        long bytes = _sizeEstimator.Estimate(question, canonicalKey, response.Text, vector.Length, tags, expiresAtTimestamp != long.MaxValue);
+        long sourceBytes = DefaultSizeEstimator.EstimateSourceBytes(response.Sources);
+        bytes = bytes > long.MaxValue - sourceBytes ? long.MaxValue : bytes + sourceBytes; // never a negative size, which would pass the limits
         if (_maxEntryBytes is long cap && bytes > cap)
         {
             return new StoreResult(StoreStatus.RejectedTooLarge, null, bytes);

@@ -29,9 +29,6 @@ public class SourceGuardStore(string cacheName, ISemdisStore inner, SemdisSource
     private readonly int _maxTotalBytes = options.MaxTotalBytes;
     private readonly bool _tagSources = options.AllowRemovalBySource;
 
-    /// <summary>Gets the store behind this one.</summary>
-    public ISemdisStore Inner => inner;
-
     /// <inheritdoc/>
     public float SimilarityThreshold => inner.SimilarityThreshold;
 
@@ -90,21 +87,28 @@ public class SourceGuardStore(string cacheName, ISemdisStore inner, SemdisSource
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrEmpty(question);
         ArgumentNullException.ThrowIfNull(response);
-        CachedResponse kept = Project(response);
-        string? serialized = kept.SerializeSources();
-        long bytes = serialized is null ? 0 : Encoding.UTF8.GetByteCount(serialized);
+        if (_save == SemdisSourceContent.None)
+        {
+            response = response.WithoutSources();
+        }
+
+        // The cheap checks come first, so a flood is not copied and written out only to be refused.
+        CachedResponse kept = response;
+        if (response.Sources.Count > _maxSources)
+        {
+            return TooLarge(0, SemdisConstants.Rejections.SourceCount);
+        }
+
+        if (_save == SemdisSourceContent.Passages && response.Sources.Any(source => source.Passage?.Length > _maxPassageChars))
+        {
+            return TooLarge(0, SemdisConstants.Rejections.PassageLength);
+        }
+
+        kept = Project(response);
+        long bytes = 0;
         if (kept.Sources.Count > 0)
         {
-            if (kept.Sources.Count > _maxSources)
-            {
-                return TooLarge(bytes, SemdisConstants.Rejections.SourceCount);
-            }
-
-            if (kept.Sources.Any(source => source.Passage?.Length > _maxPassageChars))
-            {
-                return TooLarge(bytes, SemdisConstants.Rejections.PassageLength);
-            }
-
+            bytes = Encoding.UTF8.GetByteCount(kept.SerializeSources()!);
             if (bytes > _maxTotalBytes)
             {
                 return TooLarge(bytes, SemdisConstants.Rejections.SourceBytes);
@@ -121,7 +125,7 @@ public class SourceGuardStore(string cacheName, ISemdisStore inner, SemdisSource
                 {
                     TimeToLive = options?.TimeToLive,
                     ExpectedScopeVersion = options?.ExpectedScopeVersion,
-                    Tags = [.. options?.Tags ?? [], .. kept.Sources.Select(source => source.RemovalTag)],
+                    Tags = [.. (options?.Tags ?? []).Concat(kept.Sources.Select(source => source.RemovalTag)).Distinct(StringComparer.Ordinal)],
                 };
             }
         }
@@ -131,7 +135,7 @@ public class SourceGuardStore(string cacheName, ISemdisStore inner, SemdisSource
             bytes += Encoding.UTF8.GetByteCount(question)
                 + (long)Encoding.UTF8.GetByteCount(kept.Text)
                 + ((long)embedding.Length * sizeof(float))
-                + (options?.Tags?.Sum(tag => (long)Encoding.UTF8.GetByteCount(tag ?? string.Empty)) ?? 0);
+                + (options?.Tags?.Distinct(StringComparer.Ordinal).Sum(tag => (long)Encoding.UTF8.GetByteCount(tag ?? string.Empty)) ?? 0);
             if (bytes > limit)
             {
                 return TooLarge(bytes, SemdisConstants.Rejections.EntryBytes);

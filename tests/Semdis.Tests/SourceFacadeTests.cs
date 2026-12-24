@@ -58,6 +58,8 @@ public sealed class SourceFacadeTests
 
         Assert.IsType<InMemoryStore>(cache.Store);
         Assert.Empty(entry!.Response.Sources);
+        CacheEntry direct = await cache.Store.StoreAsync(CoverageHelpers.Scope.Bind(cache.Embedder.Identity), "direct", new CachedResponse("answer", [new("a")]), new float[] { 1, 0, 0, 0, 0, 0, 0, 0 }, cancellationToken: Ct);
+        Assert.Empty(direct.Response.Sources); // also past the handle
         Assert.Single(list.Sources);
         Assert.False((await handle.GetAsync("Which documents?", Ct)).IsHit);
         Assert.Contains("Sources:Save", (await Assert.ThrowsAsync<InvalidOperationException>(async () => await handle.SetAsync("x", list, cancellationToken: Ct))).Message, StringComparison.Ordinal);
@@ -67,12 +69,15 @@ public sealed class SourceFacadeTests
     [Fact]
     public async Task Refused_Answer_Is_Still_Returned_To_The_Caller()
     {
-        ISemdisScopedCache cache = Create(SaveReferences, more: b => b.UseSourcePolicy(_ => new RefusingPolicy())).ForScope(CoverageHelpers.Scope);
+        var policy = new SwitchPolicy();
+        ISemdisScopedCache cache = Create(SaveReferences, more: b => b.UseSourcePolicy(_ => policy)).ForScope(CoverageHelpers.Scope);
 
         CachedResponse created = await cache.GetOrCreateAsync(Question, 0, (_, _) => new ValueTask<CachedResponse>(new CachedResponse("answer", [new("a")])), cancellationToken: Ct);
 
         Assert.Equal("answer", created.Text);
         Assert.False((await cache.GetAsync(Question, Ct)).IsHit);
+        policy.Accept = true;
+        Assert.NotNull(await cache.SetAsync(Question, created, cancellationToken: Ct));
     }
 
     [Fact]
@@ -97,8 +102,10 @@ public sealed class SourceFacadeTests
     public void Policy_Factory_That_Returns_Nothing_Fails_With_The_Cache_Name()
         => Assert.Contains("'docs'", Assert.Throws<InvalidOperationException>(() => Create(SaveReferences, more: b => b.UseSourcePolicy(_ => null!))).Message, StringComparison.Ordinal);
 
-    private sealed class RefusingPolicy : ISourcePolicy
+    private sealed class SwitchPolicy : ISourcePolicy
     {
-        public SourceDecision Evaluate(SourcePolicyContext context) => SourceDecision.Reject();
+        public bool Accept { get; set; }
+
+        public SourceDecision Evaluate(SourcePolicyContext context) => Accept ? SourceDecision.Accept : SourceDecision.Reject();
     }
 }

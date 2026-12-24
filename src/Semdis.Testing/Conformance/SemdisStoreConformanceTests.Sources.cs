@@ -40,10 +40,13 @@ public abstract partial class SemdisStoreConformanceTests
         CacheScope scope = ScopeFor();
         var response = new CachedResponse(SemdisTestingConstants.Texts.Answer, FullSources());
         CacheEntry stored = await store.StoreAsync(scope, SemdisTestingConstants.Texts.Question, response, Axis(), cancellationToken: Token);
+        var versioned = new CacheEntryOptions { ExpectedScopeVersion = await store.GetScopeVersionAsync(scope, Token) };
+        await store.TryStoreAsync(scope, SemdisTestingConstants.Texts.SecondQuestion, response, VectorAt(0f), versioned, Token);
 
         CacheEntry?[] entries =
         [
             stored,
+            (await store.FindExactAsync(scope, SemdisTestingConstants.Texts.SecondQuestion, Token)).Entry,
             (await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token)).Entry,
             (await store.FindSimilarAsync(scope, Axis(), cancellationToken: Token)).Entry,
         ];
@@ -51,8 +54,23 @@ public abstract partial class SemdisStoreConformanceTests
         Assert.All(entries, entry =>
         {
             Assert.Equal(SemdisTestingConstants.Texts.Answer, entry?.Response.Text);
-            Assert.Equal(response.SerializeSources(), entry?.Response.SerializeSources());
+            AssertSameSources(response.Sources, entry!.Response.Sources);
         });
+    }
+
+    private static void AssertSameSources(IReadOnlyList<CachedSource> expected, IReadOnlyList<CachedSource> actual)
+    {
+        Assert.Equal(expected.Count, actual.Count);
+        foreach ((CachedSource wanted, CachedSource found) in expected.Zip(actual))
+        {
+            Assert.Equal(wanted.Id, found.Id);
+            Assert.Equal(wanted.Uri, found.Uri);
+            Assert.Equal(wanted.Title, found.Title);
+            Assert.Equal(wanted.Version, found.Version);
+            Assert.Equal(wanted.Passage, found.Passage);
+            Assert.Equal(wanted.Citations, found.Citations);
+            Assert.Equal(wanted.Metadata.ToDictionary(field => field.Key, field => field.Value.GetRawText(), StringComparer.Ordinal), found.Metadata.ToDictionary(field => field.Key, field => field.Value.GetRawText(), StringComparer.Ordinal));
+        }
     }
 
     /// <summary>A list of sources without an answer is stored and found like an answer.</summary>
@@ -85,7 +103,9 @@ public abstract partial class SemdisStoreConformanceTests
         await PutAsync(store, scope, SemdisTestingConstants.Texts.Question, Axis());
         CacheLookupResult third = await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token);
 
+        Assert.Equal(SemdisTestingConstants.Texts.SecondAnswer, second.Entry?.Response.Text);
         Assert.Equal(SemdisTestingConstants.Texts.SourceId, Assert.Single(second.Entry!.Response.Sources).Id);
+        Assert.Equal(SemdisTestingConstants.Texts.Answer, third.Entry?.Response.Text);
         Assert.Empty(third.Entry!.Response.Sources);
     }
 

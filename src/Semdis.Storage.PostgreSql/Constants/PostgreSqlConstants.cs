@@ -89,7 +89,8 @@ internal static class PostgreSqlConstants
     /// <summary>
     /// The SQL. Identifiers are validated and quoted before they are put into a format; every value is a positional parameter.
     /// Format arguments: {0} the quoted schema, {1} the quoted entries table, {2} the quoted versions table, {3} the bare entries
-    /// table name (for index names), {4} the vector dimensions.
+    /// table name (for index names), {4} the vector dimensions, and, when the table has the column for sources, {5} it in a column
+    /// list, {6} its value and {7} its update; {8} is the parameter with the expected scope version.
     /// </summary>
     internal static class Sql
     {
@@ -191,13 +192,13 @@ internal static class PostgreSqlConstants
         /// <summary>Replaces the row with the same scope and key; returns whether the row is new (xmax is 0 only for a fresh insert).</summary>
         private const string Upsert =
             " ON CONFLICT (scope, key_hash) DO UPDATE SET id = excluded.id, question = excluded.question, response = excluded.response, "
-            + "embedding = excluded.embedding, tags = excluded.tags, expires_at = excluded.expires_at, created_at = excluded.created_at{8} RETURNING e.xmax = 0";
+            + "embedding = excluded.embedding, tags = excluded.tags, expires_at = excluded.expires_at, created_at = excluded.created_at{7} RETURNING e.xmax = 0";
 
         /// <summary>The columns written by a store.</summary>
-        private const string InsertInto = "INSERT INTO {1} AS e (id, scope, key_hash, question, response, embedding, tags, expires_at, created_at{6}) ";
+        private const string InsertInto = "INSERT INTO {1} AS e (id, scope, key_hash, question, response, embedding, tags, expires_at, created_at{5}) ";
 
         /// <summary>Stores or replaces an entry: $1 id, $2 scope, $3 key hash, $4 question, $5 response, $6 unit vector, $7 tags, $8 expiry, $9 now and, when the cache keeps sources, $10 sources.</summary>
-        internal const string Store = InsertInto + "VALUES ($1, $2, $3, $4, $5, $6::vector, $7, $8, $9{7})" + Upsert;
+        internal const string Store = InsertInto + "VALUES ($1, $2, $3, $4, $5, $6::vector, $7, $8, $9{6})" + Upsert;
 
         /// <summary>
         /// Like <see cref="Store"/>, but first locks the scope's version row (creating it at 0) and writes only when the version equals the last parameter.
@@ -206,7 +207,7 @@ internal static class PostgreSqlConstants
         /// </summary>
         internal const string StoreIfVersion =
             "WITH locked AS (INSERT INTO {2} AS v (scope, version) VALUES ($2, 0) ON CONFLICT (scope) DO UPDATE SET version = v.version RETURNING v.version) "
-            + InsertInto + "SELECT $1, $2, $3, $4, $5, $6::vector, $7, $8, $9{7} FROM locked WHERE locked.version = {9}" + Upsert;
+            + InsertInto + "SELECT $1, $2, $3, $4, $5, $6::vector, $7, $8, $9{6} FROM locked WHERE locked.version = {8}" + Upsert;
 
         /// <summary>Locks the version row of scope $1 without moving it (creating it at 0).</summary>
         internal const string LockVersion = "INSERT INTO {2} AS v (scope, version) VALUES ($1, 0) ON CONFLICT (scope) DO UPDATE SET version = v.version";

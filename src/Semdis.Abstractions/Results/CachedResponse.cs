@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Semdis.Abstractions.Constants;
 
 namespace Semdis.Abstractions.Results;
@@ -20,6 +21,7 @@ public sealed class CachedResponse
     /// <summary>Initializes a new instance of the <see cref="CachedResponse"/> class.</summary>
     /// <param name="text">The answer text to store.</param>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
+    [JsonConstructor]
     public CachedResponse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -66,6 +68,19 @@ public sealed class CachedResponse
 
     /// <summary>Gets a value indicating whether there is an answer, and not only a list of sources.</summary>
     public bool HasAnswer => Text.Length > 0;
+
+    /// <summary>Gets the answer alone, for a store or cache that keeps no sources.</summary>
+    /// <returns>This response when it has no sources, otherwise a new one.</returns>
+    /// <exception cref="InvalidOperationException">There is no answer, only a list of sources.</exception>
+    public CachedResponse WithoutSources()
+    {
+        if (Sources.Count == 0)
+        {
+            return this;
+        }
+
+        return HasAnswer ? new CachedResponse(Text) : throw new InvalidOperationException(AbstractionsConstants.Messages.SourcesNotKept);
+    }
 
     /// <summary>
     /// Writes the sources as one text for a store to keep beside the answer. Treat it as opaque and read it back with <see cref="TryRestore"/>.
@@ -117,6 +132,7 @@ public sealed class CachedResponse
             using JsonDocument document = JsonDocument.Parse(serializedSources, s_readerOptions);
             JsonElement root = document.RootElement;
             response = root.GetProperty(AbstractionsConstants.Sources.FormatProperty).GetInt32() == AbstractionsConstants.Sources.Format
+                && root.GetProperty(AbstractionsConstants.Sources.ListProperty).GetArrayLength() > 0
                 ? new CachedResponse(text, [.. root.GetProperty(AbstractionsConstants.Sources.ListProperty).EnumerateArray().Select(Read)])
                 : null;
         }
