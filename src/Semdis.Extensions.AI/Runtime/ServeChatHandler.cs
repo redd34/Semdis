@@ -3,6 +3,7 @@ using Semdis.Extensions.AI.Constants;
 using Semdis.Extensions.AI.Interfaces;
 using Semdis.Extensions.AI.Options;
 using Semdis.Extensions.AI.Verification;
+using Semdis.Resilience;
 
 namespace Semdis.Extensions.AI.Runtime;
 
@@ -71,6 +72,7 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
         long started = _rt.TimeProvider.GetTimestamp();
         Deadline deadline = Deadline.Start(_rt.TimeProvider, timeout, cancellationToken);
         CancellationToken token = deadline.Token;
+        CallDeadline announced = deadline.Announce(_rt.TimeProvider, timeout); // a verifier may use a store or embedder too
 
         // The token is only cooperative: run the verifier off the caller's stack and race it against the clock, so a verifier that blocks or ignores its token cannot hold the caller up.
         // However the race ends, the verifier's token is cancelled and released only once the verifier itself ended (ReleaseAfter in the finally block).
@@ -91,6 +93,7 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
         }
         catch (TimeoutException)
         {
+            announced.MarkPassed();
             Reject(session, prepared, ChatConstants.Codes.Serve.VerifierTimeout, ChatConstants.Reasons.Timeout, null, timeout);
             return false;
         }

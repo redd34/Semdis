@@ -327,7 +327,15 @@ Semdis.SemdisCircuitBreakerOptions.BreakDuration.get -> System.TimeSpan
 Semdis.SemdisCircuitBreakerOptions.BreakDuration.set -> void
 Semdis.SemdisCircuitBreakerOptions.FailureThreshold.get -> int
 Semdis.SemdisCircuitBreakerOptions.FailureThreshold.set -> void
+Semdis.SemdisCircuitBreakerOptions.MinCancelledCallDuration.get -> System.TimeSpan
+Semdis.SemdisCircuitBreakerOptions.MinCancelledCallDuration.set -> void
 Semdis.SemdisCircuitBreakerOptions.SemdisCircuitBreakerOptions() -> void
+[SEMDIS001]Semdis.Resilience.CallDeadline
+[SEMDIS001]Semdis.Resilience.CallDeadline.CallDeadline(System.TimeProvider! timeProvider, System.TimeSpan timeout, System.Threading.CancellationToken timer = default(System.Threading.CancellationToken)) -> void
+[SEMDIS001]Semdis.Resilience.CallDeadline.HasPassed.get -> bool
+[SEMDIS001]Semdis.Resilience.CallDeadline.MarkPassed() -> void
+[SEMDIS001]static Semdis.Resilience.CallDeadline.Current.get -> Semdis.Resilience.CallDeadline?
+[SEMDIS001]static Semdis.Resilience.CallDeadline.Current.set -> void
 [SEMDIS001]Semdis.Interfaces.IEmbedderDecorator
 [SEMDIS001]Semdis.Interfaces.IEmbedderDecorator.Decorate(Semdis.Composition.ComponentContext! context, Semdis.Abstractions.Interfaces.IEmbedder! embedder) -> Semdis.Abstractions.Interfaces.IEmbedder!
 static Microsoft.Extensions.DependencyInjection.SemdisCircuitBreakerBuilderExtensions.AddCircuitBreaker(this Semdis.Interfaces.ISemdisBuilder! builder, System.Action<Semdis.SemdisCircuitBreakerOptions!>? configure = null) -> Semdis.Interfaces.ISemdisBuilder!

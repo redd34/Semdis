@@ -26,7 +26,7 @@ Sources: `.editorconfig`, `.globalconfig`, `tests/Semdis.Architecture.Tests/Stru
 
 | Allowlist in the test | What it holds today |
 |---|---|
-| Public classes without an interface or base class | Data types: `CacheEntry`, `CachedResponse`, `CacheScope`, the options classes (the database stores' included), `ChatRequestView`, `ChatProbe`, `ChatRuntimeSettings`, `PreparedChatRequest`, `SemdisChatDependencies`, and the two startup-check marker types. |
+| Public classes without an interface or base class | Data types: `CacheEntry`, `CachedResponse`, `CacheScope`, the options classes (the database stores' included), `ChatRequestView`, `ChatProbe`, `CallDeadline`, `ChatRuntimeSettings`, `PreparedChatRequest`, `SemdisChatDependencies`, and the two startup-check marker types. |
 | Sealed classes | `CacheEntry`, `CachedResponse`, `CacheScope`, the internal engine types `Partition` and `ExpiryTracker`, the internal `CircuitBreaker` and `SharedCalls` of the `Semdis` package, and the dashboard collector's internal types `InstrumentSeries`, `MetricSeries` and `SeriesBudget`. Exceptions and records are exempt by rule. |
 | Non-public top-level types | `QuestionKey`, `Partition`, `ExpiryTracker`, the three dashboard collector types above, the `*Constants` classes, and the log holders `SemdisChatLog` and `DashboardLog`. |
 | Namespaces outside the assembly name | The eight discoverability extensions (`AddSemdis`, `AddMetrics`, `AddSweeper`, `AddCircuitBreaker`, `AddSemdisChat`, `UseSemdis`, `AddSemdisDashboard`, `MapSemdisDashboard`). |

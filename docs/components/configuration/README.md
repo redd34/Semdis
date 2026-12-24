@@ -74,8 +74,9 @@ One set for every cache of the container. Set it with `AddCircuitBreaker(o => ..
 
 | Name | Type | Default | Meaning | Valid range |
 |---|---|---|---|---|
-| `FailureThreshold` | `int` | 5 | Failures in a row after which the store or embedder is no longer called. A cancelled call counts, because a timeout is a cancellation too. | 1 or more |
+| `FailureThreshold` | `int` | 5 | Failures in a row after which the store or embedder is no longer called. A cancelled call counts only if it was too slow. | 1 or more |
 | `BreakDuration` | `TimeSpan` | 30 seconds | How long it is then left alone before one call tries it again. | 1 second to 1 day |
+| `MinCancelledCallDuration` | `TimeSpan` | 1 second | How long a call must have run for its cancellation to count as a failure. Set it to your own timeout if that is shorter. Zero counts every cancelled call. The deadlines of the chat middleware always count. | 0 to 1 day |
 
 ### Fixed values in SemdisConstants
 
@@ -345,7 +346,7 @@ When the same value is set in several places, the later layer wins: config `Defa
 | `SemdisCacheOptionsValidator` | missing threshold, undefined `ExactMatch`, bad TTL, non-positive limits, `MaxEntryBytes` above `MaxBytes` | all failures listed together, each naming the cache |
 | `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, `ReplayChunkChars` outside 1 to 4096, `ServeSimilarityThreshold` outside (0, 1] or below the cache's threshold (only when the middleware can read it), negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
 | `SemdisSweeperOptions` DataAnnotations | `Interval` outside 1 second to 49 days | `OptionsValidationException` at startup (or first resolve without a host) |
-| `SemdisCircuitBreakerOptions` DataAnnotations | `FailureThreshold` below 1, or `BreakDuration` outside 1 second to 1 day | `OptionsValidationException` at startup (or first resolve without a host) |
+| `SemdisCircuitBreakerOptions` DataAnnotations | `FailureThreshold` below 1, `BreakDuration` outside 1 second to 1 day, or `MinCancelledCallDuration` outside 0 to 1 day | `OptionsValidationException` at startup (or first resolve without a host) |
 | `InMemoryStoreOptions` setters and `InMemoryStore` constructor | a bad value, or `MaxEntryBytes` above `MaxBytes` | `ArgumentOutOfRangeException` / `ArgumentException` at construction |
 | `TwoStepIndexOptions` | `MinEntries` below 128, `SliceDimensions` not a positive multiple of 64 | `OptionsValidationException` when the cache is first composed (at startup with a host); `ValidationException` from `SemdisCache.Create`; `ArgumentException` from the `TwoStepVectorIndexFactory` constructor |
 | Embedder resolution | blank model id, missing dimensions, config versus metadata conflict | `InvalidOperationException` when the cache is first composed |

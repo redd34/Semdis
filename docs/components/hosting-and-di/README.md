@@ -214,6 +214,7 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
     {
         o.FailureThreshold = 5;                         // the default
         o.BreakDuration = TimeSpan.FromSeconds(30);     // the default
+        o.MinCancelledCallDuration = TimeSpan.FromSeconds(1);   // the default; your own timeout if that is shorter
     });
 ```
 
@@ -225,7 +226,10 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
 
 - **It is off by default**, and covers every cache of the container. Each cache has two circuits, one for its store and one for its embedder. With only the embedder down, exact hits go on.
 - **For your code, an open circuit is one more failure of the dependency.** The [chat middleware](../chat-middleware/README.md#the-probe-and-deadlines) calls the model without the cache. `GetAsync`, `SetAsync` and `GetOrCreateAsync` throw where they threw before, with `CircuitOpenException` instead of the original error.
-- **A cancelled call counts as a failure**, because a timeout reaches the store or embedder as a cancelled token. The breaker cannot tell it from a user who gave up. The chat middleware cancels too: in Observe mode it stops a lookup that is still running when the model call fails, or `MaxPostProviderWait` after the model has answered. A cache with little traffic whose users often cancel, or whose model fails quickly several times in a row, can therefore open its circuit while all is well, and goes without the cache for one break. Raise `FailureThreshold` if that happens. A call whose token was cancelled before it began does not count.
+- **A cancelled call counts as a failure only if it was too slow.** The breaker sees a cancelled token, and that does not say whether a timeout or a user cancelled it.
+  - **In the chat middleware** a call counts when the deadline of its stage has passed. A user who leaves does not count, and neither does a lookup that Observe mode stops because the model call has failed or was done first.
+  - **When you call the cache yourself** a cancelled call counts if it had run for `MinCancelledCallDuration`, 1 second by default. **If your own timeout is shorter, set the option to that timeout**, or calls that hang never open the circuit. Zero counts every cancelled call.
+  - Other cancelled calls count neither as a failure nor as an answer. An answer that comes after the deadline does not count as one either.
 - **What does not count:** `ArgumentException` and `CacheEntryTooLargeException`. They say that the input was wrong, not that the dependency is down.
 - **Removals always reach the store**, and so do `CompactAsync` and `GetStatsAsync`. They neither count nor close the circuit. An invalidation is never refused because lookups failed.
 - **Only failures in a row count.** A store that answers some calls and fails others stays in use.
@@ -247,7 +251,7 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
 - **What is shared:** calls with the same scope, the same question as the exact lookup compares it (the storage key of the normalizer that the store uses), and the same scope version. A call made after an invalidation has another version, so it does not get an answer that was started before.
 - **The first caller decides.** Its factory, state, tags and time to live are used for everyone. Put everything that changes the answer in the scope, as you must for the cache anyway.
 - **Cancelling one caller does not cancel the others.** That caller gets its `OperationCanceledException` at once. The token of your factory is cancelled only when every caller has gone.
-- **After a caller has cancelled, nobody new joins that call.** A timeout is a cancellation too, so the call may be hanging, and the next caller starts a new one. Those already waiting keep the old one until their own deadline. The price is at most one more factory call for each caller that cancels. A [circuit breaker](#circuit-breakers) counts a hanging embedder or store once for each shared call, when its last caller gives up.
+- **After a caller has cancelled, nobody new joins that call.** A timeout is a cancellation too, so the call may be hanging, and the next caller starts a new one. Those already waiting keep the old one until their own deadline. The price is at most one more factory call for each caller that cancels. A [circuit breaker](#circuit-breakers) counts a hanging embedder or store once for each shared call, when its last caller gives up, if the call was too slow.
 - **So the factory can outlive the request that started it.** Do not use anything in it that ends with that request, such as a scoped `DbContext` or `HttpContext`. Create what it needs inside the factory.
 - **A failure reaches every caller that waits, and is not remembered.** The next call tries again.
 - **A factory must not ask the same cache the same question in the same scope.** It would wait for itself.
@@ -341,7 +345,7 @@ Mistakes should surface when the app starts, not on the first user request. Thre
 | `Embeddings/` | `Semdis.Embeddings` | `EmbedderResolver`, `MeaiEmbedder` |
 | `Telemetry/` | `Semdis.Telemetry` | `MeteredStore`, `MetricsStoreDecorator`, `SemdisCacheTelemetry` |
 | `Sweeping/` | `Semdis.Sweeping` | `ExpirySweeper` |
-| `Resilience/` | `Semdis.Resilience` | `CircuitBreakerStore`, `CircuitBreakerEmbedder`, `CircuitBreakerDecorator`, `CircuitOpenException` |
+| `Resilience/` | `Semdis.Resilience` | `CircuitBreakerStore`, `CircuitBreakerEmbedder`, `CircuitBreakerDecorator`, `CircuitOpenException`, `CallDeadline` |
 | `Concurrency/` | `Semdis.Concurrency` | `SharedCalls` (internal): the running misses of a cache with `ShareConcurrentMisses` on |
 | `Interfaces/` | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ICacheComposer`, `IComponentRegistry`, `IStoreCapabilityValidator`, `IEmbedderResolver`, `ISemdisCacheFactory`, `ISemdisRegistrations`, `IRegisteredCacheBuilder`, `IExpirySweeper`, `IEmbedderDecorator` |
 | `Constants/` | `Semdis.Constants` | `SemdisConstants` (the one constants file) |

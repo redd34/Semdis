@@ -14,19 +14,21 @@ internal sealed class CircuitBreaker
     private readonly string _openMessage;
     private readonly int _threshold;
     private readonly TimeSpan _breakDuration;
+    private readonly TimeSpan _minCancelledCallDuration;
     private int _failures; // at the threshold the circuit is open
     private long _breakStart;
 
     internal CircuitBreaker(SemdisCircuitBreakerOptions options, TimeProvider? timeProvider, string openMessage)
     {
         ArgumentNullException.ThrowIfNull(options);
-        if (options.FailureThreshold < 1 || options.BreakDuration <= TimeSpan.Zero)
+        if (options.FailureThreshold < 1 || options.BreakDuration <= TimeSpan.Zero || options.MinCancelledCallDuration < TimeSpan.Zero)
         {
-            throw new ArgumentException(SemdisConstants.Messages.CircuitBreakerOptionsNotPositive, nameof(options)); // no container has validated them
+            throw new ArgumentException(SemdisConstants.Messages.CircuitBreakerOptionsOutOfRange, nameof(options)); // no container has validated them
         }
 
         _threshold = options.FailureThreshold;
         _breakDuration = options.BreakDuration;
+        _minCancelledCallDuration = options.MinCancelledCallDuration;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _openMessage = openMessage;
     }
@@ -40,6 +42,8 @@ internal sealed class CircuitBreaker
             throw new CircuitOpenException(_openMessage);
         }
 
+        long start = _timeProvider.GetTimestamp();
+        CallDeadline? deadline = CallDeadline.Current;
         bool watched = false;
         CancellationTokenRegistration watch = default;
         T result;
@@ -48,31 +52,61 @@ internal sealed class CircuitBreaker
             ValueTask<T> pending = call(state, cancellationToken);
             if (!pending.IsCompleted && cancellationToken.CanBeCanceled)
             {
-                // A deadline reaches us only as a cancelled token. Count it when it happens: the call may ignore the token and never end.
+                // A deadline reaches us as a cancelled token. Judge it when it happens: the call may ignore the token and never end.
                 watched = true;
-                watch = cancellationToken.UnsafeRegister(static self => ((CircuitBreaker)self!).RecordFailure(), this);
+                watch = cancellationToken.UnsafeRegister(
+                    static state =>
+                    {
+                        (CircuitBreaker self, long start, CallDeadline? deadline) = ((CircuitBreaker, long, CallDeadline?))state!;
+                        self.RecordCancelled(start, deadline);
+                    },
+                    (this, start, deadline));
             }
 
             result = await pending.ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            // These two exceptions say that the caller passed something wrong, not that the dependency is down.
-            if ((!watched || watch.Unregister()) && ex is not (ArgumentException or CacheEntryTooLargeException))
+            // Unregister returns false when the token was cancelled first. That was judged then, and how the call ends changes nothing.
+            if (!watched || watch.Unregister())
             {
-                RecordFailure();
+                if (ex is OperationCanceledException && cancellationToken.IsCancellationRequested)
+                {
+                    RecordCancelled(start, deadline);
+                }
+                else if (ex is not (ArgumentException or CacheEntryTooLargeException)) // these say that the caller passed something wrong
+                {
+                    RecordFailure();
+                }
             }
 
             throw;
         }
 
-        // Unregister returns false when the token was cancelled first: that call counted as a failure, and its late answer changes nothing.
         if (!watched || watch.Unregister())
         {
-            RecordSuccess();
+            // A call that held its thread was not watched, so its deadline may have passed unseen.
+            if (cancellationToken.IsCancellationRequested || deadline is { HasPassed: true })
+            {
+                RecordCancelled(start, deadline);
+            }
+            else
+            {
+                RecordSuccess();
+            }
         }
 
         return result;
+    }
+
+    // The dependency was too slow if a known deadline passed, or if the call had already run for long. Otherwise the caller gave up, which says
+    // nothing about the dependency: neither a failure nor an answer.
+    private void RecordCancelled(long start, CallDeadline? deadline)
+    {
+        if (deadline is { HasPassed: true } || _timeProvider.GetElapsedTime(start) >= _minCancelledCallDuration)
+        {
+            RecordFailure();
+        }
     }
 
     private bool TryEnter()

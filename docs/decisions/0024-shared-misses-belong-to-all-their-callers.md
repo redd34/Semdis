@@ -28,7 +28,7 @@ Rejected: `HybridCache` or another package (a new dependency, and it has its own
 
 - The factory can outlive the request that started it, so it must not use services that end with that request.
 - Each caller that cancels can cost one more factory call, if the question is asked again before the old call ends.
-- Callers that joined a hanging call before the first of them gave up all wait until their own deadline. A circuit breaker counts that call as one failure, when the last of them leaves.
+- Callers that joined a hanging call before the first of them gave up all wait until their own deadline. A circuit breaker counts that call as one failure, when the last of them leaves, if it was [too slow](0023-circuit-breakers-count-cancelled-calls.md).
 - The factory, state, tags and time to live of the first caller are used for everyone. Without sharing, those of the last writer won.
 - A factory that asks the same cache the same question in the same scope waits for itself.
 - The shared call runs on the thread pool, so a factory that blocks does not hold up the other callers.

@@ -51,6 +51,7 @@ public sealed class StructureRulesTests
         "Semdis.Abstractions.Scoping.CacheScope", // equality value type; IEquatable<T> is a capability, not a service contract
         "Semdis.Extensions.AI.Eligibility.ChatRequestView",
         "Semdis.Extensions.AI.Runtime.ChatProbe",
+        "Semdis.Resilience.CallDeadline",
         "Semdis.Extensions.AI.Runtime.ChatRuntimeSettings",
         "Semdis.Extensions.AI.Runtime.PreparedChatRequest",
         // Options POCOs and their nested option groups: pure data bound from configuration or set by callers.

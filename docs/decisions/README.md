@@ -30,7 +30,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 | [0020](0020-the-application-selects-the-question.md) | The application selects the question in a user message | Accepted |
 | [0021](0021-store-base-and-scope-ledger.md) | A store base class with one guarded state per scope | Accepted |
 | [0022](0022-the-sweeper-lives-as-long-as-the-container.md) | The sweeper lives as long as the container, not as a hosted service | Accepted |
-| [0023](0023-circuit-breakers-count-cancelled-calls.md) | Circuit breakers wrap the store and the embedder, and count cancelled calls | Accepted |
+| [0023](0023-circuit-breakers-count-cancelled-calls.md) | Circuit breakers wrap the store and the embedder, and count cancelled calls that were too slow | Accepted |
 | [0024](0024-shared-misses-belong-to-all-their-callers.md) | A shared miss belongs to all its callers | Accepted |
 
 ## Statuses

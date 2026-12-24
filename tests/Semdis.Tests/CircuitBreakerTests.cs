@@ -14,6 +14,7 @@ namespace Semdis.Tests;
 public sealed class CircuitBreakerTests
 {
     private static readonly TimeSpan s_break = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_slow = TimeSpan.FromSeconds(1); // the default MinCancelledCallDuration
     private static readonly CacheScope s_scope = StubStore.Entry.Scope;
     private static readonly ReadOnlyMemory<float> s_vector = new[] { 1f, 0f };
 
@@ -44,6 +45,16 @@ public sealed class CircuitBreakerTests
         {
             await Assert.ThrowsAsync<TimeoutException>(async () => await store.GetScopeVersionAsync(s_scope, Ct));
         }
+    }
+
+    private async Task CancelAfter(CircuitBreakerStore store, TimeSpan elapsed)
+    {
+        using var caller = new CancellationTokenSource();
+        _inner.Behaviour = () => new ValueTask(Task.Delay(Timeout.Infinite, caller.Token));
+        Task<long> pending = store.GetScopeVersionAsync(s_scope, caller.Token).AsTask();
+        _time.Advance(elapsed);
+        await caller.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await pending);
     }
 
     [Fact]
@@ -211,6 +222,7 @@ public sealed class CircuitBreakerTests
             };
             using var deadline = new CancellationTokenSource();
             Task<long> pending = store.GetScopeVersionAsync(s_scope, deadline.Token).AsTask();
+            _time.Advance(s_slow);
             await deadline.CancelAsync();
             if (answersLate)
             {
@@ -224,6 +236,74 @@ public sealed class CircuitBreakerTests
             }
 
             Assert.Equal(i + 1, _calls);
+        }
+
+        await Assert.ThrowsAsync<CircuitOpenException>(async () => await store.GetScopeVersionAsync(s_scope, Ct));
+    }
+
+    [Fact]
+    public async Task A_Caller_That_Gives_Up_Early_Does_Not_Count()
+    {
+        CircuitBreakerStore store = Breaker();
+        for (int i = 0; i < 6; i++)
+        {
+            await CancelAfter(store, s_slow - TimeSpan.FromTicks(1));
+        }
+
+        Recover();
+        Assert.Equal(7, await store.GetScopeVersionAsync(s_scope, Ct));
+    }
+
+    [Theory]
+    [InlineData(false, false)] // the caller left before its deadline
+    [InlineData(true, true)]
+    public async Task With_A_Known_Deadline_Only_A_Passed_One_Counts_However_Short(bool passed, bool opens)
+    {
+        CircuitBreakerStore store = Breaker();
+        for (int i = 0; i < 3; i++)
+        {
+            await CallUnderDeadline();
+        }
+
+        Recover();
+        Exception? error = await Record.ExceptionAsync(async () => await store.GetScopeVersionAsync(s_scope, Ct));
+        Assert.Equal(opens, error is CircuitOpenException);
+
+        async Task CallUnderDeadline()
+        {
+            var deadline = new CallDeadline(_time, TimeSpan.FromMilliseconds(25));
+            CallDeadline.Current = deadline;
+            if (passed)
+            {
+                deadline.MarkPassed(); // the caller's timer was a little early
+            }
+
+            await CancelAfter(store, TimeSpan.FromMilliseconds(24));
+        }
+    }
+
+    [Fact]
+    public async Task With_A_Zero_Minimum_Every_Cancelled_Call_Counts()
+    {
+        var store = new CircuitBreakerStore(_inner, "faq", new SemdisCircuitBreakerOptions { FailureThreshold = 1, MinCancelledCallDuration = TimeSpan.Zero }, _time);
+        await CancelAfter(store, TimeSpan.Zero);
+
+        await Assert.ThrowsAsync<CircuitOpenException>(async () => await store.GetScopeVersionAsync(s_scope, Ct));
+    }
+
+    [Fact]
+    public async Task A_Call_That_Blocks_Past_Its_Deadline_Counts_Although_It_Answers()
+    {
+        CircuitBreakerStore store = Breaker();
+        for (int i = 0; i < 3; i++)
+        {
+            using var deadline = new CancellationTokenSource(s_slow, _time);
+            _inner.Behaviour = () =>
+            {
+                _time.Advance(s_slow); // the timer fires while the call holds its thread
+                return ValueTask.CompletedTask;
+            };
+            Assert.Equal(7, await store.GetScopeVersionAsync(s_scope, deadline.Token));
         }
 
         await Assert.ThrowsAsync<CircuitOpenException>(async () => await store.GetScopeVersionAsync(s_scope, Ct));
@@ -347,15 +427,18 @@ public sealed class CircuitBreakerTests
     }
 
     [Theory]
-    [InlineData(0, 30)]
-    [InlineData(5, 0.5)]
-    [InlineData(5, 90_000)]
-    public async Task Settings_Out_Of_Range_Fail_At_Startup(int threshold, double breakSeconds)
+    [InlineData(0, 30, 1)]
+    [InlineData(5, 0.5, 1)]
+    [InlineData(5, 90_000, 1)]
+    [InlineData(5, 30, -1)]
+    [InlineData(5, 30, 90_000)]
+    public async Task Settings_Out_Of_Range_Fail_At_Startup(int threshold, double breakSeconds, double minCancelledSeconds)
     {
         await using ServiceProvider services = Build(b => b.AddCache("faq").AddCircuitBreaker(o =>
         {
             o.FailureThreshold = threshold;
             o.BreakDuration = TimeSpan.FromSeconds(breakSeconds);
+            o.MinCancelledCallDuration = TimeSpan.FromSeconds(minCancelledSeconds);
         }));
 
         await Assert.ThrowsAnyAsync<Exception>(() => services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(Ct));
@@ -367,6 +450,7 @@ public sealed class CircuitBreakerTests
     {
         Assert.Throws<ArgumentException>(() => new CircuitBreakerStore(_inner, "faq", new SemdisCircuitBreakerOptions { FailureThreshold = 0 }));
         Assert.Throws<ArgumentException>(() => new CircuitBreakerEmbedder(new CoverageCallbackEmbedder(), "faq", new SemdisCircuitBreakerOptions { BreakDuration = TimeSpan.Zero }));
+        Assert.Throws<ArgumentException>(() => new CircuitBreakerStore(_inner, "faq", new SemdisCircuitBreakerOptions { MinCancelledCallDuration = TimeSpan.FromTicks(-1) }));
     }
 
     [Fact]

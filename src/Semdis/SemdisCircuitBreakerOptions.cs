@@ -7,8 +7,8 @@ namespace Semdis;
 public class SemdisCircuitBreakerOptions
 {
     /// <summary>
-    /// Gets or sets how many calls in a row must fail before the store or embedder is no longer called. Default 5. A cancelled call counts
-    /// as a failure, because a timeout is a cancellation too. Any answer starts the count again.
+    /// Gets or sets how many calls in a row must fail before the store or embedder is no longer called. Default 5. A call that
+    /// was cancelled counts only if it was too slow, see <see cref="MinCancelledCallDuration"/>. Any answer starts the count again.
     /// </summary>
     [Range(1, int.MaxValue)]
     public int FailureThreshold { get; set; } = SemdisConstants.Defaults.FailureThreshold;
@@ -19,4 +19,12 @@ public class SemdisCircuitBreakerOptions
     /// </summary>
     [Range(typeof(TimeSpan), SemdisConstants.Limits.MinBreakDuration, SemdisConstants.Limits.MaxBreakDuration, ParseLimitsInInvariantCulture = true)]
     public TimeSpan BreakDuration { get; set; } = SemdisConstants.Defaults.BreakDuration;
+
+    /// <summary>
+    /// Gets or sets how long a call must have run for its cancellation to count as a failure, up to 1 day. Default 1 second. A cancelled token does not
+    /// say whether a timeout or a user cancelled it, so a call cancelled earlier than this counts neither as a failure nor as an answer. Set it to your own
+    /// timeout if that is shorter, or to zero to count every cancelled call. The chat middleware needs no setting: its deadlines always count.
+    /// </summary>
+    [Range(typeof(TimeSpan), SemdisConstants.Limits.MinCancelledCallDurationFrom, SemdisConstants.Limits.MinCancelledCallDurationTo, ParseLimitsInInvariantCulture = true)]
+    public TimeSpan MinCancelledCallDuration { get; set; } = SemdisConstants.Defaults.MinCancelledCallDuration;
 }

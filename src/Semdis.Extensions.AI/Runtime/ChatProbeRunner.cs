@@ -9,6 +9,7 @@ using Semdis.Extensions.AI.Observation;
 using Semdis.Extensions.AI.Options;
 using Semdis.Extensions.AI.Scoping;
 using Semdis.Extensions.AI.Telemetry;
+using Semdis.Resilience;
 
 namespace Semdis.Extensions.AI.Runtime;
 
@@ -252,6 +253,7 @@ public class ChatProbeRunner : IChatProbeRunner
     {
         using Activity? activity = rt.StartChild(p, activityName);
         Deadline deadline = Deadline.Start(rt.TimeProvider, timeout, probeToken);
+        _ = deadline.Announce(rt.TimeProvider, timeout);
         long start = rt.TimeProvider.GetTimestamp();
         Task<T>? pending = null;
         StageStatus status = StageStatus.Ok;
@@ -325,6 +327,7 @@ public class ChatProbeRunner : IChatProbeRunner
         using Activity? activity = rt.StartChild(p, ChatConstants.Telemetry.Activities.CacheLookup);
         long start = rt.TimeProvider.GetTimestamp();
         Deadline deadline = Deadline.Linked(probeToken);
+        CallDeadline announced = deadline.Announce(rt.TimeProvider, timeout);
         Task<T>? pending = null;
         T value = default!;
         StageStatus status = StageStatus.Ok;
@@ -346,6 +349,7 @@ public class ChatProbeRunner : IChatProbeRunner
         catch (TimeoutException ex) when (pending is not null && !ReferenceEquals(ex, pending.Exception?.InnerException))
         {
             status = StageStatus.Timeout; // the deadline won the race; a TimeoutException of the store's own is a store error
+            announced.MarkPassed();
         }
         catch (OperationCanceledException ex)
         {

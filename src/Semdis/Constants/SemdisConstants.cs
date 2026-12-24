@@ -39,6 +39,12 @@ internal static class SemdisConstants
 
         /// <summary>The longest time a circuit breaker stays open without trying again.</summary>
         internal const string MaxBreakDuration = "1.00:00:00";
+
+        /// <summary>The shortest time after which a cancelled call can count as a failure: every cancelled call counts.</summary>
+        internal const string MinCancelledCallDurationFrom = "00:00:00";
+
+        /// <summary>The longest time after which a cancelled call can count as a failure.</summary>
+        internal const string MinCancelledCallDurationTo = "1.00:00:00";
     }
 
     /// <summary>Default values.</summary>
@@ -61,6 +67,9 @@ internal static class SemdisConstants
 
         /// <summary>The time a circuit breaker stays open before it tries again.</summary>
         internal static readonly TimeSpan BreakDuration = TimeSpan.FromSeconds(30);
+
+        /// <summary>The time a call must have run for its cancellation to count as a failure.</summary>
+        internal static readonly TimeSpan MinCancelledCallDuration = TimeSpan.FromSeconds(1);
     }
 
     /// <summary>Configuration section names.</summary>
@@ -260,7 +269,7 @@ internal static class SemdisConstants
         internal static readonly CompositeFormat EmbedderCircuitOpen = CompositeFormat.Parse("Cache '{0}': the embedder failed several times in a row, so it is not called for now.");
 
         /// <summary>Thrown when a circuit breaker built by hand gets settings it cannot work with.</summary>
-        internal const string CircuitBreakerOptionsNotPositive = "FailureThreshold and BreakDuration must be greater than zero.";
+        internal const string CircuitBreakerOptionsOutOfRange = "FailureThreshold and BreakDuration must be greater than zero, and MinCancelledCallDuration must not be negative.";
 
         /// <summary>Thrown when a sweeper is given a second cache.</summary>
         internal const string SweeperAlreadyStarted = "This sweeper was already started. Each cache needs its own.";
