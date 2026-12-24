@@ -44,17 +44,9 @@ public sealed class SqliteConformanceTests : SemdisStoreConformanceTests, IDispo
 
     protected override bool SharesDataBetweenStores => true;
 
-    private string ConnectionString => _file.ConnectionString + ";Default Timeout=60";
+    public override ISemdisStoreFactory CreateFactory() => new SqliteStoreFactory(_file.ConnectionString);
 
-    // Some tests write from many threads at once. SQLite does not serve waiting writers in turn, and on a slow disk one of them can
-    // wait past the store's default of 5 seconds, so the kit uses the longer timeout that the documentation advises for bursts.
-    public override ISemdisStoreFactory CreateFactory() => new SqliteStoreFactory(ConnectionString);
-
-    public void Dispose()
-    {
-        DatabaseFile.Close(ConnectionString);
-        _file.Dispose();
-    }
+    public void Dispose() => _file.Dispose();
 }
 
 /// <summary>What the conformance kit cannot see: durability, table names, refused databases, locks and the database's size limit.</summary>
@@ -198,12 +190,14 @@ public sealed class SqliteStoreTests : IDisposable
         DatabaseFile.Close(connectionString);
     }
 
-    [Theory]
-    [InlineData("", 5)]
-    [InlineData(";Default Timeout=1", 1)]
-    public async Task LockedDatabase_StillAnswers_AndAWriteGivesUpAfterTheTimeout(string setting, int seconds)
+    [Fact]
+    public void ConnectionStringThatIsNotValid_IsRefusedBeforeTheFirstOperation()
+        => Assert.Throws<ArgumentException>(() => new SqliteStoreFactory("Data Source=semdis.db;Nonsense=1").Create(Context("orders")));
+
+    [Fact]
+    public async Task LockedDatabase_StillAnswers_AndAWriteGivesUpAfterTheTimeout()
     {
-        string connectionString = _file.ConnectionString + setting;
+        string connectionString = _file.ConnectionString + ";Default Timeout=1";
         ISemdisStore store = new SqliteStoreFactory(connectionString).Create(Context("orders"));
         CacheEntry old = await store.StoreAsync(s_scope, Question, s_answer, Axis(), cancellationToken: Ct);
 
@@ -217,8 +211,8 @@ public sealed class SqliteStoreTests : IDisposable
             var waited = Stopwatch.StartNew();
             await Assert.ThrowsAsync<SqliteException>(async () => await store.StoreAsync(s_scope, Question, new CachedResponse("new"), Axis(), cancellationToken: Ct));
 
-            // Well under the 30 seconds of the driver, with room for a slow machine.
-            Assert.InRange(waited.Elapsed, TimeSpan.FromSeconds(seconds * 0.9), TimeSpan.FromSeconds(seconds + 10));
+            // Well under the 30 seconds of the default, with room for a slow machine.
+            Assert.InRange(waited.Elapsed, TimeSpan.FromSeconds(0.9), TimeSpan.FromSeconds(11));
             await writing.RollbackAsync(Ct);
             Assert.Equal(old.Id, (await store.FindExactAsync(s_scope, Question, Ct)).Entry?.Id);
         }

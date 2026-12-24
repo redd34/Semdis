@@ -25,10 +25,10 @@ namespace Semdis.Storage.Sqlite;
 /// </para>
 /// <para>
 /// The SQLite driver is synchronous. A call runs on the calling thread, and a wait for a lock does not observe cancellation: it ends
-/// when the lock is free or after the <c>Default Timeout</c> of the connection string, which is 5 seconds here when it is not set.
+/// when the lock is free or after the <c>Default Timeout</c> of the connection string, which is 30 seconds when it is not set.
 /// A <see cref="SqliteException"/> then reports that the database is locked.
 /// Waiting writers are not served in turn, so in a burst of many writes some can fail this way and change nothing, the more so where a
-/// commit is slow. A larger <c>Default Timeout</c> gives them longer.
+/// commit is slow. A larger <c>Default Timeout</c> gives them longer, and a smaller one frees a blocked thread sooner.
 /// </para>
 /// <para>
 /// A semantic lookup reads every entry of its scope and scores it here, so it is exact and its time grows with the size of the scope.
@@ -44,7 +44,6 @@ namespace Semdis.Storage.Sqlite;
 public class SqliteStore : SemdisStoreBase
 {
     private readonly string _connectionString;
-    private readonly int? _busyTimeout;
     private readonly string _records;
     private readonly string _states;
 
@@ -57,10 +56,8 @@ public class SqliteStore : SemdisStoreBase
         : base(context)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        _ = new SqliteConnectionStringBuilder(connectionString); // Refuses a string that is not valid here, not at the first operation.
         _connectionString = connectionString;
-        _busyTimeout = new SqliteConnectionStringBuilder(connectionString).ShouldSerialize(SqliteConstants.Names.DefaultTimeoutKeyword)
-            ? null
-            : SqliteConstants.Defaults.BusyTimeoutSeconds;
         string table = SqliteConstants.Names.TablePrefix + Encode(context.CacheName);
         _records = Quote(table + SqliteConstants.Names.RecordsSuffix);
         _states = Quote(table + SqliteConstants.Names.StatesSuffix);
@@ -327,11 +324,6 @@ public class SqliteStore : SemdisStoreBase
         var connection = new SqliteConnection(_connectionString);
         try
         {
-            if (_busyTimeout is { } seconds)
-            {
-                connection.DefaultTimeout = seconds;
-            }
-
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
             using SqliteCommand command = connection.CreateCommand();
             command.CommandText = SqliteConstants.Sql.DurableCommits;

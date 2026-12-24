@@ -2,23 +2,13 @@ using System.Text;
 
 namespace Semdis.Storage.Sqlite.Constants;
 
-/// <summary>Constants of the Semdis.Storage.Sqlite package: defaults, names, SQL and messages.</summary>
+/// <summary>Constants of the Semdis.Storage.Sqlite package: names, limits, SQL and messages.</summary>
 internal static class SqliteConstants
 {
     /// <summary>The diagnostic id of the experimental types, the same as in Semdis.Abstractions.</summary>
     internal const string ExperimentalId = "SEMDIS001";
 
-    /// <summary>Default values.</summary>
-    internal static class Defaults
-    {
-        /// <summary>
-        /// The seconds a command waits for a lock when the connection string sets no <c>Default Timeout</c>. The driver's own 30 seconds
-        /// are too long for a cache: the wait blocks the calling thread and does not observe cancellation.
-        /// </summary>
-        internal const int BusyTimeoutSeconds = 5;
-    }
-
-    /// <summary>Names of tables and connection string keywords.</summary>
+    /// <summary>Names of tables and of the journal mode.</summary>
     internal static class Names
     {
         /// <summary>The prefix of every table name.</summary>
@@ -41,9 +31,6 @@ internal static class SqliteConstants
 
         /// <summary>The schema of the database file, before a table name.</summary>
         internal const string Schema = "main.";
-
-        /// <summary>The connection string keyword of the command timeout.</summary>
-        internal const string DefaultTimeoutKeyword = "Default Timeout";
 
         /// <summary>The journal mode the store needs, as SQLite reports it.</summary>
         internal const string WriteAheadLog = "wal";
