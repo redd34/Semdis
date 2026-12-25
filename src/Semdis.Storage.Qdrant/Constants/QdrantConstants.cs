@@ -128,6 +128,21 @@ internal static class QdrantConstants
         /// <summary>The parsed form of <see cref="ServerTooOldFormat"/>.</summary>
         internal static readonly CompositeFormat ServerTooOld = CompositeFormat.Parse(ServerTooOldFormat);
 
+        /// <summary>What the id of a point is called in <see cref="PointWithoutIdFormat"/>.</summary>
+        internal const string PointIdSubject = "id";
+
+        /// <summary>Composite format for a point that cannot be a source: what is missing.</summary>
+        internal const string PointWithoutIdFormat = "The point has no '{0}' to use as the id of the source. Read the points with their payload, or check QdrantSourceMapperOptions.IdField.";
+
+        /// <summary>The parsed form of <see cref="PointWithoutIdFormat"/>.</summary>
+        internal static readonly CompositeFormat PointWithoutId = CompositeFormat.Parse(PointWithoutIdFormat);
+
+        /// <summary>Composite format for a payload field that is not text or a number: its name, what it holds.</summary>
+        internal const string PayloadFieldNotTextFormat = "The payload field '{0}' holds a {1}, not text or a number.";
+
+        /// <summary>The parsed form of <see cref="PayloadFieldNotTextFormat"/>.</summary>
+        internal static readonly CompositeFormat PayloadFieldNotText = CompositeFormat.Parse(PayloadFieldNotTextFormat);
+
         /// <summary>Composite format for a missing collection: its name.</summary>
         internal const string CollectionMissingFormat = "The Qdrant collection '{0}' does not exist. Create it, or set QdrantStoreOptions.CreateCollections.";
 

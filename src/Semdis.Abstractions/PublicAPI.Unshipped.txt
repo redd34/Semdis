@@ -36,6 +36,7 @@ Semdis.Abstractions.Interfaces.ISemdisCache.ForScope(Semdis.Abstractions.Scoping
 Semdis.Abstractions.Interfaces.ISemdisCache.Name.get -> string!
 Semdis.Abstractions.Interfaces.ISemdisCacheEngine
 Semdis.Abstractions.Interfaces.ISemdisCacheEngine.Embedder.get -> Semdis.Abstractions.Interfaces.IEmbedder!
+Semdis.Abstractions.Interfaces.ISemdisCacheEngine.KeepsSources.get -> bool
 Semdis.Abstractions.Interfaces.ISemdisCacheEngine.Name.get -> string!
 Semdis.Abstractions.Interfaces.ISemdisCacheEngine.Store.get -> Semdis.Abstractions.Interfaces.ISemdisStore!
 Semdis.Abstractions.Interfaces.ISemdisCacheProvider
@@ -190,6 +191,7 @@ Semdis.Abstractions.Sources.SourcePolicyContext.CacheName.get -> string!
 Semdis.Abstractions.Sources.SourcePolicyContext.CacheName.init -> void
 Semdis.Abstractions.Sources.SourcePolicyContext.SourcePolicyContext(string! CacheName, Semdis.Abstractions.Scoping.CacheScope! Scope, string! Question, System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CachedSource!>! Sources) -> void
 Semdis.Abstractions.Sources.SourcePolicyContext.<Clone>$() -> Semdis.Abstractions.Sources.SourcePolicyContext!
+Semdis.Abstractions.Sources.CachedSourceMapperExtensions
 Semdis.Abstractions.Sources.SourcePolicyContext.Sources.init -> void
 [SEMDIS001]Semdis.Abstractions.Eviction.EvictionPolicyBase
 [SEMDIS001]Semdis.Abstractions.Eviction.EvictionPolicyBase.EvictionPolicyBase() -> void
@@ -271,6 +273,7 @@ static Semdis.Abstractions.Sources.SourceDecision.operator !=(Semdis.Abstraction
 static Semdis.Abstractions.Sources.SourceDecision.operator ==(Semdis.Abstractions.Sources.SourceDecision left, Semdis.Abstractions.Sources.SourceDecision right) -> bool
 static Semdis.Abstractions.Sources.SourceDecision.Reject(string? code = null) -> Semdis.Abstractions.Sources.SourceDecision
 static Semdis.Abstractions.Sources.SourcePolicyContext.operator !=(Semdis.Abstractions.Sources.SourcePolicyContext? left, Semdis.Abstractions.Sources.SourcePolicyContext? right) -> bool
+static Semdis.Abstractions.Sources.CachedSourceMapperExtensions.MapAll<T>(this Semdis.Abstractions.Interfaces.ICachedSourceMapper<T>! mapper, System.Collections.Generic.IEnumerable<T>! documents) -> System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CachedSource!>!
 static Semdis.Abstractions.Sources.SourcePolicyContext.operator ==(Semdis.Abstractions.Sources.SourcePolicyContext? left, Semdis.Abstractions.Sources.SourcePolicyContext? right) -> bool
 ~override Semdis.Abstractions.Embeddings.EmbedderIdentity.Equals(object obj) -> bool
 ~override Semdis.Abstractions.Embeddings.EmbedderIdentity.ToString() -> string
@@ -375,6 +378,8 @@ Semdis.Abstractions.Interfaces.ISemdisStore.StoreAsync(Semdis.Abstractions.Scopi
 Semdis.Abstractions.Interfaces.ISemdisStore.TryStoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreResult>
 Semdis.Abstractions.Interfaces.ISemdisScopedCache.GetScopeVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<long>
 Semdis.Abstractions.Interfaces.ISourcePolicy
+Semdis.Abstractions.Interfaces.ICachedSourceMapper<T>
+Semdis.Abstractions.Interfaces.ICachedSourceMapper<T>.Map(T document) -> Semdis.Abstractions.Results.CachedSource!
 Semdis.Abstractions.Interfaces.ISourcePolicy.Evaluate(Semdis.Abstractions.Sources.SourcePolicyContext! context) -> Semdis.Abstractions.Sources.SourceDecision
 Semdis.Abstractions.Results.CacheEntry.CacheEntry(System.Guid id, Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.Collections.Generic.IReadOnlyCollection<string!>? tags = null, System.DateTimeOffset? expiresAt = null) -> void
 Semdis.Abstractions.Results.CacheEntryRefusedException

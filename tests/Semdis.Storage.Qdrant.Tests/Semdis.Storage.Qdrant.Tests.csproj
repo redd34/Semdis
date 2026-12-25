@@ -17,6 +17,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Semdis.Storage.Qdrant\Semdis.Storage.Qdrant.csproj" />
     <ProjectReference Include="..\..\src\Semdis.Testing\Semdis.Testing.csproj" />
+    <!-- For the test that goes from a search to a served chat answer. -->
+    <ProjectReference Include="..\..\src\Semdis.Extensions.AI\Semdis.Extensions.AI.csproj" />
   </ItemGroup>
 
 </Project>

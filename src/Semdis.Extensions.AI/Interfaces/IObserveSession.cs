@@ -1,3 +1,4 @@
+using Semdis.Abstractions.Results;
 using Semdis.Extensions.AI.Admission;
 using Semdis.Extensions.AI.Observation;
 using Semdis.Extensions.AI.Runtime;
@@ -77,9 +78,9 @@ public interface IObserveSession
 
     /// <summary>Admission: only a would-miss with a vector, a live observe mode and an accepting policy stores anything.</summary>
     /// <param name="candidate">What the admission policy sees of the response.</param>
-    /// <param name="text">Reads the response text, called only when the response is stored.</param>
+    /// <param name="answer">Reads the answer to store and the sources it cites, called only when it is stored.</param>
     /// <returns>A task that completes when admission is decided.</returns>
-    ValueTask AdmitAsync(ChatAdmissionCandidate candidate, Func<string> text);
+    ValueTask AdmitAsync(ChatAdmissionCandidate candidate, Func<CachedResponse> answer);
 
     /// <summary>Records that admission could not even start, for example because the provider response was malformed. The response itself is never affected.</summary>
     /// <param name="exception">The exception.</param>

@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Options;
+using Semdis.Abstractions.Results;
 using Semdis.Extensions.AI.Constants;
 using Semdis.Extensions.AI.Eligibility;
 using Semdis.Extensions.AI.Options;
 using Semdis.Extensions.AI.Scoping;
+using Semdis.Extensions.AI.Sources;
 
 namespace Semdis.Extensions.AI.Interfaces;
 
@@ -92,6 +94,24 @@ public interface ISemdisChatBuilder
     /// <param name="policy">The policy.</param>
     /// <returns>This builder.</returns>
     ISemdisChatBuilder UseAdmissionPolicy(IChatAdmissionPolicy policy);
+
+    /// <summary>
+    /// Adds the documents that the application itself put into the prompt to each answer before it is cached. It needs a cache that saves sources (<c>Sources:Save</c>);
+    /// otherwise it is not called.
+    /// </summary>
+    /// <remarks>
+    /// One instance serves every request, so it must not keep anything of a single one. It runs in the caller's async flow: read request state in the call, for example from an
+    /// <see cref="AsyncLocal{T}"/> or <c>IHttpContextAccessor</c>. It is an explicit choice and is never taken from dependency injection, where a scoped service would keep
+    /// the first user it was created for. It shares <see cref="SemdisChatTimeouts.Admission"/> with the write; raise that if it does I/O.
+    /// </remarks>
+    /// <param name="provider">The provider.</param>
+    /// <returns>This builder.</returns>
+    ISemdisChatBuilder UseSourceProvider(IChatSourceProvider provider);
+
+    /// <summary>Uses a delegate as the source provider. See <see cref="UseSourceProvider(IChatSourceProvider)"/>.</summary>
+    /// <param name="getSources">The delegate, called for each answer that is about to be cached.</param>
+    /// <returns>This builder.</returns>
+    ISemdisChatBuilder UseSourceProvider(Func<ChatSourceContext, CancellationToken, ValueTask<IReadOnlyCollection<CachedSource>>> getSources);
 
     /// <summary>Uses a hit verifier instance: a last check on every hit before it is served in serve mode. By default there is none.</summary>
     /// <param name="verifier">The verifier.</param>

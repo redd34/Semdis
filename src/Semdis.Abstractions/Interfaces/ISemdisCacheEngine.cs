@@ -17,4 +17,8 @@ public interface ISemdisCacheEngine
 
     /// <summary>Gets the embedder.</summary>
     IEmbedder Embedder { get; }
+
+    /// <summary>Gets a value indicating whether the cache saves the sources of answers. When it does not, the chat middleware does not cache an answer with citations.</summary>
+    /// <remarks>A cache that wraps another one must pass this on. The default is <see langword="false"/>, which never loses a citation.</remarks>
+    bool KeepsSources => false;
 }

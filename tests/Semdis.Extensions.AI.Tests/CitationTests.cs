@@ -1,0 +1,196 @@
+using Microsoft.Extensions.AI;
+using Semdis.Abstractions.Sources;
+
+namespace Semdis.Extensions.AI.Tests;
+
+/// <summary>Answers with citations, in a cache that saves sources: what is saved, what is refused, and what a served answer gives back.</summary>
+public sealed class CitationTests
+{
+    private const string Q = "how do i return an item";
+    private const string Answer = "Use the portal. Refunds take 5 days.";
+
+    private static Rig Serve(SemdisSourceContent save = SemdisSourceContent.Passages, Action<SemdisCacheOptions>? cache = null, Action<SemdisChatBuilder>? builder = null, Action<ISemdisCacheBuilder>? store = null) =>
+        Rig.Serve(builder: builder, cache: o => { o.Sources.Save = save; cache?.Invoke(o); }, store: store);
+
+    private static TextSpanAnnotatedRegion At(int? start, int? end) => new() { StartIndex = start, EndIndex = end };
+
+    private static CitationAnnotation Cite(string? file, string? link = null, params AnnotatedRegion[] at) => new()
+    {
+        FileId = file,
+        Url = link is null ? null : new Uri(link),
+        Title = "Returns",
+        Snippet = "Open the portal",
+        AnnotatedRegions = at,
+    };
+
+    private static ChatResponse Reply(params AIContent[] contents) => new(new ChatMessage(ChatRole.Assistant, contents)) { FinishReason = ChatFinishReason.Stop };
+
+    private static ChatResponseUpdate[] Stream(params AIContent[] contents) =>
+        [.. contents.Select(content => new ChatResponseUpdate(ChatRole.Assistant, [content])), new ChatResponseUpdate { FinishReason = ChatFinishReason.Stop }];
+
+    private static async Task<IReadOnlyList<CachedSource>> SavedAsync(Rig rig) =>
+        (await rig.Store.Inner.FindExactAsync(rig.ScopeFor(Q), Q, TestContext.Current.CancellationToken)).Entry!.Response.Sources;
+
+    // The same answer as different clients report it. Positions count from the start of the content, or of the message for a content without text.
+    public static TheoryData<string, AIContent[]> Shapes => new()
+    {
+        { "one content", [new TextContent(Answer) { Annotations = [Cite("f1", null, At(8, 14)), Cite(null, "https://kb.test/refunds", At(16, 23))] }] },
+        { "one content per sentence", [new TextContent("Use the portal. ") { Annotations = [Cite("f1", null, At(8, 14))] }, new TextContent("Refunds take 5 days.") { Annotations = [Cite(null, "https://kb.test/refunds", At(0, 7))] }] },
+        { "after the text, as OpenAI streams", [new TextContent("Use the portal. "), new TextContent("Refunds take 5 days."), new AIContent { Annotations = [Cite("f1", null, At(8, 14)), Cite(null, "https://kb.test/refunds", At(16, 23))] }] },
+    };
+
+    [Theory]
+    [MemberData(nameof(Shapes))]
+    public async Task Citations_Are_Saved_With_Positions_In_The_Whole_Answer(string shape, AIContent[] contents)
+    {
+        _ = shape;
+        foreach (bool streaming in new[] { false, true })
+        {
+            using Rig rig = Serve();
+            rig.Inner.Respond = _ => Reply(contents);
+            rig.Inner.Updates = _ => Stream(contents);
+
+            _ = streaming ? (object)await rig.StreamAsync(Q) : await rig.SendAsync(Q);
+
+            Assert.Equal(ChatAdmissionResult.Stored, rig.Observer.Single.Admission);
+            IReadOnlyList<CachedSource> saved = await SavedAsync(rig);
+            Assert.Equal([("f1", null, 8, 14), ("https://kb.test/refunds", "https://kb.test/refunds", 16, 23)], saved.Select(s => (s.Id, s.Uri, s.Citations[0].Start, s.Citations[0].End)));
+            Assert.All(saved, source => Assert.Equal(("Returns", "Open the portal"), (source.Title, source.Passage)));
+        }
+    }
+
+    [Fact]
+    public async Task Citation_Without_A_Position_Is_Saved_Without_One()
+    {
+        using Rig rig = Serve();
+        rig.Inner.Updates = _ => Stream(new TextContent(Answer), new TextContent(string.Empty) { Annotations = [Cite("f1")] }); // as Anthropic streams
+
+        await rig.StreamAsync(Q);
+
+        Assert.Empty(Assert.Single(await SavedAsync(rig)).Citations);
+    }
+
+    [Fact]
+    public async Task Source_Cited_In_Several_Places_Is_Saved_Once()
+    {
+        using Rig rig = Serve();
+        rig.Inner.Respond = _ => Reply(new TextContent(Answer) { Annotations = [Cite("f1", null, At(0, 3)), Cite("f1", null, At(8, 14), At(16, 23))] });
+
+        await rig.SendAsync(Q);
+
+        Assert.Equal([new(0, 3), new(8, 14), new(16, 23)], Assert.Single(await SavedAsync(rig)).Citations);
+    }
+
+    public static TheoryData<string, AIAnnotation> Unsupported => new()
+    {
+        { "not a citation", new AIAnnotation() },
+        { "neither file nor link", Cite(null) },
+        { "past the end of the answer", Cite("f1", null, At(0, 1000)) },
+        { "ends before it starts", Cite("f1", null, At(5, 2)) },
+        { "half a position", Cite("f1", null, At(5, null)) },
+        { "another kind of position", Cite("f1", null, new AnnotatedRegion()) },
+        { "an id that is too long", Cite(new string('x', CachedSource.MaxIdLength + 1)) },
+    };
+
+    [Theory]
+    [MemberData(nameof(Unsupported))]
+    public async Task Answer_With_An_Annotation_That_Cannot_Be_Saved_Is_Not_Cached(string kind, AIAnnotation annotation)
+    {
+        _ = kind;
+        AIContent[][] shapes = [[new TextContent(Answer) { Annotations = [annotation] }], [new TextContent(Answer), new AIContent { Annotations = [annotation] }]];
+        foreach (AIContent[] contents in shapes)
+        {
+            using Rig rig = Serve();
+            rig.Inner.Respond = _ => Reply(contents);
+            rig.Inner.Updates = _ => Stream(contents);
+
+            Assert.Equal(Answer, (await rig.SendAsync(Q)).Text);
+            Assert.Equal(Answer, string.Concat((await rig.StreamAsync(Q)).Select(u => u.Text)));
+
+            Assert.All(rig.Observer.Outcomes, outcome => Assert.Equal("unsupported_citation", outcome.AdmissionCode));
+            Assert.Equal(0, rig.Store.StoreCalls);
+        }
+    }
+
+    [Fact]
+    public async Task Content_That_Is_More_Than_A_Citation_Is_Still_Not_Text()
+    {
+        using Rig rig = Serve();
+        rig.Inner.Respond = _ => Reply(new TextContent(Answer), new AIContent { Annotations = [Cite("f1")], RawRepresentation = "a tool call" });
+
+        await rig.SendAsync(Q);
+
+        Assert.Equal("non_text", rig.Observer.Single.AdmissionCode);
+    }
+
+    [Theory]
+    [InlineData(SemdisSourceContent.Ids)]
+    [InlineData(SemdisSourceContent.References)]
+    [InlineData(SemdisSourceContent.Passages)]
+    public async Task Served_Answer_Has_The_Citations_As_Far_As_The_Cache_Saves_Them(SemdisSourceContent save)
+    {
+        using Rig rig = Serve(save);
+        rig.Inner.Respond = _ => Reply(new TextContent(Answer) { Annotations = [Cite("f1", "https://kb.test/returns", At(8, 14)), Cite(null, "https://kb.test/refunds")] });
+        await rig.SendAsync(Q);
+
+        ChatResponse served = await rig.SendAsync(Q);
+
+        Assert.Equal(1, rig.Inner.Calls);
+        TextContent content = Assert.IsType<TextContent>(Assert.Single(served.Messages[0].Contents));
+        Assert.Equal(Answer, content.Text);
+        CitationAnnotation[] citations = [.. content.Annotations!.Cast<CitationAnnotation>()];
+        bool references = save != SemdisSourceContent.Ids;
+        Assert.Equal([("f1", references ? "https://kb.test/returns" : null), (null, "https://kb.test/refunds")], citations.Select(c => (c.FileId, c.Url?.OriginalString)));
+        Assert.All(citations, c => Assert.Equal((references ? "Returns" : null, save == SemdisSourceContent.Passages ? "Open the portal" : null), (c.Title, c.Snippet)));
+        TextSpanAnnotatedRegion? at = citations[0].AnnotatedRegions?.Cast<TextSpanAnnotatedRegion>().Single();
+        Assert.Equal(references ? "portal" : null, at is null ? null : content.Text[at.StartIndex!.Value..at.EndIndex!.Value]);
+    }
+
+    [Fact]
+    public async Task Joined_Replayed_Stream_Is_The_Served_Response()
+    {
+        using var rig = Rig.Serve(o => o.ReplayChunkChars = 4, cache: o => o.Sources.Save = SemdisSourceContent.References);
+        rig.Inner.Respond = _ => Reply(new TextContent(Answer) { Annotations = [Cite("f1", "https://kb.test/returns", At(8, 14))] });
+        await rig.SendAsync(Q);
+
+        ChatResponse served = await rig.SendAsync(Q);
+        ChatResponse joined = (await rig.StreamAsync(Q)).ToChatResponse();
+
+        Assert.Equal(1, rig.Inner.Calls);
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(served.Messages, AIJsonUtilities.DefaultOptions), System.Text.Json.JsonSerializer.Serialize(joined.Messages, AIJsonUtilities.DefaultOptions));
+        Assert.Equal(served.FinishReason, joined.FinishReason);
+        Assert.Equal(served.AdditionalProperties, joined.AdditionalProperties);
+    }
+
+    [Theory]
+    [InlineData("untrusted", ChatAdmissionResult.RejectedByPolicy, "untrusted")]
+    [InlineData(null, ChatAdmissionResult.RejectedTooLarge, "source_count")]
+    public async Task Refusal_By_The_Cache_Is_Reported_With_Its_Reason(string? policy, ChatAdmissionResult result, string code)
+    {
+        using Rig rig = Serve(
+            cache: o => o.Sources.MaxSources = policy is null ? 1 : 20,
+            builder: chat => chat.UseSourceProvider((_, _) => ValueTask.FromResult<IReadOnlyCollection<CachedSource>>([new("a"), new("b")])),
+            store: policy is null ? null : c => c.UseSourcePolicy(_ => new RefusingPolicy(policy)));
+
+        await rig.SendAsync(Q);
+
+        Assert.Equal((result, code), (rig.Observer.Single.Admission, rig.Observer.Single.AdmissionCode));
+    }
+
+    // A cache that hides its engine does not say whether it saves sources.
+    [Fact]
+    public async Task Cited_Answer_Is_Not_Cached_When_The_Cache_Does_Not_Say_That_It_Saves_Sources()
+    {
+        using var rig = Rig.Create(o => o.Mode = SemdisChatMode.Serve, opaque: true, cache: o => o.Sources.Save = SemdisSourceContent.References);
+        rig.Inner.Respond = _ => Reply(new TextContent(Answer) { Annotations = [Cite("f1")] });
+
+        await rig.SendAsync(Q);
+
+        Assert.Equal("non_text", rig.Observer.Single.AdmissionCode);
+    }
+
+    private sealed class RefusingPolicy(string code) : ISourcePolicy
+    {
+        public SourceDecision Evaluate(SourcePolicyContext context) => SourceDecision.Reject(code);
+    }
+}

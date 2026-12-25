@@ -123,6 +123,7 @@ internal static class ChatConstants
             internal const string FinishReasonMissing = "finish_reason_missing";
             internal const string NoSingleAssistantMessage = "no_single_assistant_message";
             internal const string NonText = "non_text";
+            internal const string UnsupportedCitation = "unsupported_citation";
             internal const string ContinuationToken = "continuation_token";
             internal const string ConversationId = "conversation_id";
             internal const string Background = "background";
@@ -668,5 +669,6 @@ internal static class ChatConstants
         internal const string EmbedderWrongDimension = "The embedder returned a vector of the wrong dimension.";
         internal const string ProbeRunnerReturnedNull = "The probe runner returned no probe.";
         internal const string ReplayReturnedNull = "The replay factory returned no response.";
+        internal const string SourceProviderReturnedNull = "The source provider returned no list.";
     }
 }

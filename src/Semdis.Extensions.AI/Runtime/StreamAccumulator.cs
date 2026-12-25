@@ -1,13 +1,16 @@
 using System.Text;
 using Microsoft.Extensions.AI;
+using Semdis.Abstractions.Results;
 using Semdis.Extensions.AI.Interfaces;
 
 namespace Semdis.Extensions.AI.Runtime;
 
 /// <summary>Accumulates a stream on the side, without altering it, so a clean completion can be admitted. Reusable for replay and trace export.</summary>
 /// <param name="maxChars">The most text to keep. Past it the accumulator is truncated and keeps nothing.</param>
-public class StreamAccumulator(int maxChars) : IStreamAccumulator
+/// <param name="keepSources">Whether the cache saves sources. When it does not, text with citations counts as non-text.</param>
+public class StreamAccumulator(int maxChars, bool keepSources = false) : IStreamAccumulator
 {
+    private readonly CitationReader _citations = new(keepSources);
     private readonly StringBuilder _text = new();
     private string? _firstMessageId;
     private bool _multipleMessages;
@@ -21,6 +24,12 @@ public class StreamAccumulator(int maxChars) : IStreamAccumulator
 
     /// <inheritdoc/>
     public bool HasNonText { get; private set; }
+
+    /// <inheritdoc/>
+    public bool HasUnsupportedCitation => keepSources && Sources is null;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<CachedSource>? Sources => _citations.Finish(_text.Length);
 
     /// <inheritdoc/>
     public bool HasContinuationToken { get; private set; }
@@ -89,7 +98,8 @@ public class StreamAccumulator(int maxChars) : IStreamAccumulator
             switch (content)
             {
                 case TextContent text:
-                    HasNonText |= text.Annotations is { Count: > 0 };
+                    _citations.Add(text, _text.Length);
+                    HasNonText |= _citations.Unsupported;
                     Append(text.Text);
                     break;
                 case UsageContent usage:
@@ -97,6 +107,10 @@ public class StreamAccumulator(int maxChars) : IStreamAccumulator
                     OutputTokens = Sum(OutputTokens, usage.Details?.OutputTokenCount);
                     break;
                 case TextReasoningContent:
+                    break;
+                case { } bare when CitationReader.CarriesOnlyCitations(bare):
+                    _citations.Add(bare, _text.Length);
+                    HasNonText |= _citations.Unsupported;
                     break;
                 default:
                     HasNonText = true;

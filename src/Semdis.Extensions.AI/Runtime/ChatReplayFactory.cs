@@ -6,7 +6,8 @@ using Semdis.Extensions.AI.Interfaces;
 namespace Semdis.Extensions.AI.Runtime;
 
 /// <summary>
-/// The default replay factory. A cached answer is only text, so the rebuilt response is one assistant message with that text and finish reason <c>Stop</c>.
+/// The default replay factory. The rebuilt response is one assistant message with the cached text and finish reason <c>Stop</c>.
+/// Each saved source is a <see cref="CitationAnnotation"/> on the text, with the <see cref="CachedSource"/> itself as its raw representation.
 /// It has no usage, model id, response id or timestamp, because inventing them would mislead the observability middleware above this one.
 /// It carries <c>semdis.served</c> and <c>semdis.served.match</c> in its additional properties so callers can tell it was served from the cache.
 /// </summary>
@@ -17,7 +18,7 @@ public class ChatReplayFactory : IChatReplayFactory
 
     /// <inheritdoc/>
     public ChatResponse CreateResponse(ChatServedAnswer answer) =>
-        new(new ChatMessage(ChatRole.Assistant, answer.Text))
+        new(new ChatMessage(ChatRole.Assistant, [Content(answer)]))
         {
             FinishReason = ChatFinishReason.Stop,
             AdditionalProperties = Marker(answer),
@@ -28,6 +29,12 @@ public class ChatReplayFactory : IChatReplayFactory
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(chunkChars, 1);
         string text = answer.Text;
+        if (answer.Sources.Count > 0)
+        {
+            // In one piece: positions count from the start of the content that has the citations, and joining the updates does not join such content.
+            return [new ChatResponseUpdate(ChatRole.Assistant, [Content(answer)]) { AdditionalProperties = Marker(answer), FinishReason = ChatFinishReason.Stop }];
+        }
+
         var updates = new List<ChatResponseUpdate>();
         int start = 0;
         do
@@ -49,6 +56,29 @@ public class ChatReplayFactory : IChatReplayFactory
         updates[^1].FinishReason = ChatFinishReason.Stop;
         return updates;
     }
+
+    private static TextContent Content(ChatServedAnswer answer) =>
+        new(answer.Text) { Annotations = answer.Sources.Count == 0 ? null : [.. answer.Sources.Select(Citation)] };
+
+    private static CitationAnnotation Citation(CachedSource source)
+    {
+        // A source without a file id was saved under its link. Without the link (Sources:Save is Ids) an id that is a web address is that link.
+        string? link = source.Uri ?? (IsWebAddress(source.Id) ? source.Id : null);
+        _ = Uri.TryCreate(link, UriKind.RelativeOrAbsolute, out Uri? url);
+        return new CitationAnnotation
+        {
+            FileId = string.Equals(source.Id, link, StringComparison.Ordinal) ? null : source.Id,
+            Url = url,
+            Title = source.Title,
+            Snippet = source.Passage,
+            AnnotatedRegions = source.Citations.Count == 0 ? null : [.. source.Citations.Select(span => new TextSpanAnnotatedRegion { StartIndex = span.Start, EndIndex = span.End })],
+            AdditionalProperties = source.Metadata.Count == 0 ? null : new(source.Metadata.Select(field => KeyValuePair.Create(field.Key, (object?)field.Value))),
+            RawRepresentation = source,
+        };
+    }
+
+    private static bool IsWebAddress(string id) =>
+        Uri.TryCreate(id, UriKind.Absolute, out Uri? uri) && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
 
     private static AdditionalPropertiesDictionary Marker(ChatServedAnswer answer) => new()
     {
