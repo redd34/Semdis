@@ -5,19 +5,19 @@ Status is one of: To do, Doing, Done. Tick a criterion only after its check has 
 
 | # | Item | PR | Needs | Status |
 |---|---|---|---|---|
-| 1 | Decision records | A | none | Done, in PR 56 |
-| 2 | Source model and format | A | none | Done, in PR 56 |
-| 3 | Options and startup checks | A | 2 | Done, in PR 56 |
-| 4 | Guard store and entry limit | A | 2, 3 | Done, in PR 56 |
-| 5 | In-memory engine | A | 2 | Done, in PR 56 |
-| 6 | Six new stores | A | 2 | Done, in PR 56 |
-| 7 | PostgreSQL | A | 2, 3 | Done, in PR 56 |
-| 8 | Direct API and conformance kit | A | 4, 5, 6, 7 | Done, in PR 56 |
-| 9 | Save chat citations | B | PR A | To do |
-| 10 | Serve citations | B | 9 | To do |
-| 11 | Sources from the app | B | 9 | To do |
-| 12 | Mappers | B | 2 | To do |
-| 13 | Guides and sample | B | 9 to 12 | To do |
+| 1 | Decision records | A | none | Done, merged in PR 56 |
+| 2 | Source model and format | A | none | Done, merged in PR 56 |
+| 3 | Options and startup checks | A | 2 | Done, merged in PR 56 |
+| 4 | Guard store and entry limit | A | 2, 3 | Done, merged in PR 56 |
+| 5 | In-memory engine | A | 2 | Done, merged in PR 56 |
+| 6 | Six new stores | A | 2 | Done, merged in PR 56 |
+| 7 | PostgreSQL | A | 2, 3 | Done, merged in PR 56 |
+| 8 | Direct API and conformance kit | A | 4, 5, 6, 7 | Done, merged in PR 56 |
+| 9 | Save chat citations | B | PR A | Done, in PR 57 |
+| 10 | Serve citations | B | 9 | Done, in PR 57 |
+| 11 | Sources from the app | B | 9 | Done, in PR 57 |
+| 12 | Mappers | B | 2 | Done, in PR 57 |
+| 13 | Guides and sample | B | 9 to 12 | Done, in PR 57 |
 
 Every item is done only when the full gate passes (`SEMDIS_REQUIRE_DOCKER=true bash eng/lint.sh`), public API files and XML docs are updated, and each behaviour has one test.
 
@@ -72,26 +72,26 @@ Every item is done only when the full gate passes (`SEMDIS_REQUIRE_DOCKER=true b
 ### PR B: `feat/source-caching-chat`
 
 **9. Save chat citations** (large) in `ObserveChatHandler`, `StreamAccumulator`, `ObserveSession`, `DefaultChatAdmissionPolicy`
-- [ ] With `Save: None`, cited answers are still not cached (existing tests unchanged)
-- [ ] Otherwise `CitationAnnotation` is saved for streaming and normal calls, with positions relative to the whole answer
-- [ ] An unknown annotation, or a citation with neither file id nor link, means the answer is not cached, with its own code
+- [x] With `Save: None`, cited answers are still not cached (existing tests unchanged)
+- [x] Otherwise `CitationAnnotation` is saved for streaming and normal calls, with positions relative to the whole answer
+- [x] An unknown annotation, or a citation with neither file id nor link, means the answer is not cached, with its own code Also positions outside the answer and more than 64 sources. Title-only citations (Anthropic, documents inside the prompt) are not cached.
 
 **10. Serve citations** (medium) in `ChatServedAnswer`, `ChatReplayFactory`
-- [ ] A served answer has the same text and the citation fields that `Save` allows
-- [ ] A replayed stream, joined with `ToChatResponse()`, equals the normal served response
-- [ ] An entry without an answer is never served by chat
+- [x] A served answer has the same text and the citation fields that `Save` allows
+- [x] A replayed stream, joined with `ToChatResponse()`, equals the normal served response A cited answer is replayed as one update.
+- [x] An entry without an answer is never served by chat
 
 **11. Sources from the app** (medium) on `ISemdisChatBuilder`
-- [ ] An app that searches for itself can attach its sources; they merge with citations by id, and the app's values win
-- [ ] It runs in the caller's async flow, so request state is visible, and within the admission timeout
-- [ ] There is no type-based overload, to avoid the captured-first-user problem that hit verifiers had
-- [ ] The hit verifier sees sources; a test rejects a hit whose document version is outdated
+- [x] An app that searches for itself can attach its sources; they merge with citations by id, and the app's values win
+- [x] It runs in the caller's async flow, so request state is visible, and within the admission timeout
+- [x] There is no type-based overload, to avoid the captured-first-user problem that hit verifiers had It is never taken from dependency injection either.
+- [x] The hit verifier sees sources; a test rejects a hit whose document version is outdated
 
 **12. Mappers** (small)
-- [ ] A Qdrant point (search result or retrieved) maps to a source, with field names chosen by the user
-- [ ] A test uses a custom type end to end
+- [x] A Qdrant point (search result or retrieved) maps to a source, with field names chosen by the user Removal by document does not reach chat entries; the guide shows a version check instead.
+- [x] A test uses a custom type end to end
 
 **13. Guides and sample** (medium)
-- [ ] Guide with one tested example per `Save` value, a Qdrant example and a custom policy
-- [ ] The privacy guide says what is now stored, that source lists can reveal documents to people who share a scope, and what limits cannot stop
-- [ ] Configuration reference, changelog, roadmap and README limits are updated
+- [x] Guide with one tested example per `Save` value, a Qdrant example and a custom policy
+- [x] The privacy guide says what is now stored, that source lists can reveal documents to people who share a scope, and what limits cannot stop
+- [x] Configuration reference, changelog, roadmap and README limits are updated
