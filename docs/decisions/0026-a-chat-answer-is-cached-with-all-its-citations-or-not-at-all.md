@@ -20,7 +20,7 @@ Rejected:
 ## Decision
 
 - **Only a cache that saves sources gets cited answers.** `ISemdisCacheEngine.KeepsSources` says so. A cache that does not answer counts as one that saves none.
-- **All citations or none.** An annotation on the answer text that is not a citation, names neither a file nor a link, or points outside the text rejects the answer with `unsupported_citation`. An entry whose answer had citations carries the tag `semdis:cited`, and is not served when the cache does not return them any more, because `Sources:Save` was turned off.
+- **All citations or none.** An annotation on the answer text that is not a citation, names neither a file nor a link, or points outside the text rejects the answer with `unsupported_citation`. An entry with sources, cited or added by the application, carries the tag `semdis:sources`, and is not served when the cache does not return them any more, because `Sources:Save` was turned off.
 - **Positions count in the whole answer.** On a content with text they are moved by the text before it. On a content without text they already count in the message. A citation without a position on one of several contents gets the place of that content, so joining them does not lose which claim it is for.
 - **The id is the file id, or else the link.** Citations that agree in id, link, title and snippet are one source with several places.
 - **A served answer has one citation for each source**, on one text, also in a stream. The `CachedSource` is its raw representation.

@@ -392,8 +392,6 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
     {
         TimeSpan deadline = options.Timeouts.Admission;
         using Activity? activity = rt.StartChild(prepared, ChatConstants.Telemetry.Activities.CacheAdmit);
-        string mode = prepared.Settings.Mode == SemdisChatMode.Serve ? ChatConstants.Cache.ServeTag : ChatConstants.Cache.ObserveTag;
-        var entryOptions = new CacheEntryOptions { ExpectedScopeVersion = probe.Version, TimeToLive = options.EntryTimeToLive, Tags = response.Sources.Count > 0 ? [mode, ChatConstants.Cache.CitedTag] : [mode] };
         long start = rt.TimeProvider.GetTimestamp();
         try
         {
@@ -408,6 +406,13 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
                 }
             }
 
+            string mode = prepared.Settings.Mode == SemdisChatMode.Serve ? ChatConstants.Cache.ServeTag : ChatConstants.Cache.ObserveTag;
+            var entryOptions = new CacheEntryOptions
+            {
+                ExpectedScopeVersion = probe.Version,
+                TimeToLive = options.EntryTimeToLive,
+                Tags = response.Sources.Count > 0 ? [mode, ChatConstants.Cache.SourcesTag] : [mode],
+            };
             TimeSpan left = Left(start, deadline);
             if (probe.Scoped is { } scoped)
             {

@@ -368,7 +368,7 @@ It fails closed:
 | No budget is left when it would start | Verifier not called | `HitRejected`, `budget_exhausted` |
 | (The hit is semantic and below `ServeSimilarityThreshold`) | Verifier not called, provider called | `HitRejected`, `below_serve_threshold` |
 | (The entry is only a list of sources, which your code saved through the cache) | Verifier not called, provider called | `HitRejected`, `no_answer` |
-| (The answer had citations, and `Sources:Save` is `None` now) | Verifier not called, provider called | `HitRejected`, `citations_missing` |
+| (The answer was saved with sources, and `Sources:Save` is `None` now) | Verifier not called, provider called | `HitRejected`, `sources_missing` |
 
 The verifier's deadline is the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. The call is raced against the clock, so a verifier that ignores its cancellation token still cannot hold the caller up. A hit the verifier rejected is **not** replaced by the fresh answer, so an entry that is always rejected costs one verifier call per request until it expires or you [remove it](#removing-a-cached-answer). Rejection codes can be unbounded, so they appear in `ChatCacheOutcome.RejectionCode` and logs, never as a metric tag.
 

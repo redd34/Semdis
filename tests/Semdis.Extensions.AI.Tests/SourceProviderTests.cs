@@ -40,14 +40,22 @@ public sealed class SourceProviderTests
     }
 
     // A server reads a stream on whatever request state it has by then. The documents must be those of the request that the scope belongs to.
-    [Fact]
-    public async Task Stream_That_Someone_Else_Reads_On_Keeps_The_Documents_Of_Its_Request()
+    [Theory]
+    [InlineData(false, "alice.md")]
+    [InlineData(true, "none")]
+    public async Task Stream_That_Someone_Else_Reads_On_Keeps_The_Documents_Of_Its_Request(bool startsWithoutFlow, string expected)
     {
         var mapper = new HitMapper();
-        using Rig rig = Serve((_, _) => new(mapper.MapAll(s_searched.Value!)));
+        using Rig rig = Serve((_, _) => new(mapper.MapAll(s_searched.Value ?? [new("none", "text", 1)])));
         s_searched.Value = [new("alice.md", "text", 1)];
         await using IAsyncEnumerator<ChatResponseUpdate> stream = rig.Client.GetStreamingResponseAsync(Rig.Ask(Q), Rig.Opts(), TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
-        Assert.True(await stream.MoveNextAsync());
+        Task<bool> first;
+        using (startsWithoutFlow ? ExecutionContext.SuppressFlow() : default(IDisposable))
+        {
+            first = stream.MoveNextAsync().AsTask();
+        }
+
+        Assert.True(await first);
 
         s_searched.Value = [new("bob.md", "text", 1)];
         while (await stream.MoveNextAsync())
@@ -55,7 +63,7 @@ public sealed class SourceProviderTests
             // read to the end
         }
 
-        Assert.Equal("alice.md", Assert.Single(await SavedAsync(rig)).Id);
+        Assert.Equal(expected, Assert.Single(await SavedAsync(rig)).Id);
     }
 
     [Fact]
@@ -83,6 +91,7 @@ public sealed class SourceProviderTests
         { "each citation goes to the passage it quotes", [new("f1") { Passage = "refunds" }, new("f1") { Passage = "who may return" }], [("f1", "who", 0), ("f1", "refunds", 7)], ["f1 Model - 'refunds' 7", "f1 Model - 'who may return' 0"] },
         { "a document without a passage keeps the citations apart", [new("f1") { Version = "7" }], [("f1", "who", 0), ("f1", "refunds", 7)], ["f1 Model 7 'who' 0", "f1 Model 7 'refunds' 7"] },
         { "a citation that could mean two passages stays its own", [new("f1") { Version = "7", Passage = "a" }, new("f1") { Version = "7", Passage = "b" }], [("f1", null, 0)], ["f1 - 7 'a' ", "f1 - 7 'b' ", "f1 Model 7 '' 0"] },
+        { "an unclear citation gets only what the passages agree on", [new("f1") { Version = "7", Title = "Page 3", Passage = "x who" }, new("f1") { Version = "7", Title = "Page 8", Passage = "y who" }], [("f1", "who", 0)], ["f1 Page 3 7 'x who' ", "f1 Page 8 7 'y who' ", "f1 Model 7 'who' 0"] },
         { "other documents stay", [new("own")], [("f1", null, 0)], ["own - - '' ", "f1 Model - '' 0"] },
     };
 

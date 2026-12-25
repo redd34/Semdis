@@ -93,7 +93,7 @@ await cache.RemoveBySourceAsync("kb/returns.md");         // the document change
 - **Your own rule** decides last: `c.UseSourcePolicy(_ => new TrustedSourcesOnly())`, an `ISourcePolicy`. It must be fast and do no I/O. If it throws, the answer is not cached.
 - A stricter `Save` also holds for entries written before it. A looser one does not bring back what was not saved. The limits and the policy apply to writes only.
 - **Upgrade every instance first, then set `Save`.** An earlier version that shares the database cannot read an entry with more than 16 tags, and takes a list without an answer for an empty answer.
-- **In chat**, citations of the model are saved too, and `UseSourceProvider` adds your own documents: see [the guide](../../guides/source-caching.md). After a change to `None`, chat answers that had citations are not served any more.
+- **In chat**, citations of the model are saved too, and `UseSourceProvider` adds your own documents: see [the guide](../../guides/source-caching.md). After a change to `None`, chat answers that were saved with sources are not served any more.
 - The limits stop floods, not a small wrong passage. See [what protects you](../../guides/privacy-and-isolation.md#sources-of-answers).
 
 ### SemdisEmbeddingOptions (`Embedding`)

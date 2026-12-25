@@ -110,6 +110,13 @@ internal sealed class CitationReader(bool keepSources)
             return IsWithinLimits();
         }
 
+        // Before they are read, because one citation can have any number of places.
+        _size += regions.Count;
+        if (!IsWithinLimits())
+        {
+            return false;
+        }
+
         foreach (AnnotatedRegion region in regions)
         {
             if (region is not TextSpanAnnotatedRegion { StartIndex: { } start, EndIndex: { } end } || start < 0 || end < start || end > (length ?? int.MaxValue - offset))
@@ -121,8 +128,7 @@ internal sealed class CitationReader(bool keepSources)
             _end = Math.Max(_end, offset + end);
         }
 
-        _size += regions.Count;
-        return IsWithinLimits();
+        return true;
     }
 
     // No cache saves more sources than this, and a stream could send citations for ever.

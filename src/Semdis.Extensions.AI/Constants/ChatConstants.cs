@@ -149,8 +149,8 @@ internal static class ChatConstants
             /// <summary>The matching entry is only a list of sources, without an answer.</summary>
             internal const string NoAnswer = "no_answer";
 
-            /// <summary>The answer had citations, and the cache does not return them any more.</summary>
-            internal const string CitationsMissing = "citations_missing";
+            /// <summary>The answer had sources, and the cache does not return them any more.</summary>
+            internal const string SourcesMissing = "sources_missing";
         }
     }
 
@@ -170,8 +170,8 @@ internal static class ChatConstants
         /// <summary>The tag stored on every entry the serve mode admits.</summary>
         internal const string ServeTag = "semdis:serve";
 
-        /// <summary>The tag stored on an entry whose answer has citations of the model, so that it is not served once the cache saves no sources any more.</summary>
-        internal const string CitedTag = "semdis:cited";
+        /// <summary>The tag stored on an entry that has sources, so that it is not served without them once the cache saves none any more.</summary>
+        internal const string SourcesTag = "semdis:sources";
     }
 
     /// <summary>Names of the cache-side stages.</summary>

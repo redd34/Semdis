@@ -55,9 +55,9 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
         }
 
         // The cache saved sources when it stored this answer, and saves none now.
-        if (entry.Response.Sources.Count == 0 && entry.Tags.Contains(ChatConstants.Cache.CitedTag, StringComparer.Ordinal))
+        if (entry.Response.Sources.Count == 0 && entry.Tags.Contains(ChatConstants.Cache.SourcesTag, StringComparer.Ordinal))
         {
-            Reject(session, prepared, ChatConstants.Codes.Serve.CitationsMissing, null, null, TimeSpan.Zero);
+            Reject(session, prepared, ChatConstants.Codes.Serve.SourcesMissing, null, null, TimeSpan.Zero);
             return null;
         }
 

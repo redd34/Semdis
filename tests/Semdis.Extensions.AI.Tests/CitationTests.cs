@@ -128,11 +128,14 @@ public sealed class CitationTests
         }
     }
 
-    [Fact]
-    public async Task More_Sources_Than_Any_Cache_Saves_Are_Not_Collected()
+    [Theory]
+    [InlineData(CacheEntryOptions.MaxSources + 1, 1)]
+    [InlineData(1, 1_000_001)]
+    public async Task More_Citations_Than_Any_Cache_Saves_Are_Not_Collected(int sources, int places)
     {
         using Rig rig = Serve();
-        rig.Inner.Updates = _ => Stream([new TextContent(Answer), .. Enumerable.Range(0, CacheEntryOptions.MaxSources + 1).Select(i => new AIContent { Annotations = [Cite("f" + i)] })]);
+        AnnotatedRegion[] at = [.. Enumerable.Repeat(At(0, 1), places)];
+        rig.Inner.Updates = _ => Stream([new TextContent(Answer), .. Enumerable.Range(0, sources).Select(i => new AIContent { Annotations = [Cite("f" + i, null, at)] })]);
 
         await rig.StreamAsync(Q);
 
@@ -144,22 +147,21 @@ public sealed class CitationTests
     public async Task Cited_Answer_Is_Not_Served_Once_The_Cache_No_Longer_Returns_Its_Citations()
     {
         using Rig rig = Serve(SemdisSourceContent.None);
-        await rig.Store.Inner.StoreAsync(rig.ScopeFor(Q), Q, new CachedResponse("cited"), await rig.Embedder.EmbedAsync(Q, TestContext.Current.CancellationToken), new CacheEntryOptions { Tags = ["semdis:serve", "semdis:cited"] }, TestContext.Current.CancellationToken);
+        await rig.Store.Inner.StoreAsync(rig.ScopeFor(Q), Q, new CachedResponse("cited"), await rig.Embedder.EmbedAsync(Q, TestContext.Current.CancellationToken), new CacheEntryOptions { Tags = ["semdis:serve", "semdis:sources"] }, TestContext.Current.CancellationToken);
 
         Assert.Equal("answer 1", (await rig.SendAsync(Q)).Text);
 
-        Assert.Equal((ChatOutcomeKind.HitRejected, "citations_missing"), (rig.Observer.Single.Kind, rig.Observer.Single.RejectionCode));
+        Assert.Equal((ChatOutcomeKind.HitRejected, "sources_missing"), (rig.Observer.Single.Kind, rig.Observer.Single.RejectionCode));
     }
 
     [Fact]
-    public async Task Entry_With_Citations_Is_Marked()
+    public async Task Entry_With_Sources_Is_Marked()
     {
-        using Rig rig = Serve();
-        rig.Inner.Respond = _ => Reply(new TextContent(Answer) { Annotations = [Cite("f1")] });
+        using Rig rig = Serve(builder: chat => chat.UseSourceProvider((_, _) => ValueTask.FromResult<IReadOnlyCollection<CachedSource>>([new("a")])));
 
         await rig.SendAsync(Q);
 
-        Assert.Contains("semdis:cited", (await rig.Store.Inner.FindExactAsync(rig.ScopeFor(Q), Q, TestContext.Current.CancellationToken)).Entry!.Tags);
+        Assert.Contains("semdis:sources", (await rig.Store.Inner.FindExactAsync(rig.ScopeFor(Q), Q, TestContext.Current.CancellationToken)).Entry!.Tags);
     }
 
     [Fact]

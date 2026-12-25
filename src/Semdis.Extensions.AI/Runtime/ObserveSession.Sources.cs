@@ -1,3 +1,4 @@
+using Semdis.Abstractions.Caching;
 using Semdis.Abstractions.Results;
 using Semdis.Extensions.AI.Constants;
 using Semdis.Extensions.AI.Interfaces;
@@ -51,19 +52,21 @@ public partial class ObserveSession
     // the sources of one user must not go into the scope of another.
     private void InRequestFlow(Action action)
     {
-        if (_requestFlow is null)
-        {
-            action();
-        }
-        else
+        if (_requestFlow is not null)
         {
             ExecutionContext.Run(_requestFlow, static state => ((Action)state!)(), action);
+            return;
         }
+
+        // The application switched the flow off for the request, so there is no state to give, and that of the current reader is not it.
+        using AsyncFlowControl? flow = ExecutionContext.IsFlowSuppressed() ? null : ExecutionContext.SuppressFlow();
+        action();
     }
 
     private static CachedResponse WithSources(CachedResponse response, IReadOnlyCollection<CachedSource>? provided)
     {
-        CachedSource[] own = [.. provided ?? throw new InvalidOperationException(ChatConstants.Messages.SourceProviderReturnedNull)];
+        // One more than any cache saves is enough for the cache to refuse the answer.
+        CachedSource[] own = [.. (provided ?? throw new InvalidOperationException(ChatConstants.Messages.SourceProviderReturnedNull)).Take(CacheEntryOptions.MaxSources + 1)];
         if (own.Length == 0)
         {
             return response;
@@ -103,12 +106,21 @@ public partial class ObserveSession
             }
         }
 
-        // The rest are other documents, or passages of a known document. The latter still get what is true of the whole document.
+        // The rest are other documents, or passages of a known document. The latter still get what all its passages agree on.
         var used = new HashSet<CachedSource>(joined.SelectMany(group => group), (IEqualityComparer<CachedSource>)ReferenceEqualityComparer.Instance);
-        merged.AddRange(cited.Where(citation => !used.Contains(citation)).Select(citation => documents[citation.Id].FirstOrDefault() is { } document
-            ? citation with { Uri = document.Uri ?? citation.Uri, Title = document.Title ?? citation.Title, Version = document.Version }
-            : citation));
+        merged.AddRange(cited.Where(citation => !used.Contains(citation)).Select(citation => citation with
+        {
+            Uri = Agreed(documents[citation.Id], source => source.Uri) ?? citation.Uri,
+            Title = Agreed(documents[citation.Id], source => source.Title) ?? citation.Title,
+            Version = Agreed(documents[citation.Id], source => source.Version),
+        }));
         return merged;
+    }
+
+    private static string? Agreed(IEnumerable<CachedSource> passages, Func<CachedSource, string?> field)
+    {
+        string?[] values = [.. passages.Select(field).Distinct(StringComparer.Ordinal)];
+        return values.Length == 1 ? values[0] : null;
     }
 
     // The one source that a citation can mean, or null.
@@ -126,8 +138,8 @@ public partial class ObserveSession
 
     private static CachedSource Completed(CachedSource own, CachedSource[] citations) => own with
     {
-        Uri = own.Uri ?? citations[0].Uri,
-        Title = own.Title ?? citations[0].Title,
+        Uri = own.Uri ?? Array.Find(citations, citation => citation.Uri is not null)?.Uri,
+        Title = own.Title ?? Array.Find(citations, citation => citation.Title is not null)?.Title,
         Passage = own.Passage ?? citations[0].Passage,
         Citations = own.Citations.Count > 0 ? own.Citations : [.. citations.SelectMany(citation => citation.Citations)],
     };
