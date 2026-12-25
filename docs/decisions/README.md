@@ -33,6 +33,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 | [0023](0023-circuit-breakers-count-cancelled-calls.md) | Circuit breakers wrap the store and the embedder, and count cancelled calls that were too slow | Accepted |
 | [0024](0024-shared-misses-belong-to-all-their-callers.md) | A shared miss belongs to all its callers | Accepted |
 | [0025](0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md) | What is saved of a source is set per cache and guarded in one place | Accepted |
+| [0026](0026-a-chat-answer-is-cached-with-all-its-citations-or-not-at-all.md) | A chat answer is cached with all its citations, or not at all | Accepted |
 
 ## Statuses
 
@@ -44,7 +45,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 
 ## How to add a record
 
-1. Copy the shape of an existing record. The next number is 0026.
+1. Copy the shape of an existing record. The next number is 0027.
 2. Name the file `NNNN-kebab-title.md`. Numbers are never reused.
 3. Use these sections: **Status**, **Context**, **Decision**, **Consequences**, then **Related**.
 4. Keep it to one decision, one to two pages. Ground it in code: cite repo-relative paths and, where it helps, the commit hash.

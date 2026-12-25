@@ -22,7 +22,7 @@ Each namespace follows its folder. Public types sit behind interfaces, and all i
 
 | Folder (under `src/Semdis.Abstractions/`) | Namespace | Holds |
 |---|---|---|
-| `Interfaces/` | `Semdis.Abstractions.Interfaces` | All 16 interfaces |
+| `Interfaces/` | `Semdis.Abstractions.Interfaces` | All 17 interfaces |
 | `Caching/` | `Semdis.Abstractions.Caching` | `CacheEntryOptions`, `SemdisScopedCacheExtensions` |
 | `Embeddings/` | `Semdis.Abstractions.Embeddings` | `EmbedderIdentity`, `EmbeddingValidator` |
 | `Eviction/` | `Semdis.Abstractions.Eviction` | `EvictionPolicyBase` |
@@ -30,7 +30,7 @@ Each namespace follows its folder. Public types sit behind interfaces, and all i
 | `Matching/` | `Semdis.Abstractions.Matching` | `ExactMatchMode`, `MatchCandidate`, `QuestionNormalizerBase`, `UnicodeQuestionNormalizer`, `OrdinalQuestionNormalizer`, `QuestionNormalizerFactory` (and the internal `QuestionKey`) |
 | `Results/` | `Semdis.Abstractions.Results` | `CacheEntry`, `CachedResponse`, `CachedSource`, `CachedSourceSpan`, `CacheLookupResult`, `CacheMatchKind`, `StoreResult`, `StoreStatus`, `StoreStats`, `CacheEntryTooLargeException`, `CacheEntryRefusedException` |
 | `Scoping/` | `Semdis.Abstractions.Scoping` | `CacheScope`, `SemdisScope` |
-| `Sources/` | `Semdis.Abstractions.Sources` | `SourcePolicyContext`, `SourceDecision`: what an `ISourcePolicy` gets and returns |
+| `Sources/` | `Semdis.Abstractions.Sources` | `SourcePolicyContext`, `SourceDecision`: what an `ISourcePolicy` gets and returns. `CachedSourceMapperExtensions`: `MapAll` for several documents |
 | `Stores/` | `Semdis.Abstractions.Stores` | `StoreCapabilities`, `StoreSettings`, `StoreCreationContext`, `SemdisStoreFactoryBase` |
 | `Constants/` | `Semdis.Abstractions.Constants` | `AbstractionsConstants` (internal) |
 
@@ -42,15 +42,16 @@ The public API is also tracked in `src/Semdis.Abstractions/PublicAPI.Shipped.txt
 
 All live in `src/Semdis.Abstractions/Interfaces/`.
 
-### Four groups of contracts
+### Five groups of contracts
 
-The interfaces fall into four groups: what the app calls, the engine parts (the seam where a store provider plugs in), a rule the app can add, and experimental plug-ins that live inside the in-memory engine.
+The interfaces fall into five groups: what the app calls, the engine parts (the seam where a store provider plugs in), a rule the app can add, a helper for its own types, and experimental plug-ins that live inside the in-memory engine.
 
 | Group | Interfaces | Used by |
 |---|---|---|
 | App-facing cache | `ISemdisCacheProvider`, `ISemdisCache`, `ISemdisScopedCache` | Application code and the chat middleware |
 | Engine parts | `ISemdisCacheEngine`, `ISemdisStore`, `ISemdisStoreFactory`, `ISemdisStoreDecorator`, `IEmbedder` | The hosting package that wires a named cache together |
 | Rules of the application | `ISourcePolicy` | The cache, before it saves an answer with sources |
+| Help for the application | `ICachedSourceMapper<T>` | Your own code, to turn a search result into a `CachedSource` |
 | Store plug-ins (experimental) | `IVectorIndexFactory`, `IVectorIndex`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `IQuestionNormalizerFactory` | The in-memory engine; a provider can reuse the normalizer |
 
 ### App-facing cache
@@ -69,7 +70,7 @@ Once the factory of `GetOrCreateAsync` returns, its answer is always returned: t
 
 | Interface | Members | Notes |
 |---|---|---|
-| `ISemdisCacheEngine` | `Name`, `Store` (`ISemdisStore`), `Embedder` (`IEmbedder`) | One named cache's pair of store and embedder. The class `SemdisCache` in `src/Semdis/SemdisCache.cs` implements both this and `ISemdisCache`. |
+| `ISemdisCacheEngine` | `Name`, `Store` (`ISemdisStore`), `Embedder` (`IEmbedder`) | One named cache's pair of store and embedder. `KeepsSources` says whether it saves sources; a cache that wraps another one must pass it on. The class `SemdisCache` in `src/Semdis/SemdisCache.cs` implements both this and `ISemdisCache`. |
 | `IEmbedder` | `Identity` (`EmbedderIdentity`), `EmbedAsync(text, ct)` returning `ValueTask<ReadOnlyMemory<float>>` | Turns text into a vector. Implementations live outside this package. |
 | `ISemdisStore` | See below | The seam a storage provider implements. |
 | `ISemdisStoreFactory` | `Capabilities` (`StoreCapabilities`), `Create(StoreCreationContext)` | Builds the store of one named cache and says what that store supports. Experimental. See below. |

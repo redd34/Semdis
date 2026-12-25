@@ -95,6 +95,7 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 | [engineering/benchmarks.md](engineering/benchmarks.md) | What is measured, how to rerun, results and hardware |
 | [guides/README.md](guides/README.md) | Index of the guides |
 | [guides/privacy-and-isolation.md](guides/privacy-and-isolation.md) | Scopes, what is stored in plain text, and how to avoid leaking answers |
+| [guides/source-caching.md](guides/source-caching.md) | Saving the documents an answer came from: settings, chat citations, a Qdrant example and a rule of your own |
 | [guides/choosing-a-threshold.md](guides/choosing-a-threshold.md) | Measured hit and wrong-hit rates per threshold with a real embedding model, and how to rerun them |
 | [roadmap.md](roadmap.md) | Checkpoints, planned databases, server and open decisions |
 | [decisions/README.md](decisions/README.md) | Index of decision records |

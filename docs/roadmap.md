@@ -60,7 +60,7 @@ The stores from 2 to 7 are built on `SemdisStoreBase` ([ADR 0021](decisions/0021
 | Item | What it is | Status |
 |---|---|---|
 | Standalone server | A dockerized Semdis server other languages can call. See [servers and hosting](extending/servers-and-hosting.md). | PLANNED |
-| Sources of answers | Save the documents an answer came from: ids, references or passages, set for each cache ([ADR 0025](decisions/0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md)). The stores and the cache API are done; citations in the chat middleware are not. | IN PROGRESS |
+| Sources of answers | Save the documents an answer came from: ids, references or passages, set for each cache ([ADR 0025](decisions/0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md)). The chat middleware saves citations and gives them back ([ADR 0026](decisions/0026-a-chat-answer-is-cached-with-all-its-citations-or-not-at-all.md)). See [the guide](guides/source-caching.md). | DONE |
 | Engine steps 2 to 5 | Better match checks, scans that do not block writers, exact limits, and smaller contracts ([ADR 0007](decisions/0007-core-engine-frozen-until-redesign.md)). Step 1, the faster scan, is done. | PLANNED |
 | Eviction counter | A metric for evicted entries. It needs a change inside the engine. Today evictions are [not counted](components/telemetry/README.md#removals-and-evictions). | PLANNED |
 | Lexical and sparse guards | Extra checks that can veto a match (for example, matching key words). They need step 2 of the engine. See [indexes and algorithms](extending/indexes-and-algorithms.md). | PLANNED |

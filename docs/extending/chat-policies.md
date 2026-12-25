@@ -217,7 +217,7 @@ Observed admissions are stored with the tag `semdis:observe` (`semdis:serve` in 
 
 ## Hit verifier and Serve mode
 
-In `Mode = Serve` the middleware returns a cached answer instead of calling the provider. You can add a last check on every hit with `IChatHitVerifier` (`src/Semdis.Extensions.AI/Interfaces/IChatHitVerifier.cs`). It gets a `ChatHitCandidate` (the request, the cached question, the cached answer, the match kind and the similarity) and returns a `ChatHitVerdict`: `Accept` or `Reject(code)`.
+In `Mode = Serve` the middleware returns a cached answer instead of calling the provider. You can add a last check on every hit with `IChatHitVerifier` (`src/Semdis.Extensions.AI/Interfaces/IChatHitVerifier.cs`). It gets a `ChatHitCandidate` (the request, the cached question, the cached answer and its `Sources`, the match kind and the similarity) and returns a `ChatHitVerdict`: `Accept` or `Reject(code)`.
 
 Derive from `ChatHitVerifierBase` and write only `VerifyCoreAsync`. The base checks the arguments and gives you `Accept()` and `Reject(code)`:
 

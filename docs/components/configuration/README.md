@@ -93,6 +93,7 @@ await cache.RemoveBySourceAsync("kb/returns.md");         // the document change
 - **Your own rule** decides last: `c.UseSourcePolicy(_ => new TrustedSourcesOnly())`, an `ISourcePolicy`. It must be fast and do no I/O. If it throws, the answer is not cached.
 - A stricter `Save` also holds for entries written before it. A looser one does not bring back what was not saved. The limits and the policy apply to writes only.
 - **Upgrade every instance first, then set `Save`.** An earlier version that shares the database cannot read an entry with more than 16 tags, and takes a list without an answer for an empty answer.
+- **In chat**, citations of the model are saved too, and `UseSourceProvider` adds your own documents: see [the guide](../../guides/source-caching.md).
 - The limits stop floods, not a small wrong passage. See [what protects you](../../guides/privacy-and-isolation.md#sources-of-answers).
 
 ### SemdisEmbeddingOptions (`Embedding`)
@@ -199,7 +200,7 @@ Config path: `Semdis:Defaults:Chat:<name>` (all caches) then `Semdis:Caches:{cac
 | `Mode` | `SemdisChatMode` | `Observe` | `Bypass`: pure pass-through, no cache work. `Observe`: measure only; the provider is always called once and a cached answer is never returned. `Serve`: opt in; a verified hit is returned and the provider is not called, everything else calls the provider once (see [Serve mode](../chat-middleware/README.md#serve-mode)). | `Bypass`, `Observe`, `Serve` |
 | `ConcurrentProbe` | `bool` | `true` | Run the cache probe at the same time as the provider call (adds about zero latency) instead of before it. | |
 | `ObserveStreaming` | `bool` | `true` | Observe streaming calls (pass through, then admit on clean completion); in Serve mode it also governs serving: a hit is replayed as a stream. When false, streaming calls bypass in every mode. The name is kept so existing configuration keeps working. | |
-| `ReplayChunkChars` | `int` | `32` | In Serve mode, how many characters each update carries when a cached answer is replayed as a stream. | 1 to 4096 |
+| `ReplayChunkChars` | `int` | `32` | In Serve mode, how many characters each update carries when a cached answer is replayed as a stream. An answer with citations is always one update. | 1 to 4096 |
 | `ServeSimilarityThreshold` | `float?` | none | In Serve mode, the lowest similarity at which a semantic hit is served. Below it the provider is called once and the outcome is `HitRejected` (`below_serve_threshold`). Exact hits are not affected. Live reloadable. When the middleware can read the cache's own similarity threshold, a lower value is refused; otherwise a lower value has no effect. | above 0, at most 1 |
 | `MaxTemperature` | `float` | `0.2` | Highest request temperature that is still eligible. | 0 to 2 |
 | `UnsetTemperature` | `UnsetTemperaturePolicy` | `Bypass` | What to do with requests that set no temperature. `Allow` treats them as eligible (the fingerprint still separates "unset" from explicit values). | `Bypass`, `Allow` |

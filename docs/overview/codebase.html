@@ -64,7 +64,7 @@
         <table>
           <thead><tr><th>Folder</th><th>What is in it</th></tr></thead>
           <tbody>
-            <tr><td><code>Interfaces/</code></td><td>16 interfaces: <code>ISemdisCache</code>, <code>ISemdisScopedCache</code>, <code>ISemdisStore</code> (asynchronous), <code>ISemdisStoreFactory</code>, <code>ISemdisStoreDecorator</code>, <code>ISemdisCacheEngine</code>, <code>ISemdisCacheProvider</code>, <code>IEmbedder</code>, <code>IQuestionNormalizer</code>, <code>IQuestionNormalizerFactory</code>, <code>IEvictionPolicy</code>, <code>ISizeEstimator</code>, <code>IVectorIndex</code>, <code>IVectorIndexFactory</code>, <code>IMatchGuard</code>, <code>ISourcePolicy</code></td></tr>
+            <tr><td><code>Interfaces/</code></td><td>17 interfaces: <code>ISemdisCache</code>, <code>ISemdisScopedCache</code>, <code>ISemdisStore</code> (asynchronous), <code>ISemdisStoreFactory</code>, <code>ISemdisStoreDecorator</code>, <code>ISemdisCacheEngine</code>, <code>ISemdisCacheProvider</code>, <code>IEmbedder</code>, <code>IQuestionNormalizer</code>, <code>IQuestionNormalizerFactory</code>, <code>IEvictionPolicy</code>, <code>ISizeEstimator</code>, <code>IVectorIndex</code>, <code>IVectorIndexFactory</code>, <code>IMatchGuard</code>, <code>ISourcePolicy</code>, <code>ICachedSourceMapper</code></td></tr>
             <tr><td><code>Scoping/</code></td><td><code>SemdisScope</code> (what you write) and <code>CacheScope</code> (what the engine keys on)</td></tr>
             <tr><td><code>Results/</code></td><td><code>CacheEntry</code>, <code>CachedResponse</code>, <code>CachedSource</code>, <code>CachedSourceSpan</code>, <code>CacheLookupResult</code>, <code>CacheMatchKind</code>, <code>StoreResult</code>, <code>StoreStatus</code>, <code>StoreStats</code>, <code>CacheEntryTooLargeException</code>, <code>CacheEntryRefusedException</code></td></tr>
             <tr><td><code>Caching/</code></td><td><code>CacheEntryOptions</code> (TTL, tags, expected scope version), <code>SemdisScopedCacheExtensions</code></td></tr>
@@ -139,7 +139,7 @@
             <tr><td><code>Scoping/</code></td><td><code>SingleTenantScopeResolver</code>, <code>ChatScopeResolution</code></td></tr>
             <tr><td><code>Registration/</code></td><td><code>SemdisChatRegistry</code>, <code>SemdisChatRegistration</code>, startup checks</td></tr>
             <tr><td><code>Telemetry/</code></td><td><code>SemdisChatTelemetry</code>, <code>ChatTags</code>, <code>LogThrottle</code>, <code>SemdisChatLog</code> (internal)</td></tr>
-            <tr><td><code>Interfaces/</code></td><td>24 interfaces, for example <code>ISemdisChatScopeResolver</code>, <code>IChatBypassRule</code>, <code>ISemdisChatObserver</code>, <code>IChatProviderAdapter</code></td></tr>
+            <tr><td><code>Interfaces/</code></td><td>25 interfaces, for example <code>ISemdisChatScopeResolver</code>, <code>IChatBypassRule</code>, <code>ISemdisChatObserver</code>, <code>IChatProviderAdapter</code></td></tr>
             <tr><td><code>Constants/</code></td><td><code>ChatConstants</code> (internal)</td></tr>
           </tbody>
         </table>
