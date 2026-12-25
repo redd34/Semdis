@@ -99,7 +99,8 @@ A cache can save the documents an answer came from ([settings](../components/con
 - **Metadata is dropped unless you name the field**, so a payload cannot bring in a field you did not think of. A field you name is saved with everything nested in it. Name as few as you need.
 - **Save the least that works.** `Passages` puts text of your documents in one more place, with its own backups.
 - **The limits stop floods.** They do not stop a small passage that is wrong or was planted. Against that: keep scopes narrow, refuse documents you do not trust with an `ISourcePolicy`, compare `CachedSource.Version` with the current version before you use a hit, and remove a bad document's answers with `RemoveBySourceAsync`.
-- **`RemoveBySourceAsync` works in one scope**, and finds only entries written with `AllowRemovalBySource` on. Call it for each scope that may have used the document.
+- **In chat, the citations of the model are saved too**, with the text it quoted when `Save` is `Passages`. Documents your application adds come back to everyone who gets the cached answer.
+- **`RemoveBySourceAsync` works in one scope**, and finds only entries written with `AllowRemovalBySource` on. Call it for each scope that may have used the document. It does not reach chat answers: [compare versions](source-caching.md#when-a-document-changes) there.
 
 ## What metrics and the dashboard show
 

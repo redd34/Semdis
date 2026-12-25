@@ -21,4 +21,20 @@
 [SEMDIS001]Semdis.Storage.Qdrant.QdrantStoreOptions.CollectionPrefix.set -> void
 [SEMDIS001]Semdis.Storage.Qdrant.QdrantStoreOptions.CreateCollections.get -> bool
 [SEMDIS001]Semdis.Storage.Qdrant.QdrantStoreOptions.CreateCollections.set -> void
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapper.QdrantSourceMapper(Semdis.Storage.Qdrant.QdrantSourceMapperOptions? options = null) -> void
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapperOptions
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapperOptions.PassageField.get -> string?
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapperOptions.PassageField.set -> void
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapperOptions.IdField.get -> string?
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapperOptions.IdField.set -> void
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapperOptions.QdrantSourceMapperOptions() -> void
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapperOptions.TitleField.get -> string?
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapperOptions.TitleField.set -> void
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapperOptions.UriField.get -> string?
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapperOptions.UriField.set -> void
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapperOptions.VersionField.get -> string?
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapper
+[SEMDIS001]Semdis.Storage.Qdrant.QdrantSourceMapperOptions.VersionField.set -> void
 [SEMDIS001]Semdis.Storage.Qdrant.QdrantStoreOptions.QdrantStoreOptions() -> void
+[SEMDIS001]virtual Semdis.Storage.Qdrant.QdrantSourceMapper.Map(Qdrant.Client.Grpc.RetrievedPoint! document) -> Semdis.Abstractions.Results.CachedSource!
+[SEMDIS001]virtual Semdis.Storage.Qdrant.QdrantSourceMapper.Map(Qdrant.Client.Grpc.ScoredPoint! document) -> Semdis.Abstractions.Results.CachedSource!

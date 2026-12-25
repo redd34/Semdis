@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.AI;
+using Semdis.Abstractions.Results;
 using Semdis.Extensions.AI.Admission;
 using Semdis.Extensions.AI.Constants;
 using Semdis.Extensions.AI.Interfaces;
@@ -13,6 +14,10 @@ namespace Semdis.Extensions.AI.Runtime;
 /// <param name="rt">The runtime.</param>
 public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
 {
+    // Read once, so a cache whose property throws fails when the client is built and never during a request. A cache that does not tell, because it
+    // hides its engine, counts as one that saves none: then no citation is lost.
+    private readonly bool _keepsSources = rt.Engine is { KeepsSources: true };
+
     /// <inheritdoc/>
     public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options, CancellationToken cancellationToken)
     {
@@ -53,7 +58,7 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
                 await session.AfterProviderAsync().ConfigureAwait(false);
                 if (TryCandidateOf(session, response, options) is { } candidate)
                 {
-                    await session.AdmitAsync(candidate, () => response.Text).ConfigureAwait(false);
+                    await session.AdmitAsync(candidate.Facts, () => new CachedResponse(response.Text, candidate.Sources)).ConfigureAwait(false);
                 }
             }
 
@@ -99,7 +104,7 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
     private static IReadOnlyList<ChatMessage> Materialize(IEnumerable<ChatMessage> messages) => messages as IReadOnlyList<ChatMessage> ?? [.. messages];
 
     // A malformed provider response (a null message, say) only makes admission fail: the caller still gets the response exactly as the provider sent it.
-    private static ChatAdmissionCandidate? TryCandidateOf(ObserveSession session, ChatResponse response, ChatOptions? options)
+    private (ChatAdmissionCandidate Facts, IReadOnlyList<CachedSource> Sources)? TryCandidateOf(ObserveSession session, ChatResponse response, ChatOptions? options)
     {
         try
         {
@@ -148,16 +153,31 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
         rt.RecordFallback(prepared, ChatConstants.Stages.Replay, ChatConstants.Reasons.Error, exception, TimeSpan.Zero);
     }
 
-    private static ChatAdmissionCandidate CandidateOf(ChatResponse response, ChatOptions? options)
+    private (ChatAdmissionCandidate Facts, IReadOnlyList<CachedSource> Sources) CandidateOf(ChatResponse response, ChatOptions? options)
     {
-        bool nonText = response.Messages.Any(message => message.Contents.Any(content => content is not (TextContent { Annotations: null or { Count: 0 } } or TextReasoningContent or UsageContent)));
+        var citations = new CitationReader(_keepsSources);
+        bool nonText = false;
+        int offset = 0;
+        foreach (AIContent content in response.Messages.SelectMany(message => message.Contents))
+        {
+            if (content is TextContent || CitationReader.CarriesOnlyCitations(content))
+            {
+                citations.Add(content, offset);
+                offset += (content as TextContent)?.Text.Length ?? 0;
+            }
+            else
+            {
+                nonText |= content is not (TextReasoningContent or UsageContent);
+            }
+        }
 
+        IReadOnlyList<CachedSource>? sources = citations.Finish(offset);
         bool single = response.Messages.Count == 1 && response.Messages[0].Role == ChatRole.Assistant;
         string text = response.Text;
         int length = string.IsNullOrWhiteSpace(text) ? 0 : text.Length; // a blank answer counts as empty
-        return new ChatAdmissionCandidate(
+        var facts = new ChatAdmissionCandidate(
             response.FinishReason,
-            nonText,
+            nonText || sources is null,
             response.ContinuationToken is not null,
             options?.AllowBackgroundResponses == true,
             length,
@@ -165,7 +185,9 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
             single)
         {
             HasConversationId = response.ConversationId is not null,
+            HasUnsupportedCitation = _keepsSources && sources is null,
         };
+        return (facts, sources ?? []);
     }
 
     private async IAsyncEnumerable<ChatResponseUpdate> StreamAsync(
@@ -176,7 +198,7 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
     {
         rt.StartActivity(prepared);
         var session = new ObserveSession(rt, prepared, cancellationToken);
-        var accumulator = new StreamAccumulator(prepared.Settings.Options.MaxStreamBufferChars);
+        var accumulator = new StreamAccumulator(prepared.Settings.Options.MaxStreamBufferChars, _keepsSources);
         IAsyncEnumerator<ChatResponseUpdate>? enumerator = null;
         try
         {
@@ -234,10 +256,11 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
             session.OutputTokens = accumulator.OutputTokens;
             session.ResponseModelId = accumulator.ModelId;
             await session.AfterProviderAsync().ConfigureAwait(false);
+            IReadOnlyList<CachedSource>? sources = accumulator.Sources;
             await session.AdmitAsync(
                 new ChatAdmissionCandidate(
                     accumulator.FinishReason,
-                    accumulator.HasNonText,
+                    accumulator.HasNonText || accumulator.HasUnsupportedCitation,
                     accumulator.HasContinuationToken,
                     options?.AllowBackgroundResponses == true,
                     accumulator.TextLength,
@@ -245,8 +268,9 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
                     accumulator.HasAssistantMessage)
                 {
                     HasConversationId = accumulator.HasConversationId,
+                    HasUnsupportedCitation = accumulator.HasUnsupportedCitation,
                 },
-                accumulator.Text).ConfigureAwait(false);
+                () => new CachedResponse(accumulator.Text(), sources ?? [])).ConfigureAwait(false);
             session.Emit();
         }
         finally

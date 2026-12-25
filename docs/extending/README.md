@@ -81,6 +81,8 @@ Details for each chat seam are in [chat policies](chat-policies.md).
 | Keep private questions out of the cache | `IChatBypassRule` | [chat policies](chat-policies.md) |
 | Separate tenants or users in the chat cache | `ISemdisChatScopeResolver` | [chat policies](chat-policies.md) |
 | Match only the question in a prompt that also holds context | `UseQuestionSelector` | [chat policies](chat-policies.md#question-selector) |
+| Save the documents my application put into the prompt | `UseSourceProvider`, `ICachedSourceMapper<T>` | [caching sources](../guides/source-caching.md#documents-you-search-for-yourself) |
+| Keep answers from some documents out of the cache | `ISourcePolicy` | [caching sources](../guides/source-caching.md#a-rule-of-your-own) |
 | Stop storing short or odd answers | `ChatAdmissionPolicyBase` | [chat policies](chat-policies.md) |
 | Send hit-rate numbers to my metrics system | Nothing to write: `AddMetrics()` and the `Semdis` meter. For one record per chat request, `SemdisChatObserverBase` | [telemetry](../components/telemetry/README.md#cache-metrics), [chat policies](chat-policies.md) |
 | Do something around every store call (log, measure, inject faults) | `ISemdisStoreDecorator` | [store decorators](../components/hosting-and-di/README.md#store-decorators) |

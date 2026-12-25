@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Semdis.Abstractions.Results;
 
 namespace Semdis.Extensions.AI.Interfaces;
 
@@ -11,8 +12,14 @@ public interface IStreamAccumulator
     /// <summary>Gets a value indicating whether the text did not fit the buffer cap or the accumulator was poisoned.</summary>
     bool Truncated { get; }
 
-    /// <summary>Gets a value indicating whether any content other than plain text, reasoning and usage was seen. Text with annotations counts.</summary>
+    /// <summary>Gets a value indicating whether any content other than plain text, reasoning and usage was seen. Text with annotations counts, unless they are citations that the cache can save.</summary>
     bool HasNonText { get; }
+
+    /// <summary>Gets a value indicating whether the cache saves sources, but the text has an annotation that cannot be saved as one.</summary>
+    bool HasUnsupportedCitation { get; }
+
+    /// <summary>Gets the sources that the text cites, with positions in the whole text; empty when it cites none, and <see langword="null"/> when one of them cannot be saved.</summary>
+    IReadOnlyList<CachedSource>? Sources { get; }
 
     /// <summary>Gets a value indicating whether any update carried a continuation token.</summary>
     bool HasContinuationToken { get; }

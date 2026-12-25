@@ -17,9 +17,10 @@ namespace Semdis.Extensions.AI.Runtime;
 /// <param name="rt">The runtime.</param>
 /// <param name="prepared">The prepared request.</param>
 /// <param name="cancellationToken">The caller's token.</param>
-public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, CancellationToken cancellationToken) : IObserveSession
+public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, CancellationToken cancellationToken) : IObserveSession
 {
     private readonly long _start = rt.TimeProvider.GetTimestamp();
+    private ExecutionContext? _requestFlow;
     private CancellationTokenSource? _probeCts;
     private Task<ChatProbe>? _probeTask;
     private ChatProbe? _probe;
@@ -67,6 +68,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             return;
         }
 
+        _requestFlow = ExecutionContext.Capture();
         _probeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         CancellationToken probeToken = _probeCts.Token;
 
@@ -214,7 +216,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
     }
 
     /// <inheritdoc/>
-    public async ValueTask AdmitAsync(ChatAdmissionCandidate candidate, Func<string> text)
+    public async ValueTask AdmitAsync(ChatAdmissionCandidate candidate, Func<CachedResponse> answer)
     {
         ChatProbe? probe = _probe;
         if (!Eligible)
@@ -259,13 +261,13 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
 
         SemdisChatOptions options = prepared.Settings.Options;
         ChatAdmissionDecision decision;
-        string? answer = null;
+        CachedResponse? response = null;
         try
         {
             decision = rt.Dependencies.Admission.Evaluate(candidate, options);
             if (decision.Admit)
             {
-                answer = text();
+                response = answer();
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -281,7 +283,7 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
             return;
         }
 
-        await StoreAsync(probe, answer!, options).ConfigureAwait(false);
+        await StoreAsync(probe, response!, options).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -386,25 +388,43 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
         }
     }
 
-    private async ValueTask StoreAsync(ChatProbe probe, string text, SemdisChatOptions options)
+    private async ValueTask StoreAsync(ChatProbe probe, CachedResponse response, SemdisChatOptions options)
     {
         TimeSpan deadline = options.Timeouts.Admission;
         using Activity? activity = rt.StartChild(prepared, ChatConstants.Telemetry.Activities.CacheAdmit);
-        var entryOptions = new CacheEntryOptions { ExpectedScopeVersion = probe.Version, TimeToLive = options.EntryTimeToLive, Tags = [prepared.Settings.Mode == SemdisChatMode.Serve ? ChatConstants.Cache.ServeTag : ChatConstants.Cache.ObserveTag] };
         long start = rt.TimeProvider.GetTimestamp();
         try
         {
+            // The application's sources and the write share the one deadline.
+            if (rt.Dependencies.SourceProvider is { } provider && rt.Engine is { KeepsSources: true })
+            {
+                response = await WithOwnSourcesAsync(provider, response, start, deadline).ConfigureAwait(false);
+                if (rt.Settings.Mode == SemdisChatMode.Bypass)
+                {
+                    _admission = ChatAdmissionResult.SkippedModeChanged; // while the provider ran
+                    return;
+                }
+            }
+
+            string mode = prepared.Settings.Mode == SemdisChatMode.Serve ? ChatConstants.Cache.ServeTag : ChatConstants.Cache.ObserveTag;
+            var entryOptions = new CacheEntryOptions
+            {
+                ExpectedScopeVersion = probe.Version,
+                TimeToLive = options.EntryTimeToLive,
+                Tags = response.Sources.Count > 0 ? [mode, ChatConstants.Cache.SourcesTag] : [mode],
+            };
+            TimeSpan left = Left(start, deadline);
             if (probe.Scoped is { } scoped)
             {
-                Deadline d = Deadline.Start(rt.TimeProvider, deadline, CancellationToken.None);
+                Deadline d = Deadline.Start(rt.TimeProvider, left, CancellationToken.None);
                 CancellationToken token = d.Token;
-                CallDeadline announced = d.Announce(rt.TimeProvider, deadline);
+                CallDeadline announced = d.Announce(rt.TimeProvider, left);
                 string question = prepared.Question;
 
                 // The deadline token is only cooperative: run the call off the caller's stack and race it against the clock, so a cache that blocks or ignores
                 // the token can never hold the caller's response back. The token is never linked to the caller's: a call that never returns would keep that
                 // link on a long-lived caller token. A caller cancellation ends the wait, and ReleaseAfter then cancels the token.
-                Task<CacheEntry?> set = Task.Run(() => scoped.SetAsync(question, new CachedResponse(text), entryOptions, token).AsTask(), CancellationToken.None);
+                Task<CacheEntry?> set = Task.Run(() => scoped.SetAsync(question, response, entryOptions, token).AsTask(), CancellationToken.None);
                 CacheEntry? entry;
                 try
                 {
@@ -434,10 +454,10 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
                 CacheScope cacheScope = probe.CacheScope!;
                 string question = prepared.Question;
                 ReadOnlyMemory<float> vector = probe.Vector;
-                Deadline d = Deadline.Start(rt.TimeProvider, deadline, CancellationToken.None);
+                Deadline d = Deadline.Start(rt.TimeProvider, left, CancellationToken.None);
                 CancellationToken token = d.Token;
-                CallDeadline announced = d.Announce(rt.TimeProvider, deadline);
-                Task<StoreResult> run = Task.Run(() => store.TryStoreAsync(cacheScope, question, new CachedResponse(text), vector, entryOptions, token).AsTask(), CancellationToken.None);
+                CallDeadline announced = d.Announce(rt.TimeProvider, left);
+                Task<StoreResult> run = Task.Run(() => store.TryStoreAsync(cacheScope, question, response, vector, entryOptions, token).AsTask(), CancellationToken.None);
                 StoreResult result;
                 try
                 {
@@ -456,12 +476,14 @@ public class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, Cance
                 }
 
                 _storedEntryId = result.Entry?.Id;
+                _admissionCode = result.Reason;
                 _admission = result.Status switch
                 {
                     StoreStatus.Stored => ChatAdmissionResult.Stored,
                     StoreStatus.Replaced => ChatAdmissionResult.Replaced,
                     StoreStatus.RejectedTooLarge => ChatAdmissionResult.RejectedTooLarge,
                     StoreStatus.RejectedStaleScope => ChatAdmissionResult.RejectedStaleScope,
+                    StoreStatus.RejectedByPolicy => ChatAdmissionResult.RejectedByPolicy,
                     _ => ChatAdmissionResult.Failed,
                 };
             }

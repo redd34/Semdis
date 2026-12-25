@@ -12,7 +12,7 @@ public enum ChatAdmissionResult
     /// <summary>An existing entry was replaced.</summary>
     Replaced = 2,
 
-    /// <summary>The admission policy rejected the response.</summary>
+    /// <summary>The admission policy, or the source policy of the cache, rejected the response.</summary>
     RejectedByPolicy = 3,
 
     /// <summary>The scope was invalidated while the provider ran.</summary>

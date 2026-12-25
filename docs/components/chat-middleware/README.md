@@ -21,7 +21,7 @@ Why start with Observe: you can find out how much a semantic cache would save, o
 - In Observe and Bypass it never serves a cached answer. Only `Serve` does, and only when you set it (`src/Semdis.Extensions.AI/Options/SemdisChatMode.cs`).
 - It does not share provider calls. Identical requests that miss at the same moment each call the provider, also when the cache has [`ShareConcurrentMisses`](../hosting-and-di/README.md#sharing-concurrent-misses) on ([ADR 0024](../../decisions/0024-shared-misses-belong-to-all-their-callers.md)).
 - It does not retry, rewrite or reorder your messages or options.
-- It does not rebuild token usage, model id or reasoning for a served answer. A served answer is text only (see [what is rebuilt](#what-a-served-response-contains)).
+- It does not rebuild token usage, model id or reasoning for a served answer. A served answer is text, with its citations when the cache saves sources (see [what is rebuilt](#what-a-served-response-contains)).
 
 > **PLANNED - not built yet:** a per-hit staleness policy (for example "never serve an entry older than N minutes"; today use `EntryTimeToLive` or a hit verifier), token-savings metrics for served hits, re-admitting a fresh answer after a verifier rejects a hit, and serving non-text or multi-message answers.
 
@@ -294,11 +294,16 @@ A cache that does not implement the engine interface (`ISemdisCacheEngine`) runs
 
 - A would-hit is never overwritten by the fresh response (`skipped_would_hit`).
 - An incomplete probe, a probe fault, or a mode that changed to Bypass mid-request skips admission. A hit that the [hit verifier](#the-hit-verifier) rejected is also not re-admitted (see [ADR 0012](../../decisions/0012-serve-mode.md)).
-- `IChatAdmissionPolicy` then looks at facts about the response, never its text (`ChatAdmissionCandidate`: finish reason, non-text content, continuation token, background, text length, truncated, single assistant message). `DefaultChatAdmissionPolicy` rejects with a code: `finish_reason`, `finish_reason_missing` (when `RequireFinishReasonStop`, default true), `no_single_assistant_message`, `non_text` (including text with citations, which a replay would lose), `continuation_token`, `conversation_id` (the provider keeps the history under an id a cached answer cannot replace), `background`, `too_large` (over `MaxAdmitChars`, 16384, or truncated), `empty`.
+- `IChatAdmissionPolicy` then looks at facts about the response, never its text (`ChatAdmissionCandidate`: finish reason, non-text content, continuation token, background, text length, truncated, single assistant message). `DefaultChatAdmissionPolicy` rejects with a code: `finish_reason`, `finish_reason_missing` (when `RequireFinishReasonStop`, default true), `no_single_assistant_message`, `non_text` (including text with citations when the cache saves no sources, because a replay would lose them), `unsupported_citation` (the cache saves sources, but an annotation cannot be saved as one; see [citations and sources](#citations-and-sources)), `continuation_token`, `conversation_id` (the provider keeps the history under an id a cached answer cannot replace), `background`, `too_large` (over `MaxAdmitChars`, 16384, or truncated), `empty`.
 - Stored entries carry `ExpectedScopeVersion`, an optional `EntryTimeToLive`, and the tag `semdis:observe` (or `semdis:serve` when the entry was written in Serve mode). Consider a dedicated cache name for Observe traffic, since it writes real entries.
 - The base class is `ChatAdmissionPolicyBase` (fixed check order, each check overridable).
+- The cache can still refuse: over a limit (`RejectedTooLarge`) or by its source policy (`RejectedByPolicy`). `AdmissionCode` then has the reason.
 
 The result is an open-set enum, `ChatAdmissionResult`: `NotApplicable`, `Stored`, `Replaced`, `RejectedByPolicy`, `RejectedStaleScope`, `RejectedTooLarge`, `SkippedWouldHit`, `SkippedIncomplete`, `SkippedModeChanged`, `Failed`, `TimedOut`.
+
+### Citations and sources
+
+An answer with citations is cached only when the cache saves sources ([`Sources:Save`](../configuration/README.md#semdissourceoptions-sources)), and then with all of them or not at all ([ADR 0026](../../decisions/0026-a-chat-answer-is-cached-with-all-its-citations-or-not-at-all.md)). `UseSourceProvider` on the chat builder adds the documents that your application put into the prompt. It runs after the admission policy accepted the answer, in the async flow in which the request started, and shares `Timeouts.Admission` with the write; if it fails or is too slow, the answer is not stored (`Failed` or `TimedOut`). It is not called when the cache saves no sources. Examples, and what to do when a document changes, are in the [guide](../../guides/source-caching.md).
 
 ## Streaming
 
@@ -336,19 +341,19 @@ What happens for one request (`src/Semdis.Extensions.AI/Runtime/ServeChatHandler
 
 ### What a served response contains
 
-Observe stores only the answer text (`CachedResponse.Text`), and only from a single assistant message with finish reason `Stop`, no tool calls, no continuation token. That is enough to rebuild a faithful answer, so the cache entry format did not change. A served `ChatResponse` has:
+Observe stores only the answer text and, when the cache saves sources, its [citations](#citations-and-sources), and only from a single assistant message with finish reason `Stop`, no tool calls, no continuation token. That is enough to rebuild a faithful answer. A served `ChatResponse` has:
 
-- one assistant `ChatMessage` with the cached text, and finish reason `Stop`;
+- one assistant `ChatMessage` with the cached text, and finish reason `Stop`. Each saved source is a `CitationAnnotation` on that text, with the parts that `Sources:Save` keeps;
 - **no** usage, model id, response id or timestamp. They were not stored, and inventing them would mislead observability middleware above Semdis (it will report zero tokens for served calls);
 - two markers in `ChatResponse.AdditionalProperties`: `semdis.served = true` and `semdis.served.match = "exact"` or `"semantic"`. The similarity is not exposed to the caller; observers get it.
 
-Not kept by design: reasoning content, per-message author names and the raw provider representation. A custom admission policy that admits other shapes still serves text only, so keep the default admission policy when you serve.
+Not kept by design: reasoning content, per-message author names and the raw provider representation. A custom admission policy that admits other shapes still serves only the text and its citations, so keep the default admission policy when you serve.
 
 `IChatReplayFactory` builds the response and the stream updates. Its default is `ChatReplayFactory`; register your own in dependency injection to change the shape (for example to add your own marker). If a factory throws or returns nothing, the hit is not served: the provider is called once instead, and the outcome is `HitRejected` with code `replay_error` and fallback stage `replay`. For streaming, every update is built before the first one is sent, so a factory that fails part way also falls back to the provider. A served stream is never cut short and nothing is sent twice.
 
 ### The hit verifier
 
-`IChatHitVerifier` (`src/Semdis.Extensions.AI/Interfaces/IChatHitVerifier.cs`) is an optional last check on a hit. It receives a `ChatHitCandidate` (the request, the cached question, the cached answer, the match kind and the similarity) and returns a `ChatHitVerdict` (accept, or reject with a short code). Derive from `ChatHitVerifierBase` and write `VerifyCoreAsync`. Register with `UseHitVerifier(...)` on the chat builder, or as a service (`IChatHitVerifier`, keyed by cache name or unkeyed). There is **no verifier by default**.
+`IChatHitVerifier` (`src/Semdis.Extensions.AI/Interfaces/IChatHitVerifier.cs`) is an optional last check on a hit. It receives a `ChatHitCandidate` (the request, the cached question, the cached answer and its `Sources`, the match kind and the similarity) and returns a `ChatHitVerdict` (accept, or reject with a short code). Derive from `ChatHitVerifierBase` and write `VerifyCoreAsync`. Register with `UseHitVerifier(...)` on the chat builder, or as a service (`IChatHitVerifier`, keyed by cache name or unkeyed). There is **no verifier by default**.
 
 A singleton client takes a verifier that comes from dependency injection from a new service scope for every check, like the [scope resolver](#scope-resolution-and-multi-tenant-isolation), so it never keeps an earlier request's user and may read the user when it is created. That holds when the client is built from Microsoft's root provider itself. Another container, or your own provider that wraps the root provider, is asked for the verifier once, when the client is built: register it there as a singleton and read the user inside the check. Its creation counts against the deadline: register one that is slow to create or shares state between requests as a singleton, or pass an instance, and then read the user inside the check. `UseHitVerifier<T>()` with a type that is not registered creates one for each check and disposes it afterwards. Behind your own provider that wraps the root provider, building the client then fails, because the root would keep the disposable dependencies of every instance until the application stops: pass an instance, register the type as a singleton, or build the client with Microsoft's root provider. Semdis recognises a wrapper that passes on the root's own `IServiceProvider` and `IServiceScopeFactory`, or gives itself for both; it takes any other provider for a scope and does not fail. A registration that gives `null` or fails rejects the hit, or fails the build when the client is not built from the root provider; it never means "no verifier". Only a provider that cannot tell what is registered (it has no `IServiceProviderIsService`, or no `IServiceProviderIsKeyedService` for a verifier under the cache name) can hide a missing verifier: with such a provider, call `UseHitVerifier`. When the provider reports a verifier under the cache name but does not support keyed services, building the client fails in every mode, unless you call `UseHitVerifier`.
 
@@ -363,12 +368,13 @@ It fails closed:
 | No budget is left when it would start | Verifier not called | `HitRejected`, `budget_exhausted` |
 | (The hit is semantic and below `ServeSimilarityThreshold`) | Verifier not called, provider called | `HitRejected`, `below_serve_threshold` |
 | (The entry is only a list of sources, which your code saved through the cache) | Verifier not called, provider called | `HitRejected`, `no_answer` |
+| (The answer was saved with sources, and `Sources:Save` is `None` now) | Verifier not called, provider called | `HitRejected`, `sources_missing` |
 
 The verifier's deadline is the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. The call is raced against the clock, so a verifier that ignores its cancellation token still cannot hold the caller up. A hit the verifier rejected is **not** replaced by the fresh answer, so an entry that is always rejected costs one verifier call per request until it expires or you [remove it](#removing-a-cached-answer). Rejection codes can be unbounded, so they appear in `ChatCacheOutcome.RejectionCode` and logs, never as a metric tag.
 
 ### Streaming in Serve mode
 
-- **Hit:** the cached text is replayed as a sequence of `ChatResponseUpdate`, `ReplayChunkChars` characters each (32 default, never splitting a surrogate pair). The first update has the assistant role and the markers, the last one has finish reason `Stop`. The chunks are sent back to back, with no typing delay. `ToChatResponseAsync` rebuilds the cached answer from them. The outcome is published before the first update, so its overhead is the time to the first token.
+- **Hit:** the cached text is replayed as a sequence of `ChatResponseUpdate`, `ReplayChunkChars` characters each (32 default, never splitting a surrogate pair). An answer with citations is one update, because their positions count from the start of the content they are on. The first update has the assistant role and the markers, the last one has finish reason `Stop`. The chunks are sent back to back, with no typing delay. `ToChatResponseAsync` rebuilds the cached answer from them. The outcome is published before the first update, so its overhead is the time to the first token.
 - **Miss:** the provider's stream is passed through untouched. Admission runs only after a clean end. A stream that failed, was cancelled, was abandoned by the consumer, ended without finish reason `Stop`, or went over `MaxStreamBufferChars` is never stored.
 - `ObserveStreaming = false` still makes every streaming request bypass, in Serve mode too. (The name is kept so existing configuration keeps working.)
 
@@ -501,8 +507,9 @@ Today you can: set a temperature in the pipeline (for example `ConfigureOptions(
 | Scope | `ChatScopeResolution`, `SingleTenantScopeResolver` | `src/Semdis.Extensions.AI/Scoping/` |
 | Admission | `DefaultChatAdmissionPolicy`, `ChatAdmissionCandidate` | `src/Semdis.Extensions.AI/Admission/` |
 | Observation | `ChatCacheOutcome`, `ChatOutcomeKind`, `SemdisChatObserverBase`, `ChatEntryHandle` | `src/Semdis.Extensions.AI/Observation/` |
+| Sources | `IChatSourceProvider` (in `Interfaces/`), `ChatSourceContext` | `src/Semdis.Extensions.AI/Sources/` |
 | Verification | `IChatHitVerifier` (in `Interfaces/`), `ChatHitVerifierBase`, `ChatHitCandidate`, `ChatHitVerdict` | `src/Semdis.Extensions.AI/Verification/` |
-| Contracts | 24 interfaces | `src/Semdis.Extensions.AI/Interfaces/` |
+| Contracts | 25 interfaces | `src/Semdis.Extensions.AI/Interfaces/` |
 | Constants | `ChatConstants` (all defaults and names) | `src/Semdis.Extensions.AI/Constants/ChatConstants.cs` |
 
 ## Related

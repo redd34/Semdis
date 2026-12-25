@@ -72,6 +72,9 @@ internal static class ChatConstants
         internal const int MinReplayChunkChars = 1;
         internal const int MaxReplayChunkChars = 4096;
         internal const int MaxRejectionCodeChars = 64;
+
+        /// <summary>The most characters and places that the citations of one answer may take together while they are collected. A cache saves far less.</summary>
+        internal const int MaxCitationChars = 1_000_000;
         internal static readonly TimeSpan MaxTimeout = TimeSpan.FromSeconds(30);
     }
 
@@ -123,6 +126,7 @@ internal static class ChatConstants
             internal const string FinishReasonMissing = "finish_reason_missing";
             internal const string NoSingleAssistantMessage = "no_single_assistant_message";
             internal const string NonText = "non_text";
+            internal const string UnsupportedCitation = "unsupported_citation";
             internal const string ContinuationToken = "continuation_token";
             internal const string ConversationId = "conversation_id";
             internal const string Background = "background";
@@ -144,6 +148,9 @@ internal static class ChatConstants
 
             /// <summary>The matching entry is only a list of sources, without an answer.</summary>
             internal const string NoAnswer = "no_answer";
+
+            /// <summary>The answer had sources, and the cache does not return them any more.</summary>
+            internal const string SourcesMissing = "sources_missing";
         }
     }
 
@@ -162,6 +169,9 @@ internal static class ChatConstants
 
         /// <summary>The tag stored on every entry the serve mode admits.</summary>
         internal const string ServeTag = "semdis:serve";
+
+        /// <summary>The tag stored on an entry that has sources, so that it is not served without them once the cache saves none any more.</summary>
+        internal const string SourcesTag = "semdis:sources";
     }
 
     /// <summary>Names of the cache-side stages.</summary>
@@ -668,5 +678,7 @@ internal static class ChatConstants
         internal const string EmbedderWrongDimension = "The embedder returned a vector of the wrong dimension.";
         internal const string ProbeRunnerReturnedNull = "The probe runner returned no probe.";
         internal const string ReplayReturnedNull = "The replay factory returned no response.";
+        internal const string SourceProviderReturnedNull = "The source provider returned no list.";
+        internal const string SourceOutsideAnswer = "The source provider returned a source that is cited outside the answer.";
     }
 }

@@ -54,6 +54,13 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
             return null;
         }
 
+        // The cache saved sources when it stored this answer, and saves none now.
+        if (entry.Response.Sources.Count == 0 && entry.Tags.Contains(ChatConstants.Cache.SourcesTag, StringComparer.Ordinal))
+        {
+            Reject(session, prepared, ChatConstants.Codes.Serve.SourcesMissing, null, null, TimeSpan.Zero);
+            return null;
+        }
+
         string text = entry.Response.Text;
         IChatHitVerifier? verifier = _rt.Dependencies.Verifier;
         if (verifier is not null && !await VerifyAsync(verifier, session, prepared, entry, match, similarity, cancellationToken).ConfigureAwait(false))
@@ -62,7 +69,7 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
         }
 
         session.MarkServed();
-        return new ChatServedAnswer(text, match, similarity);
+        return new ChatServedAnswer(text, match, similarity) { Sources = entry.Response.Sources };
     }
 
     private async ValueTask<bool> VerifyAsync(IChatHitVerifier verifier, IObserveSession session, PreparedChatRequest prepared, CacheEntry entry, CacheMatchKind match, float similarity, CancellationToken cancellationToken)
@@ -75,7 +82,7 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
             return false;
         }
 
-        var candidate = new ChatHitCandidate(prepared.ResolverView ?? prepared.View, entry.Question, entry.Response.Text, match, similarity);
+        var candidate = new ChatHitCandidate(prepared.ResolverView ?? prepared.View, entry.Question, entry.Response.Text, match, similarity) { Sources = entry.Response.Sources };
         long started = _rt.TimeProvider.GetTimestamp();
         Deadline deadline = Deadline.Start(_rt.TimeProvider, timeout, cancellationToken);
         CancellationToken token = deadline.Token;
