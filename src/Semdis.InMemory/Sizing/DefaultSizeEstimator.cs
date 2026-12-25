@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Results;
 using Semdis.Abstractions.Scoping;
@@ -51,6 +53,46 @@ public class DefaultSizeEstimator : ISizeEstimator
 
         return bytes;
     }
+
+    /// <summary>Estimates the cost of the sources of an answer. The store adds it to what any <see cref="ISizeEstimator"/> returns, so sources always count.</summary>
+    /// <param name="sources">The sources.</param>
+    /// <returns>The estimated bytes; <c>0</c> without sources.</returns>
+    public static long EstimateSourceBytes(IReadOnlyList<CachedSource> sources)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        if (sources.Count == 0)
+        {
+            return 0;
+        }
+
+        long bytes = InMemoryConstants.SizeEstimator.SourceListBytes;
+        foreach (CachedSource source in sources)
+        {
+            bytes += InMemoryConstants.SizeEstimator.SourceBytes
+                + StringBytes(source.Id.Length)
+                + OptionalStringBytes(source.Uri)
+                + OptionalStringBytes(source.Title)
+                + OptionalStringBytes(source.Version)
+                + OptionalStringBytes(source.Passage);
+            if (source.Citations.Count > 0)
+            {
+                bytes += InMemoryConstants.SizeEstimator.CitationListBytes + (InMemoryConstants.SizeEstimator.CitationBytes * source.Citations.Count);
+            }
+
+            if (source.Metadata.Count > 0)
+            {
+                bytes += InMemoryConstants.SizeEstimator.MetadataBytes;
+                foreach ((string name, JsonElement value) in source.Metadata)
+                {
+                    bytes += InMemoryConstants.SizeEstimator.MetadataValueBytes + StringBytes(name.Length) + Encoding.UTF8.GetByteCount(value.GetRawText());
+                }
+            }
+        }
+
+        return bytes;
+    }
+
+    private static long OptionalStringBytes(string? text) => text is null ? 0 : StringBytes(text.Length);
 
     /// <summary>8 header + 8 method table + 4 length + 2 per char + 2 terminator, rounded up to 8.</summary>
     internal static long StringBytes(int length) => Align8(InMemoryConstants.SizeEstimator.StringHeaderBytes + (InMemoryConstants.SizeEstimator.CharBytes * length));

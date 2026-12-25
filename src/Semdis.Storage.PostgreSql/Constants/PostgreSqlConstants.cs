@@ -76,6 +76,12 @@ internal static class PostgreSqlConstants
         /// <summary>The separator between a schema and a table name.</summary>
         internal const char Dot = '.';
 
+        /// <summary>The format of the entry id before the sources of an entry.</summary>
+        internal const string SourcesIdFormat = "N";
+
+        /// <summary>The separator between that id and the sources.</summary>
+        internal const char SourcesIdSeparator = ':';
+
         /// <summary>The separator between the exact-match mode and the storage key in the hashed exact-match key.</summary>
         internal const char KeySeparator = ':';
     }
@@ -83,7 +89,8 @@ internal static class PostgreSqlConstants
     /// <summary>
     /// The SQL. Identifiers are validated and quoted before they are put into a format; every value is a positional parameter.
     /// Format arguments: {0} the quoted schema, {1} the quoted entries table, {2} the quoted versions table, {3} the bare entries
-    /// table name (for index names), {4} the vector dimensions.
+    /// table name (for index names), {4} the vector dimensions, and, when the table has the column for sources, {5} it in a column
+    /// list, {6} its value and {7} its update; {8} is the parameter with the expected scope version and {9} reads the sources.
     /// </summary>
     internal static class Sql
     {
@@ -106,10 +113,43 @@ internal static class PostgreSqlConstants
         internal const string CreateEntries =
             "DO $$ BEGIN IF to_regclass('{1}') IS NULL THEN "
             + "CREATE TABLE {1} (id uuid NOT NULL, scope text NOT NULL, key_hash bytea NOT NULL, question text NOT NULL, response text NOT NULL, "
-            + "embedding vector({4}) NOT NULL, tags text[] NOT NULL, expires_at timestamptz, created_at timestamptz NOT NULL, "
+            + "embedding vector({4}) NOT NULL, tags text[] NOT NULL, expires_at timestamptz, created_at timestamptz NOT NULL, sources text, "
             + "CONSTRAINT \"{3}" + Names.PrimaryKeySuffix + "\" PRIMARY KEY (id), CONSTRAINT \"{3}" + Names.UniqueKeySuffix + "\" UNIQUE (scope, key_hash)); "
             + "ALTER TABLE {1} ALTER COLUMN embedding SET STORAGE MAIN, ALTER COLUMN scope SET STORAGE MAIN; "
             + "END IF; END $$";
+
+        /// <summary>
+        /// Gives up on the statements after it in the transaction when a lock is not free within 5 seconds: a waiting <c>ALTER TABLE</c> makes every
+        /// later query of the table wait behind it.
+        /// </summary>
+        internal const string LimitLockWait = "SET LOCAL lock_timeout = '5s'";
+
+        /// <summary>
+        /// Adds the column for the sources of answers to a table made before there was one. It only changes the catalog. An application version
+        /// that does not know the column can go on using the table.
+        /// </summary>
+        internal const string AddSources = "ALTER TABLE {1} ADD COLUMN IF NOT EXISTS sources text";
+
+        /// <summary>
+        /// In a query of a table that had no column for the sources when this store first looked. Another instance may have added it since and saved a
+        /// list without an answer, which must not be read as an empty answer. A column that is still missing gives null.
+        /// </summary>
+        internal const string LateSources = ", CASE WHEN response = '' THEN to_jsonb(e) ->> 'sources' END";
+
+        /// <summary>In the column list of a query or a write: the sources.</summary>
+        internal const string SourcesColumn = ", sources";
+
+        /// <summary>In the values of a write: the sources.</summary>
+        internal const string SourcesValue = ", $10";
+
+        /// <summary>In the update of a write: the sources.</summary>
+        internal const string SourcesUpdate = ", sources = excluded.sources";
+
+        /// <summary>The expected scope version in a write without sources.</summary>
+        internal const string VersionValue = "$10";
+
+        /// <summary>The expected scope version in a write with sources.</summary>
+        internal const string VersionValueAfterSources = "$11";
 
         /// <summary>Creates the HNSW index. Embeddings are stored at unit length, so inner product orders like cosine.</summary>
         internal const string CreateVectorIndex = "CREATE INDEX IF NOT EXISTS \"{3}" + Names.VectorIndexSuffix + "\" ON {1} USING hnsw (embedding vector_ip_ops)";
@@ -132,18 +172,19 @@ internal static class PostgreSqlConstants
             "SELECT (SELECT a.atttypmod FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid WHERE c.oid = to_regclass($1) AND c.relkind = 'r' AND a.attname = 'embedding' AND NOT a.attisdropped), "
             + "EXISTS (SELECT 1 FROM pg_class WHERE oid = to_regclass($2) AND relkind = 'r'), "
             + "(SELECT count(*) FROM pg_index WHERE indisvalid AND indexrelid IN (SELECT to_regclass(name) FROM unnest($3::text[]) AS name)), "
-            + "(SELECT extversion FROM pg_extension WHERE extname = 'vector')";
+            + "(SELECT extversion FROM pg_extension WHERE extname = 'vector'), "
+            + "EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass($1) AND attname = 'sources' AND NOT attisdropped)";
 
         /// <summary>Turns on pgvector's iterative index scans, in exact distance order, for this transaction only, so a scope filter cannot starve the HNSW search.</summary>
         internal const string IterativeScan = "SELECT set_config('hnsw.iterative_scan', 'strict_order', true)";
 
         /// <summary>Finds a live entry by scope ($1) and key hash ($2) at time $3.</summary>
         internal const string FindExact =
-            "SELECT id, question, response, tags, expires_at FROM {1} WHERE scope = $1 AND key_hash = $2 AND (expires_at IS NULL OR expires_at > $3)";
+            "SELECT id, question, response, tags, expires_at{9} FROM {1} AS e WHERE scope = $1 AND key_hash = $2 AND (expires_at IS NULL OR expires_at > $3)";
 
         /// <summary>The live entries of scope $1 at time $3, with their inner product with the unit vector $2.</summary>
         private const string SelectSimilar =
-            "SELECT id, question, response, tags, expires_at, -(embedding <#> $2::vector) FROM {1} WHERE scope = $1 AND (expires_at IS NULL OR expires_at > $3) ";
+            "SELECT id, question, response, tags, expires_at, -(embedding <#> $2::vector){9} FROM {1} AS e WHERE scope = $1 AND (expires_at IS NULL OR expires_at > $3) ";
 
         /// <summary>
         /// Finds the entry with the largest product, exactly. An HNSW index only serves an ascending ORDER BY of the bare distance operator, so
@@ -157,22 +198,22 @@ internal static class PostgreSqlConstants
         /// <summary>Replaces the row with the same scope and key; returns whether the row is new (xmax is 0 only for a fresh insert).</summary>
         private const string Upsert =
             " ON CONFLICT (scope, key_hash) DO UPDATE SET id = excluded.id, question = excluded.question, response = excluded.response, "
-            + "embedding = excluded.embedding, tags = excluded.tags, expires_at = excluded.expires_at, created_at = excluded.created_at RETURNING e.xmax = 0";
+            + "embedding = excluded.embedding, tags = excluded.tags, expires_at = excluded.expires_at, created_at = excluded.created_at{7} RETURNING e.xmax = 0";
 
         /// <summary>The columns written by a store.</summary>
-        private const string InsertInto = "INSERT INTO {1} AS e (id, scope, key_hash, question, response, embedding, tags, expires_at, created_at) ";
+        private const string InsertInto = "INSERT INTO {1} AS e (id, scope, key_hash, question, response, embedding, tags, expires_at, created_at{5}) ";
 
-        /// <summary>Stores or replaces an entry: $1 id, $2 scope, $3 key hash, $4 question, $5 response, $6 unit vector, $7 tags, $8 expiry, $9 now.</summary>
-        internal const string Store = InsertInto + "VALUES ($1, $2, $3, $4, $5, $6::vector, $7, $8, $9)" + Upsert;
+        /// <summary>Stores or replaces an entry: $1 id, $2 scope, $3 key hash, $4 question, $5 response, $6 unit vector, $7 tags, $8 expiry, $9 now and, when the cache keeps sources, $10 sources.</summary>
+        internal const string Store = InsertInto + "VALUES ($1, $2, $3, $4, $5, $6::vector, $7, $8, $9{6})" + Upsert;
 
         /// <summary>
-        /// Like <see cref="Store"/>, but first locks the scope's version row (creating it at 0) and writes only when the version equals $10.
+        /// Like <see cref="Store"/>, but first locks the scope's version row (creating it at 0) and writes only when the version equals the last parameter.
         /// The lock is held to the end of the statement's transaction, so an invalidation of the scope waits for this write or this write waits
         /// for it and then reads its new version. No row returned means a stale scope.
         /// </summary>
         internal const string StoreIfVersion =
             "WITH locked AS (INSERT INTO {2} AS v (scope, version) VALUES ($2, 0) ON CONFLICT (scope) DO UPDATE SET version = v.version RETURNING v.version) "
-            + InsertInto + "SELECT $1, $2, $3, $4, $5, $6::vector, $7, $8, $9 FROM locked WHERE locked.version = $10" + Upsert;
+            + InsertInto + "SELECT $1, $2, $3, $4, $5, $6::vector, $7, $8, $9{6} FROM locked WHERE locked.version = {8}" + Upsert;
 
         /// <summary>Locks the version row of scope $1 without moving it (creating it at 0).</summary>
         internal const string LockVersion = "INSERT INTO {2} AS v (scope, version) VALUES ($1, 0) ON CONFLICT (scope) DO UPDATE SET version = v.version";
@@ -232,6 +273,13 @@ internal static class PostgreSqlConstants
 
         /// <summary>The parsed form of <see cref="TablesMissingFormat"/>.</summary>
         internal static readonly CompositeFormat TablesMissing = CompositeFormat.Parse(TablesMissingFormat);
+
+        /// <summary>Composite format for a table without the column for sources: entries table, the statement that adds it.</summary>
+        internal const string SourcesMissingFormat =
+            "The cache saves the sources of answers, but table {0} has no column for them. Run: {1}. Or set PgVectorStoreOptions.CreateSchema.";
+
+        /// <summary>The parsed form of <see cref="SourcesMissingFormat"/>.</summary>
+        internal static readonly CompositeFormat SourcesMissing = CompositeFormat.Parse(SourcesMissingFormat);
 
         /// <summary>Composite format for a pgvector that is too old: its version, the minimum.</summary>
         internal const string PgVectorTooOldFormat = "The vector extension is version {0}; the PostgreSQL store needs pgvector {1} or later for iterative index scans. Run ALTER EXTENSION vector UPDATE.";

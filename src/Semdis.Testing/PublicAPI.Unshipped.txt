@@ -49,6 +49,7 @@ Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoreWithoutTagsRefusesTa
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoreWithoutTimeToLiveRefusesTimeToLive() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoringSameQuestionReplacesEntry() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.TagsAreCaseSensitive() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.TagsOfSourcesDoNotUseUpTheTagsOfTheCaller() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.WriteWithCurrentVersionIsStored() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.WrongVectorLengthIsRejected() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.ZeroTimeToLiveIsRejected() -> System.Threading.Tasks.Task!
@@ -68,10 +69,12 @@ Semdis.Testing.Conformance.SemdisStoreConformanceTests.TryStoreResultCarriesItsS
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.StatsMoveWithStoresAndRemovals() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExactMatchingAgreesWithSharedNormalizer() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.HitReturnsEntryAsStored() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.HitReturnsTheSourcesAsStored() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentInvalidation() -> System.Threading.Tasks.Task!
 virtual Semdis.Testing.Conformance.SemdisStoreConformanceTests.CacheNameFor(int storeNumber) -> string!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.ExpiredCloserEntryDoesNotHideLiveEntry() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsTags() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsSources() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.ReplacingAnEntryReplacesItsTimeToLive() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.VectorsThatAreNotUnitLengthAreScoredByCosine() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.LargeScopeRemovalsCoverEveryEntry() -> System.Threading.Tasks.Task!
@@ -81,6 +84,7 @@ Semdis.Testing.Conformance.SemdisStoreConformanceTests.UnusualTextIsKeptExactlyO
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.HugeTimeToLiveIsAccepted() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.ConcurrentWritesOfOneQuestionLeaveOneEntry() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWritesNeverSurviveRemovalByTagOrId() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.ListOfSourcesWithoutAnAnswerIsFound() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.RejectedReplaceKeepsTheOldEntry() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.ConcurrentRemovalsOfOneEntryReportItOnce() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.SecondStoreInstanceSeesTheSameData() -> System.Threading.Tasks.Task!

@@ -19,7 +19,7 @@ public sealed class DynamoDbStoreTests(DynamoDbFixture database)
     private const int ItemLimit = 400 * 1024;
     private const string Question = "How do I return an item?";
 
-    private static readonly StoreSettings s_settings = new(0.9f, ExactMatchMode.Normalized, TimeToLive: null, MaxEntries: null, MaxBytes: null, MaxEntryBytes: null);
+    private static readonly StoreSettings s_settings = new(0.9f, ExactMatchMode.Normalized, TimeToLive: null, MaxEntries: null, MaxBytes: null, MaxEntryBytes: null) { KeepSources = true };
     private static readonly float[] s_vector = [1f, 0f];
     private static readonly CacheScope s_scope = new()
     {
@@ -38,14 +38,17 @@ public sealed class DynamoDbStoreTests(DynamoDbFixture database)
     {
         ISemdisStore store = Create(database.SharedTable, NewCacheName());
 
-        // The longest answer the store accepts, found by halving: the server has to take everything the store lets through.
+        const int passage = 100 * 1024;
+        static CachedResponse Response(int length) => new(new string('a', length), [new CachedSource("a") { Passage = new string('p', passage) }]);
+
+        // The longest answer the store accepts beside a long source, found by halving: the server has to take everything the store lets through.
         int accepted = 1;
         int rejected = ItemLimit + 1;
         CacheEntry? kept = null;
         while (rejected - accepted > 1)
         {
             int length = (accepted + rejected) / 2;
-            StoreResult result = await store.TryStoreAsync(s_scope, Question, new CachedResponse(new string('a', length)), s_vector, cancellationToken: Ct);
+            StoreResult result = await store.TryStoreAsync(s_scope, Question, Response(length), s_vector, cancellationToken: Ct);
             if (result.Status == StoreStatus.RejectedTooLarge)
             {
                 rejected = length;
@@ -56,9 +59,9 @@ public sealed class DynamoDbStoreTests(DynamoDbFixture database)
             }
         }
 
-        Assert.InRange(accepted, ItemLimit - 1024, ItemLimit);
+        Assert.InRange(accepted + passage, ItemLimit - 1024, ItemLimit);
         await Assert.ThrowsAsync<CacheEntryTooLargeException>(
-            async () => await store.StoreAsync(s_scope, Question, new CachedResponse(new string('a', rejected)), s_vector, cancellationToken: Ct));
+            async () => await store.StoreAsync(s_scope, Question, Response(rejected), s_vector, cancellationToken: Ct));
         Assert.Equal(kept!.Id, (await store.FindExactAsync(s_scope, Question, Ct)).Entry?.Id);
     }
 

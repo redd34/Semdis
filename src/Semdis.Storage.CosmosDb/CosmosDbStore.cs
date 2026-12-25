@@ -393,6 +393,11 @@ public class CosmosDbStore : SemdisStoreBase
         json.WriteNumber(CosmosDbConstants.Documents.ScopeVersion, record.ScopeVersion);
         json.WriteString(CosmosDbConstants.Documents.Question, record.Question);
         json.WriteString(CosmosDbConstants.Documents.Response, record.Response);
+        if (record.Sources is not null)
+        {
+            json.WriteString(CosmosDbConstants.Documents.Sources, record.Sources);
+        }
+
         json.WriteStartArray(CosmosDbConstants.Documents.Tags);
         foreach (string tag in record.Tags)
         {
@@ -420,7 +425,10 @@ public class CosmosDbStore : SemdisStoreBase
             withContent ? document.GetProperty(CosmosDbConstants.Documents.Response).GetString()! : string.Empty,
             tags,
             embedding,
-            Number(document.GetProperty(CosmosDbConstants.Documents.ExpiresAt)));
+            Number(document.GetProperty(CosmosDbConstants.Documents.ExpiresAt)))
+        {
+            Sources = withContent && document.TryGetProperty(CosmosDbConstants.Documents.Sources, out JsonElement sources) ? sources.GetString() : null,
+        };
     }
 
     // Cosmos DB keeps numbers as doubles and can return a large whole number in exponent form.

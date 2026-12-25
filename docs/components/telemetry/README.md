@@ -57,7 +57,7 @@ Four counters, two histograms and four observable gauges. Every one carries the 
 |---|---|---|---|---|
 | `semdis.cache.lookups` | Counter | `{lookup}` | `semdis.stage`, `semdis.result` | Store lookups. One request makes one or two: exact, then semantic if exact found nothing |
 | `semdis.cache.lookup.duration` | Histogram | `s` | `semdis.stage`, `semdis.result` | Time in the store. Embedding is not included |
-| `semdis.cache.writes` | Counter | `{write}` | `semdis.result` | Store writes |
+| `semdis.cache.writes` | Counter | `{write}` | `semdis.result`, `semdis.reason` | Store writes |
 | `semdis.cache.write.duration` | Histogram | `s` | `semdis.result` | Time in the store |
 | `semdis.cache.removals` | Counter | `{entry}` | `semdis.reason` | Entries removed on request or by compaction |
 | `semdis.cache.errors` | Counter | `{error}` | `semdis.operation`, `error.type` | Store calls that threw |
@@ -70,7 +70,8 @@ Four counters, two histograms and four observable gauges. Every one carries the 
 |---|---|
 | `semdis.stage` | `exact`, `semantic` |
 | `semdis.result` on lookups | `hit`, `miss`, `cancelled`, `error` |
-| `semdis.result` on writes | `stored`, `replaced`, `rejected_too_large`, `rejected_stale_scope`, `cancelled`, `error` |
+| `semdis.result` on writes | `stored`, `replaced`, `rejected_too_large`, `rejected_stale_scope`, `rejected_by_policy`, `cancelled`, `error` |
+| `semdis.reason` on writes | Only with `rejected_too_large`, when a limit on sources or a database store's entry limit refused: `source_count`, `passage_length`, `source_bytes`, `entry_bytes` |
 | `semdis.reason` on removals | `entry`, `tag`, `scope`, `expired` |
 | `semdis.operation` | `version`, `exact`, `semantic`, `write`, `remove`, `compact` |
 | `error.type` | The exception type name, for example `TimeoutException`. Never the message |
@@ -97,7 +98,7 @@ Exact lookups stand for requests, because the cache and the chat middleware both
 ### Writes
 
 - `StoreAsync` does not say whether it replaced an entry, so it always counts as `stored`. The cache itself writes with `TryStoreAsync`, which does say.
-- `rejected_too_large` also covers the `CacheEntryTooLargeException` that `StoreAsync` throws. It is a rejection, not an error.
+- `rejected_too_large` also covers the `CacheEntryTooLargeException` that `StoreAsync` throws, and `rejected_by_policy` its `CacheEntryRefusedException`. They are rejections, not errors.
 - A store that returns `default(StoreResult)` counts as `error`: nothing was stored and nobody said why.
 
 ### Removals and evictions

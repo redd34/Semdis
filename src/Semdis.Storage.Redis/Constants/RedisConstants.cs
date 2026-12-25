@@ -91,8 +91,8 @@ internal static class RedisConstants
         /// <summary>The members of a record that a listing without content reads: entry id, scope version, expiry and tags.</summary>
         internal static readonly RedisValue[] Head = ["id", "ver", "exp", "tags"];
 
-        /// <summary>Every member of a record, in the order of the search script: <see cref="Head"/>, then question, response and vector.</summary>
-        internal static readonly RedisValue[] All = [.. Head, "q", "r", "emb"];
+        /// <summary>Every member of a record, in the order of the search script: <see cref="Head"/>, then question, response, vector and sources.</summary>
+        internal static readonly RedisValue[] All = [.. Head, "q", "r", "emb", "src"];
 
         /// <summary>The state fields, version first.</summary>
         internal static readonly RedisValue[] State = [StateVersion, StateData];
@@ -117,7 +117,7 @@ internal static class RedisConstants
 
         /// <summary>
         /// Writes a record unless the stored one has a greater scope version. KEYS: record, record keys, vectors. ARGV: exact-match
-        /// key, entry id, scope version, expiry, tags, question, response, vector. Returns a <c>StoreWriteOutcome</c> value.
+        /// key, entry id, scope version, expiry, tags, question, response, vector, sources. Returns a <c>StoreWriteOutcome</c> value.
         /// </summary>
         /// <remarks>
         /// <para>
@@ -141,7 +141,7 @@ internal static class RedisConstants
                 redis.call('VREM', KEYS[3], ARGV[1])
             end
             redis.call('VADD', KEYS[3], 'FP32', ARGV[8], ARGV[1], 'NOQUANT', 'SETATTR', '{"v":' .. ARGV[3] .. ',"x":' .. ARGV[4] .. '}')
-            redis.call('HSET', KEYS[1], 'id', ARGV[2], 'ver', ARGV[3], 'exp', ARGV[4], 'tags', ARGV[5], 'q', ARGV[6], 'r', ARGV[7], 'emb', ARGV[8])
+            redis.call('HSET', KEYS[1], 'id', ARGV[2], 'ver', ARGV[3], 'exp', ARGV[4], 'tags', ARGV[5], 'q', ARGV[6], 'r', ARGV[7], 'emb', ARGV[8], 'src', ARGV[9])
             redis.call('SADD', KEYS[2], ARGV[1])
             if stored then
                 return 1
@@ -172,7 +172,7 @@ internal static class RedisConstants
             local found = redis.call('VSIM', KEYS[1], 'FP32', ARGV[2], 'TRUTH', 'COUNT', ARGV[3], 'FILTER', '.v >= ' .. ARGV[4] .. ' and .x > ' .. ARGV[5])
             local records = {}
             for _, key in ipairs(found) do
-                local record = redis.call('HMGET', ARGV[1] .. key, 'id', 'ver', 'exp', 'tags', 'q', 'r', 'emb')
+                local record = redis.call('HMGET', ARGV[1] .. key, 'id', 'ver', 'exp', 'tags', 'q', 'r', 'emb', 'src')
                 if record[1] then
                     record[#record + 1] = key
                     records[#records + 1] = record

@@ -18,7 +18,8 @@ public class InMemoryStoreFactory(IQuestionNormalizerFactory? normalizerFactory 
         | StoreCapabilities.Tags
         | StoreCapabilities.TimeToLive
         | StoreCapabilities.SizeLimits
-        | StoreCapabilities.ComponentOverrides;
+        | StoreCapabilities.ComponentOverrides
+        | StoreCapabilities.Sources;
 
     /// <inheritdoc/>
     protected override ISemdisStore CreateStore(StoreCreationContext context)
@@ -32,6 +33,7 @@ public class InMemoryStoreFactory(IQuestionNormalizerFactory? normalizerFactory 
             MaxEntries = settings.MaxEntries,
             MaxBytes = settings.MaxBytes,
             MaxEntryBytes = settings.MaxEntryBytes,
+            KeepSources = settings.KeepSources,
             TimeProvider = context.TimeProvider,
         };
 

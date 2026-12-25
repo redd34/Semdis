@@ -101,6 +101,13 @@ public class SemdisCacheBuilder(string name, IServiceCollection services, ISemdi
     }
 
     /// <inheritdoc/>
+    public virtual ISemdisCacheBuilder UseSourcePolicy(Func<ComponentContext, ISourcePolicy> factory)
+    {
+        Registry.SourcePolicy = factory ?? throw new ArgumentNullException(nameof(factory));
+        return this;
+    }
+
+    /// <inheritdoc/>
     public virtual ISemdisCacheBuilder UseStore(ISemdisStoreFactory factory)
     {
         ArgumentNullException.ThrowIfNull(factory);

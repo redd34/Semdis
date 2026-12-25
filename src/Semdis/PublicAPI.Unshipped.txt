@@ -51,6 +51,8 @@ Semdis.Composition.ComponentRegistry.Normalizer.set -> void
 Semdis.Composition.ComponentRegistry.ResolveOptions<TOptions>(string! cacheName, System.IServiceProvider? services) -> TOptions!
 Semdis.Composition.ComponentRegistry.SizeEstimator.get -> System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.ISizeEstimator!>?
 Semdis.Composition.ComponentRegistry.SizeEstimator.set -> void
+Semdis.Composition.ComponentRegistry.SourcePolicy.get -> System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.ISourcePolicy!>?
+Semdis.Composition.ComponentRegistry.SourcePolicy.set -> void
 Semdis.Composition.ComponentRegistry.VectorIndex.get -> System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.IVectorIndexFactory!>?
 Semdis.Composition.ComponentRegistry.VectorIndex.set -> void
 Semdis.DependencyInjection.SemdisBuilder
@@ -106,6 +108,8 @@ Semdis.Interfaces.IComponentRegistry.Normalizer.set -> void
 Semdis.Interfaces.IComponentRegistry.ResolveOptions<TOptions>(string! cacheName, System.IServiceProvider? services) -> TOptions!
 Semdis.Interfaces.IComponentRegistry.SizeEstimator.get -> System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.ISizeEstimator!>?
 Semdis.Interfaces.IComponentRegistry.SizeEstimator.set -> void
+Semdis.Interfaces.IComponentRegistry.SourcePolicy.get -> System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.ISourcePolicy!>?
+Semdis.Interfaces.IComponentRegistry.SourcePolicy.set -> void
 Semdis.Interfaces.IComponentRegistry.VectorIndex.get -> System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.IVectorIndexFactory!>?
 Semdis.Interfaces.IComponentRegistry.VectorIndex.set -> void
 Semdis.Interfaces.IEmbedderResolver
@@ -130,6 +134,7 @@ Semdis.Interfaces.ISemdisCacheBuilder.UseEvictionPolicy(System.Func<Semdis.Compo
 Semdis.Interfaces.ISemdisCacheBuilder.UseMatchGuard(System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.IMatchGuard!>! factory) -> Semdis.Interfaces.ISemdisCacheBuilder!
 Semdis.Interfaces.ISemdisCacheBuilder.UseNormalizer(System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.IQuestionNormalizer!>! factory) -> Semdis.Interfaces.ISemdisCacheBuilder!
 Semdis.Interfaces.ISemdisCacheBuilder.UseSizeEstimator(System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.ISizeEstimator!>! factory) -> Semdis.Interfaces.ISemdisCacheBuilder!
+Semdis.Interfaces.ISemdisCacheBuilder.UseSourcePolicy(System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.ISourcePolicy!>! factory) -> Semdis.Interfaces.ISemdisCacheBuilder!
 Semdis.Interfaces.ISemdisCacheBuilder.UseVectorIndex(System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.IVectorIndexFactory!>! factory) -> Semdis.Interfaces.ISemdisCacheBuilder!
 Semdis.Interfaces.ISemdisCacheFactory
 Semdis.Interfaces.ISemdisCacheFactory.Create(System.IServiceProvider! services, string! name) -> Semdis.Abstractions.Interfaces.ISemdisCache!
@@ -145,7 +150,11 @@ Semdis.SemdisCache
 Semdis.SemdisCache.CompactAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 Semdis.SemdisCache.Embedder.get -> Semdis.Abstractions.Interfaces.IEmbedder!
 Semdis.SemdisCache.ForScope(Semdis.Abstractions.Scoping.SemdisScope! scope) -> Semdis.Abstractions.Interfaces.ISemdisScopedCache!
+Semdis.SemdisCache.KeepsSources.get -> bool
+Semdis.SemdisCache.KeepsSources.init -> void
 Semdis.SemdisCache.Name.get -> string!
+Semdis.SemdisCache.RemovesBySource.get -> bool
+Semdis.SemdisCache.RemovesBySource.init -> void
 Semdis.SemdisCache.SemdisCache(string! name, Semdis.Abstractions.Interfaces.ISemdisStore! store, Semdis.Abstractions.Interfaces.IEmbedder! embedder) -> void
 Semdis.SemdisCache.Store.get -> Semdis.Abstractions.Interfaces.ISemdisStore!
 Semdis.SemdisCacheOptions
@@ -158,6 +167,7 @@ Semdis.SemdisCacheOptions.ShareConcurrentMisses.get -> bool
 Semdis.SemdisCacheOptions.ShareConcurrentMisses.set -> void
 Semdis.SemdisCacheOptions.SimilarityThreshold.get -> float?
 Semdis.SemdisCacheOptions.SimilarityThreshold.set -> void
+Semdis.SemdisCacheOptions.Sources.get -> Semdis.SemdisSourceOptions!
 Semdis.SemdisCacheOptions.TimeToLive.get -> System.TimeSpan?
 Semdis.SemdisCacheOptions.TimeToLive.set -> void
 Semdis.SemdisCacheOptionsValidator
@@ -184,10 +194,29 @@ Semdis.SemdisScopedCache.GetAsync(string! question, System.Threading.Cancellatio
 Semdis.SemdisScopedCache.GetOrCreateAsync<TState>(string! question, TState state, System.Func<TState, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CachedResponse!>>! factory, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CachedResponse!>
 Semdis.SemdisScopedCache.InvalidateScopeAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 Semdis.SemdisScopedCache.RemoveAsync(System.Guid entryId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+Semdis.SemdisScopedCache.RemoveBySourceAsync(string! sourceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 Semdis.SemdisScopedCache.RemoveByTagAsync(string! tag, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 Semdis.SemdisScopedCache.GetScopeVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<long>
 Semdis.SemdisScopedCache.SemdisScopedCache(Semdis.SemdisCache! owner, Semdis.Abstractions.Scoping.CacheScope! scope) -> void
 Semdis.SemdisScopedCache.SetAsync(string! question, Semdis.Abstractions.Results.CachedResponse! response, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheEntry?>
+Semdis.SemdisSourceOptions.MaxPassageChars.get -> int
+Semdis.SemdisSourceOptions.MaxPassageChars.set -> void
+Semdis.SemdisSourceOptions.MaxSources.get -> int
+Semdis.SemdisSourceOptions.MaxSources.set -> void
+Semdis.SemdisSourceOptions.MaxTotalBytes.get -> int
+Semdis.SemdisSourceOptions.MaxTotalBytes.set -> void
+Semdis.SemdisSourceOptions.MetadataFields.get -> System.Collections.Generic.ISet<string!>!
+Semdis.SemdisSourceOptions
+Semdis.SemdisSourceContent
+Semdis.SemdisSourceContent.Ids = 1 -> Semdis.SemdisSourceContent
+Semdis.SemdisSourceContent.None = 0 -> Semdis.SemdisSourceContent
+Semdis.SemdisSourceContent.Passages = 4 -> Semdis.SemdisSourceContent
+Semdis.SemdisSourceContent.References = 2 -> Semdis.SemdisSourceContent
+Semdis.SemdisSourceOptions.Save.get -> Semdis.SemdisSourceContent
+Semdis.SemdisSourceOptions.Save.set -> void
+Semdis.SemdisSourceOptions.AllowRemovalBySource.get -> bool
+Semdis.SemdisSourceOptions.AllowRemovalBySource.set -> void
+Semdis.SemdisSourceOptions.SemdisSourceOptions() -> void
 override Semdis.Composition.CacheBuildContext.Equals(object? obj) -> bool
 override Semdis.Composition.CacheBuildContext.GetHashCode() -> int
 override Semdis.Composition.CacheBuildContext.ToString() -> string!
@@ -215,6 +244,7 @@ virtual Semdis.DependencyInjection.SemdisCacheBuilder.UseEvictionPolicy(System.F
 virtual Semdis.DependencyInjection.SemdisCacheBuilder.UseMatchGuard(System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.IMatchGuard!>! factory) -> Semdis.Interfaces.ISemdisCacheBuilder!
 virtual Semdis.DependencyInjection.SemdisCacheBuilder.UseNormalizer(System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.IQuestionNormalizer!>! factory) -> Semdis.Interfaces.ISemdisCacheBuilder!
 virtual Semdis.DependencyInjection.SemdisCacheBuilder.UseSizeEstimator(System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.ISizeEstimator!>! factory) -> Semdis.Interfaces.ISemdisCacheBuilder!
+virtual Semdis.DependencyInjection.SemdisCacheBuilder.UseSourcePolicy(System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.ISourcePolicy!>! factory) -> Semdis.Interfaces.ISemdisCacheBuilder!
 virtual Semdis.DependencyInjection.SemdisCacheBuilder.UseVectorIndex(System.Func<Semdis.Composition.ComponentContext!, Semdis.Abstractions.Interfaces.IVectorIndexFactory!>! factory) -> Semdis.Interfaces.ISemdisCacheBuilder!
 virtual Semdis.DependencyInjection.SemdisCacheFactory.Create(System.IServiceProvider! services, string! name) -> Semdis.Abstractions.Interfaces.ISemdisCache!
 virtual Semdis.DependencyInjection.SemdisCacheFactory.ResolveUnkeyed(System.IServiceProvider! services) -> Semdis.Abstractions.Interfaces.ISemdisCache!
@@ -241,6 +271,19 @@ Semdis.Stores.ComposedStoreCreationContext.Equals(Semdis.Stores.ComposedStoreCre
 Semdis.Stores.InMemoryStoreFactory
 Semdis.Stores.InMemoryStoreFactory.InMemoryStoreFactory(Semdis.Abstractions.Interfaces.IQuestionNormalizerFactory? normalizerFactory = null) -> void
 Semdis.Stores.StoreCapabilityValidator
+Semdis.Stores.SourceGuardStore
+Semdis.Stores.SourceGuardStore.RemoveAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Guid entryId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+Semdis.Stores.SourceGuardStore.RemoveByTagAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! tag, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Stores.SourceGuardStore.RemoveScopeAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Stores.SourceGuardStore.SimilarityThreshold.get -> float
+Semdis.Stores.SourceGuardStore.SourceGuardStore(string! cacheName, Semdis.Abstractions.Interfaces.ISemdisStore! inner, Semdis.SemdisSourceOptions! options, Semdis.Abstractions.Interfaces.ISourcePolicy? policy = null, long? maxEntryBytes = null) -> void
+Semdis.Stores.SourceGuardStore.FindExactAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
+Semdis.Stores.SourceGuardStore.FindSimilarAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlyMemory<float> embedding, float? threshold = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>
+Semdis.Stores.SourceGuardStore.CompactAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Stores.SourceGuardStore.GetScopeVersionAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<long>
+Semdis.Stores.SourceGuardStore.GetStatsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreStats>
+Semdis.Stores.SourceGuardStore.StoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheEntry!>
+Semdis.Stores.SourceGuardStore.TryStoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreResult>
 Semdis.Stores.StoreCapabilityValidator.StoreCapabilityValidator() -> void
 Semdis.TwoStepIndexCacheBuilderExtensions
 override Semdis.Stores.ComposedStoreCreationContext.<Clone>$() -> Semdis.Stores.ComposedStoreCreationContext!

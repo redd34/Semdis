@@ -108,7 +108,7 @@ dotnet_diagnostic.S2094.severity = none
 [src/Semdis.Extensions.AI/Registration/SemdisChatStartupCheck.cs]
 dotnet_diagnostic.S2094.severity = none
 
-# Core engine files: rewriting these would change engine logic or structure, which is frozen until the planned engine redesign.
+# Core engine files: they change in small, measured steps (ADR 0007), not to satisfy a rule.
 [src/Semdis.InMemory/InMemoryStore.cs]
 dotnet_diagnostic.S3267.severity = none
 dotnet_diagnostic.S1121.severity = none

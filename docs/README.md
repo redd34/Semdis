@@ -105,7 +105,8 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 | [decisions/0012-serve-mode.md](decisions/0012-serve-mode.md) | ADR 0012: Serve mode answers from the cache when you opt in |
 | [decisions/0005-cache-scope-partitions-and-sha256-fingerprint.md](decisions/0005-cache-scope-partitions-and-sha256-fingerprint.md) | ADR 0005: scope partitions and the SHA-256 fingerprint |
 | [decisions/0006-normalized-exact-matching-no-added-latency.md](decisions/0006-normalized-exact-matching-no-added-latency.md) | ADR 0006: normalized exact matching adds no latency |
-| [decisions/0007-core-engine-frozen-until-redesign.md](decisions/0007-core-engine-frozen-until-redesign.md) | ADR 0007: the core engine is frozen until a redesign |
+| [decisions/0007-core-engine-frozen-until-redesign.md](decisions/0007-core-engine-frozen-until-redesign.md) | ADR 0007: the in-memory engine changes in small, measured steps |
+| [decisions/0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md](decisions/0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md) | ADR 0025: what is saved of a source is set per cache and guarded in one place |
 | [decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md](decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md) | ADR 0008: durable agents and the chat client |
 | [decisions/0009-unset-temperature-defaults-to-bypass.md](decisions/0009-unset-temperature-defaults-to-bypass.md) | ADR 0009: an unset temperature bypasses |
 | [decisions/0010-lint-and-quality-tooling.md](decisions/0010-lint-and-quality-tooling.md) | ADR 0010: lint and quality tooling |

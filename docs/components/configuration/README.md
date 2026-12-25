@@ -47,7 +47,53 @@ Why `SimilarityThreshold` has no default: a threshold that is good for one embed
 |---|---|---|---|---|
 | `MaxEntries` | `int?` | `null` (unlimited) | Most entries across all scopes of the cache. | greater than 0 when set |
 | `MaxBytes` | `long?` | `null` (unlimited) | Most estimated bytes across all scopes. | greater than 0 when set |
-| `MaxEntryBytes` | `long?` | `null` | Largest single entry; bigger entries are rejected. If null, the limit is `MaxBytes` when that is set. | greater than 0 when set, and not above `MaxBytes` |
+| `MaxEntryBytes` | `long?` | `null` | Largest single entry; bigger entries are rejected. It works with every store. The in-memory store compares its memory estimate; for a store without limits of its own it is the bytes of the question, answer, tags and sources in UTF-8 plus 4 for each vector component. If null, the in-memory limit is `MaxBytes` when that is set. | greater than 0 when set, and not above `MaxBytes` |
+
+### SemdisSourceOptions (`Sources`)
+
+What the cache saves of the documents an answer came from (`CachedResponse.Sources`), and how much. By default it saves nothing. The reasons are in [ADR 0025](../../decisions/0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md).
+
+| Name | Type | Default | Meaning | Valid range |
+|---|---|---|---|---|
+| `Save` | `SemdisSourceContent` | `None` | What is saved of each source; see the next table. | a defined value; the store must report `StoreCapabilities.Sources` |
+| `MetadataFields` | `ISet<string>` | empty | The metadata fields that are saved. Every other field is dropped; a named field is saved with everything nested in it. The names of all layers are added together; call `Clear` in code to start again. | empty when `Save` is `Ids` |
+| `MaxSources` | `int` | 20 | Most sources of one answer. | 1 to 64 |
+| `MaxPassageChars` | `int` | 2000 | Longest passage. | greater than 0 |
+| `MaxTotalBytes` | `int` | 65536 | Most bytes the sources of one answer take together, as they are stored. | greater than 0 |
+| `AllowRemovalBySource` | `bool` | `true` | Adds a tag for each document to the entry, so `RemoveBySourceAsync` can find it. Turn it off if you never remove by document. Entries written while it is off are not found later. | needs a store with tags |
+
+| `Save` | What is saved |
+|---|---|
+| `None` | Nothing |
+| `Ids` | `Id`, `Version` |
+| `References` | Also `Uri`, `Title`, `Citations` and the named metadata fields |
+| `Passages` | Also `Passage` |
+
+```json
+"Semdis": {
+  "Caches": {
+    "support": {
+      "SimilarityThreshold": 0.9,
+      "Sources": { "Save": "References", "MetadataFields": [ "page", "department" ], "MaxSources": 10 }
+    }
+  }
+}
+```
+
+```csharp
+ISemdisScopedCache cache = provider.GetCache("support").ForScope(scope);
+await cache.SetAsync(question, new CachedResponse(answer, [new CachedSource("kb/returns.md") { Title = "Returns", Version = "7" }]));
+
+CacheLookupResult hit = await cache.GetAsync(question);   // hit.Entry.Response.Sources
+await cache.RemoveBySourceAsync("kb/returns.md");         // the document changed: every answer of this scope that used it goes
+```
+
+- **An answer that breaks a limit is not cached**, and nothing is cut short. `SetAsync` returns `null`, `GetOrCreateAsync` still returns the answer, and the write is counted as `rejected_too_large`, with the reason when a limit of `Sources` refused.
+- **Only a list of documents** can be cached too: `new CachedResponse(sources)`, with `HasAnswer` `false`. Use a cache of its own for it, because one question has one entry.
+- **Your own rule** decides last: `c.UseSourcePolicy(_ => new TrustedSourcesOnly())`, an `ISourcePolicy`. It must be fast and do no I/O. If it throws, the answer is not cached.
+- A stricter `Save` also holds for entries written before it. A looser one does not bring back what was not saved. The limits and the policy apply to writes only.
+- **Upgrade every instance first, then set `Save`.** An earlier version that shares the database cannot read an entry with more than 16 tags, and takes a list without an answer for an empty answer.
+- The limits stop floods, not a small wrong passage. See [what protects you](../../guides/privacy-and-isolation.md#sources-of-answers).
 
 ### SemdisEmbeddingOptions (`Embedding`)
 
@@ -103,7 +149,7 @@ Set by `CacheComposer` from the cache options. Setters are `init`-only and **thr
 | `MaxEntryBytes` | `long?` | `null` | Per-entry cap; falls back to `MaxBytes` if that is set. | greater than 0; not above `MaxBytes` (checked by the store constructor) |
 | `TimeProvider` | `TimeProvider` | `TimeProvider.System` | Clock used for expiry. Replace it in tests. | not null |
 
-The engine has more internal tuning numbers (buffer sizes, size-estimator constants, slack values). They are engine bookkeeping, are not options, and live in `src/Semdis.InMemory/Constants/InMemoryConstants.cs`. The engine is frozen pending a redesign, so this page does not document them one by one.
+The engine has more internal tuning numbers (buffer sizes, size-estimator constants, slack values). They are engine bookkeeping, are not options, and live in `src/Semdis.InMemory/Constants/InMemoryConstants.cs`. This page does not document them one by one.
 
 ## TwoStepIndexOptions
 
@@ -343,7 +389,7 @@ When the same value is set in several places, the later layer wins: config `Defa
 | Where | What fails | How it shows up |
 |---|---|---|
 | `SemdisCacheOptions` DataAnnotations | `SimilarityThreshold` outside 0 to 1 | `OptionsValidationException` at startup (or first resolve without a host) |
-| `SemdisCacheOptionsValidator` | missing threshold, undefined `ExactMatch`, bad TTL, non-positive limits, `MaxEntryBytes` above `MaxBytes` | all failures listed together, each naming the cache |
+| `SemdisCacheOptionsValidator` | missing threshold, undefined `ExactMatch`, bad TTL, non-positive limits, `MaxEntryBytes` above `MaxBytes`, a bad `Sources` setting | all failures listed together, each naming the cache |
 | `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, `ReplayChunkChars` outside 1 to 4096, `ServeSimilarityThreshold` outside (0, 1] or below the cache's threshold (only when the middleware can read it), negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
 | `SemdisSweeperOptions` DataAnnotations | `Interval` outside 1 second to 49 days | `OptionsValidationException` at startup (or first resolve without a host) |
 | `SemdisCircuitBreakerOptions` DataAnnotations | `FailureThreshold` below 1, `BreakDuration` outside 1 second to 1 day, or `MinCancelledCallDuration` outside 0 to 1 day | `OptionsValidationException` at startup (or first resolve without a host) |

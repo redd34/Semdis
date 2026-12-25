@@ -76,6 +76,9 @@ internal static class CosmosDbConstants
         /// <summary>The record's answer.</summary>
         internal const string Response = "response";
 
+        /// <summary>The sources of the record's answer. Left out when it has none.</summary>
+        internal const string Sources = "sources";
+
         /// <summary>The record's tags.</summary>
         internal const string Tags = "tags";
 
@@ -89,7 +92,7 @@ internal static class CosmosDbConstants
         internal const string EmbeddingPath = "/embedding";
 
         /// <summary>The paths left out of the index: nothing filters or sorts on them through it.</summary>
-        internal static readonly IReadOnlyList<string> UnindexedPaths = ["/embedding/*", "/question/?", "/response/?", "/data/?"];
+        internal static readonly IReadOnlyList<string> UnindexedPaths = ["/embedding/*", "/question/?", "/response/?", "/sources/?", "/data/?"];
 
         /// <summary>
         /// The path a conditional batch patches to test its condition. The same batch then replaces or deletes the document, so the

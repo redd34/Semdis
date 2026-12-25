@@ -9,6 +9,6 @@ public class SemdisLimitsOptions
     /// <summary>Gets or sets the most estimated bytes held.</summary>
     public long? MaxBytes { get; set; }
 
-    /// <summary>Gets or sets the largest single entry.</summary>
+    /// <summary>Gets or sets the largest single entry, in bytes. It works with every store: the in-memory store estimates memory, and for a database store it is the size of the text, the vector and the sources.</summary>
     public long? MaxEntryBytes { get; set; }
 }

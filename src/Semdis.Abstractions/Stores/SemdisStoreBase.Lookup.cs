@@ -24,7 +24,9 @@ public abstract partial class SemdisStoreBase
 
         // The state is read after the record, so it knows of every invalidation that returned before this call began.
         Ledger ledger = Ledger.Read(await ReadStateAsync(scope.Fingerprint, cancellationToken).ConfigureAwait(false));
-        return ledger.Shows(record) ? CacheLookupResult.ExactHit(EntryOf(scope, record)) : CacheLookupResult.Miss;
+        return ledger.Shows(record) && TryRestore(record, out CachedResponse? response)
+            ? CacheLookupResult.ExactHit(EntryOf(scope, record, response))
+            : CacheLookupResult.Miss;
     }
 
     /// <inheritdoc/>
@@ -68,9 +70,9 @@ public abstract partial class SemdisStoreBase
                 floor = ledger.Floor;
                 foreach ((StoreRecord record, float score) in matches.OrderByDescending(match => match.Score))
                 {
-                    if (ledger.Shows(record))
+                    if (ledger.Shows(record) && TryRestore(record, out CachedResponse? response))
                     {
-                        return CacheLookupResult.SemanticHit(EntryOf(scope, record), Similarity(score));
+                        return CacheLookupResult.SemanticHit(EntryOf(scope, record, response), Similarity(score));
                     }
                 }
             }

@@ -100,7 +100,7 @@ These come from the project's engineering rules and are checked by `tests/Semdis
 - **Thread safety is your job.** The cache is a singleton used by many threads. Each seam's guide states the locking contract.
 - **Do not rely on the engine to catch your mistakes.** It does double-check an index result (a bad slot, an expired entry or a score under the threshold counts as a miss), but it cannot repair a broken plug-in. Test yours.
 
-> **Note:** the core engine in `Semdis.InMemory` is frozen pending a redesign by the owner. Plug-in work should happen through the seams, not by editing the engine.
+> **Note:** the engine in `Semdis.InMemory` changes in small, measured steps ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)). Plug-in work should happen through the seams, not by editing the engine.
 
 ## What is not pluggable yet
 

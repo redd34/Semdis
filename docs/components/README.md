@@ -22,7 +22,7 @@ The contracts. Interfaces such as `ISemdisCache`, `ISemdisScopedCache`, `ISemdis
 
 ### Cache engine
 
-`Semdis.InMemory` is the one engine that exists today: an in-memory store with exact lookup, a flat vector index for semantic lookup, expiry, eviction and size limits. Its internals are frozen until a redesign by the owner, so the page describes how it behaves, not how to change it. See [cache-engine](cache-engine/README.md).
+`Semdis.InMemory` is the one engine that exists today: an in-memory store with exact lookup, a flat vector index for semantic lookup, expiry, eviction and size limits. Its internals change in small, measured steps ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)). See [cache-engine](cache-engine/README.md).
 
 ### Hosting and DI
 

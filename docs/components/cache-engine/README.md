@@ -1,8 +1,8 @@
 # Components: Cache engine
 
-**What this is:** a deep dive on `Semdis.InMemory`, the in-memory engine behind Semdis. It covers how data is laid out, how locking works, how lookups and writes run, how entries leave (eviction and expiry), the limits you can set, the rules the code keeps true, and what is frozen. Read it before you touch the engine, write a new store provider, or debug a cache behaviour. For pictures of the internals, see the [internals page](internals.html). For the contracts the engine implements, see [Abstractions](../abstractions/README.md).
+**What this is:** a deep dive on `Semdis.InMemory`, the in-memory engine behind Semdis. It covers how data is laid out, how locking works, how lookups and writes run, how entries leave (eviction and expiry), the limits you can set, the rules the code keeps true, and what is open. Read it before you touch the engine, write a new store provider, or debug a cache behaviour. For pictures of the internals, see the [internals page](internals.html). For the contracts the engine implements, see [Abstractions](../abstractions/README.md).
 
-> **Frozen:** the core engine logic in `Semdis.InMemory` is frozen until the owner finishes a redesign. This page documents how it works today. Do not change engine logic based on this page. Items listed under [known follow-ups](#known-follow-ups) are noted, not scheduled.
+> **Changing the engine:** it takes small steps, each with a reason, tests, and numbers from before and after ([ADR 0007](../../decisions/0007-core-engine-frozen-until-redesign.md)). This page documents how it works today. Items listed under [known follow-ups](#known-follow-ups) are noted, not scheduled.
 
 ## The one-minute version
 
@@ -334,9 +334,9 @@ Costs to be aware of: a semantic lookup is a linear scan of one scope (much chea
 | Question length | No maximum. |
 | Process scope | One process. Nothing is shared or synchronized across processes or replicas. |
 
-## What is frozen, and known follow-ups
+## Open steps, and known follow-ups
 
-**Frozen:** the engine logic in `Semdis.InMemory` (`InMemoryStore`, `Partition`, the index, the eviction and expiry code, the normalization code) is frozen pending the owner's redesign. The ideas in this page (partitions, flat scan, CLOCK, lazy expiry) describe the current design and may change.
+Four steps of the engine plan are open: better match checks, scans that do not block writers, exact limits, and smaller contracts ([ADR 0007](../../decisions/0007-core-engine-frozen-until-redesign.md)). The ideas in this page (partitions, flat scan, CLOCK, lazy expiry) describe the current design and may change.
 
 ### Known follow-ups
 
@@ -344,7 +344,7 @@ These come from reading the code, not from a tracker.
 
 - A few messages are still inline strings rather than constants: the tag errors in `InMemoryStore.NormalizeTags`, the `InvalidOperationException` messages in `Partition.cs`, and the "Counters drifted" message in `ValidateInvariants`. The repo rule is that constants live in `Constants/InMemoryConstants.cs`.
 - `Partition` and `ExpiryTracker` are concrete internal classes with no interface. That fits "internal for bookkeeping", but it means they cannot be swapped.
-- `InMemoryStore` is a public class that is not `sealed` and has no `virtual` members. What consumers may rely on (the class, or only `ISemdisStore`) is a redesign question.
+- `InMemoryStore` is a public class that is not `sealed` and has no `virtual` members. What consumers may rely on (the class, or only `ISemdisStore`) is a question for step 5.
 - Only the flat index and cosine scorer ship. A factory for other scorers does not exist.
 
 > **PLANNED - not built yet:** more index algorithms, a hybrid lexical guard, and a standalone Semdis server. None of these exist in the repo today. The other `ISemdisStore` implementations are the [database stores](../../extending/storage-providers.md), which do not use this engine.

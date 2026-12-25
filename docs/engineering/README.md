@@ -16,7 +16,7 @@ These come from the repository owner's review of the first restructure (see [ADR
 | 4 | **Extension points get an abstract `<Concept>Base` class.** | A template class gives implementers the safe default behaviour and a stable place for later fixes. | Test `F_Base_Classes_Exist_Are_Abstract_And_Implement_Their_Interface`; ArchUnit rule `Base_Classes_Are_Abstract`. |
 | 5 | **`sealed` only on value and result types.** | Sealed classes block substitution and testing. Data types and exceptions are the exception. | Test `C_Sealed_Classes_Are_Only_The_Allowed_Ones`. |
 | 6 | **`internal` only on engine bookkeeping, constants classes and the `[LoggerMessage]` holder.** | Public behind an interface is the default; hiding is the exception and must be justified. | Test `D_Non_Public_Top_Level_Types_Are_Only_The_Allowed_Ones`. |
-| 7 | **The core engine in `Semdis.InMemory` is frozen** until the owner's redesign. | The engine is thread-safe and allocation-free by careful design; changes need a plan, not a drive-by edit. | Convention plus a comment in `.editorconfig` (see [ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)). Not machine-checked. |
+| 7 | **The engine in `Semdis.InMemory` changes in small, measured steps.** | The engine is thread-safe and allocation-free by careful design; changes need a plan, not a drive-by edit. | Convention plus a comment in `.editorconfig` (see [ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)). Not machine-checked. |
 
 Sources: `.editorconfig`, `.globalconfig`, `tests/Semdis.Architecture.Tests/StructureRulesTests.cs`, `tests/Semdis.Architecture.Tests/ArchitectureRulesTests.cs`.
 
@@ -90,7 +90,7 @@ Licence: MIT. Package authorship metadata names Saurav Lall.
 3. **Run the gate locally:** `eng/lint.sh` (macOS or Linux) or `eng/lint.ps1` (Windows). See [quality tools](quality-tools.md#the-local-gate).
 4. **Open a pull request.** Pull requests are merged with a merge commit (`Merge pull request #N` commits in `git log`). A good description (suggested, not enforced) gives the why, the list of changes, and what you did not change.
 5. **CI must pass.** The `ci` workflow builds, tests and analyses on Linux, Windows and macOS. CodeQL runs on pull requests too. See [CI workflows](quality-tools.md#ci-workflows).
-6. **Core engine changes are not accepted** until the redesign (rule 7). If a task seems to need one, raise it first.
+6. **An engine change needs a reason, tests, and numbers from before and after** (rule 7). Raise it first.
 7. **Fix a finding or configure the rule off with a reason.** Never leave a warning. The commit that added the tooling (`d4202c7`) set this policy: every finding is fixed, or its rule is configured off with a comment saying why.
 
 ## Related

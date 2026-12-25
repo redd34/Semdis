@@ -67,6 +67,27 @@ internal static class SemdisTestingConstants
     /// <summary>Questions, answers and tags.</summary>
     internal static class Texts
     {
+        /// <summary>The id of the first source.</summary>
+        internal const string SourceId = "kb/returns.md";
+
+        /// <summary>The id of the second source: not ASCII, with a quote and a backslash.</summary>
+        internal const string SecondSourceId = "d:\\Rück\"gabe\\返品.pdf";
+
+        /// <summary>The link of a source.</summary>
+        internal const string SourceUri = "https://example.com/kb/returns?lang=de&v=2#start";
+
+        /// <summary>The title of a source.</summary>
+        internal const string SourceTitle = "Returns <and> refunds 😀";
+
+        /// <summary>The version of a source.</summary>
+        internal const string SourceVersion = "W/\"3f8a\"";
+
+        /// <summary>The passage of a source, with a line break, a tab and a zero character.</summary>
+        internal const string SourcePassage = "Items can be returned\n\twithin 30 days.\0";
+
+        /// <summary>The metadata of a source, as JSON: nested, with a number that a double does not hold.</summary>
+        internal const string SourceMetadata = """{"page":4,"id":9007199254740993,"price":1.10,"tags":["a",null],"nested":{"deep":{"er":true}},"none":null,"text":"ü\u0000"}""";
+
         /// <summary>The first question.</summary>
         internal const string Question = "How do I return an item?";
 
@@ -291,6 +312,9 @@ internal static class SemdisTestingConstants
     {
         /// <summary>The store does not report tags.</summary>
         internal const string NoTags = "The store does not report StoreCapabilities.Tags.";
+
+        /// <summary>The store does not report sources.</summary>
+        internal const string NoSources = "The store does not report StoreCapabilities.Sources.";
 
         /// <summary>The store does not report time to live.</summary>
         internal const string NoTimeToLive = "The store does not report StoreCapabilities.TimeToLive.";

@@ -40,6 +40,9 @@ public class ComponentRegistry : IComponentRegistry
     public Func<ComponentContext, IMatchGuard>? MatchGuard { get; set; }
 
     /// <inheritdoc/>
+    public Func<ComponentContext, ISourcePolicy>? SourcePolicy { get; set; }
+
+    /// <inheritdoc/>
     public Func<ComponentContext, ISemdisStoreFactory>? StoreFactory { get; set; }
 
     /// <inheritdoc/>

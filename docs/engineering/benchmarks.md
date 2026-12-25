@@ -114,7 +114,7 @@ Read this with care:
 - **P95 here is the 95th percentile of the measured iteration averages** (BenchmarkDotNet's `StatisticColumn.P95` over 3 iterations in the short job), not of every single call. It is a good guide to steadiness, not a real tail-latency figure.
 - **It is one fast machine.** A smaller CPU, a busy server or a cloud VM can be several times slower. The scan cost grows in a straight line with the number of entries and the dimension, so 100,000 entries would be roughly ten times slower. Rerun it on your hardware.
 - **Normalizing costs a few tens of nanoseconds** on this data: about 18 ns more for clean text and about 58 ns more when the text needs fixing. This is far below the cost of an embedding call, but it is not zero, so "adds no latency" in ADR 0006 means "no measurable effect on a request", not "free". Nothing is allocated either way.
-- **The engine will be redesigned.** These numbers describe the engine as it is now ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)) and are not a guarantee.
+- **The engine is changing.** These numbers describe the engine as it is now ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)) and are not a guarantee.
 
 ## Related
 

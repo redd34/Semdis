@@ -129,6 +129,9 @@ internal static class MongoDbConstants
         /// <summary>The answer.</summary>
         internal const string Response = "r";
 
+        /// <summary>The sources of the answer. Left out when it has none.</summary>
+        internal const string Sources = "src";
+
         /// <summary>The tags.</summary>
         internal const string Tags = "t";
 

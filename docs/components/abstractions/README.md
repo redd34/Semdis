@@ -22,14 +22,15 @@ Each namespace follows its folder. Public types sit behind interfaces, and all i
 
 | Folder (under `src/Semdis.Abstractions/`) | Namespace | Holds |
 |---|---|---|
-| `Interfaces/` | `Semdis.Abstractions.Interfaces` | All 15 interfaces |
+| `Interfaces/` | `Semdis.Abstractions.Interfaces` | All 16 interfaces |
 | `Caching/` | `Semdis.Abstractions.Caching` | `CacheEntryOptions`, `SemdisScopedCacheExtensions` |
 | `Embeddings/` | `Semdis.Abstractions.Embeddings` | `EmbedderIdentity`, `EmbeddingValidator` |
 | `Eviction/` | `Semdis.Abstractions.Eviction` | `EvictionPolicyBase` |
 | `Indexing/` | `Semdis.Abstractions.Indexing` | `VectorMatch` |
 | `Matching/` | `Semdis.Abstractions.Matching` | `ExactMatchMode`, `MatchCandidate`, `QuestionNormalizerBase`, `UnicodeQuestionNormalizer`, `OrdinalQuestionNormalizer`, `QuestionNormalizerFactory` (and the internal `QuestionKey`) |
-| `Results/` | `Semdis.Abstractions.Results` | `CacheEntry`, `CachedResponse`, `CacheLookupResult`, `CacheMatchKind`, `StoreResult`, `StoreStatus`, `StoreStats`, `CacheEntryTooLargeException` |
+| `Results/` | `Semdis.Abstractions.Results` | `CacheEntry`, `CachedResponse`, `CachedSource`, `CachedSourceSpan`, `CacheLookupResult`, `CacheMatchKind`, `StoreResult`, `StoreStatus`, `StoreStats`, `CacheEntryTooLargeException`, `CacheEntryRefusedException` |
 | `Scoping/` | `Semdis.Abstractions.Scoping` | `CacheScope`, `SemdisScope` |
+| `Sources/` | `Semdis.Abstractions.Sources` | `SourcePolicyContext`, `SourceDecision`: what an `ISourcePolicy` gets and returns |
 | `Stores/` | `Semdis.Abstractions.Stores` | `StoreCapabilities`, `StoreSettings`, `StoreCreationContext`, `SemdisStoreFactoryBase` |
 | `Constants/` | `Semdis.Abstractions.Constants` | `AbstractionsConstants` (internal) |
 
@@ -41,14 +42,15 @@ The public API is also tracked in `src/Semdis.Abstractions/PublicAPI.Shipped.txt
 
 All live in `src/Semdis.Abstractions/Interfaces/`.
 
-### Three groups of contracts
+### Four groups of contracts
 
-The interfaces fall into three groups: what the app calls, the engine parts (the seam where a store provider plugs in), and experimental plug-ins that live inside the in-memory engine.
+The interfaces fall into four groups: what the app calls, the engine parts (the seam where a store provider plugs in), a rule the app can add, and experimental plug-ins that live inside the in-memory engine.
 
 | Group | Interfaces | Used by |
 |---|---|---|
 | App-facing cache | `ISemdisCacheProvider`, `ISemdisCache`, `ISemdisScopedCache` | Application code and the chat middleware |
 | Engine parts | `ISemdisCacheEngine`, `ISemdisStore`, `ISemdisStoreFactory`, `ISemdisStoreDecorator`, `IEmbedder` | The hosting package that wires a named cache together |
+| Rules of the application | `ISourcePolicy` | The cache, before it saves an answer with sources |
 | Store plug-ins (experimental) | `IVectorIndexFactory`, `IVectorIndex`, `IMatchGuard`, `IEvictionPolicy`, `ISizeEstimator`, `IQuestionNormalizer`, `IQuestionNormalizerFactory` | The in-memory engine; a provider can reuse the normalizer |
 
 ### App-facing cache
@@ -90,8 +92,8 @@ Use `EmbeddingValidator` (below) and `QuestionNormalizerFactory` so every store 
 | Type | What it is |
 |---|---|
 | `ISemdisStoreFactory` | `Capabilities` and `Create(StoreCreationContext)`. One factory can build the store of many caches. |
-| `StoreCapabilities` | A `[Flags]` enum: `SemanticSearch`, `ExactMatch`, `Tags`, `TimeToLive`, `ScopeVersions`, `SizeLimits`, `ComponentOverrides`, and `Baseline` (`SemanticSearch`, `ExactMatch` and `ScopeVersions` together, which every store must report). |
-| `StoreSettings` | A sealed record with the cache settings a store needs: `SimilarityThreshold`, `ExactMatch`, `TimeToLive`, `MaxEntries`, `MaxBytes`, `MaxEntryBytes`. It exists so a provider needs only this package, not `Semdis`. |
+| `StoreCapabilities` | A `[Flags]` enum: `SemanticSearch`, `ExactMatch`, `Tags`, `TimeToLive`, `ScopeVersions`, `SizeLimits`, `ComponentOverrides`, `Sources`, and `Baseline` (`SemanticSearch`, `ExactMatch` and `ScopeVersions` together, which every store must report). |
+| `StoreSettings` | A sealed record with the cache settings a store needs: `SimilarityThreshold`, `ExactMatch`, `TimeToLive`, `MaxEntries`, `MaxBytes`, `MaxEntryBytes`, and `KeepSources`. It exists so a provider needs only this package, not `Semdis`. |
 | `StoreCreationContext` | A record: `CacheName`, `Settings`, `Embedder` (model id and vector length), `Services` (null without DI) and `TimeProvider`. It is not sealed: the `Semdis` package derives `ComposedStoreCreationContext` from it to pass in-memory component overrides. |
 | `SemdisStoreFactoryBase` | The template class (see below). |
 
@@ -136,13 +138,15 @@ Folder: `src/Semdis.Abstractions/Results/`.
 | Type | Kind | Meaning |
 |---|---|---|
 | `CacheEntry` | sealed class | One cached item. Public: `Id`, `Scope`, `Question` (exactly as supplied), `Response`, `Embedding` (a span over the stored unit-length copy; empty for an entry a provider built), `Tags`, `ExpiresAt` (`DateTimeOffset?`, for display), and the in-memory-only members `EstimatedBytes`, `IsReferenced`, `IsRemoved`, `MarkReferenced()`, `TryClearReferenced()`. A provider builds one with the public constructor `CacheEntry(id, scope, question, response, tags, expiresAt)`. |
-| `CachedResponse` | sealed class | Wraps the response `Text`. The constructor rejects `null`. |
+| `CachedResponse` | sealed class | The answer `Text` and its `Sources`. Without an answer (`HasAnswer` is `false`) it is only a list of sources. `SerializeSources` and `TryRestore` are for stores. |
+| `CachedSource` | sealed record | A document an answer came from: `Id`, and optionally `Uri`, `Title`, `Version`, `Passage`, `Citations` and `Metadata`. A cache saves the parts its [settings](../configuration/README.md#semdissourceoptions-sources) allow. `RemovalTag` is the tag an entry carries for it. |
 | `CacheLookupResult` | readonly struct | `Entry`, `MatchKind`, `Similarity`, `IsHit`. `CacheLookupResult.Miss` is `default`. Built with `ExactHit(entry)` (similarity 1) or `SemanticHit(entry, similarity)`. |
 | `CacheMatchKind` | enum | `None = 0`, `Exact = 1`, `Semantic = 2`. |
 | `StoreResult` | readonly struct | `Status`, `Entry`, `EstimatedBytes`, `IsStored` (true when `Entry` is not null). A store builds it with the factories `Stored(entry, bytes)`, `Replaced(entry, bytes)`, `RejectedTooLarge(bytes)` and `RejectedStaleScope(bytes)`. `default(StoreResult)` has status `None` and is not a success. |
-| `StoreStatus` | enum | `None = -1`, `Stored = 0`, `Replaced = 1`, `RejectedTooLarge = 2`, `RejectedStaleScope = 3`. |
+| `StoreStatus` | enum | `None = -1`, `Stored = 0`, `Replaced = 1`, `RejectedTooLarge = 2`, `RejectedStaleScope = 3`, `RejectedByPolicy = 4`. |
 | `StoreStats` | readonly record struct | `EntryCount` and `EstimatedBytes`, returned by `GetStatsAsync`. A remote store may return approximations. |
 | `CacheEntryTooLargeException` | sealed exception | Thrown by `StoreAsync` (not `TryStoreAsync`) when the entry is over the per-entry cap. Has `EstimatedBytes` and `LimitBytes`. Its `(long, long)` constructor is public, so a provider can throw it. |
+| `CacheEntryRefusedException` | sealed exception | Thrown by `StoreAsync` (not `TryStoreAsync`) when a rule of the cache, such as its source policy, refuses the entry. |
 
 Why these are `sealed` or structs: they are plain data. Nothing should subclass them, and structs for the lookup and store results mean a hit or a miss allocates nothing. Behaviour that people may want to change is behind an interface instead.
 
@@ -217,7 +221,7 @@ Fifteen types are marked `[Experimental("SEMDIS001")]`: `IVectorIndex`, `IVector
 
 What it means for you:
 
-- These are the plug-in contracts for the engine. They may change in a minor release while the engine redesign settles.
+- These are the plug-in contracts for the engine. They may change in a minor release while the engine changes.
 - Using one produces compiler error `SEMDIS001` until you opt in, either with `#pragma warning disable SEMDIS001` or `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` in your project.
 - The stable contracts are `ISemdisStore`, the app-facing cache interfaces and the result types. Build providers against `ISemdisStore` when you want the most stable seam.
 

@@ -52,7 +52,10 @@ public class CacheComposer(
             options.TimeToLive,
             options.Limits.MaxEntries,
             options.Limits.MaxBytes,
-            options.Limits.MaxEntryBytes);
+            options.Limits.MaxEntryBytes)
+        {
+            KeepSources = options.Sources.Save != SemdisSourceContent.None,
+        };
 
         ISemdisStoreFactory storeFactory = registry.StoreFactory is { } selectStoreFactory
             ? selectStoreFactory(component) ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.StoreFactorySelectorReturnedNull, context.Name))
@@ -60,14 +63,19 @@ public class CacheComposer(
         _capabilityValidator.Validate(context.Name, options, registry, storeFactory);
 
         var storeContext = new ComposedStoreCreationContext(context.Name, settings, embedder.Identity, context.Services, context.TimeProvider, component);
-        ISemdisStore store = storeFactory.Create(storeContext);
+        ISemdisStore store = Guard(storeFactory.Create(storeContext), storeFactory.Capabilities, component);
         foreach (ISemdisStoreDecorator decorator in _storeDecorators)
         {
             store = decorator.Decorate(storeContext, storeFactory.Capabilities, store)
                 ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.StoreDecoratorReturnedNull, context.Name, decorator.GetType().Name));
         }
 
-        return new SemdisCache(context.Name, store, embedder) { SharedCalls = options.ShareConcurrentMisses ? CreateSharedCalls(component, storeFactory.Capabilities) : null };
+        return new SemdisCache(context.Name, store, embedder)
+        {
+            KeepsSources = settings.KeepSources,
+            RemovesBySource = settings.KeepSources && options.Sources.AllowRemovalBySource,
+            SharedCalls = options.ShareConcurrentMisses ? CreateSharedCalls(component, storeFactory.Capabilities) : null,
+        };
     }
 
     // The normalizer the store compares questions with. A store without component overrides, such as every database store, always uses the
@@ -80,5 +88,21 @@ public class CacheComposer(
         IQuestionNormalizer normalizer = component.Registry?.Normalizer?.Invoke(component) ?? factory.Create(component.Options.ExactMatch);
         _ = normalizer.GetStorageKey(component.CacheName); // a normalizer without storage keys fails here, not on the first miss
         return new SharedCalls(normalizer);
+    }
+
+    // Closest to the store, so every write passes it and the decorators see what it refused. A cache that needs no guard gets none.
+    private static ISemdisStore Guard(ISemdisStore store, StoreCapabilities capabilities, ComponentContext component)
+    {
+        SemdisCacheOptions options = component.Options;
+        long? maxEntryBytes = capabilities.HasFlag(StoreCapabilities.SizeLimits) ? null : options.Limits.MaxEntryBytes;
+        if (options.Sources.Save == SemdisSourceContent.None)
+        {
+            return maxEntryBytes is null ? store : new SourceGuardStore(component.CacheName, store, options.Sources, policy: null, maxEntryBytes);
+        }
+
+        ISourcePolicy? policy = component.Registry?.SourcePolicy is { } create
+            ? create(component) ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.SourcePolicyNull, component.CacheName))
+            : null;
+        return new SourceGuardStore(component.CacheName, store, options.Sources, policy, maxEntryBytes);
     }
 }

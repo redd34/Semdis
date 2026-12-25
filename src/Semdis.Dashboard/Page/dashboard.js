@@ -61,7 +61,7 @@ const HEAP = 'process.heap';
 const WORKING_SET = 'process.working_set';
 
 const FINISHED = ['hit', 'miss'];
-const REJECTED = ['rejected_too_large', 'rejected_stale_scope'];
+const REJECTED = ['rejected_too_large', 'rejected_stale_scope', 'rejected_by_policy'];
 
 // ---------------------------------------------------------------- 2. Small helpers
 

@@ -182,8 +182,8 @@ public abstract partial class SemdisStoreBase : ISemdisStore
     /// </summary>
     /// <param name="scope">The scope fingerprint, or <see langword="null"/> for every scope of this cache.</param>
     /// <param name="withContent">
-    /// Whether the content is needed. Without it, <see cref="StoreRecord.Question"/>, <see cref="StoreRecord.Response"/> and
-    /// <see cref="StoreRecord.Embedding"/> may be empty; every other member, the tags included, must be set.
+    /// Whether the content is needed. Without it, <see cref="StoreRecord.Question"/>, <see cref="StoreRecord.Response"/>,
+    /// <see cref="StoreRecord.Sources"/> and <see cref="StoreRecord.Embedding"/> may be empty; every other member, the tags included, must be set.
     /// </param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The records.</returns>
@@ -215,13 +215,25 @@ public abstract partial class SemdisStoreBase : ISemdisStore
         }
     }
 
-    private static CacheEntry EntryOf(CacheScope scope, StoreRecord record) => new(
+    private static CacheEntry EntryOf(CacheScope scope, StoreRecord record, CachedResponse response) => new(
         record.EntryId,
         scope,
         record.Question,
-        new CachedResponse(record.Response),
+        response,
         record.Tags,
         record.ExpiresAt >= StoreRecord.NeverExpires ? null : DateTimeOffset.UnixEpoch.AddTicks(record.ExpiresAt * TimeSpan.TicksPerMicrosecond));
+
+    // When the cache no longer keeps sources, an entry from before that is only its answer.
+    private bool TryRestore(StoreRecord record, [NotNullWhen(true)] out CachedResponse? response)
+    {
+        if (_settings.KeepSources || record.Sources is null)
+        {
+            return CachedResponse.TryRestore(record.Response, record.Sources, out response);
+        }
+
+        response = record.Response.Length > 0 ? new CachedResponse(record.Response) : null;
+        return response is not null;
+    }
 
     // Microseconds since 1970 UTC, truncated.
     private static long Microseconds(DateTimeOffset time) => (time - DateTimeOffset.UnixEpoch).Ticks / TimeSpan.TicksPerMicrosecond;
@@ -264,6 +276,7 @@ public abstract partial class SemdisStoreBase : ISemdisStore
         ArgumentNullException.ThrowIfNull(scope);
         string key = KeyOf(question);
         ArgumentNullException.ThrowIfNull(response);
+        response = _settings.KeepSources ? response : response.WithoutSources();
         RequireWellFormed(response.Text, nameof(response));
         options?.Validate(nameof(options));
         string[] tags = [.. (options?.Tags ?? []).Distinct(StringComparer.Ordinal)];
@@ -284,8 +297,8 @@ public abstract partial class SemdisStoreBase : ISemdisStore
             expiresAt = from + Math.Min(timeToLive.Ticks / TimeSpan.TicksPerMicrosecond, StoreRecord.NeverExpires - from);
         }
 
-        var record = new StoreRecord(scope.Fingerprint, key, Guid.CreateVersion7(now), ScopeVersion: 0, question, response.Text, tags, vector, expiresAt);
-        CacheEntry entry = EntryOf(scope, record);
+        var record = new StoreRecord(scope.Fingerprint, key, Guid.CreateVersion7(now), ScopeVersion: 0, question, response.Text, tags, vector, expiresAt) { Sources = response.SerializeSources() };
+        CacheEntry entry = EntryOf(scope, record, response);
         long version = Ledger.VersionOf(await ReadStateAsync(record.Scope, cancellationToken).ConfigureAwait(false));
 
         // Checked before the write: a rejected entry changes nothing.

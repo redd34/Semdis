@@ -36,7 +36,6 @@ public sealed class StoreCapabilityValidationTests
     [Theory]
     [InlineData("Limits.MaxEntries")]
     [InlineData("Limits.MaxBytes")]
-    [InlineData("Limits.MaxEntryBytes")]
     public void Each_Size_Limit_Needs_The_SizeLimits_Capability(string setting)
     {
         InvalidOperationException ex = Compose(Baseline, b => b.Configure(o =>
@@ -44,13 +43,24 @@ public sealed class StoreCapabilityValidationTests
             switch (setting)
             {
                 case "Limits.MaxEntries": o.Limits.MaxEntries = 5; break;
-                case "Limits.MaxBytes": o.Limits.MaxBytes = 5000; break;
-                default: o.Limits.MaxEntryBytes = 5000; break;
+                default: o.Limits.MaxBytes = 5000; break;
             }
         }), out _);
 
         Assert.Contains("Cache 'orders': " + setting + " is set to", ex.Message, StringComparison.Ordinal);
         Assert.Contains("StoreCapabilities.SizeLimits", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(StoreCapabilities.Baseline | StoreCapabilities.Tags, "Sources.Save is set to Ids", "StoreCapabilities.Sources")]
+    [InlineData(StoreCapabilities.Baseline | StoreCapabilities.Sources, "Sources.AllowRemovalBySource is set to True", "StoreCapabilities.Tags")]
+    public void Saving_Sources_Needs_A_Store_That_Keeps_Them_And_Removal_By_Source_Needs_Tags(StoreCapabilities have, string setting, string missing)
+    {
+        InvalidOperationException ex = Compose(have, b => b.Configure(o => o.Sources.Save = SemdisSourceContent.Ids), out LimitedStoreFactory factory);
+
+        Assert.Contains("Cache 'orders': " + setting, ex.Message, StringComparison.Ordinal);
+        Assert.Contains(missing, ex.Message, StringComparison.Ordinal);
+        Assert.Equal(0, factory.Created);
     }
 
     [Theory]

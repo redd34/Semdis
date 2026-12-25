@@ -94,6 +94,9 @@ internal static class QdrantConstants
         /// <summary>The answer of a record.</summary>
         internal const string Response = "response";
 
+        /// <summary>The sources of the answer of a record. Left out when it has none.</summary>
+        internal const string Sources = "sources";
+
         /// <summary>The version of a scope state.</summary>
         internal const string StateVersion = "version";
 

@@ -98,7 +98,7 @@ public class MeteredStore : ISemdisStore
             throw;
         }
 
-        SemdisCacheTelemetry.RecordWrite(_cacheName, WriteResult(result.Status), start);
+        SemdisCacheTelemetry.RecordWrite(_cacheName, WriteResult(result.Status), start, result is { Status: StoreStatus.RejectedTooLarge, Reason: { } reason } && SemdisConstants.Rejections.SizeCodes.Contains(reason) ? reason : null);
         return result;
     }
 
@@ -205,6 +205,7 @@ public class MeteredStore : ISemdisStore
         StoreStatus.Replaced => SemdisConstants.Telemetry.Values.Replaced,
         StoreStatus.RejectedTooLarge => SemdisConstants.Telemetry.Values.RejectedTooLarge,
         StoreStatus.RejectedStaleScope => SemdisConstants.Telemetry.Values.RejectedStaleScope,
+        StoreStatus.RejectedByPolicy => SemdisConstants.Telemetry.Values.RejectedByPolicy,
         _ => SemdisConstants.Telemetry.Values.Error, // a store that returned default(StoreResult): nothing was stored and nobody said why
     };
 
@@ -274,6 +275,12 @@ public class MeteredStore : ISemdisStore
         if (exception is CacheEntryTooLargeException)
         {
             SemdisCacheTelemetry.RecordWrite(_cacheName, SemdisConstants.Telemetry.Values.RejectedTooLarge, start);
+            return;
+        }
+
+        if (exception is CacheEntryRefusedException)
+        {
+            SemdisCacheTelemetry.RecordWrite(_cacheName, SemdisConstants.Telemetry.Values.RejectedByPolicy, start);
             return;
         }
 

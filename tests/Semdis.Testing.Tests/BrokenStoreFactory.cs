@@ -10,7 +10,7 @@ public class BrokenStoreFactory(Func<StoreCreationContext, ISemdisStore> create,
     public override StoreCapabilities Capabilities => capabilities ?? (StoreCapabilities.Baseline
         | StoreCapabilities.Tags
         | StoreCapabilities.TimeToLive
-        | StoreCapabilities.SizeLimits
+        | StoreCapabilities.SizeLimits | StoreCapabilities.Sources
         | StoreCapabilities.ComponentOverrides);
 
     /// <summary>Wraps the real in-memory store in a broken decorator.</summary>

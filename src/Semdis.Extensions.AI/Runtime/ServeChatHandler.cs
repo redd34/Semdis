@@ -47,6 +47,13 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
             return null;
         }
 
+        // An application can save a list of sources without an answer through the cache itself. It is never an answer to a chat.
+        if (!entry.Response.HasAnswer)
+        {
+            Reject(session, prepared, ChatConstants.Codes.Serve.NoAnswer, null, null, TimeSpan.Zero);
+            return null;
+        }
+
         string text = entry.Response.Text;
         IChatHitVerifier? verifier = _rt.Dependencies.Verifier;
         if (verifier is not null && !await VerifyAsync(verifier, session, prepared, entry, match, similarity, cancellationToken).ConfigureAwait(false))

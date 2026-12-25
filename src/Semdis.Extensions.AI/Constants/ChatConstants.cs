@@ -141,6 +141,9 @@ internal static class ChatConstants
             internal const string BudgetExhausted = "budget_exhausted";
             internal const string ReplayError = "replay_error";
             internal const string BelowServeThreshold = "below_serve_threshold";
+
+            /// <summary>The matching entry is only a list of sources, without an answer.</summary>
+            internal const string NoAnswer = "no_answer";
         }
     }
 

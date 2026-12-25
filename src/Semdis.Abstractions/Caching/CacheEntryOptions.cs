@@ -14,6 +14,9 @@ public class CacheEntryOptions
     /// <summary>The most tags one entry may carry.</summary>
     public const int MaxTags = AbstractionsConstants.Limits.MaxTags;
 
+    /// <summary>The most sources an answer in the cache may have. A cache's own limit can be lower, not higher.</summary>
+    public const int MaxSources = AbstractionsConstants.Limits.MaxSources;
+
     /// <summary>The longest tag allowed, in characters.</summary>
     public const int MaxTagLength = AbstractionsConstants.Limits.MaxTagLength;
 
@@ -28,7 +31,7 @@ public class CacheEntryOptions
     /// Gets labels for removing groups of entries with <see cref="ISemdisStore.RemoveByTagAsync"/>. Tags are
     /// scoped to the entry's <see cref="CacheScope"/>, compared ordinally, and de-duplicated. At most
     /// <see cref="MaxTags"/> tags of 1 to <see cref="MaxTagLength"/> characters, with no leading or
-    /// trailing white space.
+    /// trailing white space. The tags the cache adds for the sources of an answer (<see cref="CachedSource.RemovalTag"/>) do not count.
     /// </summary>
     public IReadOnlyCollection<string>? Tags { get; init; }
 
@@ -64,7 +67,7 @@ public class CacheEntryOptions
             }
 
             // Duplicates collapse, so only a list longer than the limit needs counting.
-            if (tags.Count > MaxTags && new HashSet<string>(tags, StringComparer.Ordinal).Count > MaxTags)
+            if (tags.Count > MaxTags && HasTooMany(new HashSet<string>(tags, StringComparer.Ordinal)))
             {
                 throw new ArgumentException(string.Format(CultureInfo.InvariantCulture, AbstractionsConstants.Messages.TooManyTags, MaxTags), paramName);
             }
@@ -74,5 +77,12 @@ public class CacheEntryOptions
         {
             throw new ArgumentOutOfRangeException(paramName, ttl, AbstractionsConstants.Messages.TimeToLiveInvalid);
         }
+    }
+
+    // The tags of sources have a limit of their own, so an answer with many sources can still carry every tag of the caller.
+    internal static bool HasTooMany(IReadOnlyCollection<string> distinctTags)
+    {
+        int ofSources = distinctTags.Count(tag => tag.StartsWith(AbstractionsConstants.Sources.TagPrefix, StringComparison.Ordinal));
+        return distinctTags.Count - ofSources > MaxTags || ofSources > AbstractionsConstants.Limits.MaxSources;
     }
 }

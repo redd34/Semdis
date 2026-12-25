@@ -18,4 +18,11 @@ public sealed record StoreSettings(
     TimeSpan? TimeToLive,
     int? MaxEntries,
     long? MaxBytes,
-    long? MaxEntryBytes);
+    long? MaxEntryBytes)
+{
+    /// <summary>
+    /// Gets a value indicating whether entries of the cache may have sources (<see cref="Results.CachedResponse.Sources"/>). When it is
+    /// <see langword="false"/> no entry has any, so a store need not have a place for them.
+    /// </summary>
+    public bool KeepSources { get; init; }
+}

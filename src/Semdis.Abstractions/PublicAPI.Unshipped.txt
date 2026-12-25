@@ -47,6 +47,7 @@ Semdis.Abstractions.Interfaces.ISemdisScopedCache.GetAsync(string! question, Sys
 Semdis.Abstractions.Interfaces.ISemdisScopedCache.GetOrCreateAsync<TState>(string! question, TState state, System.Func<TState, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CachedResponse!>>! factory, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CachedResponse!>
 Semdis.Abstractions.Interfaces.ISemdisScopedCache.InvalidateScopeAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 Semdis.Abstractions.Interfaces.ISemdisScopedCache.RemoveAsync(System.Guid entryId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+Semdis.Abstractions.Interfaces.ISemdisScopedCache.RemoveBySourceAsync(string! sourceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 Semdis.Abstractions.Interfaces.ISemdisScopedCache.RemoveByTagAsync(string! tag, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 Semdis.Abstractions.Interfaces.ISemdisScopedCache.SetAsync(string! question, Semdis.Abstractions.Results.CachedResponse! response, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheEntry?>
 Semdis.Abstractions.Interfaces.ISemdisStore
@@ -91,15 +92,51 @@ Semdis.Abstractions.Results.CacheMatchKind.None = 0 -> Semdis.Abstractions.Resul
 Semdis.Abstractions.Results.CacheMatchKind.Semantic = 2 -> Semdis.Abstractions.Results.CacheMatchKind
 Semdis.Abstractions.Results.CachedResponse
 Semdis.Abstractions.Results.CachedResponse.CachedResponse(string! text) -> void
+Semdis.Abstractions.Results.CachedResponse.CachedResponse(string! text, System.Collections.Generic.IReadOnlyCollection<Semdis.Abstractions.Results.CachedSource!>! sources) -> void
+Semdis.Abstractions.Results.CachedResponse.CachedResponse(System.Collections.Generic.IReadOnlyCollection<Semdis.Abstractions.Results.CachedSource!>! sources) -> void
+Semdis.Abstractions.Results.CachedResponse.HasAnswer.get -> bool
+Semdis.Abstractions.Results.CachedResponse.SerializeSources() -> string?
+Semdis.Abstractions.Results.CachedResponse.Sources.get -> System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CachedSource!>!
 Semdis.Abstractions.Results.CachedResponse.Text.get -> string!
+Semdis.Abstractions.Results.CachedResponse.WithoutSources() -> Semdis.Abstractions.Results.CachedResponse!
+Semdis.Abstractions.Results.CachedSource.<Clone>$() -> Semdis.Abstractions.Results.CachedSource!
+Semdis.Abstractions.Results.CachedSource.CachedSource(string! id) -> void
+Semdis.Abstractions.Results.CachedSource.Citations.get -> System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CachedSourceSpan>!
+Semdis.Abstractions.Results.CachedSource.Citations.init -> void
+Semdis.Abstractions.Results.CachedSource.Equals(Semdis.Abstractions.Results.CachedSource? other) -> bool
+Semdis.Abstractions.Results.CachedSource.Id.get -> string!
+Semdis.Abstractions.Results.CachedSource.Metadata.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!
+Semdis.Abstractions.Results.CachedSource.Metadata.init -> void
+Semdis.Abstractions.Results.CachedSource.Passage.get -> string?
+Semdis.Abstractions.Results.CachedSource.Passage.init -> void
+Semdis.Abstractions.Results.CachedSource.RemovalTag.get -> string!
+Semdis.Abstractions.Results.CachedSource.Title.get -> string?
+Semdis.Abstractions.Results.CachedSource.Title.init -> void
+Semdis.Abstractions.Results.CachedSource.Uri.get -> string?
+Semdis.Abstractions.Results.CachedSource.Uri.init -> void
+Semdis.Abstractions.Results.CachedSource.Version.get -> string?
+Semdis.Abstractions.Results.CachedSource.Version.init -> void
+Semdis.Abstractions.Results.CachedSourceSpan
+Semdis.Abstractions.Results.CachedSourceSpan.End.get -> int
+Semdis.Abstractions.Results.CachedSourceSpan.End.init -> void
+Semdis.Abstractions.Results.CachedSourceSpan.Equals(Semdis.Abstractions.Results.CachedSourceSpan other) -> bool
+Semdis.Abstractions.Results.CachedSource
+Semdis.Abstractions.Results.CachedSourceSpan.CachedSourceSpan() -> void
+Semdis.Abstractions.Results.CachedSourceSpan.CachedSourceSpan(int Start, int End) -> void
+Semdis.Abstractions.Results.CachedSourceSpan.Deconstruct(out int Start, out int End) -> void
+Semdis.Abstractions.Results.CachedSourceSpan.Start.get -> int
+Semdis.Abstractions.Results.CachedSourceSpan.Start.init -> void
 Semdis.Abstractions.Results.StoreResult
 Semdis.Abstractions.Results.StoreResult.Entry.get -> Semdis.Abstractions.Results.CacheEntry?
 Semdis.Abstractions.Results.StoreResult.EstimatedBytes.get -> long
 Semdis.Abstractions.Results.StoreResult.IsStored.get -> bool
+Semdis.Abstractions.Results.StoreResult.Reason.get -> string?
+Semdis.Abstractions.Results.StoreResult.Reason.init -> void
 Semdis.Abstractions.Results.StoreResult.Status.get -> Semdis.Abstractions.Results.StoreStatus
 Semdis.Abstractions.Results.StoreResult.StoreResult() -> void
 Semdis.Abstractions.Results.StoreStatus
 Semdis.Abstractions.Results.StoreStatus.RejectedStaleScope = 3 -> Semdis.Abstractions.Results.StoreStatus
+Semdis.Abstractions.Results.StoreStatus.RejectedByPolicy = 4 -> Semdis.Abstractions.Results.StoreStatus
 Semdis.Abstractions.Results.StoreStatus.RejectedTooLarge = 2 -> Semdis.Abstractions.Results.StoreStatus
 Semdis.Abstractions.Results.StoreStatus.Replaced = 1 -> Semdis.Abstractions.Results.StoreStatus
 Semdis.Abstractions.Results.StoreStatus.Stored = 0 -> Semdis.Abstractions.Results.StoreStatus
@@ -132,6 +169,28 @@ Semdis.Abstractions.Scoping.SemdisScope.RequestContext.init -> void
 Semdis.Abstractions.Scoping.SemdisScope.SemdisScope() -> void
 Semdis.Abstractions.Scoping.SemdisScope.TenantId.get -> string!
 Semdis.Abstractions.Scoping.SemdisScope.TenantId.init -> void
+Semdis.Abstractions.Sources.SourcePolicyContext
+Semdis.Abstractions.Sources.SourcePolicyContext.Equals(Semdis.Abstractions.Sources.SourcePolicyContext? other) -> bool
+Semdis.Abstractions.Sources.SourceDecision.Code.get -> string?
+Semdis.Abstractions.Sources.SourceDecision.Code.init -> void
+Semdis.Abstractions.Sources.SourceDecision.Accepted.get -> bool
+Semdis.Abstractions.Sources.SourceDecision.Accepted.init -> void
+Semdis.Abstractions.Sources.SourceDecision.Deconstruct(out bool Accepted, out string? Code) -> void
+Semdis.Abstractions.Sources.SourceDecision.Equals(Semdis.Abstractions.Sources.SourceDecision other) -> bool
+Semdis.Abstractions.Sources.SourceDecision
+Semdis.Abstractions.Sources.SourceDecision.SourceDecision() -> void
+Semdis.Abstractions.Sources.SourceDecision.SourceDecision(bool Accepted, string? Code) -> void
+Semdis.Abstractions.Sources.SourcePolicyContext.Deconstruct(out string! CacheName, out Semdis.Abstractions.Scoping.CacheScope! Scope, out string! Question, out System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CachedSource!>! Sources) -> void
+Semdis.Abstractions.Sources.SourcePolicyContext.Question.get -> string!
+Semdis.Abstractions.Sources.SourcePolicyContext.Question.init -> void
+Semdis.Abstractions.Sources.SourcePolicyContext.Scope.get -> Semdis.Abstractions.Scoping.CacheScope!
+Semdis.Abstractions.Sources.SourcePolicyContext.Scope.init -> void
+Semdis.Abstractions.Sources.SourcePolicyContext.Sources.get -> System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CachedSource!>!
+Semdis.Abstractions.Sources.SourcePolicyContext.CacheName.get -> string!
+Semdis.Abstractions.Sources.SourcePolicyContext.CacheName.init -> void
+Semdis.Abstractions.Sources.SourcePolicyContext.SourcePolicyContext(string! CacheName, Semdis.Abstractions.Scoping.CacheScope! Scope, string! Question, System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CachedSource!>! Sources) -> void
+Semdis.Abstractions.Sources.SourcePolicyContext.<Clone>$() -> Semdis.Abstractions.Sources.SourcePolicyContext!
+Semdis.Abstractions.Sources.SourcePolicyContext.Sources.init -> void
 [SEMDIS001]Semdis.Abstractions.Eviction.EvictionPolicyBase
 [SEMDIS001]Semdis.Abstractions.Eviction.EvictionPolicyBase.EvictionPolicyBase() -> void
 [SEMDIS001]Semdis.Abstractions.Interfaces.IEvictionPolicy
@@ -173,7 +232,12 @@ Semdis.Abstractions.Scoping.SemdisScope.TenantId.init -> void
 [SEMDIS001]virtual Semdis.Abstractions.Eviction.EvictionPolicyBase.OnAccessed(Semdis.Abstractions.Results.CacheEntry! entry) -> void
 [SEMDIS001]virtual Semdis.Abstractions.Matching.QuestionNormalizerBase.Canonicalize(string! text) -> string!
 const Semdis.Abstractions.Caching.CacheEntryOptions.MaxTagLength = 128 -> int
+const Semdis.Abstractions.Caching.CacheEntryOptions.MaxSources = 64 -> int
 const Semdis.Abstractions.Caching.CacheEntryOptions.MaxTags = 16 -> int
+const Semdis.Abstractions.Results.CachedSource.MaxIdLength = 512 -> int
+const Semdis.Abstractions.Results.CachedSource.MaxTitleLength = 512 -> int
+const Semdis.Abstractions.Results.CachedSource.MaxUriLength = 2048 -> int
+const Semdis.Abstractions.Results.CachedSource.MaxVersionLength = 128 -> int
 override Semdis.Abstractions.Embeddings.EmbedderIdentity.GetHashCode() -> int
 override Semdis.Abstractions.Indexing.VectorMatch.GetHashCode() -> int
 override Semdis.Abstractions.Scoping.CacheScope.Equals(object? obj) -> bool
@@ -181,6 +245,10 @@ override Semdis.Abstractions.Scoping.CacheScope.GetHashCode() -> int
 override Semdis.Abstractions.Scoping.SemdisScope.Equals(object? obj) -> bool
 override Semdis.Abstractions.Scoping.SemdisScope.GetHashCode() -> int
 override Semdis.Abstractions.Scoping.SemdisScope.ToString() -> string!
+override Semdis.Abstractions.Sources.SourcePolicyContext.Equals(object? obj) -> bool
+override Semdis.Abstractions.Sources.SourcePolicyContext.GetHashCode() -> int
+override Semdis.Abstractions.Sources.SourceDecision.GetHashCode() -> int
+override Semdis.Abstractions.Sources.SourcePolicyContext.ToString() -> string!
 static Semdis.Abstractions.Caching.SemdisScopedCacheExtensions.GetOrCreateAsync(this Semdis.Abstractions.Interfaces.ISemdisScopedCache! cache, string! question, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CachedResponse!>>! factory, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CachedResponse!>
 static Semdis.Abstractions.Embeddings.EmbedderIdentity.operator !=(Semdis.Abstractions.Embeddings.EmbedderIdentity left, Semdis.Abstractions.Embeddings.EmbedderIdentity right) -> bool
 static Semdis.Abstractions.Embeddings.EmbedderIdentity.operator ==(Semdis.Abstractions.Embeddings.EmbedderIdentity left, Semdis.Abstractions.Embeddings.EmbedderIdentity right) -> bool
@@ -188,11 +256,22 @@ static Semdis.Abstractions.Indexing.VectorMatch.operator !=(Semdis.Abstractions.
 static Semdis.Abstractions.Indexing.VectorMatch.operator ==(Semdis.Abstractions.Indexing.VectorMatch left, Semdis.Abstractions.Indexing.VectorMatch right) -> bool
 static Semdis.Abstractions.Results.CacheLookupResult.ExactHit(Semdis.Abstractions.Results.CacheEntry! entry) -> Semdis.Abstractions.Results.CacheLookupResult
 static Semdis.Abstractions.Results.CacheLookupResult.Miss.get -> Semdis.Abstractions.Results.CacheLookupResult
+static Semdis.Abstractions.Results.CachedResponse.TryRestore(string! text, string? serializedSources, out Semdis.Abstractions.Results.CachedResponse? response) -> bool
+static Semdis.Abstractions.Results.CachedSource.operator !=(Semdis.Abstractions.Results.CachedSource? left, Semdis.Abstractions.Results.CachedSource? right) -> bool
+static Semdis.Abstractions.Results.CachedSource.operator ==(Semdis.Abstractions.Results.CachedSource? left, Semdis.Abstractions.Results.CachedSource? right) -> bool
+static Semdis.Abstractions.Results.CachedSourceSpan.operator !=(Semdis.Abstractions.Results.CachedSourceSpan left, Semdis.Abstractions.Results.CachedSourceSpan right) -> bool
+static Semdis.Abstractions.Results.CachedSourceSpan.operator ==(Semdis.Abstractions.Results.CachedSourceSpan left, Semdis.Abstractions.Results.CachedSourceSpan right) -> bool
 static Semdis.Abstractions.Results.CacheLookupResult.SemanticHit(Semdis.Abstractions.Results.CacheEntry! entry, float similarity) -> Semdis.Abstractions.Results.CacheLookupResult
 static Semdis.Abstractions.Scoping.CacheScope.operator !=(Semdis.Abstractions.Scoping.CacheScope? left, Semdis.Abstractions.Scoping.CacheScope? right) -> bool
 static Semdis.Abstractions.Scoping.CacheScope.operator ==(Semdis.Abstractions.Scoping.CacheScope? left, Semdis.Abstractions.Scoping.CacheScope? right) -> bool
 static Semdis.Abstractions.Scoping.SemdisScope.operator !=(Semdis.Abstractions.Scoping.SemdisScope? left, Semdis.Abstractions.Scoping.SemdisScope? right) -> bool
 static Semdis.Abstractions.Scoping.SemdisScope.operator ==(Semdis.Abstractions.Scoping.SemdisScope? left, Semdis.Abstractions.Scoping.SemdisScope? right) -> bool
+static Semdis.Abstractions.Sources.SourceDecision.Accept.get -> Semdis.Abstractions.Sources.SourceDecision
+static Semdis.Abstractions.Sources.SourceDecision.operator !=(Semdis.Abstractions.Sources.SourceDecision left, Semdis.Abstractions.Sources.SourceDecision right) -> bool
+static Semdis.Abstractions.Sources.SourceDecision.operator ==(Semdis.Abstractions.Sources.SourceDecision left, Semdis.Abstractions.Sources.SourceDecision right) -> bool
+static Semdis.Abstractions.Sources.SourceDecision.Reject(string? code = null) -> Semdis.Abstractions.Sources.SourceDecision
+static Semdis.Abstractions.Sources.SourcePolicyContext.operator !=(Semdis.Abstractions.Sources.SourcePolicyContext? left, Semdis.Abstractions.Sources.SourcePolicyContext? right) -> bool
+static Semdis.Abstractions.Sources.SourcePolicyContext.operator ==(Semdis.Abstractions.Sources.SourcePolicyContext? left, Semdis.Abstractions.Sources.SourcePolicyContext? right) -> bool
 ~override Semdis.Abstractions.Embeddings.EmbedderIdentity.Equals(object obj) -> bool
 ~override Semdis.Abstractions.Embeddings.EmbedderIdentity.ToString() -> string
 ~override Semdis.Abstractions.Indexing.VectorMatch.Equals(object obj) -> bool
@@ -210,6 +289,7 @@ static Semdis.Abstractions.Scoping.SemdisScope.operator ==(Semdis.Abstractions.S
 [SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.ScopeVersions = 16 -> Semdis.Abstractions.Stores.StoreCapabilities
 [SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.SemanticSearch = 1 -> Semdis.Abstractions.Stores.StoreCapabilities
 [SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.SizeLimits = 32 -> Semdis.Abstractions.Stores.StoreCapabilities
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.Sources = 128 -> Semdis.Abstractions.Stores.StoreCapabilities
 [SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.Tags = 4 -> Semdis.Abstractions.Stores.StoreCapabilities
 [SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.TimeToLive = 8 -> Semdis.Abstractions.Stores.StoreCapabilities
 [SEMDIS001]Semdis.Abstractions.Stores.StoreCreationContext
@@ -232,6 +312,8 @@ static Semdis.Abstractions.Scoping.SemdisScope.operator ==(Semdis.Abstractions.S
 [SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.Equals(Semdis.Abstractions.Stores.StoreSettings? other) -> bool
 [SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.ExactMatch.get -> Semdis.Abstractions.Matching.ExactMatchMode
 [SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.ExactMatch.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.KeepSources.get -> bool
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.KeepSources.init -> void
 [SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxBytes.get -> long?
 [SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxBytes.init -> void
 [SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxEntries.get -> int?
@@ -292,10 +374,17 @@ Semdis.Abstractions.Interfaces.ISemdisStore.SimilarityThreshold.get -> float
 Semdis.Abstractions.Interfaces.ISemdisStore.StoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheEntry!>
 Semdis.Abstractions.Interfaces.ISemdisStore.TryStoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreResult>
 Semdis.Abstractions.Interfaces.ISemdisScopedCache.GetScopeVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<long>
+Semdis.Abstractions.Interfaces.ISourcePolicy
+Semdis.Abstractions.Interfaces.ISourcePolicy.Evaluate(Semdis.Abstractions.Sources.SourcePolicyContext! context) -> Semdis.Abstractions.Sources.SourceDecision
 Semdis.Abstractions.Results.CacheEntry.CacheEntry(System.Guid id, Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.Collections.Generic.IReadOnlyCollection<string!>? tags = null, System.DateTimeOffset? expiresAt = null) -> void
+Semdis.Abstractions.Results.CacheEntryRefusedException
+Semdis.Abstractions.Results.CacheEntryRefusedException.CacheEntryRefusedException() -> void
+Semdis.Abstractions.Results.CacheEntryRefusedException.CacheEntryRefusedException(string! message) -> void
+Semdis.Abstractions.Results.CacheEntryRefusedException.CacheEntryRefusedException(string! message, System.Exception! innerException) -> void
 Semdis.Abstractions.Results.CacheEntryTooLargeException.CacheEntryTooLargeException(long estimatedBytes, long limitBytes) -> void
 Semdis.Abstractions.Results.StoreStatus.None = -1 -> Semdis.Abstractions.Results.StoreStatus
 static Semdis.Abstractions.Results.StoreResult.RejectedStaleScope(long estimatedBytes = 0) -> Semdis.Abstractions.Results.StoreResult
+static Semdis.Abstractions.Results.StoreResult.RejectedByPolicy(string? reason = null) -> Semdis.Abstractions.Results.StoreResult
 static Semdis.Abstractions.Results.StoreResult.RejectedTooLarge(long estimatedBytes) -> Semdis.Abstractions.Results.StoreResult
 static Semdis.Abstractions.Results.StoreResult.Replaced(Semdis.Abstractions.Results.CacheEntry! entry, long estimatedBytes = 0) -> Semdis.Abstractions.Results.StoreResult
 static Semdis.Abstractions.Results.StoreResult.Stored(Semdis.Abstractions.Results.CacheEntry! entry, long estimatedBytes = 0) -> Semdis.Abstractions.Results.StoreResult
@@ -308,11 +397,19 @@ Semdis.Abstractions.Results.StoreStats.EstimatedBytes.get -> long
 Semdis.Abstractions.Results.StoreStats.EstimatedBytes.init -> void
 Semdis.Abstractions.Results.StoreStats.StoreStats() -> void
 Semdis.Abstractions.Results.StoreStats.StoreStats(long EntryCount, long EstimatedBytes) -> void
+override Semdis.Abstractions.Results.CachedSource.GetHashCode() -> int
+override Semdis.Abstractions.Results.CachedSource.Equals(object? obj) -> bool
+override Semdis.Abstractions.Results.CachedSource.ToString() -> string!
+override Semdis.Abstractions.Results.CachedSourceSpan.GetHashCode() -> int
 override Semdis.Abstractions.Results.StoreStats.GetHashCode() -> int
 static Semdis.Abstractions.Results.StoreStats.operator !=(Semdis.Abstractions.Results.StoreStats left, Semdis.Abstractions.Results.StoreStats right) -> bool
 static Semdis.Abstractions.Results.StoreStats.operator ==(Semdis.Abstractions.Results.StoreStats left, Semdis.Abstractions.Results.StoreStats right) -> bool
 ~override Semdis.Abstractions.Results.StoreStats.Equals(object obj) -> bool
+~override Semdis.Abstractions.Results.CachedSourceSpan.Equals(object obj) -> bool
+~override Semdis.Abstractions.Results.CachedSourceSpan.ToString() -> string
 ~override Semdis.Abstractions.Results.StoreStats.ToString() -> string
+~override Semdis.Abstractions.Sources.SourceDecision.Equals(object obj) -> bool
+~override Semdis.Abstractions.Sources.SourceDecision.ToString() -> string
 [SEMDIS001]Semdis.Abstractions.Interfaces.IQuestionNormalizer.GetStorageKey(string! question) -> string!
 [SEMDIS001]Semdis.Abstractions.Interfaces.IVectorIndexFactory.EstimateBytesPerVector(int dimensions) -> long
 [SEMDIS001]virtual Semdis.Abstractions.Matching.QuestionNormalizerBase.GetStorageKey(string! question) -> string!
@@ -344,6 +441,8 @@ static Semdis.Abstractions.Results.StoreStats.operator ==(Semdis.Abstractions.Re
 [SEMDIS001]Semdis.Abstractions.Stores.StoreRecord
 [SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.EntryId.init -> void
 [SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.ScopeVersion.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Sources.get -> string?
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Sources.init -> void
 [SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Tags.get -> System.Collections.Generic.IReadOnlyList<string!>!
 [SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Response.init -> void
 [SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Question.init -> void

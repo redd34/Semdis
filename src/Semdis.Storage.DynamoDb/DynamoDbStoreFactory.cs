@@ -20,7 +20,7 @@ public class DynamoDbStoreFactory(IAmazonDynamoDB client, DynamoDbStoreOptions? 
 
     /// <inheritdoc/>
     /// <remarks>No size limits (use time to live and <c>CompactAsync</c>) and no in-memory component overrides.</remarks>
-    public override StoreCapabilities Capabilities => StoreCapabilities.Baseline | StoreCapabilities.Tags | StoreCapabilities.TimeToLive;
+    public override StoreCapabilities Capabilities => StoreCapabilities.Baseline | StoreCapabilities.Tags | StoreCapabilities.TimeToLive | StoreCapabilities.Sources;
 
     /// <inheritdoc/>
     protected override ISemdisStore CreateStore(StoreCreationContext context) => new DynamoDbStore(_client, context, options);

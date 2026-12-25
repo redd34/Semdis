@@ -206,7 +206,7 @@ public class MongoDbStore : SemdisStoreBase
         var options = new FindOptions<BsonDocument>();
         if (!withContent)
         {
-            options.Projection = Builders<BsonDocument>.Projection.Exclude(Fields.Question).Exclude(Fields.Response).Exclude(Fields.Embedding);
+            options.Projection = Builders<BsonDocument>.Projection.Exclude(Fields.Question).Exclude(Fields.Response).Exclude(Fields.Sources).Exclude(Fields.Embedding);
         }
 
         // Removals and compaction list without content, and must not miss a record. A lookup that reads old data loses a hit or
@@ -330,6 +330,7 @@ public class MongoDbStore : SemdisStoreBase
         { Fields.Tags, new BsonArray(record.Tags) },
         { Fields.Embedding, new BsonBinaryData(BytesOf(record.Embedding.Span)) },
         { Fields.ExpiresAt, record.ExpiresAt },
+        { Fields.Sources, record.Sources, record.Sources is not null },
     };
 
     private static byte[] BytesOf(ReadOnlySpan<float> vector)
@@ -363,5 +364,8 @@ public class MongoDbStore : SemdisStoreBase
         withContent ? document[Fields.Response].AsString : string.Empty,
         [.. document[Fields.Tags].AsBsonArray.Select(tag => tag.AsString)],
         withContent ? VectorOf(document[Fields.Embedding].AsByteArray) : default(ReadOnlyMemory<float>),
-        document[Fields.ExpiresAt].AsInt64);
+        document[Fields.ExpiresAt].AsInt64)
+    {
+        Sources = document.TryGetValue(Fields.Sources, out BsonValue sources) ? sources.AsString : null,
+    };
 }

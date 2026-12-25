@@ -45,8 +45,8 @@ internal static class InMemoryConstants
     internal static class SizeEstimator
     {
         /// <summary>
-        /// Fixed per-entry cost: entry object 96, response object 24, partition dictionary entry 40,
-        /// dense list slot 8, id index node 48, eviction queue slot 8, rounding 8.
+        /// Fixed per-entry cost: entry object 96, response object 32, partition dictionary entry 40,
+        /// dense list slot 8, id index node 48, eviction queue slot 8.
         /// </summary>
         internal const long FixedOverhead = 232;
 
@@ -58,6 +58,24 @@ internal static class InMemoryConstants
 
         /// <summary>Each tag's array slot.</summary>
         internal const long TagSlotBytes = 8;
+
+        /// <summary>The list of an answer's sources: array header (24) and read-only wrapper (24).</summary>
+        internal const long SourceListBytes = 48;
+
+        /// <summary>One source: its object (72) and its list slot (8).</summary>
+        internal const long SourceBytes = 80;
+
+        /// <summary>The citations of a source: array header (24) and read-only wrapper (24).</summary>
+        internal const long CitationListBytes = 48;
+
+        /// <summary>One citation.</summary>
+        internal const long CitationBytes = 8;
+
+        /// <summary>The dictionary of a source's metadata: its object (80), its bucket and entry array headers (48) and the read-only wrapper (40).</summary>
+        internal const long MetadataBytes = 168;
+
+        /// <summary>One metadata value: its dictionary entry (40) with its bucket (4), and the parsed document it holds, without its text (about 200).</summary>
+        internal const long MetadataValueBytes = 244;
 
         /// <summary>The fixed part of a string: 8 header, 8 method table, 4 length, 2 terminator.</summary>
         internal const long StringHeaderBytes = 22;

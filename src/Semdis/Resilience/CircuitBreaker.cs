@@ -74,7 +74,7 @@ internal sealed class CircuitBreaker
                 {
                     RecordCancelled(start, deadline);
                 }
-                else if (ex is not (ArgumentException or CacheEntryTooLargeException)) // these say that the caller passed something wrong
+                else if (ex is not (ArgumentException or CacheEntryTooLargeException or CacheEntryRefusedException)) // these say that the caller passed something wrong
                 {
                     RecordFailure();
                 }
@@ -85,6 +85,11 @@ internal sealed class CircuitBreaker
 
         if (!watched || watch.Unregister())
         {
+            if (result is StoreResult { Status: StoreStatus.RejectedTooLarge or StoreStatus.RejectedByPolicy })
+            {
+                return result; // refused before the database was asked, so it says nothing about the database, however long it took
+            }
+
             // A call that held its thread was not watched, so its deadline may have passed unseen.
             if (cancellationToken.IsCancellationRequested || deadline is { HasPassed: true })
             {

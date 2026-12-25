@@ -58,6 +58,16 @@ public interface ISemdisScopedCache
     /// <returns>The number removed.</returns>
     ValueTask<int> RemoveByTagAsync(string tag, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Removes the entries of this scope whose answer came from a document, for example because the document changed or was withdrawn. An answer
+    /// that is being computed while this runs is not saved, whatever it came from.
+    /// </summary>
+    /// <param name="sourceId">The document's <see cref="CachedSource.Id"/>.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The number removed.</returns>
+    /// <exception cref="InvalidOperationException">The cache does not save sources, or its settings do not allow removal by source.</exception>
+    ValueTask<int> RemoveBySourceAsync(string sourceId, CancellationToken cancellationToken = default);
+
     /// <summary>Removes every entry in the scope and invalidates in-flight stores.</summary>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The number removed.</returns>

@@ -29,6 +29,7 @@ public sealed class MeteredStoreTests : IDisposable
         { nameof(StoreStatus.Replaced), "replaced" },
         { nameof(StoreStatus.RejectedTooLarge), "rejected_too_large" },
         { nameof(StoreStatus.RejectedStaleScope), "rejected_stale_scope" },
+        { nameof(StoreStatus.RejectedByPolicy), "rejected_by_policy" },
         { nameof(StoreStatus.None), "error" },
     };
 
@@ -68,6 +69,22 @@ public sealed class MeteredStoreTests : IDisposable
             _metrics.SeriesOf(Name));
     }
 
+    [Fact]
+    public async Task The_Limit_An_Answer_Is_Over_Is_Counted()
+    {
+        _inner.WriteResult = StoreResult.RejectedTooLarge(10) with { Reason = "source_count" };
+
+        await Store.TryStoreAsync(s_scope, "q", s_response, new float[2], cancellationToken: Ct);
+        _inner.WriteResult = StoreResult.RejectedTooLarge(10) with { Reason = "text of a store of someone else" };
+        await Store.TryStoreAsync(s_scope, "q", s_response, new float[2], cancellationToken: Ct);
+        _inner.WriteResult = StoreResult.RejectedByPolicy("source_count"); // a code of the application that happens to be the same
+        await Store.TryStoreAsync(s_scope, "q", s_response, new float[2], cancellationToken: Ct);
+
+        Assert.Contains("semdis.cache.writes semdis.result=rejected_too_large;semdis.reason=source_count; 1", _metrics.SeriesOf(Name));
+        Assert.Contains("semdis.cache.writes semdis.result=rejected_too_large; 1", _metrics.SeriesOf(Name));
+        Assert.Contains("semdis.cache.writes semdis.result=rejected_by_policy; 1", _metrics.SeriesOf(Name));
+    }
+
     [Theory]
     [MemberData(nameof(Writes))]
     public async Task TryStore_Records_Its_Status(string status, string result)
@@ -78,6 +95,7 @@ public sealed class MeteredStoreTests : IDisposable
             StoreStatus.Replaced => StoreResult.Replaced(StubStore.Entry),
             StoreStatus.RejectedTooLarge => StoreResult.RejectedTooLarge(10),
             StoreStatus.RejectedStaleScope => StoreResult.RejectedStaleScope(),
+            StoreStatus.RejectedByPolicy => StoreResult.RejectedByPolicy("a code of the application, which could be anything"),
             _ => default,
         };
 
@@ -90,6 +108,7 @@ public sealed class MeteredStoreTests : IDisposable
     [Theory]
     [InlineData("", "stored", false)]
     [InlineData(nameof(CacheEntryTooLargeException), "rejected_too_large", false)]
+    [InlineData(nameof(CacheEntryRefusedException), "rejected_by_policy", false)]
     [InlineData(nameof(OperationCanceledException), "cancelled", false)]
     [InlineData(nameof(TimeoutException), "error", true)]
     public async Task Store_Records_The_Outcome_And_Passes_Exceptions_On(string exception, string result, bool isError)
@@ -185,6 +204,7 @@ public sealed class MeteredStoreTests : IDisposable
             "" => null,
             nameof(TimeoutException) => new TimeoutException(),
             nameof(OperationCanceledException) => new OperationCanceledException(),
+            nameof(CacheEntryRefusedException) => new CacheEntryRefusedException(),
             _ => new CacheEntryTooLargeException(2, 1),
         };
         if (thrown is not null)

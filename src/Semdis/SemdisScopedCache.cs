@@ -1,8 +1,10 @@
+using System.Globalization;
 using Semdis.Abstractions.Caching;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Results;
 using Semdis.Abstractions.Scoping;
 using Semdis.Concurrency;
+using Semdis.Constants;
 
 namespace Semdis;
 
@@ -42,10 +44,12 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
         ArgumentException.ThrowIfNullOrEmpty(question);
         ArgumentNullException.ThrowIfNull(response);
         options?.Validate(nameof(options)); // before the embedding, so invalid options cost nothing
+        CachedResponse kept = Kept(response)
+            ?? throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.SourcesNotSaved, owner.Name));
         cancellationToken.ThrowIfCancellationRequested();
         long version = await ScopeVersionAsync(options, cancellationToken).ConfigureAwait(false);
         ReadOnlyMemory<float> vector = await _embedder.EmbedAsync(question, cancellationToken).ConfigureAwait(false);
-        StoreResult result = await _store.TryStoreAsync(scope, question, response, vector, StoredOptions(options, version), cancellationToken).ConfigureAwait(false);
+        StoreResult result = await _store.TryStoreAsync(scope, question, kept, vector, StoredOptions(options, version), cancellationToken).ConfigureAwait(false);
         return result.Entry;
     }
 
@@ -82,6 +86,10 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
     public ValueTask<int> RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) => _store.RemoveByTagAsync(scope, tag, cancellationToken);
 
     /// <inheritdoc/>
+    public ValueTask<int> RemoveBySourceAsync(string sourceId, CancellationToken cancellationToken = default) =>
+        _store.RemoveByTagAsync(scope, SourceTag(sourceId), cancellationToken);
+
+    /// <inheritdoc/>
     public ValueTask<int> InvalidateScopeAsync(CancellationToken cancellationToken = default) => _store.RemoveScopeAsync(scope, cancellationToken);
 
     // Its own method, so that the closure is allocated only for a miss that may be shared. A call that starts just after an identical one ended
@@ -106,7 +114,10 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
         // failure only means the answer is not cached. Reuses the vector: a miss embeds exactly once.
         try
         {
-            await _store.TryStoreAsync(scope, question, response, vector, StoredOptions(options, version), CancellationToken.None).ConfigureAwait(false);
+            if (Kept(response) is { } kept)
+            {
+                await _store.TryStoreAsync(scope, question, kept, vector, StoredOptions(options, version), CancellationToken.None).ConfigureAwait(false);
+            }
         }
         catch (Exception ex) when (ex is not (OutOfMemoryException or InsufficientExecutionStackException))
         {
@@ -114,6 +125,22 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
         }
 
         return response;
+    }
+
+    // A removal that can find nothing must not look like one that found nothing.
+    private string SourceTag(string sourceId) => owner.RemovesBySource
+        ? new CachedSource(sourceId).RemovalTag
+        : throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.RemovalBySourceOff, owner.Name));
+
+    // Without the sources when the cache saves none; null when nothing is left to save.
+    private CachedResponse? Kept(CachedResponse response)
+    {
+        if (owner.KeepsSources || response.Sources.Count == 0)
+        {
+            return response;
+        }
+
+        return response.HasAnswer ? new CachedResponse(response.Text) : null;
     }
 
     private async ValueTask<CacheLookupResult> GetAfterExactAsync(ValueTask<CacheLookupResult> pending, string question, CancellationToken cancellationToken)

@@ -143,6 +143,10 @@ public partial class QdrantStore : SemdisStoreBase
                 [QdrantConstants.Names.Response] = record.Response,
             },
         };
+        if (record.Sources is not null)
+        {
+            point.Payload[QdrantConstants.Names.Sources] = record.Sources;
+        }
 
         // Replaces the stored record unless it was written under a greater scope version.
         Condition notNewer = Range(QdrantConstants.Names.ScopeVersion, new Range { Lte = record.ScopeVersion });
@@ -186,7 +190,7 @@ public partial class QdrantStore : SemdisStoreBase
         Filter? filter = scope is null ? null : (Filter)MatchKeyword(QdrantConstants.Names.Scope, scope);
         WithPayloadSelector payload = withContent
             ? new WithPayloadSelector { Enable = false }
-            : new WithPayloadSelector { Exclude = new PayloadExcludeSelector { Fields = { QdrantConstants.Names.Question, QdrantConstants.Names.Response } } };
+            : new WithPayloadSelector { Exclude = new PayloadExcludeSelector { Fields = { QdrantConstants.Names.Question, QdrantConstants.Names.Response, QdrantConstants.Names.Sources } } };
         PointId? offset = null;
         do
         {
@@ -280,7 +284,10 @@ public partial class QdrantStore : SemdisStoreBase
         payload.TryGetValue(QdrantConstants.Names.Response, out Value? response) ? response.StringValue : string.Empty,
         [.. payload[QdrantConstants.Names.Tags].ListValue.Values.Select(tag => tag.StringValue)],
         vectors is null ? default : vectors.Vector.GetDenseVector()!.Data.ToArray(),
-        payload[QdrantConstants.Names.ExpiresAt].IntegerValue);
+        payload[QdrantConstants.Names.ExpiresAt].IntegerValue)
+    {
+        Sources = payload.TryGetValue(QdrantConstants.Names.Sources, out Value? sources) ? sources.StringValue : null,
+    };
 
     private static Guid EntryIdOf(MapField<string, Value> payload) => Guid.Parse(payload[QdrantConstants.Names.EntryId].StringValue, CultureInfo.InvariantCulture);
 

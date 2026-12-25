@@ -33,7 +33,7 @@ These are checked by the build or by tests, so a broken rule fails fast. The rea
 | `sealed` only on value types, results, exceptions and records | So callers and tests can substitute behaviour. |
 | `internal` only on engine bookkeeping, constants and log holders | Public behind an interface is the default. |
 | Public API is tracked | Add new public members to `PublicAPI.Unshipped.txt` and give them XML docs. |
-| The core engine is frozen | No logic changes under `src/Semdis.InMemory` until the planned redesign ([ADR 0007](docs/decisions/0007-core-engine-frozen-until-redesign.md)). Ask first if you think you need one. |
+| The engine changes in small steps | A change to the logic under `src/Semdis.InMemory` needs a reason, tests, and numbers from before and after ([ADR 0007](docs/decisions/0007-core-engine-frozen-until-redesign.md)). Ask first. |
 
 Fix every analyzer finding, or turn a rule off with a comment that says why. Never leave a warning.
 
