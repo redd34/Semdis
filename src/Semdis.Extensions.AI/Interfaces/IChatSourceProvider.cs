@@ -13,8 +13,9 @@ public interface IChatSourceProvider
     /// <param name="context">The request, the answer and what the model cited.</param>
     /// <param name="cancellationToken">Cancelled when the admission deadline passes or the caller cancels.</param>
     /// <returns>
-    /// The sources; empty when there are none. A source with the id of a cited one replaces it: its own values win, and what it leaves out, such as the
-    /// places in the answer, is taken from the citation. Other citations are kept.
+    /// The sources; empty when there are none. A source with the id of a cited one is joined with it: its own values win, and what it leaves out, such as the
+    /// places in the answer, is taken from the citation. When you return several passages of one document, a citation is joined with the passage that contains
+    /// its snippet. A citation that could mean more than one of them stays a source of its own.
     /// </returns>
     ValueTask<IReadOnlyCollection<CachedSource>> GetSourcesAsync(ChatSourceContext context, CancellationToken cancellationToken);
 }

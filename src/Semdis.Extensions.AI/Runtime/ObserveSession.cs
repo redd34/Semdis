@@ -20,6 +20,7 @@ namespace Semdis.Extensions.AI.Runtime;
 public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepared, CancellationToken cancellationToken) : IObserveSession
 {
     private readonly long _start = rt.TimeProvider.GetTimestamp();
+    private ExecutionContext? _requestFlow;
     private CancellationTokenSource? _probeCts;
     private Task<ChatProbe>? _probeTask;
     private ChatProbe? _probe;
@@ -67,6 +68,7 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
             return;
         }
 
+        _requestFlow = ExecutionContext.Capture();
         _probeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         CancellationToken probeToken = _probeCts.Token;
 
@@ -390,12 +392,22 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
     {
         TimeSpan deadline = options.Timeouts.Admission;
         using Activity? activity = rt.StartChild(prepared, ChatConstants.Telemetry.Activities.CacheAdmit);
-        var entryOptions = new CacheEntryOptions { ExpectedScopeVersion = probe.Version, TimeToLive = options.EntryTimeToLive, Tags = [prepared.Settings.Mode == SemdisChatMode.Serve ? ChatConstants.Cache.ServeTag : ChatConstants.Cache.ObserveTag] };
+        string mode = prepared.Settings.Mode == SemdisChatMode.Serve ? ChatConstants.Cache.ServeTag : ChatConstants.Cache.ObserveTag;
+        var entryOptions = new CacheEntryOptions { ExpectedScopeVersion = probe.Version, TimeToLive = options.EntryTimeToLive, Tags = response.Sources.Count > 0 ? [mode, ChatConstants.Cache.CitedTag] : [mode] };
         long start = rt.TimeProvider.GetTimestamp();
         try
         {
             // The application's sources and the write share the one deadline.
-            response = await WithOwnSourcesAsync(response, start, deadline).ConfigureAwait(false);
+            if (rt.Dependencies.SourceProvider is { } provider && rt.Engine is { KeepsSources: true })
+            {
+                response = await WithOwnSourcesAsync(provider, response, start, deadline).ConfigureAwait(false);
+                if (rt.Settings.Mode == SemdisChatMode.Bypass)
+                {
+                    _admission = ChatAdmissionResult.SkippedModeChanged; // while the provider ran
+                    return;
+                }
+            }
+
             TimeSpan left = Left(start, deadline);
             if (probe.Scoped is { } scoped)
             {

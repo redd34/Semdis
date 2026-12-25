@@ -24,7 +24,7 @@ public readonly record struct ChatAdmissionCandidate(
 
     /// <summary>
     /// Gets a value indicating whether the cache saves sources, but the text has an annotation that cannot be saved as one: it is not a citation, names neither a file nor a link,
-    /// or points outside the text. <see cref="HasNonTextContent"/> is then <see langword="true"/> as well.
+    /// points outside the text, or there are more of them than any cache saves. <see cref="HasNonTextContent"/> is then <see langword="true"/> as well.
     /// </summary>
     public bool HasUnsupportedCitation { get; init; }
 }

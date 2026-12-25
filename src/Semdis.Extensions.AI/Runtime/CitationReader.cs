@@ -1,5 +1,7 @@
 using Microsoft.Extensions.AI;
+using Semdis.Abstractions.Caching;
 using Semdis.Abstractions.Results;
+using Semdis.Extensions.AI.Constants;
 
 namespace Semdis.Extensions.AI.Runtime;
 
@@ -10,9 +12,10 @@ namespace Semdis.Extensions.AI.Runtime;
 /// <param name="keepSources">Whether the cache saves sources. When it does not, any annotation is unsupported.</param>
 internal sealed class CitationReader(bool keepSources)
 {
-    private readonly Dictionary<(string Id, string? Uri, string? Title, string? Passage), List<CachedSourceSpan>> _spans = [];
+    private readonly Dictionary<(string Id, string? Uri, string? Title, string? Passage), List<(CachedSourceSpan Span, bool IsWholeContent)>> _places = [];
     private readonly List<CachedSource> _sources = [];
     private int _end;
+    private long _size;
 
     /// <summary>Gets a value indicating whether an annotation was seen that cannot be kept. It is only about citations: other content is not looked at.</summary>
     internal bool Unsupported { get; private set; }
@@ -35,15 +38,36 @@ internal sealed class CitationReader(bool keepSources)
 
         // Positions count from the start of the content they are on. One without text of its own cites the message.
         int? length = content is TextContent { Text.Length: > 0 } text ? text.Text.Length : null;
-        Unsupported = !keepSources || !annotations.All(annotation => annotation is CitationAnnotation citation && TryAdd(citation, length is null ? 0 : offset, length));
+        if (!keepSources || !annotations.All(annotation => annotation is CitationAnnotation citation && TryAdd(citation, length is null ? 0 : offset, length)))
+        {
+            GiveUp();
+        }
     }
+
+    /// <summary>Drops what was collected, for an answer that will not be cached.</summary>
+    internal void GiveUp()
+    {
+        Unsupported = true;
+        _places.Clear();
+        _sources.Clear();
+    }
+
+    /// <summary>Determines whether every citation can be kept, once the whole answer is known.</summary>
+    /// <param name="answerLength">The length of the answer.</param>
+    internal bool Fits(int answerLength) => !Unsupported && _end <= answerLength;
 
     /// <summary>Gets the sources once the whole answer is known, or <see langword="null"/> when a citation cannot be kept.</summary>
     /// <param name="answerLength">The length of the answer.</param>
     internal IReadOnlyList<CachedSource>? Finish(int answerLength)
     {
-        Unsupported |= _end > answerLength;
-        return Unsupported ? null : [.. _sources.Select(source => source with { Citations = _spans[KeyOf(source)] })];
+        if (!Fits(answerLength))
+        {
+            return null;
+        }
+
+        // A citation of a whole content says which part of the answer it is about, unless that is all of it.
+        var whole = new CachedSourceSpan(0, answerLength);
+        return [.. _sources.Select(source => source with { Citations = [.. _places[KeyOf(source)].Where(place => !place.IsWholeContent || place.Span != whole).Select(place => place.Span)] })];
     }
 
     private static (string Id, string? Uri, string? Title, string? Passage) KeyOf(CachedSource source) => (source.Id, source.Uri, source.Title, source.Passage);
@@ -67,25 +91,40 @@ internal sealed class CitationReader(bool keepSources)
             return false; // too long, or not well-formed text
         }
 
-        if (!_spans.TryGetValue(KeyOf(source), out List<CachedSourceSpan>? spans))
+        if (!_places.TryGetValue(KeyOf(source), out List<(CachedSourceSpan Span, bool IsWholeContent)>? places))
         {
-            spans = [];
-            _spans.Add(KeyOf(source), spans);
+            places = [];
+            _places.Add(KeyOf(source), places);
             _sources.Add(source);
+            _size += id.Length + (uri?.Length ?? 0) + (source.Title?.Length ?? 0) + (long)(source.Passage?.Length ?? 0);
         }
 
-        foreach (AnnotatedRegion region in citation.AnnotatedRegions ?? [])
+        if (citation.AnnotatedRegions is not { Count: > 0 } regions)
+        {
+            if (length is { } all)
+            {
+                places.Add((new CachedSourceSpan(offset, offset + all), true));
+            }
+
+            _size++;
+            return IsWithinLimits();
+        }
+
+        foreach (AnnotatedRegion region in regions)
         {
             if (region is not TextSpanAnnotatedRegion { StartIndex: { } start, EndIndex: { } end } || start < 0 || end < start || end > (length ?? int.MaxValue - offset))
             {
                 return false;
             }
 
-            var span = new CachedSourceSpan(offset + start, offset + end);
-            _end = Math.Max(_end, span.End);
-            spans.Add(span);
+            places.Add((new CachedSourceSpan(offset + start, offset + end), false));
+            _end = Math.Max(_end, offset + end);
         }
 
-        return true;
+        _size += regions.Count;
+        return IsWithinLimits();
     }
+
+    // No cache saves more sources than this, and a stream could send citations for ever.
+    private bool IsWithinLimits() => _sources.Count <= CacheEntryOptions.MaxSources && _size <= ChatConstants.Limits.MaxCitationChars;
 }

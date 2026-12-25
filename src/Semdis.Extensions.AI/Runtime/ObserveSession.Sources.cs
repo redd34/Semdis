@@ -1,5 +1,6 @@
 using Semdis.Abstractions.Results;
 using Semdis.Extensions.AI.Constants;
+using Semdis.Extensions.AI.Interfaces;
 using Semdis.Extensions.AI.Sources;
 using Semdis.Resilience;
 
@@ -9,63 +10,125 @@ namespace Semdis.Extensions.AI.Runtime;
 public partial class ObserveSession
 {
     // Runs inside admission: whatever this throws means that the answer is not stored, because it would be stored without some of its sources.
-    private async ValueTask<CachedResponse> WithOwnSourcesAsync(CachedResponse response, long start, TimeSpan deadline)
+    private async ValueTask<CachedResponse> WithOwnSourcesAsync(IChatSourceProvider provider, CachedResponse response, long start, TimeSpan deadline)
     {
-        if (rt.Dependencies.SourceProvider is not { } provider || rt.Engine is not { KeepsSources: true })
-        {
-            return response;
-        }
-
         var context = new ChatSourceContext(prepared.ResolverView ?? prepared.View, response.Text, response.Sources);
         TimeSpan left = Left(start, deadline);
-        Deadline d = Deadline.Start(rt.TimeProvider, left, cancellationToken);
-        CancellationToken token = d.Token;
-        CallDeadline announced = d.Announce(rt.TimeProvider, left); // the provider may ask a database
 
-        // Off the caller's stack and raced against the clock, like the write after it. Task.Run keeps the caller's async flow, so the provider sees its request state.
-        Task<IReadOnlyCollection<CachedSource>> run = Task.Run(() => provider.GetSourcesAsync(context, token).AsTask(), CancellationToken.None);
+        // As for the write: the token is not linked to the caller's, and the work is raced against the clock off the caller's stack. That includes
+        // reading the list, which is the application's object too.
+        Deadline d = Deadline.Start(rt.TimeProvider, left, CancellationToken.None);
+        CancellationToken token = d.Token;
+        CallDeadline? announced = null;
+        Task<CachedResponse>? run = null;
+        InRequestFlow(() =>
+        {
+            announced = d.Announce(rt.TimeProvider, left); // the provider may ask a database
+            run = Task.Run(async () => WithSources(response, await provider.GetSourcesAsync(context, token).ConfigureAwait(false)), CancellationToken.None);
+        });
         try
         {
-            IReadOnlyCollection<CachedSource> own = await run.WaitAsync(Left(start, deadline), rt.TimeProvider, cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidOperationException(ChatConstants.Messages.SourceProviderReturnedNull);
+            CachedResponse complete = await run!.WaitAsync(Left(start, deadline), rt.TimeProvider, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             if (Left(start, deadline) > TimeSpan.Zero)
             {
-                return own.Count == 0 ? response : new CachedResponse(response.Text, Merge(own, response.Sources));
+                return complete;
             }
         }
-        catch (TimeoutException) when (!run.IsCompleted)
+        catch (TimeoutException) when (!run!.IsCompleted || Left(start, deadline) <= TimeSpan.Zero)
         {
-            announced.MarkPassed();
+            announced!.MarkPassed();
         }
         finally
         {
-            d.ReleaseAfter(run);
+            d.ReleaseAfter(run!);
         }
 
         throw new OperationCanceledException(); // nothing is left of the deadline for the write
     }
 
-    // The application knows its documents better than the model does, so its values win. The model knows where it cited them.
-    private static List<CachedSource> Merge(IReadOnlyCollection<CachedSource> own, IReadOnlyList<CachedSource> cited)
+    // The request state as it was when the scope was resolved. A stream can be read on by someone else, and the end of it runs in their async flow:
+    // the sources of one user must not go into the scope of another.
+    private void InRequestFlow(Action action)
     {
-        ILookup<string, CachedSource> citations = cited.ToLookup(source => source.Id, StringComparer.Ordinal);
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        var merged = new List<CachedSource>(own.Count + cited.Count);
-        foreach (CachedSource source in own)
+        if (_requestFlow is null)
         {
-            // Of several passages of one document, the first gets the places that cite the document.
-            merged.Add(ids.Add(source.Id) && citations.Contains(source.Id) ? Completed(source, [.. citations[source.Id]]) : source);
+            action();
+        }
+        else
+        {
+            ExecutionContext.Run(_requestFlow, static state => ((Action)state!)(), action);
+        }
+    }
+
+    private static CachedResponse WithSources(CachedResponse response, IReadOnlyCollection<CachedSource>? provided)
+    {
+        CachedSource[] own = [.. provided ?? throw new InvalidOperationException(ChatConstants.Messages.SourceProviderReturnedNull)];
+        if (own.Length == 0)
+        {
+            return response;
         }
 
-        merged.AddRange(cited.Where(source => !ids.Contains(source.Id)));
+        List<CachedSource> merged = Merge(own, response.Sources);
+        return merged.Exists(source => source.Citations.Any(span => span.End > response.Text.Length))
+            ? throw new InvalidOperationException(ChatConstants.Messages.SourceOutsideAnswer)
+            : new CachedResponse(response.Text, merged);
+    }
+
+    // The application knows its documents better than the model does, so its values win. The model knows which passage it cited where, so a citation is
+    // joined with a source only when it can mean no other; otherwise it stays a source of its own.
+    private static List<CachedSource> Merge(CachedSource[] own, IReadOnlyList<CachedSource> cited)
+    {
+        ILookup<string, CachedSource> documents = own.ToLookup(source => source.Id, StringComparer.Ordinal);
+        ILookup<CachedSource, CachedSource> joined = cited
+            .Select(citation => (Citation: citation, Source: SourceOf(citation, documents[citation.Id])))
+            .Where(pair => pair.Source is not null)
+            .ToLookup(pair => pair.Source!, pair => pair.Citation, (IEqualityComparer<CachedSource>)ReferenceEqualityComparer.Instance);
+
+        var merged = new List<CachedSource>(own.Length + cited.Count);
+        foreach (CachedSource source in own)
+        {
+            CachedSource[] citations = [.. joined[source]];
+            if (citations.Length == 0)
+            {
+                merged.Add(source);
+            }
+            else if (source.Passage is null)
+            {
+                merged.AddRange(citations.Select(citation => Completed(source, [citation]))); // each citation keeps its own passage
+            }
+            else
+            {
+                merged.Add(Completed(source, citations));
+            }
+        }
+
+        // The rest are other documents, or passages of a known document. The latter still get what is true of the whole document.
+        var used = new HashSet<CachedSource>(joined.SelectMany(group => group), (IEqualityComparer<CachedSource>)ReferenceEqualityComparer.Instance);
+        merged.AddRange(cited.Where(citation => !used.Contains(citation)).Select(citation => documents[citation.Id].FirstOrDefault() is { } document
+            ? citation with { Uri = document.Uri ?? citation.Uri, Title = document.Title ?? citation.Title, Version = document.Version }
+            : citation));
         return merged;
     }
 
-    private static CachedSource Completed(CachedSource own, CachedSource[] cited) => own with
+    // The one source that a citation can mean, or null.
+    private static CachedSource? SourceOf(CachedSource citation, IEnumerable<CachedSource> document)
     {
-        Uri = own.Uri ?? Array.Find(cited, source => source.Uri is not null)?.Uri,
-        Title = own.Title ?? Array.Find(cited, source => source.Title is not null)?.Title,
-        Passage = own.Passage ?? Array.Find(cited, source => source.Passage is not null)?.Passage,
-        Citations = own.Citations.Count > 0 ? own.Citations : [.. cited.SelectMany(source => source.Citations)],
+        CachedSource[] passages = [.. document];
+        if (citation.Passage is null || passages is [{ Passage: null }])
+        {
+            return passages.Length == 1 ? passages[0] : null;
+        }
+
+        CachedSource[] containing = Array.FindAll(passages, source => source.Passage?.Contains(citation.Passage, StringComparison.Ordinal) == true);
+        return containing.Length == 1 ? containing[0] : null;
+    }
+
+    private static CachedSource Completed(CachedSource own, CachedSource[] citations) => own with
+    {
+        Uri = own.Uri ?? citations[0].Uri,
+        Title = own.Title ?? citations[0].Title,
+        Passage = own.Passage ?? citations[0].Passage,
+        Citations = own.Citations.Count > 0 ? own.Citations : [.. citations.SelectMany(citation => citation.Citations)],
     };
 }

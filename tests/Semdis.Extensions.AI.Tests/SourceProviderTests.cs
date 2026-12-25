@@ -39,48 +39,125 @@ public sealed class SourceProviderTests
         Assert.Equal([("returns.md", "Open the portal", 3), ("refunds.md", "5 days", 1)], citations.Select(c => (c.FileId, c.Snippet, ((JsonElement)c.AdditionalProperties!["page"]!).GetInt32())));
     }
 
+    // A server reads a stream on whatever request state it has by then. The documents must be those of the request that the scope belongs to.
     [Fact]
-    public async Task Own_Values_Win_Over_A_Citation_Of_The_Same_Document_And_Other_Citations_Stay()
+    public async Task Stream_That_Someone_Else_Reads_On_Keeps_The_Documents_Of_Its_Request()
+    {
+        var mapper = new HitMapper();
+        using Rig rig = Serve((_, _) => new(mapper.MapAll(s_searched.Value!)));
+        s_searched.Value = [new("alice.md", "text", 1)];
+        await using IAsyncEnumerator<ChatResponseUpdate> stream = rig.Client.GetStreamingResponseAsync(Rig.Ask(Q), Rig.Opts(), TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        Assert.True(await stream.MoveNextAsync());
+
+        s_searched.Value = [new("bob.md", "text", 1)];
+        while (await stream.MoveNextAsync())
+        {
+            // read to the end
+        }
+
+        Assert.Equal("alice.md", Assert.Single(await SavedAsync(rig)).Id);
+    }
+
+    [Fact]
+    public async Task Provider_Sees_The_Request_The_Answer_And_What_The_Model_Cited()
     {
         ChatSourceContext seen = default;
         using Rig rig = Serve((context, _) =>
         {
             seen = context;
-            return Sources(new("f1") { Title = "Own title", Version = "7" }, new("f1") { Passage = "second passage" }, new("own"));
+            return Sources();
         });
-        var cited = new CitationAnnotation { FileId = "f1", Title = "Model title", Snippet = "snippet", AnnotatedRegions = [new TextSpanAnnotatedRegion { StartIndex = 0, EndIndex = 3 }] };
-        rig.Inner.Respond = _ => new(new ChatMessage(ChatRole.Assistant, [new TextContent("answer") { Annotations = [cited, new CitationAnnotation { FileId = "other" }] }])) { FinishReason = ChatFinishReason.Stop };
+        rig.Inner.Respond = _ => Cited(("f1", null, 0));
 
         await rig.SendAsync(Q);
 
-        Assert.Equal((Q, "answer", 2), (seen.Request.Question, seen.Answer, seen.Citations.Count));
-        Assert.Equal(
-            [("f1", "Own title", "7", "snippet", 1), ("f1", null, null, "second passage", 0), ("own", null, null, null, 0), ("other", null, null, null, 0)],
-            (await SavedAsync(rig)).Select(s => (s.Id, s.Title, s.Version, s.Passage, s.Citations.Count)));
+        Assert.Equal((Q, "first. second."), (seen.Request.Question, seen.Answer));
+        Assert.Equal("f1", Assert.Single(seen.Citations).Id);
+        Assert.Single(await SavedAsync(rig)); // the citation stays when the application adds nothing
+    }
+
+    // The model cites "first." and "second."; each source is written as id, title, version, passage and the starts of its places.
+    public static TheoryData<string, CachedSource[], (string File, string? Snippet, int Start)[], string[]> Joins => new()
+    {
+        { "own values win, and the place is the citation's", [new("f1") { Title = "Own", Version = "7", Passage = "a long text about b" }], [("f1", "about", 0)], ["f1 Own 7 'a long text about b' 0"] },
+        { "each citation goes to the passage it quotes", [new("f1") { Passage = "refunds" }, new("f1") { Passage = "who may return" }], [("f1", "who", 0), ("f1", "refunds", 7)], ["f1 Model - 'refunds' 7", "f1 Model - 'who may return' 0"] },
+        { "a document without a passage keeps the citations apart", [new("f1") { Version = "7" }], [("f1", "who", 0), ("f1", "refunds", 7)], ["f1 Model 7 'who' 0", "f1 Model 7 'refunds' 7"] },
+        { "a citation that could mean two passages stays its own", [new("f1") { Version = "7", Passage = "a" }, new("f1") { Version = "7", Passage = "b" }], [("f1", null, 0)], ["f1 - 7 'a' ", "f1 - 7 'b' ", "f1 Model 7 '' 0"] },
+        { "other documents stay", [new("own")], [("f1", null, 0)], ["own - - '' ", "f1 Model - '' 0"] },
+    };
+
+    [Theory]
+    [MemberData(nameof(Joins))]
+    public async Task Citations_Are_Joined_With_The_Documents_They_Mean(string rule, CachedSource[] own, (string File, string? Snippet, int Start)[] cited, string[] expected)
+    {
+        _ = rule;
+        using Rig rig = Serve((_, _) => Sources(own));
+        rig.Inner.Respond = _ => Cited(cited);
+
+        await rig.SendAsync(Q);
+
+        Assert.Equal(expected, (await SavedAsync(rig)).Select(s => $"{s.Id} {s.Title ?? "-"} {s.Version ?? "-"} '{s.Passage}' {string.Join(",", s.Citations.Select(c => c.Start))}"));
     }
 
     [Theory]
     [InlineData("throws", ChatAdmissionResult.Failed)]
     [InlineData("returns null", ChatAdmissionResult.Failed)]
+    [InlineData("cites past the end of the answer", ChatAdmissionResult.Failed)]
     [InlineData("never ends", ChatAdmissionResult.TimedOut)]
     [InlineData("ends too late", ChatAdmissionResult.TimedOut)]
+    [InlineData("returns a list that blocks", ChatAdmissionResult.TimedOut)]
     public async Task Answer_Whose_Sources_Are_Not_Known_Is_Returned_But_Not_Cached(string kind, ChatAdmissionResult result)
     {
+        using var release = new ManualResetEventSlim();
         Rig? started = null;
+        void PassDeadline() => started!.Time.Advance(new SemdisChatOptions().Timeouts.Admission);
         using Rig rig = Serve(async (_, _) =>
         {
-            TimeSpan deadline = new SemdisChatOptions().Timeouts.Admission;
-            started!.Time.Advance(kind is "never ends" or "ends too late" ? deadline : TimeSpan.Zero);
-            await (kind is "never ends" ? new TaskCompletionSource().Task : Task.CompletedTask);
-            return kind is "throws" ? throw new TimeoutException("the search is down") : null!;
+            switch (kind)
+            {
+                case "throws":
+                    throw new TimeoutException("the search is down");
+                case "returns null":
+                    return null!;
+                case "cites past the end of the answer":
+                    return [new CachedSource("a") { Citations = [new(0, 100)] }];
+                case "never ends":
+                    PassDeadline();
+                    await new TaskCompletionSource().Task;
+                    break;
+                case "ends too late":
+                    PassDeadline();
+                    break;
+                default:
+                    return new BlockingList(PassDeadline, release);
+            }
+
+            return [new CachedSource("a")];
         });
         started = rig;
 
         ChatResponse response = await rig.SendAsync(Q);
+        release.Set();
 
         Assert.Equal("answer 1", response.Text);
         Assert.Equal(result, rig.Observer.Single.Admission);
         Assert.Equal(0, rig.Store.StoreCalls);
+    }
+
+    [Fact]
+    public async Task Switch_To_Bypass_While_The_Provider_Runs_Stops_The_Write()
+    {
+        Rig? started = null;
+        using Rig rig = Serve((_, _) =>
+        {
+            started!.Options.Set(new SemdisChatOptions { Mode = SemdisChatMode.Bypass }, started.Name);
+            return Sources(new CachedSource("a"));
+        });
+        started = rig;
+
+        await rig.SendAsync(Q);
+
+        Assert.Equal((ChatAdmissionResult.SkippedModeChanged, 0), (rig.Observer.Single.Admission, rig.Store.StoreCalls));
     }
 
     [Fact]
@@ -121,6 +198,28 @@ public sealed class SourceProviderTests
         Assert.NotNull(first.Merge(later).Build(services: null, monitor: null, []).SourceProvider);
         later.UseSourceProvider(provider);
         Assert.Same(provider, first.Merge(later).Build(services: null, monitor: null, []).SourceProvider);
+    }
+
+    private static ChatResponse Cited(params (string File, string? Snippet, int Start)[] citations) => new(new ChatMessage(ChatRole.Assistant, [new TextContent("first. second.")
+    {
+        Annotations = [.. citations.Select(c => new CitationAnnotation { FileId = c.File, Title = "Model", Snippet = c.Snippet, AnnotatedRegions = [new TextSpanAnnotatedRegion { StartIndex = c.Start, EndIndex = c.Start + 6 }] })],
+    }]))
+    {
+        FinishReason = ChatFinishReason.Stop,
+    };
+
+    private sealed class BlockingList(Action started, ManualResetEventSlim release) : IReadOnlyCollection<CachedSource>
+    {
+        public int Count => 1;
+
+        public IEnumerator<CachedSource> GetEnumerator()
+        {
+            started();
+            release.Wait(TimeSpan.FromSeconds(30));
+            yield return new CachedSource("a");
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     private sealed record Hit(string File, string Text, int Page);

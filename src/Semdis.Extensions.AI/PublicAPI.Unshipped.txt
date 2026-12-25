@@ -530,7 +530,8 @@ Semdis.Extensions.AI.Runtime.StreamAccumulator.OtherRole.get -> bool
 Semdis.Extensions.AI.Runtime.StreamAccumulator.OutputTokens.get -> long?
 Semdis.Extensions.AI.Runtime.StreamAccumulator.Poison() -> void
 Semdis.Extensions.AI.Runtime.StreamAccumulator.Sources.get -> System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CachedSource!>?
-Semdis.Extensions.AI.Runtime.StreamAccumulator.StreamAccumulator(int maxChars, bool keepSources = false) -> void
+Semdis.Extensions.AI.Runtime.StreamAccumulator.StreamAccumulator(int maxChars) -> void
+Semdis.Extensions.AI.Runtime.StreamAccumulator.StreamAccumulator(int maxChars, bool keepSources) -> void
 Semdis.Extensions.AI.Runtime.StreamAccumulator.Text() -> string!
 Semdis.Extensions.AI.Runtime.StreamAccumulator.TextLength.get -> int
 Semdis.Extensions.AI.Runtime.StreamAccumulator.Truncated.get -> bool

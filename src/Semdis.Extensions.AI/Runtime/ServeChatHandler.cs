@@ -54,6 +54,13 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
             return null;
         }
 
+        // The cache saved sources when it stored this answer, and saves none now.
+        if (entry.Response.Sources.Count == 0 && entry.Tags.Contains(ChatConstants.Cache.CitedTag, StringComparer.Ordinal))
+        {
+            Reject(session, prepared, ChatConstants.Codes.Serve.CitationsMissing, null, null, TimeSpan.Zero);
+            return null;
+        }
+
         string text = entry.Response.Text;
         IChatHitVerifier? verifier = _rt.Dependencies.Verifier;
         if (verifier is not null && !await VerifyAsync(verifier, session, prepared, entry, match, similarity, cancellationToken).ConfigureAwait(false))

@@ -42,15 +42,16 @@ When the model's answer has citations (`CitationAnnotation`), there is nothing m
 
 | In a served answer | Comes from |
 |---|---|
-| `FileId`, or `Url` for a source without a file id | the id of the source |
+| `FileId`, or `Url` for a source without a file id | the id of the source. With `Ids`, Semdis goes by its form: a web address is a `Url` |
 | `Url`, `Title`, `AnnotatedRegions` | `References` and `Passages` |
 | `Snippet` | `Passages` |
 | `AdditionalProperties` | the metadata fields you named, as `JsonElement` |
 | `RawRepresentation` | the `CachedSource` itself, for example for its `Version` |
 
-- **An answer is cached with all of its citations, or not at all.** It is refused with the code `unsupported_citation` when an annotation is not a citation, names neither a file nor a link, or points outside the answer. Some clients cite a document that was sent inside the prompt by its title only; those answers are not cached.
+- **An answer is cached with all of its citations, or not at all.** It is refused with the code `unsupported_citation` when an annotation is not a citation, names neither a file nor a link, or points outside the answer, and when there are more than 64 sources. Some clients cite a document that was sent inside the prompt by its title only; those answers are not cached.
 - **Different snippets count as different sources.** An answer that quotes one document in 25 places can be over `MaxSources` (20). Raise it, up to 64.
 - **The tool name and additional properties of the model's citations are not saved.** Add what you need yourself, as below.
+- **If you turn `Save` off later**, answers that had citations are not served any more (`citations_missing`).
 - Requests with tools, such as a hosted file search, still bypass the cache.
 
 ## Documents you search for yourself
@@ -72,24 +73,27 @@ var searched = new AsyncLocal<IReadOnlyList<CachedSource>>();
 
 IChatClient client = new ChatClientBuilder(model)
     .UseSemdis(cache, chat => chat
+        .Configure(o => o.Mode = SemdisChatMode.Serve)    // the default only observes, and always calls the model
         .UseSingleTenantScope("public", "kb-1")
         .UseSourceProvider((context, cancellationToken) => new(searched.Value ?? [])))
     .Build();
 
 IReadOnlyList<ScoredPoint> points = await qdrant.QueryAsync("documents", vector, limit: 3);
 searched.Value = mapper.MapAll(points);
-string documents = string.Join("\n", points.Select(p => p.Payload["text"].StringValue));
+string documents = string.Join("\n", searched.Value.Select(s => $"[{s.Id}, version {s.Version}] {s.Passage}"));
 ChatResponse response = await client.GetResponseAsync(
     [new(ChatRole.System, "Answer from: " + documents), new(ChatRole.User, question)],
     new ChatOptions { Temperature = 0 });
 ```
 
 - **Every other payload field becomes metadata**, and only the fields in `MetadataFields` are saved.
-- **Your values win** over a citation of the same id; the places in the answer are taken from the citation. Other citations stay.
+- **Your values win** over a citation of the same id; the places in the answer are taken from the citation. If you give several passages of one document, a citation goes to the passage that contains its snippet, or stays a source of its own when that is not clear.
 - **The provider serves all requests.** Read the request's documents inside the call, as the `AsyncLocal` does here. Set it in the method that calls the chat client: a value set in another `async` method is gone when that method returns.
 - **It shares `Timeouts:Admission` (100 ms) with the write.** Return what you already have. If it fails or is too slow, the answer is not cached; the caller still gets it.
 - **A served answer returns these documents as citations too**, without a place in the answer when the model did not cite them.
-- **Text in a system message is part of what must match.** A reworded question is a hit only when your search gives the same documents for it, in the same order.
+- **Write the id and version of each document into the prompt**, as here. A system message is part of what must match, so a reworded question is a hit only when your search gives the same documents for it, in the same order. With the text alone, a copy of it in another file is the same prompt, and the answer comes back with the documents of whoever asked first.
+- **Who may read a document belongs in the scope.** One public scope is right only when everyone may see every document. Otherwise use a scope resolver with an `AuthorizationScope`.
+- The mapper is experimental, like the store. The compiler asks you to accept that with `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` in your project file.
 
 ## A rule of your own
 

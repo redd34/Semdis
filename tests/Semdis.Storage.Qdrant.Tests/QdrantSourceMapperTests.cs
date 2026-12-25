@@ -125,7 +125,7 @@ public sealed class QdrantSourceMapperTests(QdrantFixture server)
         Assert.False((await cache.GetAsync("how do I return an item", Token)).IsHit);
     }
 
-    // The way the guide shows it: the documents go into the prompt and into the cache, and an answer from an old revision is replaced.
+    // The documents go into the prompt and into the cache, and an answer from an old revision is replaced. The prompt has only the text, so the verifier has to notice.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

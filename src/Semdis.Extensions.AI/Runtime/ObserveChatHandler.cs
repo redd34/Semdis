@@ -14,6 +14,10 @@ namespace Semdis.Extensions.AI.Runtime;
 /// <param name="rt">The runtime.</param>
 public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
 {
+    // Read once, so a cache whose property throws fails when the client is built and never during a request. A cache that does not tell, because it
+    // hides its engine, counts as one that saves none: then no citation is lost.
+    private readonly bool _keepsSources = rt.Engine is { KeepsSources: true };
+
     /// <inheritdoc/>
     public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options, CancellationToken cancellationToken)
     {
@@ -97,9 +101,6 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
     /// <returns>The answer to serve, or <see langword="null"/>.</returns>
     protected virtual ValueTask<ChatServedAnswer?> TryServeAsync(IObserveSession session, PreparedChatRequest prepared, CancellationToken cancellationToken) => ValueTask.FromResult<ChatServedAnswer?>(null);
 
-    // A cache that does not tell, because it hides its engine, counts as one that saves none: then no citation is lost.
-    private bool KeepsSources => rt.Engine is { KeepsSources: true };
-
     private static IReadOnlyList<ChatMessage> Materialize(IEnumerable<ChatMessage> messages) => messages as IReadOnlyList<ChatMessage> ?? [.. messages];
 
     // A malformed provider response (a null message, say) only makes admission fail: the caller still gets the response exactly as the provider sent it.
@@ -154,7 +155,7 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
 
     private (ChatAdmissionCandidate Facts, IReadOnlyList<CachedSource> Sources) CandidateOf(ChatResponse response, ChatOptions? options)
     {
-        var citations = new CitationReader(KeepsSources);
+        var citations = new CitationReader(_keepsSources);
         bool nonText = false;
         int offset = 0;
         foreach (AIContent content in response.Messages.SelectMany(message => message.Contents))
@@ -184,7 +185,7 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
             single)
         {
             HasConversationId = response.ConversationId is not null,
-            HasUnsupportedCitation = KeepsSources && sources is null,
+            HasUnsupportedCitation = _keepsSources && sources is null,
         };
         return (facts, sources ?? []);
     }
@@ -197,7 +198,7 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
     {
         rt.StartActivity(prepared);
         var session = new ObserveSession(rt, prepared, cancellationToken);
-        var accumulator = new StreamAccumulator(prepared.Settings.Options.MaxStreamBufferChars, KeepsSources);
+        var accumulator = new StreamAccumulator(prepared.Settings.Options.MaxStreamBufferChars, _keepsSources);
         IAsyncEnumerator<ChatResponseUpdate>? enumerator = null;
         try
         {
@@ -259,7 +260,7 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
             await session.AdmitAsync(
                 new ChatAdmissionCandidate(
                     accumulator.FinishReason,
-                    accumulator.HasNonText || sources is null,
+                    accumulator.HasNonText || accumulator.HasUnsupportedCitation,
                     accumulator.HasContinuationToken,
                     options?.AllowBackgroundResponses == true,
                     accumulator.TextLength,

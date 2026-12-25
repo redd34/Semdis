@@ -70,6 +70,22 @@ public sealed class CitationTests
         Assert.Empty(Assert.Single(await SavedAsync(rig)).Citations);
     }
 
+    // As Anthropic answers: one content for each claim, and its citations have no positions. Joining the contents must not lose which claim they are for.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Citation_Of_A_Whole_Content_Keeps_Its_Part_Of_The_Answer(bool streaming)
+    {
+        using Rig rig = Serve();
+        AIContent[] contents = [new TextContent("Use the portal. "), new TextContent("Refunds take 5 days.") { Annotations = [Cite("f1")] }];
+        rig.Inner.Respond = _ => Reply(contents);
+        rig.Inner.Updates = _ => Stream(contents);
+
+        _ = streaming ? (object)await rig.StreamAsync(Q) : await rig.SendAsync(Q);
+
+        Assert.Equal([new(16, 36)], Assert.Single(await SavedAsync(rig)).Citations);
+    }
+
     [Fact]
     public async Task Source_Cited_In_Several_Places_Is_Saved_Once()
     {
@@ -110,6 +126,40 @@ public sealed class CitationTests
             Assert.All(rig.Observer.Outcomes, outcome => Assert.Equal("unsupported_citation", outcome.AdmissionCode));
             Assert.Equal(0, rig.Store.StoreCalls);
         }
+    }
+
+    [Fact]
+    public async Task More_Sources_Than_Any_Cache_Saves_Are_Not_Collected()
+    {
+        using Rig rig = Serve();
+        rig.Inner.Updates = _ => Stream([new TextContent(Answer), .. Enumerable.Range(0, CacheEntryOptions.MaxSources + 1).Select(i => new AIContent { Annotations = [Cite("f" + i)] })]);
+
+        await rig.StreamAsync(Q);
+
+        Assert.Equal("unsupported_citation", rig.Observer.Single.AdmissionCode);
+    }
+
+    // What a database store returns after Sources:Save was turned off: the text of an answer that had citations.
+    [Fact]
+    public async Task Cited_Answer_Is_Not_Served_Once_The_Cache_No_Longer_Returns_Its_Citations()
+    {
+        using Rig rig = Serve(SemdisSourceContent.None);
+        await rig.Store.Inner.StoreAsync(rig.ScopeFor(Q), Q, new CachedResponse("cited"), await rig.Embedder.EmbedAsync(Q, TestContext.Current.CancellationToken), new CacheEntryOptions { Tags = ["semdis:serve", "semdis:cited"] }, TestContext.Current.CancellationToken);
+
+        Assert.Equal("answer 1", (await rig.SendAsync(Q)).Text);
+
+        Assert.Equal((ChatOutcomeKind.HitRejected, "citations_missing"), (rig.Observer.Single.Kind, rig.Observer.Single.RejectionCode));
+    }
+
+    [Fact]
+    public async Task Entry_With_Citations_Is_Marked()
+    {
+        using Rig rig = Serve();
+        rig.Inner.Respond = _ => Reply(new TextContent(Answer) { Annotations = [Cite("f1")] });
+
+        await rig.SendAsync(Q);
+
+        Assert.Contains("semdis:cited", (await rig.Store.Inner.FindExactAsync(rig.ScopeFor(Q), Q, TestContext.Current.CancellationToken)).Entry!.Tags);
     }
 
     [Fact]

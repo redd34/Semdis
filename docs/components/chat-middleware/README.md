@@ -303,7 +303,7 @@ The result is an open-set enum, `ChatAdmissionResult`: `NotApplicable`, `Stored`
 
 ### Citations and sources
 
-An answer with citations is cached only when the cache saves sources ([`Sources:Save`](../configuration/README.md#semdissourceoptions-sources)), and then with all of them or not at all ([ADR 0026](../../decisions/0026-a-chat-answer-is-cached-with-all-its-citations-or-not-at-all.md)). `UseSourceProvider` on the chat builder adds the documents that your application put into the prompt. It runs after the admission policy accepted the answer and shares `Timeouts.Admission` with the write; if it fails or is too slow, the answer is not stored (`Failed` or `TimedOut`). It is not called when the cache saves no sources. Examples, and what to do when a document changes, are in the [guide](../../guides/source-caching.md).
+An answer with citations is cached only when the cache saves sources ([`Sources:Save`](../configuration/README.md#semdissourceoptions-sources)), and then with all of them or not at all ([ADR 0026](../../decisions/0026-a-chat-answer-is-cached-with-all-its-citations-or-not-at-all.md)). `UseSourceProvider` on the chat builder adds the documents that your application put into the prompt. It runs after the admission policy accepted the answer, in the async flow in which the request started, and shares `Timeouts.Admission` with the write; if it fails or is too slow, the answer is not stored (`Failed` or `TimedOut`). It is not called when the cache saves no sources. Examples, and what to do when a document changes, are in the [guide](../../guides/source-caching.md).
 
 ## Streaming
 
@@ -368,6 +368,7 @@ It fails closed:
 | No budget is left when it would start | Verifier not called | `HitRejected`, `budget_exhausted` |
 | (The hit is semantic and below `ServeSimilarityThreshold`) | Verifier not called, provider called | `HitRejected`, `below_serve_threshold` |
 | (The entry is only a list of sources, which your code saved through the cache) | Verifier not called, provider called | `HitRejected`, `no_answer` |
+| (The answer had citations, and `Sources:Save` is `None` now) | Verifier not called, provider called | `HitRejected`, `citations_missing` |
 
 The verifier's deadline is the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. The call is raced against the clock, so a verifier that ignores its cancellation token still cannot hold the caller up. A hit the verifier rejected is **not** replaced by the fresh answer, so an entry that is always rejected costs one verifier call per request until it expires or you [remove it](#removing-a-cached-answer). Rejection codes can be unbounded, so they appear in `ChatCacheOutcome.RejectionCode` and logs, never as a metric tag.
 

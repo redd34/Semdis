@@ -20,15 +20,18 @@ Rejected:
 ## Decision
 
 - **Only a cache that saves sources gets cited answers.** `ISemdisCacheEngine.KeepsSources` says so. A cache that does not answer counts as one that saves none.
-- **All citations or none.** An annotation that is not a citation, names neither a file nor a link, or points outside the text rejects the answer with `unsupported_citation`.
-- **Positions count in the whole answer.** On a content with text they are moved by the text before it. On a content without text they already count in the message.
+- **All citations or none.** An annotation on the answer text that is not a citation, names neither a file nor a link, or points outside the text rejects the answer with `unsupported_citation`. An entry whose answer had citations carries the tag `semdis:cited`, and is not served when the cache does not return them any more, because `Sources:Save` was turned off.
+- **Positions count in the whole answer.** On a content with text they are moved by the text before it. On a content without text they already count in the message. A citation without a position on one of several contents gets the place of that content, so joining them does not lose which claim it is for.
 - **The id is the file id, or else the link.** Citations that agree in id, link, title and snippet are one source with several places.
 - **A served answer has one citation for each source**, on one text, also in a stream. The `CachedSource` is its raw representation.
-- **The application's sources win over a citation of the same id.** They are asked for after the admission policy accepted the answer, in the caller's async flow, and share the admission deadline with the write. If they fail, the answer is not cached.
+- **The application's sources win over a citation of the same id.** A citation is joined with a source only when it can mean no other: with several passages of one document, the one that contains the snippet. Otherwise it stays a source of its own.
+- **They are asked for in the async flow in which the request started**, like the scope, and not in that of whoever reads the end of a stream. Otherwise one user's documents could go into another's scope. They run after the admission policy accepted the answer and share the admission deadline with the write. If they fail, the answer is not cached.
 
 ## Consequences
 
 - A streamed answer with citations arrives in one update when it is served, whatever `ReplayChunkChars` is.
+- With `Save` set to `Ids`, the form of an id decides whether it comes back as a file id or a link.
+- Annotations on reasoning are ignored, because reasoning is never served.
 - The tool name, raw representation and additional properties of the model's citations are not saved.
 - Documents that the application added come back as citations, also when the model did not cite them.
 - `RemoveBySourceAsync` cannot reach chat entries, because the application does not know their scope. A hit verifier that compares versions can reject them.

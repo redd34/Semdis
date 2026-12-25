@@ -72,6 +72,9 @@ internal static class ChatConstants
         internal const int MinReplayChunkChars = 1;
         internal const int MaxReplayChunkChars = 4096;
         internal const int MaxRejectionCodeChars = 64;
+
+        /// <summary>The most characters and places that the citations of one answer may take together while they are collected. A cache saves far less.</summary>
+        internal const int MaxCitationChars = 1_000_000;
         internal static readonly TimeSpan MaxTimeout = TimeSpan.FromSeconds(30);
     }
 
@@ -145,6 +148,9 @@ internal static class ChatConstants
 
             /// <summary>The matching entry is only a list of sources, without an answer.</summary>
             internal const string NoAnswer = "no_answer";
+
+            /// <summary>The answer had citations, and the cache does not return them any more.</summary>
+            internal const string CitationsMissing = "citations_missing";
         }
     }
 
@@ -163,6 +169,9 @@ internal static class ChatConstants
 
         /// <summary>The tag stored on every entry the serve mode admits.</summary>
         internal const string ServeTag = "semdis:serve";
+
+        /// <summary>The tag stored on an entry whose answer has citations of the model, so that it is not served once the cache saves no sources any more.</summary>
+        internal const string CitedTag = "semdis:cited";
     }
 
     /// <summary>Names of the cache-side stages.</summary>
@@ -670,5 +679,6 @@ internal static class ChatConstants
         internal const string ProbeRunnerReturnedNull = "The probe runner returned no probe.";
         internal const string ReplayReturnedNull = "The replay factory returned no response.";
         internal const string SourceProviderReturnedNull = "The source provider returned no list.";
+        internal const string SourceOutsideAnswer = "The source provider returned a source that is cited outside the answer.";
     }
 }

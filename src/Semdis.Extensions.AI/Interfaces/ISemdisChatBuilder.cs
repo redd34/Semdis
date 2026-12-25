@@ -100,7 +100,7 @@ public interface ISemdisChatBuilder
     /// otherwise it is not called.
     /// </summary>
     /// <remarks>
-    /// One instance serves every request, so it must not keep anything of a single one. It runs in the caller's async flow: read request state in the call, for example from an
+    /// One instance serves every request, so it must not keep anything of a single one. It runs in the async flow in which the request started, as the scope resolver does: read request state in the call, for example from an
     /// <see cref="AsyncLocal{T}"/> or <c>IHttpContextAccessor</c>. It is an explicit choice and is never taken from dependency injection, where a scoped service would keep
     /// the first user it was created for. It shares <see cref="SemdisChatTimeouts.Admission"/> with the write; raise that if it does I/O.
     /// </remarks>
