@@ -225,7 +225,7 @@ Other namespaces you may need, by package:
 | | `Semdis.Abstractions.Matching` / `.Eviction` | `QuestionNormalizerBase`, `UnicodeQuestionNormalizer`, `OrdinalQuestionNormalizer`, `QuestionNormalizerFactory`, `ExactMatchMode` / `EvictionPolicyBase` |
 | | `Semdis.Abstractions.Embeddings` | `EmbeddingValidator`, `EmbedderIdentity` |
 | `Semdis.InMemory` | `Semdis.InMemory` | `InMemoryStore`, `InMemoryStoreOptions` |
-| | `Semdis.InMemory.Eviction` / `.Indexing` / `.Sizing` | `ClockEvictionPolicy` / `FlatVectorIndex`, `TwoStepVectorIndex`, `TwoStepIndexOptions`, `CosineUnitScorer` / `DefaultSizeEstimator`, `IndexAwareSizeEstimator` |
+| | `Semdis.InMemory.Eviction` / `.Indexing` / `.Sizing` | `ClockEvictionPolicy` / `FlatVectorIndex`, `TwoStepVectorIndex`, `TwoStepIndexOptions`, `HnswVectorIndex`, `HnswIndexOptions`, `CosineUnitScorer` / `DefaultSizeEstimator`, `IndexAwareSizeEstimator` |
 | `Semdis` | `Semdis` | `SemdisCache`, `SemdisCacheOptions` |
 | | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ISemdisRegistrations` (replaceable: register an instance before `AddSemdis`) |
 | `Semdis.Extensions.AI` | `Semdis.Extensions.AI` | `SemdisChatClient`, `SemdisChatBuilder`, `SemdisChatDependencies` |
@@ -421,13 +421,16 @@ on x64 yet. It needs about a quarter more memory for the vectors, which counts a
 `SliceDimensions` bind from `Semdis:Caches:faq:Components:TwoStepIndex`, so you can switch it off on one server without a code change. See
 [the settings](docs/components/configuration/README.md#twostepindexoptions) and [how it works](docs/extending/indexes-and-algorithms.md#the-two-step-index).
 
+For scopes of more than about 100,000 entries there is also `UseHnswIndex()`. Its lookups hardly slow down as the scope grows, but it is approximate: it can
+miss a stored match, which costs a model call, and writes are slower. See [which index to choose](docs/extending/indexes-and-algorithms.md#which-index-to-choose).
+
 ## Extending the engine
 
 The store is built from replaceable components. Each has an allocation-free default, which you can derive from or replace:
 
 | Component | Interface | Default |
 |---|---|---|
-| Vector search | `IVectorIndex`, `IVectorIndexFactory` | `FlatVectorIndex<CosineUnitScorer>` (SIMD scan); opt-in: `UseTwoStepIndex()` |
+| Vector search | `IVectorIndex`, `IVectorIndexFactory` | `FlatVectorIndex<CosineUnitScorer>` (SIMD scan); opt-in: `UseTwoStepIndex()`, `UseHnswIndex()` |
 | Question normalization | `IQuestionNormalizer` | Unicode normalizer (NFC; trims and collapses white space on one line, keeps line breaks and indentation) |
 | Eviction | `IEvictionPolicy` | `ClockEvictionPolicy` (second-chance CLOCK) |
 | Size accounting | `ISizeEstimator` | `DefaultSizeEstimator` |

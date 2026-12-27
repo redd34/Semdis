@@ -394,18 +394,25 @@ public sealed class ConcurrencyTests
         Assert.Equal(0L, cache.EstimatedBytes);
     }
 
+    [Fact]
+    public void Two_Step_Lookups_Find_Every_Stable_Entry_While_A_Writer_Changes_The_Scope() =>
+        AssertStableEntriesAreFoundWhileAWriterChangesTheScope(new TwoStepVectorIndexFactory(), rounds: 20);
+
+    [Fact]
+    public void Hnsw_Lookups_Find_Every_Stable_Entry_While_A_Writer_Changes_The_Scope() =>
+        AssertStableEntriesAreFoundWhileAWriterChangesTheScope(new HnswVectorIndexFactory(new HnswIndexOptions { MinEntries = 256, BuildCandidates = 32 }), rounds: 4); // its writes are far slower
+
     /// <summary>
     /// Each stable vector is always stored at least once, but every round stores it again under another question, between entries that
-    /// are then removed. So live rows move between blocks all the time, and each round compresses the scope and drops the copies again.
+    /// are then removed. So live entries move between slots all the time, and each round builds what the index keeps beside the vectors and drops it again.
     /// </summary>
-    [Fact]
-    public void Two_Step_Lookups_Find_Every_Stable_Entry_While_A_Writer_Changes_The_Scope()
+    private static void AssertStableEntriesAreFoundWhileAWriterChangesTheScope(IVectorIndexFactory factory, int rounds)
     {
         const int dimensions = 256;
         const int stable = 100;
         InMemoryStore cache = new(
             new InMemoryStoreOptions { SimilarityThreshold = 0.999f },
-            new InMemoryStoreComponents { VectorIndexFactory = new TwoStepVectorIndexFactory() });
+            new InMemoryStoreComponents { VectorIndexFactory = factory });
         CacheScope scope = TestData.Scope(dimensions: dimensions);
         var random = new Random(17);
         float[][] vectors = [.. Enumerable.Range(0, 600).Select(_ => Enumerable.Range(0, dimensions).Select(_ => random.NextSingle() - 0.5f).ToArray())];
@@ -436,7 +443,7 @@ public sealed class ConcurrencyTests
 
             try
             {
-                for (int round = 0; round < 20; round++)
+                for (int round = 0; round < rounds; round++)
                 {
                     for (int i = stable; i < vectors.Length; i++)
                     {

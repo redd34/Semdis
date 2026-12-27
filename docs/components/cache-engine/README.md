@@ -34,6 +34,8 @@ All paths are under `src/Semdis.InMemory/`. Namespaces follow folders.
 | `Indexing/FlatVectorIndexFactory.cs` | `FlatVectorIndexFactory` | public | Creates `FlatVectorIndex<CosineUnitScorer>`. |
 | `Indexing/TwoStepVectorIndex.cs`, `TwoStepVectorIndexFactory.cs`, `TwoStepIndexOptions.cs` | same names | public | Opt-in index with the same answers, faster. |
 | `Indexing/TwoStepLayout.cs`, `CompressedVectors.cs`, `CompressedPart.cs`, `CompressedQuery.cs`, `SignedByteDotProduct.cs` | same names | internal | The parts of the two-step index. |
+| `Indexing/HnswVectorIndex.cs`, `HnswVectorIndexFactory.cs`, `HnswIndexOptions.cs` | same names | public | Opt-in approximate index for very large scopes. |
+| `Indexing/HnswGraph.cs`, `HnswNodes.cs`, `HnswLinker.cs`, `HnswSearch.cs`, `HnswSlots.cs`, `HnswLayout.cs`, `ScoredNode.cs`, `ScoredNodeHeap.cs` | same names | internal | The parts of the HNSW index. |
 | `Indexing/CosineUnitScorer.cs` | `CosineUnitScorer` | public readonly struct | Dot-product scorer. |
 | `Interfaces/ISimilarityScorer.cs` | `ISimilarityScorer` | public | Static-abstract `Score` and `Finish`. |
 | `Eviction/ClockEvictionPolicy.cs` | `ClockEvictionPolicy` | public | CLOCK policy, derives from `EvictionPolicyBase`. |
@@ -130,7 +132,7 @@ Cost: a lookup is O(n) in the entries of **one scope**, not the whole cache. Tha
 
 **Larger scopes:** `UseTwoStepIndex()` replaces the flat scan with `TwoStepVectorIndex`, which gives the same slot and score and skips most vectors after comparing a small compressed copy. See [the two-step index](../../extending/indexes-and-algorithms.md#the-two-step-index).
 
-> **PLANNED - not built yet:** approximate vector indexes (HNSW, IVF) behind `IVectorIndexFactory`. Both indexes that exist today are exact. See [the extending section](../../extending/README.md).
+**Very large scopes:** `UseHnswIndex()` uses `HnswVectorIndex`, a graph whose lookup time hardly grows with the scope. It can miss a match, and writes are slower. See [the HNSW index](../../extending/indexes-and-algorithms.md#the-hnsw-index).
 
 ## Normalization and exact keys
 
@@ -320,7 +322,7 @@ The engine is written so the hot path does not allocate. Where it is documented 
 | Referenced flag instead of a policy call | `CacheEntry.MarkReferenced` | No lock on the hit path. |
 | `BannedSymbols.Engine.txt` | repo root | The build bans LINQ and `Task.Run` in the engine. |
 
-Costs to be aware of: a semantic lookup is a linear scan of one scope (much cheaper per entry with the two-step index), a store allocates (the entry and the unit vector), and a lookup of decomposed Unicode allocates a small buffer.
+Costs to be aware of: a semantic lookup is a linear scan of one scope (much cheaper per entry with the two-step index; the HNSW index avoids it), a store allocates (the entry and the unit vector), and a lookup of decomposed Unicode allocates a small buffer.
 
 ## Limits at a glance
 

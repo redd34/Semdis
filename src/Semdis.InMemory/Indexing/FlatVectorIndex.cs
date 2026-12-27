@@ -26,6 +26,11 @@ public class FlatVectorIndex<TScorer> : IVectorIndex
     /// <inheritdoc/>
     public int Count => _count;
 
+    /// <summary>Gets the vector in a slot, for an index that keeps more next to it.</summary>
+    /// <param name="slot">An existing slot.</param>
+    /// <returns>The vector.</returns>
+    internal float[] GetVector(int slot) => _vectors[slot];
+
     /// <inheritdoc/>
     public int Add(float[] unitVector)
     {

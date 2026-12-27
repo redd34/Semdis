@@ -177,6 +177,58 @@ internal static class InMemoryConstants
         internal const int StackCodeLength = 4096;
     }
 
+    /// <summary>Values of the HNSW vector index.</summary>
+    internal static class HnswIndex
+    {
+        /// <summary>The default scope size at which the graph starts.</summary>
+        internal const int DefaultMinEntries = 10_000;
+
+        /// <summary>The smallest scope size at which the graph may start.</summary>
+        internal const int LowestMinEntries = 128;
+
+        /// <summary>The default number of links a new node gets on each level.</summary>
+        internal const int DefaultMaxLinks = 16;
+
+        /// <summary>The fewest links a new node may get. With fewer, lookups miss matches that are far above the threshold, and spare links are hard to find.</summary>
+        internal const int LowestMaxLinks = 8;
+
+        /// <summary>The most links a new node may get. It bounds the stack a removal uses, which grows with its square: about 16 KB here.</summary>
+        internal const int HighestMaxLinks = 32;
+
+        /// <summary>The default number of near nodes the links of a new node are chosen from.</summary>
+        internal const int DefaultBuildCandidates = 100;
+
+        /// <summary>The default number of live nodes a lookup collects.</summary>
+        internal const int DefaultSearchCandidates = 64;
+
+        /// <summary>The most nodes a write or a lookup may be told to collect. Far beyond any gain, it only stops a mistake from making every call slow.</summary>
+        internal const int HighestCandidates = 1000;
+
+        /// <summary>
+        /// How many vectors one write links while the graph is behind. More than one, or the graph would never catch up with new entries; few,
+        /// so the write stays short.
+        /// </summary>
+        internal const int LinkedPerWrite = 4;
+
+        /// <summary>
+        /// How often a link may be handed on to find a node with a spare link or room. With the fewest links allowed, 200,000 changes needed 8 at most, and
+        /// each further step was three times rarer. The limit keeps the time of a write bounded; past it the farthest link is dropped.
+        /// </summary>
+        internal const int MaxHandovers = 32;
+
+        /// <summary>The room for nodes still to be looked at when a search starts. It grows when many expired entries are in the way.</summary>
+        internal const int InitialOpenNodes = 1024;
+
+        /// <summary>The start of the sequence that levels are drawn from; any value but 0 works.</summary>
+        internal const uint LevelSeed = 2_463_534_242;
+
+        /// <summary>
+        /// The places of one vector in the lists of the graph: a node takes 12 bytes and a slot 12, twice, because lists that grow by doubling can be
+        /// half empty.
+        /// </summary>
+        internal const long ListBytes = 48;
+    }
+
     /// <summary>Values of partition storage.</summary>
     internal static class PartitionStorage
     {
@@ -228,8 +280,20 @@ internal static class InMemoryConstants
         /// <summary>Message for a two-step index with an unusable slice.</summary>
         internal const string TwoStepSliceDimensions = "SliceDimensions of the two-step index must be a positive multiple of 64, or unset.";
 
-        /// <summary>A vector or a query given to the two-step index has the wrong length.</summary>
-        internal const string TwoStepVectorLength = "The vector must have as many components as the index has dimensions.";
+        /// <summary>Message for an HNSW index that starts at too small a scope.</summary>
+        internal const string HnswMinEntries = "MinEntries of the HNSW index must be at least 128.";
+
+        /// <summary>Message for an HNSW index with too few or too many links.</summary>
+        internal const string HnswMaxLinks = "MaxLinks of the HNSW index must be from 8 to 32.";
+
+        /// <summary>Message for an HNSW index that chooses links from too few or too many candidates.</summary>
+        internal const string HnswBuildCandidates = "BuildCandidates of the HNSW index must be from MaxLinks to 1000.";
+
+        /// <summary>Message for an HNSW index whose lookups collect too few or too many candidates.</summary>
+        internal const string HnswSearchCandidates = "SearchCandidates of the HNSW index must be from 1 to 1000.";
+
+        /// <summary>A vector or a query given to an index has the wrong length.</summary>
+        internal const string IndexVectorLength = "The vector must have as many components as the index has dimensions.";
 
         /// <summary>Message for a stale scope reported to a plain store call.</summary>
         internal const string StoreCannotReportStaleScope = "Store cannot report a stale scope. Use TryStore with ExpectedScopeVersion.";

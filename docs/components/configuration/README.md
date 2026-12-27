@@ -14,6 +14,7 @@ Defaults on this page come from the constants files, so they are the real values
 | `SemdisSweeperOptions` | `Semdis` | The background removal of expired entries, turned on with `AddSweeper()` | `src/Semdis/SemdisSweeperOptions.cs` |
 | `SemdisCircuitBreakerOptions` | `Semdis` | The circuit breakers in front of the store and the embedder, turned on with `AddCircuitBreaker()` | `src/Semdis/SemdisCircuitBreakerOptions.cs` |
 | `InMemoryStoreOptions` | `Semdis.InMemory` | The engine itself. You set it directly only when you build an `InMemoryStore` by hand. `CacheComposer` fills it from `SemdisCacheOptions`. | `src/Semdis.InMemory/InMemoryStoreOptions.cs` |
+| `HnswIndexOptions` | `Semdis.InMemory` | The approximate HNSW vector index of one cache, turned on with `UseHnswIndex()` | `src/Semdis.InMemory/Indexing/HnswIndexOptions.cs` |
 | `TwoStepIndexOptions` | `Semdis.InMemory` | The two-step vector index of one cache, turned on with `UseTwoStepIndex()` | `src/Semdis.InMemory/Indexing/TwoStepIndexOptions.cs` |
 | `SemdisChatOptions` | `Semdis.Extensions.AI` | The chat middleware of one cache, with `Timeouts` and `Bypass` inside | `src/Semdis.Extensions.AI/Options/SemdisChatOptions.cs` |
 | `SemdisDashboardOptions` | `Semdis.Dashboard` | Who may open the dashboard | `src/Semdis.Dashboard/SemdisDashboardOptions.cs` |
@@ -191,6 +192,30 @@ So "the same answers" means for the same stored entries: when a limit is reached
 
 Vectors under 192 or over about 25,000 dimensions, and processors without the needed instructions (`TwoStepVectorIndexFactory.IsHardwareSupported` is `false`) always use the flat scan. Only the in-memory store has this index: with another store, startup fails, as for every in-memory component.
 
+## HnswIndexOptions
+
+An approximate index for in-memory scopes with very many entries. A lookup hardly gets slower as the scope grows, but it can miss a match, and writes are slower. It is off until you call `UseHnswIndex()` on the cache. Read [which index to choose](../../extending/indexes-and-algorithms.md#which-index-to-choose) first: up to about 100,000 entries in a scope the two-step index is usually the better one.
+
+```csharp
+services.AddSemdis(builder.Configuration.GetSection("Semdis"))
+    .AddCache("faq", c => c.UseHnswIndex());                                   // defaults, or configuration
+    // .AddCache("faq", c => c.UseHnswIndex(o => o.SearchCandidates = 128));   // in code
+```
+
+Settings bind from `Semdis:Caches:{name}:Components:HnswIndex`. There is no `Defaults` layer for them. They are read once, when the cache is built.
+
+| Name | Type | Default | Meaning | Valid range |
+|---|---|---|---|---|
+| `Enabled` | `bool` | `true` | `false` returns to the flat scan, which is exact. Leave it out of the code, or configuration can no longer switch the index off. | |
+| `MinEntries` | `int` | 10,000 | Entries in a scope at which its graph starts. Smaller scopes are scanned and stay exact. The graph is dropped again below half of it. | at least 128 |
+| `MaxLinks` | `int` | 16 | Links a new entry gets on each level. An entry can hold twice as many on the lowest level. More links miss fewer matches, and cost memory and slower writes. | 8 to 32 |
+| `BuildCandidates` | `int` | 100 | Near entries a write collects before it chooses the links. More gives a better graph and slower writes. | `MaxLinks` to 1,000 |
+| `SearchCandidates` | `int` | 64 | Live entries a lookup collects before it returns the best. More misses fewer matches and makes lookups slower. Change this one first. | 1 to 1,000 |
+
+`MaxBytes` and `MaxEntryBytes` include the graph: 212 bytes per entry with the default `MaxLinks`, whatever the dimensions. As with the two-step index, **every entry is charged from the first one**, also in scopes that never reach `MinEntries`. `HnswVectorIndexFactory.EstimateBytesPerVector(dimensions)` returns the amount for your settings.
+
+Only the in-memory store has this index: with another store, startup fails, as for every in-memory component. The PostgreSQL store has its own option, [`UseHnswIndex`](../../extending/storage-providers.md#exact-search-and-the-optional-hnsw-index).
+
 ## SemdisChatOptions
 
 Config path: `Semdis:Defaults:Chat:<name>` (all caches) then `Semdis:Caches:{cacheName}:Chat:<name>` (one cache), then code from `AddSemdisChat(..., configure)`. The chat options are **reloadable** at run time: change the configuration and the next request sees the new value (`Mode` is explicitly documented this way).
@@ -341,7 +366,7 @@ Notes:
 - `SimilarityThreshold` must be set for every cache, here or in `Defaults`.
 - `TimeToLive` uses the .NET `TimeSpan` text format: `d.hh:mm:ss`.
 - `ExactMatch` accepts `Normalized`, `NormalizedIgnoreCase` or `Ordinal`.
-- `Components:TwoStepIndex` has an effect only when the code calls `UseTwoStepIndex()`.
+- `Components:TwoStepIndex` has an effect only when the code calls `UseTwoStepIndex()`, and `Components:HnswIndex` only with `UseHnswIndex()`.
 - The `Embedding` values are optional when the generator reports its metadata; they must not conflict with it.
 - The matching code registers a keyed generator under `"openai-embeddings"`:
 
@@ -395,6 +420,7 @@ When the same value is set in several places, the later layer wins: config `Defa
 | `SemdisSweeperOptions` DataAnnotations | `Interval` outside 1 second to 49 days | `OptionsValidationException` at startup (or first resolve without a host) |
 | `SemdisCircuitBreakerOptions` DataAnnotations | `FailureThreshold` below 1, `BreakDuration` outside 1 second to 1 day, or `MinCancelledCallDuration` outside 0 to 1 day | `OptionsValidationException` at startup (or first resolve without a host) |
 | `InMemoryStoreOptions` setters and `InMemoryStore` constructor | a bad value, or `MaxEntryBytes` above `MaxBytes` | `ArgumentOutOfRangeException` / `ArgumentException` at construction |
+| `HnswIndexOptions` | A value outside the valid range | As for `TwoStepIndexOptions`; `ArgumentException` from the `HnswVectorIndexFactory` constructor |
 | `TwoStepIndexOptions` | `MinEntries` below 128, `SliceDimensions` not a positive multiple of 64 | `OptionsValidationException` when the cache is first composed (at startup with a host); `ValidationException` from `SemdisCache.Create`; `ArgumentException` from the `TwoStepVectorIndexFactory` constructor |
 | Embedder resolution | blank model id, missing dimensions, config versus metadata conflict | `InvalidOperationException` when the cache is first composed |
 

@@ -4,7 +4,7 @@
 
 Paths below are relative to the repository root. Flows 2 to 7 describe the engine in `src/Semdis.InMemory` as it is today; it changes in small steps ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)). Anything that does not exist yet is marked PLANNED.
 
-> **PLANNED - not built yet:** a SQL Server store (the plug-in seam exists, and the other database stores use it, see [storage providers](../extending/storage-providers.md)), more vector index algorithms (HNSW, IVF, quantization), a hybrid lexical guard, a standalone dockerized server, and richer serving policies for the chat middleware (a staleness policy and token-savings metrics). The flows below only describe what exists today.
+> **PLANNED - not built yet:** a SQL Server store (the plug-in seam exists, and the other database stores use it, see [storage providers](../extending/storage-providers.md)), more vector index algorithms (IVF, quantization), a hybrid lexical guard, a standalone dockerized server, and richer serving policies for the chat middleware (a staleness policy and token-savings metrics). The flows below only describe what exists today.
 
 ## The big picture
 

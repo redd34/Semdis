@@ -10,7 +10,7 @@ The redesign was proposed as five small steps in [issue 42](https://github.com/r
 
 | Step | State |
 |---|---|
-| 1. Faster scan | Done as the opt-in two-step index ([ADR 0018](0018-two-step-index-is-opt-in-and-exact.md)) |
+| 1. Faster scan | Done as the opt-in two-step index ([ADR 0018](0018-two-step-index-is-opt-in-and-exact.md)). For very large scopes there is also the opt-in HNSW index ([ADR 0031](0031-hnsw-index-is-opt-in-and-keeps-its-graph-whole.md)) |
 | 2. Better match checks: several candidates, outside the lock, with the question text | Open |
 | 3. Scans that do not block writers | Open. Measure again first |
 | 4. Exact entry limits and capacity for each tenant | Open ([issue 27](https://github.com/redd34/Semdis/issues/27)) |

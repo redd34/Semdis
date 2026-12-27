@@ -1,5 +1,6 @@
 using System.Numerics.Tensors;
 using Microsoft.Extensions.Time.Testing;
+using static Semdis.InMemory.Tests.UnitVectors;
 
 namespace Semdis.InMemory.Tests;
 
@@ -217,38 +218,6 @@ public sealed class TwoStepIndexEquivalenceTests
             CacheLookupResult actual = twoStep.FindSimilar(scope, query);
             Assert.Equal((expected.IsHit, expected.Similarity, expected.Entry?.Response.Text), (actual.IsHit, actual.Similarity, actual.Entry?.Response.Text));
         }
-    }
-
-    private static float[] Noise(Random random, int dimensions)
-    {
-        float[] vector = new float[dimensions];
-        for (int i = 0; i < dimensions; i++)
-        {
-            vector[i] = (random.NextSingle() + random.NextSingle() + random.NextSingle()) - 1.5f;
-        }
-
-        return Normalized(vector);
-    }
-
-    /// <summary>A unit vector close to <paramref name="topic"/>: <paramref name="distance"/> is how much noise is mixed in.</summary>
-    private static float[] Near(Random random, float[] topic, float distance)
-    {
-        float[] vector = Scaled(Noise(random, topic.Length), distance);
-        TensorPrimitives.Add(vector, topic, vector);
-        return Normalized(vector);
-    }
-
-    private static float[] Scaled(float[] vector, float factor)
-    {
-        float[] result = new float[vector.Length];
-        TensorPrimitives.Multiply(vector, factor, result);
-        return result;
-    }
-
-    private static float[] Normalized(float[] vector)
-    {
-        TensorPrimitives.Divide(vector, TensorPrimitives.Norm(vector), vector);
-        return vector;
     }
 
     /// <summary>A flat and a two-step index that see the same changes, with the expiry timestamps a partition would keep.</summary>

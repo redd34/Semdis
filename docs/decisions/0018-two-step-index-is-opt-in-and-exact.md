@@ -31,4 +31,5 @@ Rejected: re-scoring only the best 16 compressed matches (expired or near-identi
 - [The design, with the measurements](../superpowers/specs/2026-12-22-two-step-search-design.md)
 - [Indexes and algorithms](../extending/indexes-and-algorithms.md#the-two-step-index)
 - [Configuration](../components/configuration/README.md#twostepindexoptions)
+- [ADR 0031: an approximate graph for very large scopes](0031-hnsw-index-is-opt-in-and-keeps-its-graph-whole.md)
 - [Decisions index](README.md)

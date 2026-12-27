@@ -23,7 +23,7 @@
 | Seam | Package | What it is for | Default | Plug in | Exp. |
 |---|---|---|---|---|---|
 | `ISemdisStore` | Abstractions | Where entries live and how lookups run: exact, semantic, TTL, tags, scope versions. Fully asynchronous (`ValueTask`, `ReadOnlyMemory<float>`, a `CancellationToken` on every call) | `InMemoryStore` (`src/Semdis.InMemory/InMemoryStore.cs`); `PgVectorStore` (`src/Semdis.Storage.PostgreSql/PgVectorStore.cs`); the six stores on `SemdisStoreBase` | `new SemdisCache(name, store, embedder)` by hand. `UseStore(factory)` on the builder (wrap your store in an `ISemdisStoreFactory`). See [storage providers](storage-providers.md) | no |
-| `IVectorIndexFactory` / `IVectorIndex` | Abstractions | How the best semantic neighbour is found inside one scope | `FlatVectorIndexFactory` (exhaustive scan); `TwoStepVectorIndexFactory` ships too | `UseVectorIndex(ctx => factory)`, or `UseTwoStepIndex()` | yes |
+| `IVectorIndexFactory` / `IVectorIndex` | Abstractions | How the best semantic neighbour is found inside one scope | `FlatVectorIndexFactory` (exhaustive scan); `TwoStepVectorIndexFactory` and the approximate `HnswVectorIndexFactory` ship too | `UseVectorIndex(ctx => factory)`, `UseTwoStepIndex()` or `UseHnswIndex()` | yes |
 | `ISimilarityScorer` | InMemory (`Semdis.InMemory.Interfaces`) | The math inside `FlatVectorIndex<TScorer>` (a `struct` with static members) | `CosineUnitScorer` | Only by returning `new FlatVectorIndex<MyScorer>(dims)` from your own index factory | no |
 | `IMatchGuard` | Abstractions | A last yes/no check on the winning semantic candidate | none (accept everything) | `UseMatchGuard(ctx => guard)` | yes |
 | `IQuestionNormalizer` (+ `QuestionNormalizerBase`) | Abstractions | Turns a question into the canonical key used for exact matching | `UnicodeQuestionNormalizer` or `OrdinalQuestionNormalizer`, picked by `ExactMatchMode` | `UseNormalizer(ctx => normalizer)` | yes |
@@ -73,7 +73,7 @@ Details for each chat seam are in [chat policies](chat-policies.md).
 |---|---|---|
 | Use a different embedding model or vendor | `IEmbeddingGenerator<string, Embedding<float>>` (preferred) or `IEmbedder` | [embedders](embedders.md) |
 | Store entries in a database so they survive restarts or are shared | A `Semdis.Storage.*` package (PostgreSQL, Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB, SQLite), or your own on `SemdisStoreBase` | [storage providers](storage-providers.md) |
-| Search faster with many entries (HNSW, IVF, quantization) | `IVectorIndexFactory` + `IVectorIndex` | [indexes and algorithms](indexes-and-algorithms.md) |
+| Search faster with many entries (IVF, quantization) | `IVectorIndexFactory` + `IVectorIndex` | [indexes and algorithms](indexes-and-algorithms.md) |
 | Change the similarity math of the flat scan | `ISimilarityScorer` struct in a custom index factory | [indexes and algorithms](indexes-and-algorithms.md) |
 | Reject near-misses that "feel" wrong | `IMatchGuard` | [indexes and algorithms](indexes-and-algorithms.md) |
 | Match questions that differ only in spacing, case or punctuation | `QuestionNormalizerBase` | [indexes and algorithms](indexes-and-algorithms.md) |

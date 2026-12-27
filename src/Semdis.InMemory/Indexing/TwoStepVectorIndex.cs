@@ -226,7 +226,7 @@ public class TwoStepVectorIndex : IVectorIndex
     {
         if (vector.Length != Dimensions)
         {
-            throw new ArgumentException(InMemoryConstants.Messages.TwoStepVectorLength, paramName);
+            throw new ArgumentException(InMemoryConstants.Messages.IndexVectorLength, paramName);
         }
     }
 
