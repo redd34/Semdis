@@ -121,7 +121,13 @@ In the chat middleware, do the same in your scope resolver, with the values you 
 - **It does not protect** questions, answers, tags, sources or vectors, which may name the tenant. It also does not hide which entries belong together, or anything from someone who has the key.
 - **Use the same key in every process** that shares the store. Processes with different keys do not see each other's entries, and an invalidation in one does not reach the entries of the other.
 
-> **Warning:** a new key means a cold cache. Every scope gets a new fingerprint, so no old entry matches again, and Semdis cannot tell you. The old entries stay until they expire or are removed: without a time to live, a database keeps them for good. While you still have the old key you can build an old scope and call `InvalidateScopeAsync` on it; that does not reach [chat entries](#removing-cached-answers). The same is true when you start to use a key: the old fingerprints can still be guessed until their entries are gone.
+> **Warning:** a new key means a cold cache. Every scope gets a new fingerprint, so no old entry matches again, and Semdis cannot tell you. The same is true when you start to use a key.
+
+**The old data stays in the database**, with the old fingerprints. If you had no key before, they can still be guessed. What removes it:
+
+- **Entries with a time to live:** `CompactAsync`, after they expire. Expiry alone deletes nothing in a database store, so turn on [`AddSweeper()`](../components/hosting-and-di/README.md#removing-expired-entries-on-a-timer) or call it on a schedule.
+- **Entries without a time to live:** they stay for good, unless you remove them. If you can still build the old scope, call `InvalidateScopeAsync` on it. That does not reach [chat entries](#removing-cached-answers).
+- **The fingerprints themselves:** neither of the two is enough. A database store also keeps a small version or state record for a scope, with its fingerprint, and never deletes it. `InvalidateScopeAsync` even writes one. To remove every old fingerprint, clear the whole cache, entries and versions or states together, while no process uses it. A version or state that is deleted while the cache is in use [can make removed answers readable again](../extending/storage-providers.md#the-stores-built-on-semdisstorebase). If you give the cache a new name when you change the key, you can clear the old one as soon as no process uses the old name. Old backups keep the fingerprints too.
 
 Semdis has no key of its own, on purpose: it would have to keep and change the key for you, and a change would lose every entry. [ADR 0027](../decisions/0027-semdis-does-not-key-the-scope-fingerprint.md) has the reasons and what would make us look again.
 

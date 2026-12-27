@@ -10,7 +10,7 @@ The fingerprint is an unkeyed hash over all six scope fields ([ADR 0005](0005-ca
 
 Where the scope can be seen today:
 
-- **The database stores hold only the fingerprint.** `PgVectorStore` writes `CacheScope.Fingerprint`, and `SemdisStoreBase` gives the other six stores nothing else, so none of the text fields of a scope is written. In DynamoDB the partition key also holds a hash of the cache name.
+- **The database stores hold only the fingerprint.** `PgVectorStore` writes `CacheScope.Fingerprint`, and `SemdisStoreBase` gives the other six stores nothing else, so none of the text fields of a scope is written. In DynamoDB the partition key also holds a hash of the cache name. The fingerprint is in two places: on each entry, and on the version or state record of the scope, which a store never deletes ([ADR 0021](0021-store-base-and-scope-ledger.md)).
 - **The in-memory store holds the fields** as plain strings, in the memory of the process. It does not use the fingerprint.
 - **Semdis's logs, metrics and traces hold neither by default** (`PrivacyTests` checks the chat middleware). With `CaptureFailureDetail` on, an exception is logged with its own text, which can hold anything.
 
@@ -34,7 +34,8 @@ What it does not protect:
 ## Consequences
 
 - An unkeyed tenant id can still be guessed from a database. The guide says so.
-- **A new key means a cold cache.** The old entries stay until they expire or are removed, and the application must plan for that. The same happens once when an application starts to use a key.
+- **A new key means a cold cache.** The same happens once when an application starts to use a key.
+- **The old fingerprints stay in the database.** An old entry is deleted only by an invalidation, or by `CompactAsync` after it has expired. The version or state record of its scope stays even then, and an invalidation writes one if there is none. So an application that starts to use a key leaves fingerprints that can be guessed until it clears the whole cache, entries and versions or states, while no process uses it. The guide says how.
 - Every process that shares a store must use the same key.
 - We would look at this again if a user cannot key the fields in the application, or must have a key that can change without losing the entries. The second needs more than a keyed hash: a way to move entries to a new fingerprint, in every store.
 
