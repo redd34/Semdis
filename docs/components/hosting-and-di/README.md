@@ -256,7 +256,7 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
 - **So the factory can outlive the request that started it.** Do not use anything in it that ends with that request, such as a scoped `DbContext` or `HttpContext`. Create what it needs inside the factory.
 - **A failure reaches every caller that waits, and is not remembered.** The next call tries again.
 - **A factory must not ask the same cache the same question in the same scope.** It would wait for itself.
-- **It works within one cache instance.** Processes that share a database do not see each other's calls, so each of them can still call the model once for the same question.
+- **It works within one cache instance.** Processes that share a database do not see each other's calls, so each of them can still call the model once for the same question. See [what that costs and what would change it](../../extending/storage-providers.md#several-processes-and-concurrent-misses).
 - **The [chat middleware](../chat-middleware/README.md) does not use it.** Neither do `GetAsync` and `SetAsync`.
 - **With `AddMetrics()`,** each caller still counts its own exact miss, but only the shared call makes a semantic lookup and a write.
 - **The database stores always use the default normalizer,** so a replaced `IQuestionNormalizerFactory` does not change what is shared with them. If you pass your own `InMemoryStoreFactory` to `UseStore`, give it the same `IQuestionNormalizerFactory` that is registered; `UseInMemory()` does that for you.
