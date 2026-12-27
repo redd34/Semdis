@@ -438,6 +438,29 @@ public sealed class ConcurrencyTests
         Assert.Equal(0L, cache.EstimatedBytes);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void A_Quiet_Tenant_Keeps_Everything_While_Others_Write_At_Once_And_The_Shares_Fit_The_Cache(int tenants)
+    {
+        const int perTenant = 25;
+        InMemoryStore cache = new(new InMemoryStoreOptions { SimilarityThreshold = TestData.Threshold, MaxEntries = perTenant * tenants, MaxTenantShare = 1.0 / tenants });
+        CacheEntry[] quiet = [.. Enumerable.Range(0, perTenant).Select(i => cache.Store(TestData.Scope("quiet"), "q" + i, TestData.Answer("answer"), TestData.ReturnVector))];
+
+        RunParallel(8, thread =>
+        {
+            CacheScope scope = TestData.Scope("noisy" + (thread % (tenants - 1)));
+            for (int i = 0; i < 20_000; i++)
+            {
+                cache.Store(scope, $"n{thread}-{i}", TestData.Answer("answer"), TestData.ReturnVector);
+            }
+        });
+
+        Assert.DoesNotContain(quiet, entry => entry.IsRemoved);
+        Assert.Equal(perTenant * tenants, cache.Count);
+        cache.ValidateInvariants();
+    }
+
     /// <summary>
     /// Each stable vector is always stored at least once, but every round stores it again under another question, between entries that
     /// are then removed. So live rows move between blocks all the time, and each round compresses the scope and drops the copies again.

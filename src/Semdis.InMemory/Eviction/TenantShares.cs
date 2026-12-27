@@ -15,15 +15,30 @@ internal sealed class TenantShares
     // its own lock. A writer that still finds a closed usage takes it out itself, so it never waits for the thread that closed it.
     private readonly ConcurrentDictionary<string, TenantUsage> _tenants = new(StringComparer.Ordinal);
     private readonly Func<string, TenantUsage> _createUsage;
+    private long _entriesWithinShares;
+    private long _bytesWithinShares;
 
     private TenantShares(long? maxEntries, long? maxBytes)
     {
-        MaxBytes = maxBytes;
-        _createUsage = _ => new TenantUsage(maxEntries ?? long.MaxValue, maxBytes ?? long.MaxValue);
+        MaxEntries = maxEntries ?? long.MaxValue;
+        MaxBytes = maxBytes ?? long.MaxValue;
+        _createUsage = _ => new TenantUsage(this);
     }
 
-    /// <summary>Gets the most estimated bytes one tenant may hold, or <see langword="null"/> for no limit.</summary>
-    public long? MaxBytes { get; }
+    /// <summary>Gets the most entries one tenant may hold; <see cref="long.MaxValue"/> for no limit.</summary>
+    public long MaxEntries { get; }
+
+    /// <summary>Gets the most estimated bytes one tenant may hold; <see cref="long.MaxValue"/> for no limit.</summary>
+    public long MaxBytes { get; }
+
+    /// <summary>
+    /// Gets the entries of all tenants together, where a tenant over its share counts for its share only: the writer that took it
+    /// over is about to evict the rest from that same tenant.
+    /// </summary>
+    public long EntriesWithinShares => Volatile.Read(ref _entriesWithinShares);
+
+    /// <summary>Gets the estimated bytes of all tenants together, counted like <see cref="EntriesWithinShares"/>.</summary>
+    public long BytesWithinShares => Volatile.Read(ref _bytesWithinShares);
 
     /// <summary>Gets the number of tenants with accounting. For tests.</summary>
     public int TenantCount => _tenants.Count;
@@ -77,6 +92,13 @@ internal sealed class TenantShares
         }
     }
 
+    /// <summary>Adds the change of one tenant to the totals. Caller holds the lock of that tenant's usage.</summary>
+    public void AddWithinShares(long entries, long bytes)
+    {
+        Interlocked.Add(ref _entriesWithinShares, entries);
+        Interlocked.Add(ref _bytesWithinShares, bytes);
+    }
+
     /// <summary>Returns the tenant's usage, or <see langword="null"/> when it holds nothing.</summary>
     public TenantUsage? Find(string tenantId) => _tenants.GetValueOrDefault(tenantId);
 
@@ -114,13 +136,17 @@ internal sealed class TenantShares
             held.Bytes += entry.EstimatedBytes;
         }
 
+        long entriesWithinShares = 0;
+        long bytesWithinShares = 0;
         bool matches = expected.Count == _tenants.Count;
         foreach ((string tenant, (int count, long bytes)) in expected)
         {
             matches &= Find(tenant) is { } usage && usage.Count == count && usage.Bytes == bytes && usage.Clock.Length >= count;
+            entriesWithinShares += Math.Min(count, MaxEntries);
+            bytesWithinShares += Math.Min(bytes, MaxBytes);
         }
 
-        if (!matches)
+        if (!matches || entriesWithinShares != EntriesWithinShares || bytesWithinShares != BytesWithinShares)
         {
             throw new InvalidOperationException(InMemoryConstants.Messages.TenantUsageDrifted);
         }

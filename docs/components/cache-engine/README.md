@@ -246,13 +246,13 @@ The reprieve budget is `count + 16` (`InMemoryConstants.Store.EvictionReprieveSl
 
 One queue for the whole cache means that a tenant that writes a lot evicts everyone. With `MaxTenantShare`, the entries of one `TenantId`, over all its scopes, may hold at most that share of `MaxEntries` and of `MaxBytes`, whichever are set. The share is rounded down.
 
-After a write, the steps above run first for the tenant that wrote, if it is over its share, and then for the whole cache. For the tenant they use a CLOCK queue of its own entries, whatever policy the cache has, so no live entry of another tenant is evicted in that step.
+After a write, the steps above run first for the tenant that wrote, if it is over its share, and then for the whole cache. For the tenant they use a CLOCK queue of its own entries, whatever policy the cache has, so no live entry of another tenant is evicted in that step. In the step for the whole cache, a tenant that is over its share counts for its share only: its own step removes the rest.
 
 It is a cap, not a reservation. What it does **not** promise:
 
-- Shares that add up to more than 1 can still fill the cache. Then the eviction of the whole cache applies to everyone, quiet tenants included. To rule that out, keep the share times the number of tenants at 1 or less.
+- Shares that add up to more than 1 can still fill the cache. Then the eviction of the whole cache applies to everyone, quiet tenants included. To rule that out, keep the share times the number of tenants at 1 or less. That also holds when many threads write at once.
 - A tenant cannot use more than its share, even when the rest of the cache is empty.
-- Like the other limits, it can be exceeded briefly under concurrent writes.
+- Like the other limits, it can be exceeded briefly under concurrent writes. Other tenants lose no entries because of that.
 
 An entry larger than the tenant's share of `MaxBytes` is rejected as too large. The accounting (`Eviction/TenantShares.cs`) exists only with the option on, and only for tenants that have entries. The reasons and the measured cost are in [ADR 0030](../../decisions/0030-a-tenant-share-is-a-cap-not-a-reservation.md).
 

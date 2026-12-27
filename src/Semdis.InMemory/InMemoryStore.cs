@@ -96,6 +96,10 @@ public partial class InMemoryStore : ISemdisStore
     // * With MaxTenantShare, an entry is in two queues: the eviction policy's and its tenant's. Whichever yields it first, unlinking
     //   it empties the box that both hold, so the other one skips it. The hit flag is shared too: a pass of either queue spends it.
     //   A tenant's usage goes up and down with _count, under the partition write lock.
+    // * With MaxTenantShare, the global eviction does not compare _count and _bytes with the limits but the totals of _tenantShares,
+    //   where each tenant counts for at most its share. Between a write that takes a tenant over its share and the eviction that
+    //   follows, the cache can be over a limit, and another writer must not take an entry of a quiet tenant for that. Once no tenant
+    //   is over its share both are equal, so the limits still hold when the writers are done.
 
     private readonly TimeProvider _time;
     private readonly IQuestionNormalizer _normalizer;
@@ -166,10 +170,10 @@ public partial class InMemoryStore : ISemdisStore
         _maxBytes = options.MaxBytes;
         _maxEntryBytes = options.MaxEntryBytes ?? options.MaxBytes;
         _tenantShares = TenantShares.Create(options);
-        if (_tenantShares?.MaxBytes is long tenantBytes)
+        if (_tenantShares is not null && _maxEntryBytes is long entryBytes)
         {
             // A larger entry could never stay: it would evict everything its tenant has, and then itself.
-            _maxEntryBytes = Math.Min(tenantBytes, _maxEntryBytes ?? tenantBytes);
+            _maxEntryBytes = Math.Min(_tenantShares.MaxBytes, entryBytes);
         }
 
         _keepSources = options.KeepSources;
@@ -1040,8 +1044,8 @@ public partial class InMemoryStore : ISemdisStore
     private bool OverBudget(TenantUsage? tenant) =>
         tenant is not null
             ? tenant.IsOverShare
-            : (_maxEntries is int maxEntries && Volatile.Read(ref _count) > maxEntries)
-                || (_maxBytes is long maxBytes && Volatile.Read(ref _bytes) > maxBytes);
+            : (_maxEntries is int maxEntries && (_tenantShares?.EntriesWithinShares ?? Volatile.Read(ref _count)) > maxEntries)
+                || (_maxBytes is long maxBytes && (_tenantShares?.BytesWithinShares ?? Volatile.Read(ref _bytes)) > maxBytes);
 
     /// <summary>
     /// Evicts with the eviction policy until the store is within its limits. With a <paramref name="tenant"/>, evicts only entries of

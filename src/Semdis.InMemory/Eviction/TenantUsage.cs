@@ -4,9 +4,8 @@ using Semdis.InMemory.Constants;
 namespace Semdis.InMemory.Eviction;
 
 /// <summary>What one tenant holds in the store, over all its scopes, and the CLOCK queue of its entries.</summary>
-/// <param name="maxEntries">The most entries the tenant may hold.</param>
-/// <param name="maxBytes">The most estimated bytes the tenant may hold.</param>
-internal sealed class TenantUsage(long maxEntries, long maxBytes)
+/// <param name="shares">The accounting this usage is part of, which knows the share of a tenant.</param>
+internal sealed class TenantUsage(TenantShares shares)
 {
     private readonly Lock _usageLock = new();
     private int _count;
@@ -17,7 +16,7 @@ internal sealed class TenantUsage(long maxEntries, long maxBytes)
 
     public long Bytes => Volatile.Read(ref _bytes);
 
-    public bool IsOverShare => Count > maxEntries || Bytes > maxBytes;
+    public bool IsOverShare => Count > shares.MaxEntries || Bytes > shares.MaxBytes;
 
     public ClockEvictionPolicy Clock { get; } = new(InMemoryConstants.EvictionQueue.TenantQueueSlack);
 
@@ -34,8 +33,7 @@ internal sealed class TenantUsage(long maxEntries, long maxBytes)
                 return false;
             }
 
-            _count++;
-            _bytes += entry.EstimatedBytes;
+            Change(1, entry.EstimatedBytes);
         }
 
         // Outside the lock, so the two leaf locks never nest. The usage cannot close meanwhile: it counts this entry,
@@ -50,9 +48,18 @@ internal sealed class TenantUsage(long maxEntries, long maxBytes)
     {
         lock (_usageLock)
         {
-            _count--;
-            _bytes -= entry.EstimatedBytes;
+            Change(-1, -entry.EstimatedBytes);
             return _closed = _count == 0;
         }
+    }
+
+    // Caller holds _usageLock, so the changes of one tenant reach the totals in order and it never counts there for more than its share.
+    private void Change(int entries, long bytes)
+    {
+        long entriesBefore = Math.Min(_count, shares.MaxEntries);
+        long bytesBefore = Math.Min(_bytes, shares.MaxBytes);
+        _count += entries;
+        _bytes += bytes;
+        shares.AddWithinShares(Math.Min(_count, shares.MaxEntries) - entriesBefore, Math.Min(_bytes, shares.MaxBytes) - bytesBefore);
     }
 }

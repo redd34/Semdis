@@ -133,6 +133,27 @@ public sealed class TenantShareTests
         cache.ValidateInvariants();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_Tenant_Over_Its_Share_For_A_Moment_Does_Not_Make_Another_Write_Evict_Other_Tenants(bool limitBytes)
+    {
+        long size = Put(TestData.Cache(), s_noisy, "n0").EstimatedBytes;
+        var policy = new PausingPolicy("n2");
+        InMemoryStore cache = Cache(0.5, maxEntries: limitBytes ? null : 4, maxBytes: limitBytes ? size * 4 : null, policy: policy);
+        CacheEntry first = Put(cache, s_quiet, "q0");
+        Put(cache, s_noisy, "n0");
+        Put(cache, s_noisy, "n1");
+
+        // "n2" is counted, and its tenant has not evicted for it yet, when the quiet tenant fills its own share.
+        CacheEntry? second = null;
+        policy.WhilePaused = () => second = Put(cache, s_quiet, "q1");
+        Put(cache, s_noisy, "n2");
+
+        Assert.Equal("q0 q1", Left(cache, s_quiet, first, second!));
+        Assert.Equal(4, cache.Count);
+    }
+
     [Fact]
     public void The_Configured_Policy_Still_Decides_The_Evictions_Of_The_Whole_Cache()
     {
@@ -379,4 +400,21 @@ public sealed class TenantShareTests
     [Fact]
     public void A_Share_Of_Less_Than_One_Entry_Throws_At_Construction() =>
         Assert.Contains("at least one entry", Assert.Throws<ArgumentException>(() => Cache(0.3, maxEntries: 3)).Message, StringComparison.Ordinal);
+
+    /// <summary>Runs an action on another thread while the store adds one given entry, which is between counting it and evicting for it.</summary>
+    private sealed class PausingPolicy(string question) : ClockEvictionPolicy
+    {
+        public Action WhilePaused { get; set; } = () => { };
+
+        public override void OnAdded(CacheEntry entry, int liveCount)
+        {
+            base.OnAdded(entry, liveCount);
+            if (entry.Question == question)
+            {
+                var other = new Thread(() => WhilePaused()) { IsBackground = true };
+                other.Start();
+                Assert.True(other.Join(TimeSpan.FromSeconds(30)), "The other write did not finish in time.");
+            }
+        }
+    }
 }
