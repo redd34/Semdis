@@ -13,9 +13,11 @@ internal ref struct HnswSearch : IDisposable
     private readonly HnswSlots _slots;
     private readonly ReadOnlySpan<float> _query;
     private readonly int _breadth;
+    private readonly int _mostExpired;
     private readonly int _visitedLength;
     private readonly ulong[] _visited;
     private ScoredNodeHeap _open;
+    private int _expired;
 
     // Scores are negated, so the worst of the results is on top.
     private ScoredNodeHeap _results;
@@ -31,6 +33,7 @@ internal ref struct HnswSearch : IDisposable
         _slots = slots;
         _query = query;
         _breadth = breadth;
+        _mostExpired = slots.Count / InMemoryConstants.HnswIndex.SlotsPerExpiredNode;
         _visitedLength = (nodes.IdCount + 63) / 64;
         _visited = ArrayPool<ulong>.Shared.Rent(_visitedLength);
         _open = new ScoredNodeHeap(InMemoryConstants.HnswIndex.InitialOpenNodes);
@@ -86,21 +89,27 @@ internal ref struct HnswSearch : IDisposable
 
     /// <summary>
     /// Collects the best nodes on one level. An expired node is walked through like any other but does not become a result, so the walk goes on
-    /// until it has enough live ones, however many expired ones lie in front of them.
+    /// until it has enough live ones. It gives up when it has met so many expired ones that a scan of every slot is the shorter way.
     /// </summary>
     /// <param name="start">A node on the level.</param>
     /// <param name="level">The level.</param>
     /// <param name="expiresAtTimestamps">When each slot expires; empty when no slot counts as expired.</param>
     /// <param name="now">The current timestamp.</param>
-    /// <returns>The nodes, in no useful order, with their scores negated. Valid until the next search.</returns>
+    /// <returns>The nodes, in no useful order, with their scores negated; none after giving up. Valid until the next search.</returns>
     public Span<ScoredNode> Collect(int start, int level, ReadOnlySpan<long> expiresAtTimestamps, long now)
     {
         _visited.AsSpan(0, _visitedLength).Clear();
         _open.Clear();
         _results.Clear();
+        _expired = 0;
         Visit(start, expiresAtTimestamps, now);
         while (_open.Count > 0)
         {
+            if (_expired > _mostExpired)
+            {
+                return [];
+            }
+
             ScoredNode nearest = _open.Pop();
             if (_results.Count == _breadth && nearest.Score < -_results.Top.Score)
             {
@@ -143,6 +152,7 @@ internal ref struct HnswSearch : IDisposable
         _open.Push(new ScoredNode(score, node));
         if (_slots.FindFirstLive(node, expiresAtTimestamps, now) == HnswNodes.None)
         {
+            _expired++;
             return;
         }
 

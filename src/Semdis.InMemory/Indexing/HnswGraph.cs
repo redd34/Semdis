@@ -119,7 +119,7 @@ internal sealed class HnswGraph
     /// <param name="now">The current timestamp.</param>
     /// <param name="slot">The slot found.</param>
     /// <param name="raw">Its raw score.</param>
-    /// <returns><see langword="false"/> when no live vector was found.</returns>
+    /// <returns><see langword="false"/> when no live vector was found or too many expired ones were in the way: only a scan can then tell the best one.</returns>
     public bool TryFindBest(ReadOnlySpan<float> query, int breadth, ReadOnlySpan<long> expiresAtTimestamps, long now, out int slot, out float raw)
     {
         slot = -1;

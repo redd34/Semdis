@@ -13,6 +13,7 @@ namespace Semdis.InMemory.Indexing;
 /// <para>
 /// A scope below the minimum size has no graph and is scanned, with exact answers. From that size each write links a few of the vectors that are
 /// not linked yet, so no single write pays for them all, and lookups scan until the graph is complete. The graph is dropped below half that size.
+/// A lookup also scans when it meets too many expired vectors in the graph, so expired ones cannot make it much slower than a scan.
 /// </para>
 /// <para>
 /// Removing a vector takes it out of the graph at once and links its neighbours to each other. Nothing is left behind and the graph is never rebuilt.
@@ -27,7 +28,7 @@ public class HnswVectorIndex : IVectorIndex
     private readonly int _searchCandidates;
     private HnswGraph? _graph;
 
-    // Every slot before this one is in the graph.
+    // Every slot before this one is in the graph, and it is the end of the index when they all are.
     private int _firstUnlinked;
 
     /// <summary>Initializes a new instance of the <see cref="HnswVectorIndex"/> class.</summary>
@@ -54,6 +55,9 @@ public class HnswVectorIndex : IVectorIndex
     /// <summary>Gets a value indicating whether every vector is in the graph, so lookups use it.</summary>
     internal bool IsGraphComplete => _graph is { } graph && graph.Count == Count;
 
+    /// <summary>Gets the slot at which the next write starts to look for vectors that are not in the graph.</summary>
+    internal int FirstUnlinked => _firstUnlinked;
+
     /// <inheritdoc/>
     public int Add(float[] unitVector)
     {
@@ -70,6 +74,7 @@ public class HnswVectorIndex : IVectorIndex
         ThrowIfWrongLength(unitVector, nameof(unitVector));
         Unlink(slot);
         _flat.Replace(slot, unitVector);
+        _firstUnlinked = Math.Min(_firstUnlinked, slot);
         LinkSome();
     }
 
@@ -83,12 +88,17 @@ public class HnswVectorIndex : IVectorIndex
         {
             graph.Move(moved, slot);
         }
+        else if (moved >= 0)
+        {
+            _firstUnlinked = Math.Min(_firstUnlinked, slot);
+        }
 
         if (2L * Count < _minEntries)
         {
             DropGraph();
         }
 
+        SkipLinked();
         return moved;
     }
 
@@ -103,23 +113,15 @@ public class HnswVectorIndex : IVectorIndex
     public bool TryFindBest(ReadOnlySpan<float> query, float queryNorm, float minScore, ReadOnlySpan<long> expiresAtTimestamps, long now, out VectorMatch best)
     {
         ThrowIfWrongLength(query, nameof(query));
-        if (!IsGraphComplete)
+        if (!IsGraphComplete || !_graph!.TryFindBest(query, _searchCandidates, expiresAtTimestamps, now, out int slot, out float raw))
         {
             return _flat.TryFindBest(query, queryNorm, minScore, expiresAtTimestamps, now, out best);
         }
 
-        if (_graph!.TryFindBest(query, _searchCandidates, expiresAtTimestamps, now, out int slot, out float raw))
-        {
-            float similarity = CosineUnitScorer.Finish(raw, queryNorm);
-            if (similarity >= minScore)
-            {
-                best = new VectorMatch(slot, similarity);
-                return true;
-            }
-        }
-
-        best = default;
-        return false;
+        float similarity = CosineUnitScorer.Finish(raw, queryNorm);
+        bool found = similarity >= minScore;
+        best = found ? new VectorMatch(slot, similarity) : default;
+        return found;
     }
 
     /// <summary>
@@ -136,7 +138,7 @@ public class HnswVectorIndex : IVectorIndex
         try
         {
             _graph ??= new HnswGraph(_flat, _layout, _buildCandidates);
-            for (int linked = 0; linked < InMemoryConstants.HnswIndex.LinkedPerWrite && _firstUnlinked < Count; _firstUnlinked++)
+            for (int linked = 0; linked < InMemoryConstants.HnswIndex.LinkedPerWrite && !IsGraphComplete; _firstUnlinked++)
             {
                 if (!_graph.Contains(_firstUnlinked))
                 {
@@ -144,6 +146,8 @@ public class HnswVectorIndex : IVectorIndex
                     linked++;
                 }
             }
+
+            SkipLinked();
         }
         catch (OutOfMemoryException)
         {
@@ -158,8 +162,17 @@ public class HnswVectorIndex : IVectorIndex
         {
             graph.Remove(slot);
         }
+    }
 
-        _firstUnlinked = Math.Min(_firstUnlinked, slot);
+    /// <summary>
+    /// Once every vector is linked, only a new slot can need links. Without this, the next write would look at every slot after the last one that changed.
+    /// </summary>
+    private void SkipLinked()
+    {
+        if (IsGraphComplete)
+        {
+            _firstUnlinked = Count;
+        }
     }
 
     private void DropGraph()

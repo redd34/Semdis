@@ -39,11 +39,11 @@ public sealed class HnswIndexMemoryTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)] // so many nodes to walk through that the first buffer is too small
-    public void A_Lookup_Allocates_Nothing(bool mostExpired)
+    [InlineData(2 * Count, false)]
+    [InlineData(12 * Count, true)] // the walk meets so many nodes before it gives up that the first buffer is too small
+    public void A_Lookup_Allocates_Nothing(int count, bool mostExpired)
     {
-        HnswVectorIndex index = CreateFilled();
+        HnswVectorIndex index = CreateFilled(count);
         float[] query = Noise(new Random(3), Dimensions);
         long[] expiresAt = new long[index.Count];
         Array.Fill(expiresAt, mostExpired ? 0 : long.MaxValue);
@@ -59,7 +59,7 @@ public sealed class HnswIndexMemoryTests
     [Fact]
     public void A_Removal_Allocates_Nothing()
     {
-        HnswVectorIndex index = CreateFilled();
+        HnswVectorIndex index = CreateFilled(2 * Count);
 
         long allocated = LeastAllocatedBy(() =>
         {
@@ -106,10 +106,10 @@ public sealed class HnswIndexMemoryTests
         return [.. vectors.Select(vector => new WeakReference(vector))];
     }
 
-    private static HnswVectorIndex CreateFilled()
+    private static HnswVectorIndex CreateFilled(int count)
     {
-        var index = new HnswVectorIndex(Dimensions, new HnswIndexOptions { MinEntries = 128 });
-        Fill(index, Vectors(2 * Count));
+        var index = new HnswVectorIndex(Dimensions, new HnswIndexOptions { MinEntries = 128, BuildCandidates = 16 });
+        Fill(index, Vectors(count));
         Assert.True(index.IsGraphComplete);
         return index;
     }

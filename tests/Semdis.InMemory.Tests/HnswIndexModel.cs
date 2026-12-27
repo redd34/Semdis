@@ -80,6 +80,7 @@ internal sealed class HnswIndexModel(int dimensions, HnswIndexOptions options)
     public void AssertSound()
     {
         Assert.True(Hnsw.IsGraphComplete);
+        Assert.Equal(Count, Hnsw.FirstUnlinked); // or the next write walks past slots that need nothing, more of them in a larger scope
         HnswGraph graph = Hnsw.Graph!;
         HnswNodes nodes = graph.Nodes;
         int[] all = [.. Enumerable.Range(0, nodes.IdCount).Where(nodes.Exists)];

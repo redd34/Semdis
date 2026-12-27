@@ -222,6 +222,12 @@ internal static class InMemoryConstants
         /// </summary>
         internal const int MaxHandovers = 32;
 
+        /// <summary>
+        /// A lookup gives up on the graph and scans when it has met more than one expired node for this many slots. A node in the graph takes about as
+        /// long as 7 vectors in a scan, so by then the walk has taken about as long as the scan will.
+        /// </summary>
+        internal const int SlotsPerExpiredNode = 8;
+
         /// <summary>The room for nodes still to be looked at when a search starts. It grows when many expired entries are in the way.</summary>
         internal const int InitialOpenNodes = 1024;
 

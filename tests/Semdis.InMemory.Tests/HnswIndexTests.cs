@@ -151,6 +151,30 @@ public sealed class HnswIndexTests
         Assert.True(model.FindsTheBest(query, 0.8f));
     }
 
+    /// <summary>A walk through every expired vector would take several times as long as the scan.</summary>
+    [Theory]
+    [InlineData(150, true)]
+    [InlineData(500, false)]
+    public void A_Lookup_Walks_Past_Some_Expired_Neighbours_And_Scans_When_There_Are_Too_Many(int expired, bool walks)
+    {
+        var random = new Random(14);
+        var model = new HnswIndexModel(Dimensions, new HnswIndexOptions { MinEntries = 1, SearchCandidates = 10 });
+        float[] query = Noise(random, Dimensions);
+        long[] expiresAt = new long[1500];
+        for (int i = 0; i < expiresAt.Length; i++)
+        {
+            bool near = i < expired;
+            model.Add(near ? Near(random, query, 0.2f) : Noise(random, Dimensions), near);
+            expiresAt[i] = near ? HnswIndexModel.Now : long.MaxValue;
+        }
+
+        model.Replace(700, Near(random, query, 0.5f)); // farther away than all the expired ones
+
+        Assert.Equal(walks, model.Hnsw.Graph!.TryFindBest(query, breadth: 10, expiresAt, HnswIndexModel.Now, out int slot, out _));
+        Assert.Equal(walks ? 700 : -1, slot);
+        Assert.True(model.FindsTheBest(query, 0.8f));
+    }
+
     [Fact]
     public void A_Scope_Where_Everything_Expired_Has_No_Match()
     {

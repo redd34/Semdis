@@ -122,15 +122,15 @@ Run on 28 December 2026 on an **Apple M1 Pro** (macOS 15.7, .NET 10.0.16), one t
 
 | Vectors, 384 dimensions | Threshold | Flat scan | Two-step | HNSW |
 |---|---:|---:|---:|---:|
-| 29,000 real, all-MiniLM-L6-v2 | 0.80 | 1,683 us (2,057) | 126 us (149) | 206 us (309) |
-| | 0.90 | 1,684 us (2,321) | 126 us (142) | 204 us (298) |
-| | 0.95 | 1,686 us (2,009) | 122 us (135) | 202 us (286) |
-| 29,000 real, bge-small-en-v1.5 | 0.80 | 1,749 us (3,459) | 362 us (859) | 257 us (428) |
-| | 0.90 | 1,732 us (3,488) | 182 us (348) | 269 us (443) |
-| | 0.95 | 1,756 us (3,090) | 180 us (376) | 266 us (435) |
-| 100,000 **made up** | 0.80 | 5,734 us (8,009) | 809 us (914) | 227 us (381) |
-| | 0.90 | 5,734 us (7,987) | 813 us (825) | 230 us (375) |
-| | 0.95 | 5,735 us (8,014) | 812 us (910) | 224 us (368) |
+| 29,000 real, all-MiniLM-L6-v2 | 0.80 | 2,148 us (3,801) | 170 us (216) | 211 us (303) |
+| | 0.90 | 2,148 us (3,803) | 159 us (185) | 209 us (293) |
+| | 0.95 | 2,148 us (3,794) | 158 us (191) | 211 us (291) |
+| 29,000 real, bge-small-en-v1.5 | 0.80 | 2,149 us (3,408) | 365 us (584) | 212 us (297) |
+| | 0.90 | 2,151 us (3,417) | 159 us (173) | 209 us (282) |
+| | 0.95 | 2,151 us (3,572) | 158 us (200) | 212 us (299) |
+| 99,800 **made up** | 0.80 | 7,386 us (12,288) | 853 us (931) | 245 us (368) |
+| | 0.90 | 7,390 us (12,310) | 858 us (880) | 256 us (422) |
+| | 0.95 | 7,395 us (12,292) | 900 us (1,097) | 246 us (365) |
 
 The made-up vectors are 500 topics, with groups of three similar questions around each topic. Real questions are less regular, so take these rows as a guide to the time, not to how many matches are missed.
 
@@ -138,11 +138,29 @@ The made-up vectors are 500 topics, with groups of three similar questions aroun
 
 | Vectors | Two-step, insert | Two-step, removal | HNSW, insert | HNSW, removal |
 |---|---:|---:|---:|---:|
-| 29,000 real, all-MiniLM-L6-v2 | 0.8 us (0.9) | 0.1 us (0.3) | 358 us (675) | 124 us (313) |
-| 29,000 real, bge-small-en-v1.5 | 0.8 us (1.8) | 0.3 us (4.2) | 453 us (943) | 132 us (406) |
-| 100,000 made up | 0.7 us (0.8) | under 0.1 us (0.2) | 528 us (1,048) | 282 us (429) |
+| 29,000 real, all-MiniLM-L6-v2 | 1.0 us (3.5) | 0.2 us (3.9) | 359 us (701) | 148 us (377) |
+| 29,000 real, bge-small-en-v1.5 | 1.0 us (3.6) | 0.2 us (4.0) | 369 us (725) | 135 us (395) |
+| 99,800 made up | 1.0 us (1.1) | 0.2 us (0.4) | 402 us (994) | 138 us (469) |
 
-**Missed matches.** In every row above all three indexes gave the same answers for all 200 queries. Without a threshold, the HNSW index found the nearest entry for 198 of 200 queries on real data, for both models. A larger run with 25,400 stored and 2,000 other questions (all-MiniLM-L6-v2) shows what `SearchCandidates` does. 919 of the queries have a match at 0.80 or higher:
+**Removing many entries at once.** `RemoveByTag` of half the entries of a scope, one run each. The longest lookup on another thread took as long, because it had to wait:
+
+| Entries | Flat scan | Two-step | HNSW |
+|---|---:|---:|---:|
+| 28,000 real, all-MiniLM-L6-v2 | 18 ms | 15 ms | 2,036 ms |
+| 100,000 made up | 51 ms | 54 ms | 7,951 ms |
+
+**Expired entries that are still in the scope.** 28,000 real questions (all-MiniLM-L6-v2), 300 queries at 0.80, median with the 99th percentile in brackets. The answers were the same in every row. When nearly everything has expired, the HNSW index gives up on its graph and scans:
+
+| Expired | Flat scan | HNSW |
+|---:|---:|---:|
+| none | 2,086 us (3,449) | 185 us (270) |
+| 50% | 2,070 us (3,315) | 320 us (475) |
+| 90% | 2,079 us (3,340) | 1,224 us (2,051) |
+| 95% | 2,081 us (3,444) | 2,331 us (3,614) |
+| 99% | 2,107 us (3,338) | 3,091 us (4,405) |
+| all | 2,071 us (3,321) | 3,011 us (4,306) |
+
+**Missed matches.** In the first table all three indexes gave the same answers for all 200 queries in every row. Without a threshold, the HNSW index found the nearest entry for 198 of 200 queries on real data, for both models. A larger run with 25,400 stored and 2,000 other questions (all-MiniLM-L6-v2) shows what `SearchCandidates` does. 919 of the queries have a match at 0.80 or higher:
 
 | `SearchCandidates` | Median lookup | Matches missed at 0.80 | Nearest entry not found, without a threshold | The same two, after 60,000 random entries were removed and added again |
 |---:|---:|---:|---:|---:|
@@ -150,17 +168,18 @@ The made-up vectors are 500 topics, with groups of three similar questions aroun
 | 32 | 163 us | 0 | 33 | 1 and 32 |
 | 64 (default) | 268 us | 0 | 12 | 0 and 9 |
 
-This command runs the comparison of the first two tables on real questions, and counts the different answers:
+These commands print the rows for real questions of the first two tables, and count the different answers:
 
 ```sh
-dotnet run -c Release --project eval/Semdis.Eval -- --search 29200
+dotnet run -c Release --project eval/Semdis.Eval -- --search 29200                      # all-MiniLM-L6-v2
+dotnet run -c Release --project eval/Semdis.Eval -- --search 29200 --model bge-small
 ```
 
-The bge-small rows are its output. The all-MiniLM-L6-v2 and the made-up rows come from the same comparison code, started by a small program that is not in the repository, on saved vectors. The run with 2,000 queries comes from another such program.
+The made-up rows come from the same comparison code, started by a small program that is not in the repository. The tables about removals, expired entries and `SearchCandidates` come from other such programs.
 
-Each comparison was run two or three times, and the tables show the last run, when the machine was least busy. The other runs had medians up to about 50% higher, once three times higher, and some far higher 99th percentiles. No run had a different answer at any of the thresholds.
+The comparison was run twice on the real questions and once on the made-up vectors. The tables show the second run. The medians of the HNSW index in the first run were within 10% of it.
 
-> **Not measured on x64**, and not with 100,000 real questions.
+> **Not measured on x64**, not with 100,000 real questions, and not in larger scopes.
 
 ### Normalization overhead (exact lookups)
 

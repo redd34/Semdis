@@ -98,7 +98,7 @@ Lookups on the cache hot path must allocate nothing. These tests read `GC.GetAll
 |---|---|
 | `ComponentAllocationTests.Lookups_Allocate_Zero_Bytes_With_Guard_Observing_Policy_And_Gated_Index` (InMemory.Tests) | Exact and similar lookups allocate zero bytes even when every replaceable component is plugged in. |
 | `TwoStepIndexMemoryTests.A_Lookup_Allocates_Nothing` (InMemory.Tests) | The two-step index allocates nothing, with the query buffer on the stack and from the pool. |
-| `HnswIndexMemoryTests.A_Lookup_Allocates_Nothing` (InMemory.Tests) | The same for the HNSW index, also when most entries have expired. A removal allocates nothing either. |
+| `HnswIndexMemoryTests.A_Lookup_Allocates_Nothing` (InMemory.Tests) | The same for the HNSW index, also when so many entries have expired that it scans. A removal allocates nothing either. |
 | `CoverageComponentInvocationTests.Injected_Components_Are_Invoked_And_Lookups_Stay_Allocation_Free` (Tests) | The same through the dependency-injection facade, and the injected components really ran. |
 | `SemdisTests.An_Exact_Hit_Through_The_Facade_Allocates_Nothing` (Tests) | A facade exact hit allocates nothing. |
 | `BypassZeroWorkTests` (Extensions.AI.Tests) | A bypassed chat request does zero cache, embedding and resolver work, and a bypass is allocation-checked. |
