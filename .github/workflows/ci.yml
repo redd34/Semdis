@@ -107,10 +107,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: |
-            Directory.Packages.props
-            **/*.csproj
+          # No package cache: it would share its key with build-test, which restores other versions.
 
       - name: Build with the lowest dependency versions the packages allow
         run: dotnet build Semdis.slnx --configuration Release -p:SemdisFloorDependencies=true
@@ -118,7 +115,10 @@ jobs:
       - name: Test
         shell: bash
         # The projects that start database containers are left out: build-test runs them, and once is enough for their cost.
+        # A failure does not stop the loop, so the log shows every project.
         run: |
+          failed=0
           for project in $(grep -L Testcontainers tests/*.Tests/*.csproj); do
-            dotnet test --project "$project" --configuration Release --no-build
+            dotnet test --project "$project" --configuration Release --no-build || failed=1
           done
+          exit "$failed"
