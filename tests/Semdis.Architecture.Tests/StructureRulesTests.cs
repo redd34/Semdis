@@ -104,6 +104,10 @@ public sealed class StructureRulesTests
         "Semdis.InMemory.Eviction.TenantShares",
         "Semdis.InMemory.Eviction.TenantUsage",
         "Semdis.InMemory.Indexing.CompressedVectors",
+        "Semdis.InMemory.Indexing.HnswGraph",
+        "Semdis.InMemory.Indexing.HnswLinker",
+        "Semdis.InMemory.Indexing.HnswNodes",
+        "Semdis.InMemory.Indexing.HnswSlots",
         // The state machine behind the public store and embedder wrappers.
         "Semdis.Resilience.CircuitBreaker",
         // The table of running misses behind the public scope handle.
@@ -133,6 +137,15 @@ public sealed class StructureRulesTests
         "Semdis.InMemory.Indexing.CompressedQuery",
         "Semdis.InMemory.Indexing.TwoStepLayout",
         "Semdis.InMemory.Indexing.SignedByteDotProduct",
+        // The parts of the HNSW index: its graph, the storage and choice of links, the slots of each node, and the search.
+        "Semdis.InMemory.Indexing.HnswGraph",
+        "Semdis.InMemory.Indexing.HnswLayout",
+        "Semdis.InMemory.Indexing.HnswLinker",
+        "Semdis.InMemory.Indexing.HnswNodes",
+        "Semdis.InMemory.Indexing.HnswSlots",
+        "Semdis.InMemory.Indexing.HnswSearch",
+        "Semdis.InMemory.Indexing.ScoredNode",
+        "Semdis.InMemory.Indexing.ScoredNodeHeap",
         // The state machine behind the public store and embedder wrappers.
         "Semdis.Resilience.CircuitBreaker",
         // The table of running misses behind the public scope handle.

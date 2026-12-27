@@ -79,6 +79,7 @@ This is what you receive inside `AddCache("name", c => ...)`.
 | `UseNormalizer(...)` | `IQuestionNormalizer` for exact matching. |
 | `UseVectorIndex(...)` | `IVectorIndexFactory`. |
 | `UseTwoStepIndex(Action<TwoStepIndexOptions>? configure = null)` | Extension method: the shipped [two-step index](../../extending/indexes-and-algorithms.md#the-two-step-index), faster lookups with the same answers. Sets `UseVectorIndex`, so the last call wins. [Settings](../configuration/README.md#twostepindexoptions). |
+| `UseHnswIndex(Action<HnswIndexOptions>? configure = null)` | Extension method: the shipped approximate [HNSW index](../../extending/indexes-and-algorithms.md#the-hnsw-index) for very large scopes. Sets `UseVectorIndex` too. [Settings](../configuration/README.md#hnswindexoptions). |
 | `UseEvictionPolicy(...)` | `IEvictionPolicy` (the sample uses `ClockEvictionPolicy`). |
 | `UseSizeEstimator(...)` | `ISizeEstimator`. |
 | `UseMatchGuard(...)` | `IMatchGuard`. |
@@ -119,7 +120,7 @@ The code is `SemdisRegistrations.Configure(string? name, SemdisCacheOptions opti
 - Configuration is optional. Without it, layers 1 and 2 are skipped.
 - Layers 3 and 4 beat configuration. So a value set in code overrides `appsettings.json`.
 - Binding uses `IConfiguration.Bind`, which uses reflection. That is why the `Semdis` package is not marked AOT compatible (`IsAotCompatible=false` in `src/Semdis/Semdis.csproj`).
-- Component options (from `ConfigureComponent`) are bound separately from `Caches:{name}:Components:{sectionName}`. `UseTwoStepIndex()` reads `TwoStepIndex` this way.
+- Component options (from `ConfigureComponent`) are bound separately from `Caches:{name}:Components:{sectionName}`. `UseTwoStepIndex()` reads `TwoStepIndex` this way, and `UseHnswIndex()` reads `HnswIndex`.
 - The chat middleware has its own options with the same layering idea. See [configuration](../configuration/README.md) and [chat-middleware](../chat-middleware/README.md).
 
 The full list of options and defaults is on the [configuration](../configuration/README.md) page.
@@ -275,7 +276,7 @@ The code is `src/Semdis/Concurrency/SharedCalls.cs`, and the reasons are in [ADR
 This is a standard NuGet setting, and nothing else changes. `Semdis.InMemory.dll` is no longer in the output. `System.Numerics.Tensors.dll` stays, because `Semdis.Abstractions` uses it.
 
 - **Choose a store for every cache,** with `UseStore` or with an `ISemdisStoreFactory` registered before `AddSemdis`. A cache that still needs the in-memory store fails with an `InvalidOperationException` that names the cache and says what to do. The [startup check](#startup-validation) reports it when the host starts.
-- **`UseTwoStepIndex()` does not compile,** because its options are a type of the engine. It works only with the in-memory store anyway.
+- **`UseTwoStepIndex()` and `UseHnswIndex()` do not compile,** because their options are types of the engine. They work only with the in-memory store anyway.
 - **The line belongs in the application.** In a library it has no effect on the applications that use the library.
 
 `tests/Semdis.NoInMemory.Tests` runs without the assembly, so a change that makes a database-only application need it fails there. The reasons are in [ADR 0029](../../decisions/0029-the-in-memory-engine-is-the-default-and-can-be-left-out.md).

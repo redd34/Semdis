@@ -110,6 +110,9 @@ internal static class SemdisConstants
         /// <summary>The section, under a cache, holding component options.</summary>
         internal const string ComponentsSection = "Components";
 
+        /// <summary>The component section of the HNSW vector index.</summary>
+        internal const string HnswIndexSection = "HnswIndex";
+
         /// <summary>The component section of the two-step vector index.</summary>
         internal const string TwoStepIndexSection = "TwoStepIndex";
     }

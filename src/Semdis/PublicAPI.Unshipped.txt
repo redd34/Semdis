@@ -287,6 +287,7 @@ Semdis.Stores.SourceGuardStore.GetStatsAsync(System.Threading.CancellationToken 
 Semdis.Stores.SourceGuardStore.StoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheEntry!>
 Semdis.Stores.SourceGuardStore.TryStoreAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! question, Semdis.Abstractions.Results.CachedResponse! response, System.ReadOnlyMemory<float> embedding, Semdis.Abstractions.Caching.CacheEntryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.StoreResult>
 Semdis.Stores.StoreCapabilityValidator.StoreCapabilityValidator() -> void
+Semdis.HnswIndexCacheBuilderExtensions
 Semdis.TwoStepIndexCacheBuilderExtensions
 override Semdis.Stores.ComposedStoreCreationContext.<Clone>$() -> Semdis.Stores.ComposedStoreCreationContext!
 override Semdis.Stores.ComposedStoreCreationContext.Equals(object? obj) -> bool
@@ -297,6 +298,7 @@ override Semdis.Stores.InMemoryStoreFactory.CreateStore(Semdis.Abstractions.Stor
 override sealed Semdis.Stores.ComposedStoreCreationContext.Equals(Semdis.Abstractions.Stores.StoreCreationContext? other) -> bool
 static Semdis.Stores.ComposedStoreCreationContext.operator !=(Semdis.Stores.ComposedStoreCreationContext? left, Semdis.Stores.ComposedStoreCreationContext? right) -> bool
 static Semdis.Stores.ComposedStoreCreationContext.operator ==(Semdis.Stores.ComposedStoreCreationContext? left, Semdis.Stores.ComposedStoreCreationContext? right) -> bool
+static Semdis.HnswIndexCacheBuilderExtensions.UseHnswIndex(this Semdis.Interfaces.ISemdisCacheBuilder! builder, System.Action<Semdis.InMemory.Indexing.HnswIndexOptions!>? configure = null) -> Semdis.Interfaces.ISemdisCacheBuilder!
 static Semdis.TwoStepIndexCacheBuilderExtensions.UseTwoStepIndex(this Semdis.Interfaces.ISemdisCacheBuilder! builder, System.Action<Semdis.InMemory.Indexing.TwoStepIndexOptions!>? configure = null) -> Semdis.Interfaces.ISemdisCacheBuilder!
 virtual Semdis.DependencyInjection.SemdisCacheBuilder.UseInMemory() -> Semdis.Interfaces.ISemdisCacheBuilder!
 virtual Semdis.DependencyInjection.SemdisCacheBuilder.UseStore(Semdis.Abstractions.Interfaces.ISemdisStoreFactory! factory) -> Semdis.Interfaces.ISemdisCacheBuilder!

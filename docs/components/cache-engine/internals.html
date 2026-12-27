@@ -51,7 +51,7 @@
       </ul>
       <div class="callout planned">
         <span class="callout-title">Not built yet</span>
-        <p>Approximate indexes (HNSW, IVF) would replace the scan behind <code>IVectorIndexFactory</code>. Today there are two exact indexes: this one and the opt-in <a href="../../extending/indexes-and-algorithms.md#the-two-step-index">two-step index</a>.</p>
+        <p>Other indexes replace the scan behind <code>IVectorIndexFactory</code>. Two ship, both opt-in: the exact <a href="../../extending/indexes-and-algorithms.md#the-two-step-index">two-step index</a>, and the approximate <a href="../../extending/indexes-and-algorithms.md#the-hnsw-index">HNSW index</a> for very large scopes.</p>
       </div>
 
       <h2 id="lookup">3. Lookup decision tree</h2>

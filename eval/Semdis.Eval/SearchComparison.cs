@@ -10,14 +10,17 @@ using Semdis.InMemory.Indexing;
 namespace Semdis.Eval;
 
 /// <summary>
-/// Times the two-step index against the flat scan on real embeddings, one thread, and checks that both give the same slot and score for
-/// every lookup. Run it on the kind of machine you deploy to: the gain depends on the processor and the embedding model.
+/// Times the two-step index and the HNSW index against the flat scan on real embeddings, one thread. The two-step index must give the same slot and
+/// score for every lookup; for the HNSW index, which is approximate, the differences are counted. Run it on the kind of machine you deploy to: the gain
+/// depends on the processor and the embedding model.
 /// </summary>
 public static class SearchComparison
 {
-    /// <summary>Runs the comparison and renders a Markdown table.</summary>
+    /// <summary>Runs the comparison and renders two Markdown tables: lookups, then writes.</summary>
     /// <param name="vectors">At least 1,000 unit-length vectors. Some are held out as queries; the rest are stored.</param>
-    /// <returns>The table, and whether every row passes: the same answers, the wanted speed-up at the median, and no slower at the 99th percentile.</returns>
+    /// <returns>
+    /// The tables, and whether the two-step index passes in every row: the same answers, the wanted speed-up at the median, and no slower at the 99th percentile.
+    /// </returns>
     public static (string Markdown, bool Passed) Run(IReadOnlyList<float[]> vectors)
     {
         ArgumentNullException.ThrowIfNull(vectors);
@@ -35,6 +38,7 @@ public static class SearchComparison
         int dimensions = stored[0].Length;
         IVectorIndex flat = Fill(new FlatVectorIndexFactory(), stored);
         IVectorIndex twoStep = Fill(new TwoStepVectorIndexFactory(), stored);
+        IVectorIndex hnsw = Fill(new HnswVectorIndexFactory(new HnswIndexOptions { MinEntries = EvalConstants.SearchGate.HnswMinEntries }), stored);
         long[] expiresAt = new long[stored.Length];
         Array.Fill(expiresAt, long.MaxValue);
 
@@ -44,17 +48,63 @@ public static class SearchComparison
         {
             (double[] flatTimes, VectorMatch?[] expected) = Time(flat, queries, threshold, expiresAt);
             (double[] twoStepTimes, VectorMatch?[] actual) = Time(twoStep, queries, threshold, expiresAt);
-            int different = expected.Zip(actual).Count(pair => pair.First != pair.Second);
+            (double[] hnswTimes, VectorMatch?[] approximate) = Time(hnsw, queries, threshold, expiresAt);
+            int different = CountDifferent(expected, actual);
             double speedup = Percentile(flatTimes, 0.5) / Percentile(twoStepTimes, 0.5);
             passed &= different == 0
                 && speedup >= EvalConstants.SearchGate.RequiredSpeedup
                 && Percentile(twoStepTimes, 0.99) <= Percentile(flatTimes, 0.99);
             table.AppendLine(string.Create(
                 CultureInfo.InvariantCulture,
-                $"| {stored.Length:N0} x {dimensions} | {threshold:F2} | {expected.Take(queries.Length).Count(match => match is not null)} | {Percentile(flatTimes, 0.5):N0} ({Percentile(flatTimes, 0.99):N0}) | {Percentile(twoStepTimes, 0.5):N0} ({Percentile(twoStepTimes, 0.99):N0}) | {speedup:F1}x | {different} |"));
+                $"| {stored.Length:N0} x {dimensions} | {threshold:F2} | {expected.Take(queries.Length).Count(match => match is not null)} | {Percentile(flatTimes, 0.5):N0} ({Percentile(flatTimes, 0.99):N0}) | {Percentile(twoStepTimes, 0.5):N0} ({Percentile(twoStepTimes, 0.99):N0}) | {speedup:F1}x | {different} | {Percentile(hnswTimes, 0.5):N0} ({Percentile(hnswTimes, 0.99):N0}) | {CountDifferent(expected, approximate)} |"));
+        }
+
+        table.Append(EvalConstants.SearchGate.WritesHeader);
+        VectorMatch?[] best = FindBest(flat, queries, expiresAt);
+        foreach ((string name, IVectorIndex index) in new[] { ("Flat scan", flat), ("Two-step", twoStep), ("HNSW", hnsw) })
+        {
+            int found = queries.Length - CountDifferent(best, FindBest(index, queries, expiresAt));
+            (double[] inserts, double[] removals) = TimeWrites(index, stored);
+            table.AppendLine(string.Create(
+                CultureInfo.InvariantCulture,
+                $"| {name} | {Percentile(inserts, 0.5):N1} ({Percentile(inserts, 0.99):N1}) | {Percentile(removals, 0.5):N1} ({Percentile(removals, 0.99):N1}) | {found} of {queries.Length} |"));
         }
 
         return (table.ToString(), passed);
+    }
+
+    private static int CountDifferent(VectorMatch?[] expected, VectorMatch?[] actual) => expected.Zip(actual).Count(pair => pair.First != pair.Second);
+
+    /// <summary>The nearest entry of every query, however far away it is.</summary>
+    private static VectorMatch?[] FindBest(IVectorIndex index, float[][] queries, long[] expiresAt) =>
+        [.. queries.Select(query => index.TryFindBest(query, TensorPrimitives.Norm(query), minScore: -1f, expiresAt, now: 0, out VectorMatch best) ? best : (VectorMatch?)null)];
+
+    /// <summary>Microseconds per insert and per removal, sorted, in an index that holds every vector but one. Leaves the vectors in another order.</summary>
+    private static (double[] Inserts, double[] Removals) TimeWrites(IVectorIndex index, float[][] stored)
+    {
+        float[][] slots = [.. stored];
+        double[] inserts = new double[EvalConstants.SearchGate.Writes];
+        double[] removals = new double[EvalConstants.SearchGate.Writes];
+        for (int i = -EvalConstants.SearchGate.Writes; i < EvalConstants.SearchGate.Writes; i++)
+        {
+            int slot = (int)((i + EvalConstants.SearchGate.Writes) * EvalConstants.SearchGate.SlotStride % slots.Length);
+            float[] vector = slots[slot];
+            slots[slot] = slots[^1];
+            slots[^1] = vector;
+
+            long start = Stopwatch.GetTimestamp();
+            index.RemoveAt(slot);
+            double removal = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
+            start = Stopwatch.GetTimestamp();
+            index.Add(vector);
+            double insert = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
+            if (i >= 0)
+            {
+                (inserts[i], removals[i]) = (insert, removal); // the first half only warms up
+            }
+        }
+
+        return ([.. inserts.Order()], [.. removals.Order()]);
     }
 
     private static IVectorIndex Fill(IVectorIndexFactory factory, float[][] vectors)

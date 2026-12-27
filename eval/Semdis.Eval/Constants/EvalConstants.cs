@@ -128,7 +128,16 @@ internal static class EvalConstants
         internal const double RequiredSpeedup = 3;
 
         internal static readonly float[] s_searchThresholds = [0.80f, 0.90f, 0.95f];
-        internal const string TableHeader = "| Vectors | Threshold | Hits | Flat scan, us (p99) | Two-step, us (p99) | Speed-up | Different answers |\n|---|---:|---:|---:|---:|---:|---:|\n";
+        internal const string TableHeader = "| Vectors | Threshold | Hits | Flat scan, us (p99) | Two-step, us (p99) | Speed-up | Different answers | HNSW, us (p99) | HNSW, different answers |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n";
+        internal const string WritesHeader = "\n| Index | Insert, us (p99) | Removal, us (p99) | Finds the nearest entry, however far |\n|---|---:|---:|---:|\n";
+
+        /// <summary>The smallest scope the HNSW index accepts for a graph, so it is measured, and not the scan it uses below its minimum.</summary>
+        internal const int HnswMinEntries = 128;
+
+        internal const int Writes = 2000;
+
+        /// <summary>A prime far from any vector count, so the removed slots are spread over the index.</summary>
+        internal const long SlotStride = 1_000_003;
         internal const string NotSupported = "This processor has no fast byte instructions, so the two-step index falls back to the flat scan. Nothing to compare.";
         internal const string TooFew = "--search N needs N different questions in the data, and at least 1000. The dev split has about 73,000; --split train has about 494,000.";
         internal const int MinQuestions = 1000;

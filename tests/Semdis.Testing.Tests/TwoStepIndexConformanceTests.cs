@@ -1,9 +1,6 @@
 using Semdis.Abstractions.Indexing;
 using Semdis.Abstractions.Interfaces;
-using Semdis.Abstractions.Stores;
-using Semdis.Composition;
 using Semdis.InMemory.Indexing;
-using Semdis.Stores;
 using Semdis.Testing.Conformance;
 
 namespace Semdis.Testing.Tests;
@@ -14,17 +11,7 @@ public sealed class TwoStepIndexConformanceTests : SemdisStoreConformanceTests
     public TwoStepIndexConformanceTests() =>
         Assert.SkipUnless(TwoStepVectorIndexFactory.IsHardwareSupported, "This processor always uses the flat scan.");
 
-    public override ISemdisStoreFactory CreateFactory() => new StoreFactory();
-
-    private sealed class StoreFactory : InMemoryStoreFactory
-    {
-        protected override ISemdisStore CreateStore(StoreCreationContext context)
-        {
-            var registry = new ComponentRegistry { VectorIndex = _ => new SpreadingIndexFactory() };
-            var component = new ComponentContext(context.CacheName, context.Services, context.TimeProvider, new SemdisCacheOptions()) { Registry = registry };
-            return base.CreateStore(new ComposedStoreCreationContext(context.CacheName, context.Settings, context.Embedder, context.Services, context.TimeProvider, component));
-        }
-    }
+    public override ISemdisStoreFactory CreateFactory() => new IndexedStoreFactory(new SpreadingIndexFactory());
 
     private sealed class SpreadingIndexFactory : IVectorIndexFactory
     {

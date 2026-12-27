@@ -33,7 +33,7 @@ Rejected:
 ## Consequences
 
 - Nothing changes for applications that do not add the line.
-- In `Semdis`, only `InMemoryStoreFactory` and `UseTwoStepIndex` may use types of the engine. Without the engine, a call to `UseTwoStepIndex` does not compile, because its options type is missing. A library that was compiled with such a call fails with `FileNotFoundException` when it makes it.
+- In `Semdis`, only `InMemoryStoreFactory`, `UseTwoStepIndex` and `UseHnswIndex` may use types of the engine. Without the engine, a call to `UseTwoStepIndex` or `UseHnswIndex` does not compile, because its options type is missing. A library that was compiled with such a call fails with `FileNotFoundException` when it makes it.
 - The application must name the version of `Semdis.InMemory` and keep it equal to that of `Semdis`.
 - The test project takes its references from the solution, not from packages. There the same result needs `Private="false"` on the project reference, so the NuGet line itself is not tested in CI.
 

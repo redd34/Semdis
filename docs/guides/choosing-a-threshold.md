@@ -146,7 +146,7 @@ Options, all optional:
 | `--data file.tsv` | the QQP split above | Your own labelled pairs: a tab-separated file with a header row naming `question1`, `question2` and `is_duplicate` (1 or 0), and optionally `qid1` and `qid2`. |
 | `--out dir` | `artifacts/eval` | Where the CSV files go: `pairs-thresholds.csv`, `pairs-scores.csv` (every pair's score) and `populated-thresholds.csv`. |
 | `--cache dir` | `semdis-eval` under the temp folder | Where the model, the dataset and the vectors of `--search` are kept between runs. |
-| `--search N` | off | Instead of the threshold experiments, compare the speed and the answers of the flat scan and the [two-step index](../extending/indexes-and-algorithms.md#the-two-step-index) on N questions (at least 1,000). |
+| `--search N` | off | Instead of the threshold experiments, compare the speed and the answers of the flat scan, the [two-step index](../extending/indexes-and-algorithms.md#the-two-step-index) and the [HNSW index](../extending/indexes-and-algorithms.md#the-hnsw-index) on N questions (at least 1,000). |
 
 The first run downloads about 90 MB (all-MiniLM-L6-v2), 130 MB (bge-small-en-v1.5) or 600 MB (gte-modernbert-base), plus 42 MB of dataset. Later runs are offline.
 

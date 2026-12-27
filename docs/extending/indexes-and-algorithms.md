@@ -1,6 +1,6 @@
 # Indexes and algorithms
 
-**What this is:** the guide to the parts that decide *which cached entry matches a question*: the vector index (how the nearest neighbour is found), the similarity scorer (the math), the match guard (a last veto), the question normalizer (exact-match keys) and the eviction policy (what to drop when full). Read it when you want a faster or smarter matcher, such as HNSW or IVF, or a simple custom rule. All of these plug into `Semdis.InMemory` today.
+**What this is:** the guide to the parts that decide *which cached entry matches a question*: the vector index (how the nearest neighbour is found), the similarity scorer (the math), the match guard (a last veto), the question normalizer (exact-match keys) and the eviction policy (what to drop when full). Read it when you want a faster or smarter matcher, such as IVF, or a simple custom rule. All of these plug into `Semdis.InMemory` today.
 
 > **Experimental:** `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IQuestionNormalizer`, `QuestionNormalizerBase`, `IEvictionPolicy`, `EvictionPolicyBase`, `ISizeEstimator` and `IQuestionNormalizerFactory` carry `[Experimental("SEMDIS001")]`. Add `<NoWarn>SEMDIS001</NoWarn>` to your project to use them. They may change in any release, and the engine plug-ins among them [stay experimental after 1.0](../../STABILITY.md#experimental-apis). `ISimilarityScorer` is not experimental.
 
@@ -12,7 +12,19 @@ Lookup order for a semantic hit: normalizer (exact key, no embedding) then, on a
 
 ## The vector index
 
-`IVectorIndex` is in `src/Semdis.Abstractions/Interfaces/IVectorIndex.cs`. The default is `FlatVectorIndex<CosineUnitScorer>`, an exhaustive scan (`src/Semdis.InMemory/Indexing/FlatVectorIndex.cs`). `UseTwoStepIndex()` switches to a [faster one with the same answers](#the-two-step-index).
+`IVectorIndex` is in `src/Semdis.Abstractions/Interfaces/IVectorIndex.cs`. The default is `FlatVectorIndex<CosineUnitScorer>`, an exhaustive scan (`src/Semdis.InMemory/Indexing/FlatVectorIndex.cs`). `UseTwoStepIndex()` switches to a [faster one with the same answers](#the-two-step-index), and `UseHnswIndex()` to an [approximate one for very large scopes](#the-hnsw-index).
+
+### Which index to choose
+
+| Entries in one scope | Choose | Why |
+|---|---|---|
+| up to a few hundred | the default flat scan | exact, and it takes only microseconds |
+| up to about 100,000 | `UseTwoStepIndex()` | exact, and writes stay cheap |
+| more | `UseHnswIndex()` | faster lookups, but they can miss a match, an insert takes about 0.4 ms, and [removing many entries at once](#the-hnsw-index) blocks lookups |
+
+With 29,000 real questions both take about the same time, 0.2 to 0.4 ms. With 100,000 **made-up** vectors the HNSW index took 0.25 ms and the two-step index 0.85 ms. We would still take the exact answers at that size. We have not timed the HNSW index with 100,000 real questions, nor any index in a larger scope, so measure your own data before you choose it. The times are for 384 dimensions on an Apple M1 Pro ([all numbers](../engineering/benchmarks.md#hnsw-index)). Count the entries of **one scope**, not of the cache: each tenant and context has an index of its own. A cache has one kind of index, so the last `Use...Index()` call wins.
+
+### The contract
 
 | Member | Contract |
 |---|---|
@@ -69,9 +81,29 @@ The maximum includes the error made by compressing and by rounding, so a vector 
 
 How much faster depends on the processor, the model and the threshold: about 6x to 12x in [our measurements](../engineering/benchmarks.md#flat-scan-against-two-step-index) on an ARM processor, and 3x to 22x on four x64 server processors. Measure on your own server with `dotnet run -c Release --project eval/Semdis.Eval -- --search 29200`.
 
+### The HNSW index
+
+`HnswVectorIndex` (`src/Semdis.InMemory/Indexing/HnswVectorIndex.cs`) finds matches in very large scopes without looking at every entry. Turn it on with `UseHnswIndex()`; the [settings](../components/configuration/README.md#hnswindexoptions) are on the configuration page.
+
+> **It is approximate.** A lookup can miss a stored match. That costs a call to the model, as any miss does. It never gives a wrong answer: the score is the exact one, and an entry below the threshold is never returned.
+
+It keeps a graph, in which every vector is linked to some near ones. A lookup starts at one vector and always goes on to the nearest one it has seen, until the best 64 (`SearchCandidates`) do not get better. Some vectors are also on higher levels with fewer vectors and longer links, so the first steps cover a long way.
+
+What you should know:
+
+- **Scopes under `MinEntries` (10,000) are scanned** and stay exact. When a scope reaches it, each write links four entries, and lookups scan until all are linked.
+- **Writes are slower**: about 0.4 ms for an insert and 0.15 ms for a removal, while lookups of that scope wait. If a scope is written to hundreds of times a second, prefer the two-step index.
+- **Removing a large tag blocks the scope.** `RemoveByTagAsync` and `RemoveBySourceAsync` remove all their entries in one step, and no lookup of that scope runs meanwhile. Removing 14,000 of 28,000 real questions took 2 seconds, and 50,000 of 100,000 made-up entries took 8 seconds, against 15 and 54 ms with the two-step index. If you remove thousands of entries at once, prefer the two-step index, or give them a scope of their own: `InvalidateScopeAsync` drops the whole graph and stays fast.
+- **Removed entries leave the graph at once.** Their neighbours are linked to each other, so the graph does not get worse with time and is never rebuilt.
+- **Expired entries slow lookups down until they are removed**, because a lookup walks past them without counting them. When it has met too many it scans the scope instead, which is exact. So with nearly everything expired a lookup takes about 1.5 times as long as the flat scan, not longer ([numbers](../engineering/benchmarks.md#hnsw-index)). Use the [sweeper](../components/hosting-and-di/README.md#removing-expired-entries-on-a-timer) if a cache has many expiring entries and few writes.
+
+In our measurements the default settings missed no match at 0.80 or higher. Your data can differ. Measure it with `dotnet run -c Release --project eval/Semdis.Eval -- --search 29200`, which counts the different answers. If there are any, raise `SearchCandidates`. It has not been measured on x64.
+
+The parts: `HnswNodes` stores the links, `HnswLinker` decides which there are, `HnswSearch` walks through them, `HnswSlots` knows which slots a node stands for, and `HnswGraph` puts them together. Why it is built this way is in [ADR 0031](../decisions/0031-hnsw-index-is-opt-in-and-keeps-its-graph-whole.md).
+
 ### Sketch: wrap the flat index (compiles)
 
-Start from a decorator. It shows every member without writing search code, and it is the skeleton where an HNSW index would go.
+Start from a decorator. It shows every member without writing search code, and it is the skeleton where another index would go.
 
 ```csharp
 using Semdis.Abstractions.Indexing;
@@ -149,13 +181,12 @@ public class PlainDotIndexFactory : IVectorIndexFactory
 
 The shipped `CosineUnitScorer` does the same with `TensorPrimitives.Dot` and snaps near-1 results to 1 (`src/Semdis.InMemory/Indexing/CosineUnitScorer.cs`). Copy its `Finish`, because the store re-checks the score against the threshold. The metric is assumed to be cosine over unit vectors. A different metric (L2, say) must still report a value comparable with a cosine threshold, or the threshold loses its meaning.
 
-## Adding HNSW, IVF or another quantization (PLANNED)
+## Adding IVF or another quantization (PLANNED)
 
-> **PLANNED - not built yet:** no approximate index ships. The flat scan and the two-step index are exact; both are linear in the number of entries. The notes below say how to add one *today* through `IVectorIndexFactory`, and where the contract fights you.
+> **PLANNED - not built yet:** no other index ships than the three above. The notes below say how to add one *today* through `IVectorIndexFactory`, and where the contract fights you.
 
 | Algorithm | Idea | Fit with the contract | Watch out for |
 |---|---|---|---|
-| **HNSW** (graph) | Layered proximity graph, greedy search | Good: search is read-only. Keep a `slot -> node` map | `RemoveAt` swap-with-last renumbers one slot, so update the map and graph edges. Deleting from a graph needs a repair or tombstone strategy. Inserts happen under the write lock, so a slow insert blocks readers of that scope |
 | **IVF** (clusters) | Cluster vectors, search only the nearest clusters | Good for large scopes | Needs training data to build centroids. Start flat, train after N entries, rebuild when the data drifts. A rebuild must not break the "mutators must not throw" rule |
 | **Quantization** (product, binary) | Store smaller vectors, score faster. The two-step index already does this with signed bytes, without approximating | Good as an inner step | The index receives the full `float[]` and may keep it. Keep a compact copy for the scan, then **re-score the best few with the exact vector** so the reported score is a true cosine. The store re-checks the threshold on what you return |
 | **Flat with SIMD or GPU** | Same search, faster math | Use `ISimilarityScorer` | Only the scoring step changes |
@@ -169,7 +200,7 @@ Constraints that apply to all of them (from the contract above):
 5. Keep memory in mind: the in-memory size budget (`ISizeEstimator`) counts the entry, not your index structure. Return what your index adds per vector from `EstimateBytesPerVector`, so the budget sees it.
 6. Add tests in the style of `tests/Semdis.InMemory.Tests` (`EngineHardeningTests` covers misbehaving indexes): a result with a bad slot, an expired entry and a result below the threshold must each be a miss.
 
-> **PLANNED:** a recall test harness for approximate indexes does not exist yet. For an exact index, copy `tests/Semdis.InMemory.Tests/TwoStepIndexEquivalenceTests.cs`, which makes the same random changes to both indexes and compares every answer.
+For an exact index, copy `tests/Semdis.InMemory.Tests/TwoStepIndexEquivalenceTests.cs`, which makes the same random changes to both indexes and compares every answer. For an approximate one, start from `HnswIndexModel.cs` and `HnswIndexTests.cs` there: whatever the index returns must be live and have the exact score, and the tests count how often it is the best.
 
 ## The match guard and hybrid lexical matching
 

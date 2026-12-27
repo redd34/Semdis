@@ -80,6 +80,7 @@ The command prints PASS when every row is at least 3x faster at the median, no s
 |  | AMD EPYC 9V74 | 1,455 to 1,512 us | 326 us | 160 to 163 us | 4.5x to 9.3x |
 |  | AMD EPYC 7763 | 2,403 to 2,701 us | 427 to 465 us | 199 to 205 us | 5.5x to 13.4x |
 | gte-modernbert-base, 29,000 x 768 | Intel Xeon Platinum 8573C | 2,652 to 4,411 us | 777 to 1,030 us | 296 to 413 us | 3.4x to 11.9x |
+|  | AMD EPYC 7763 | 4,947 to 5,580 us | 901 to 1,264 us | 291 to 323 us | 4.3x to 18.8x |
 |  | AMD EPYC 9V45 | 2,884 to 2,975 us | 401 to 417 us | 132 to 155 us | 7.1x to 22.0x |
 | all-MiniLM-L6-v2, 99,800 x 384 (training split) | Intel Xeon Platinum 8573C | 5,889 to 6,331 us | 684 to 747 us | 666 to 735 us | 7.9x to 9.4x |
 |  | AMD EPYC 9V74 | 6,061 to 6,158 us | 1,668 to 1,699 us | 1,493 to 1,739 us | 3.5x to 4.1x |
@@ -99,7 +100,7 @@ The index uses the first of AVX-VNNI, AVX-512 and AVX2 that the processor has. E
 
 Both newer versions are faster than AVX2, so all of them stay. AVX-VNNI gains between nothing and a fifth over AVX-512, and some processors have it without AVX-512.
 
-**One case missed the bar of 3x.** With both newer versions switched off on the Xeon, gte-modernbert-base at 0.80 was 2.7x faster than the flat scan (two runs). On another, slower machine with the same processor it was 4.3x. At that threshold nearly half of its vectors need the full comparison. The same processor with its normal settings passed. A processor that has only AVX2 has not been measured with this model.
+**One case missed the bar of 3x.** With both newer versions switched off on the Xeon, gte-modernbert-base at 0.80 was 2.7x faster than the flat scan (two runs). On another, slower machine with the same processor it was 4.3x. At that threshold nearly half of its vectors need the full comparison. The same processor with its normal settings passed. So did the EPYC 7763, which really has only AVX2: 4.3x to 5.6x at 0.80, on three machines.
 
 **Made-up vectors**, `SemanticLookupBenchmarks`, 10,000 x 1536, short job. Random vectors are nowhere near each other, so this is the best case for two steps; quote the table above instead.
 
@@ -115,6 +116,71 @@ Both newer versions are faster than AVX2, so all of them stay. AVX-VNNI gains be
 | 128 | 4.5 / 0.9 us | 22 / 2.9 us |
 | 256 | 8.8 / 1.2 us | 45 / 4.0 us |
 | 512 | 17 / 1.9 us | 89 / 6.4 us |
+
+### HNSW index
+
+Run on 28 December 2026 on an **Apple M1 Pro** (macOS 15.7, .NET 10.0.16), one thread, so do not compare these times with the M4 Max tables above. Other programs were running. The [HNSW index](../extending/indexes-and-algorithms.md#the-hnsw-index) has its default settings, except that its graph starts at 128 entries. Per lookup, median with the 99th percentile in brackets.
+
+| Vectors, 384 dimensions | Threshold | Flat scan | Two-step | HNSW |
+|---|---:|---:|---:|---:|
+| 29,000 real, all-MiniLM-L6-v2 | 0.80 | 2,148 us (3,801) | 170 us (216) | 211 us (303) |
+| | 0.90 | 2,148 us (3,803) | 159 us (185) | 209 us (293) |
+| | 0.95 | 2,148 us (3,794) | 158 us (191) | 211 us (291) |
+| 29,000 real, bge-small-en-v1.5 | 0.80 | 2,149 us (3,408) | 365 us (584) | 212 us (297) |
+| | 0.90 | 2,151 us (3,417) | 159 us (173) | 209 us (282) |
+| | 0.95 | 2,151 us (3,572) | 158 us (200) | 212 us (299) |
+| 99,800 **made up** | 0.80 | 7,386 us (12,288) | 853 us (931) | 245 us (368) |
+| | 0.90 | 7,390 us (12,310) | 858 us (880) | 256 us (422) |
+| | 0.95 | 7,395 us (12,292) | 900 us (1,097) | 246 us (365) |
+
+The made-up vectors are 500 topics, with groups of three similar questions around each topic. Real questions are less regular, so take these rows as a guide to the time, not to how many matches are missed.
+
+**Writes**, in an index of that size, median with the 99th percentile in brackets:
+
+| Vectors | Two-step, insert | Two-step, removal | HNSW, insert | HNSW, removal |
+|---|---:|---:|---:|---:|
+| 29,000 real, all-MiniLM-L6-v2 | 1.0 us (3.5) | 0.2 us (3.9) | 359 us (701) | 148 us (377) |
+| 29,000 real, bge-small-en-v1.5 | 1.0 us (3.6) | 0.2 us (4.0) | 369 us (725) | 135 us (395) |
+| 99,800 made up | 1.0 us (1.1) | 0.2 us (0.4) | 402 us (994) | 138 us (469) |
+
+**Removing many entries at once.** `RemoveByTag` of half the entries of a scope, one run each. The longest lookup on another thread took as long, because it had to wait:
+
+| Entries | Flat scan | Two-step | HNSW |
+|---|---:|---:|---:|
+| 28,000 real, all-MiniLM-L6-v2 | 18 ms | 15 ms | 2,036 ms |
+| 100,000 made up | 51 ms | 54 ms | 7,951 ms |
+
+**Expired entries that are still in the scope.** 28,000 real questions (all-MiniLM-L6-v2), 300 queries at 0.80, median with the 99th percentile in brackets. The answers were the same in every row. When nearly everything has expired, the HNSW index gives up on its graph and scans:
+
+| Expired | Flat scan | HNSW |
+|---:|---:|---:|
+| none | 2,086 us (3,449) | 185 us (270) |
+| 50% | 2,070 us (3,315) | 320 us (475) |
+| 90% | 2,079 us (3,340) | 1,224 us (2,051) |
+| 95% | 2,081 us (3,444) | 2,331 us (3,614) |
+| 99% | 2,107 us (3,338) | 3,091 us (4,405) |
+| all | 2,071 us (3,321) | 3,011 us (4,306) |
+
+**Missed matches.** In the first table all three indexes gave the same answers for all 200 queries in every row. Without a threshold, the HNSW index found the nearest entry for 198 of 200 queries on real data, for both models. A larger run with 25,400 stored and 2,000 other questions (all-MiniLM-L6-v2) shows what `SearchCandidates` does. 919 of the queries have a match at 0.80 or higher:
+
+| `SearchCandidates` | Median lookup | Matches missed at 0.80 | Nearest entry not found, without a threshold | The same two, after 60,000 random entries were removed and added again |
+|---:|---:|---:|---:|---:|
+| 16 | 103 us | 2 of 919 | 79 of 2,000 | 1 and 73 |
+| 32 | 163 us | 0 | 33 | 1 and 32 |
+| 64 (default) | 268 us | 0 | 12 | 0 and 9 |
+
+These commands print the rows for real questions of the first two tables, and count the different answers:
+
+```sh
+dotnet run -c Release --project eval/Semdis.Eval -- --search 29200                      # all-MiniLM-L6-v2
+dotnet run -c Release --project eval/Semdis.Eval -- --search 29200 --model bge-small
+```
+
+The made-up rows come from the same comparison code, started by a small program that is not in the repository. The tables about removals, expired entries and `SearchCandidates` come from other such programs.
+
+The comparison was run twice on the real questions and once on the made-up vectors. The tables show the second run. The medians of the HNSW index in the first run were within 10% of it.
+
+> **Not measured on x64**, not with 100,000 real questions, and not in larger scopes.
 
 ### Normalization overhead (exact lookups)
 

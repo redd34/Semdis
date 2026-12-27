@@ -144,7 +144,7 @@ async Task<int> CompareSearchAsync(int count)
         Machine: {RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture}, {RuntimeInformation.FrameworkDescription}
 
         {table}
-        {(passed ? "PASS" : "FAIL")}: at least {EvalConstants.SearchGate.RequiredSpeedup}x at the median, no slower at the 99th percentile, no different answers.
+        {(passed ? "PASS" : "FAIL")} (two-step index): at least {EvalConstants.SearchGate.RequiredSpeedup}x at the median, no slower at the 99th percentile, no different answers.
         """));
     return passed ? 0 : 1;
 }
