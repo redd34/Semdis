@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\Shared\StartupValidation.cs" Link="Shared\StartupValidation.cs" />
   </ItemGroup>
 
   <ItemGroup>

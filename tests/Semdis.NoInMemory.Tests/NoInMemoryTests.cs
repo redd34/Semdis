@@ -8,6 +8,7 @@ using Semdis.Abstractions.Scoping;
 using Semdis.Extensions.AI.Options;
 using Semdis.Interfaces;
 using Semdis.Storage.Sqlite;
+using Semdis.Tests.Shared;
 
 namespace Semdis.NoInMemory.Tests;
 
@@ -46,7 +47,7 @@ public sealed class NoInMemoryTests : IDisposable
     {
         await using ServiceProvider services = Build(cache => cache.UseStore(new SqliteStoreFactory(ConnectionString)));
 
-        await StartAsync(services);
+        await services.ValidateOnStartAsync(Ct);
 
         await AssertFindsAnswersAsync(services.GetRequiredKeyedService<ISemdisCache>("orders"));
     }
@@ -56,7 +57,7 @@ public sealed class NoInMemoryTests : IDisposable
     {
         await using ServiceProvider services = Build(_ => { }, new SqliteStoreFactory(ConnectionString));
 
-        await StartAsync(services);
+        await services.ValidateOnStartAsync(Ct);
 
         await AssertFindsAnswersAsync(services.GetRequiredKeyedService<ISemdisCache>("orders"));
     }
@@ -90,7 +91,7 @@ public sealed class NoInMemoryTests : IDisposable
     {
         await using ServiceProvider services = Build(cache => _ = chosen ? cache.UseInMemory() : cache);
 
-        OptionsValidationException ex = await Assert.ThrowsAsync<OptionsValidationException>(() => StartAsync(services));
+        OptionsValidationException ex = await Assert.ThrowsAsync<OptionsValidationException>(() => services.ValidateOnStartAsync(Ct));
 
         Assert.Contains("Semdis cache 'orders' failed to start", ex.Message, StringComparison.Ordinal);
         AssertNamesTheRemedies(ex.Message);
@@ -120,8 +121,6 @@ public sealed class NoInMemoryTests : IDisposable
         Assert.Equal(CacheMatchKind.Exact, (await scoped.GetAsync(Question, Ct)).MatchKind);
         Assert.Equal(CacheMatchKind.Semantic, (await scoped.GetAsync(SameWords, Ct)).MatchKind);
     }
-
-    private static Task StartAsync(ServiceProvider services) => services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(Ct);
 
     // Every opt-in feature is on, because each one could load the engine too.
     private ServiceProvider Build(Action<ISemdisCacheBuilder> configure, ISemdisStoreFactory? defaultStore = null)
