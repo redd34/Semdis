@@ -80,6 +80,7 @@ The command prints PASS when every row is at least 3x faster at the median, no s
 |  | AMD EPYC 9V74 | 1,455 to 1,512 us | 326 us | 160 to 163 us | 4.5x to 9.3x |
 |  | AMD EPYC 7763 | 2,403 to 2,701 us | 427 to 465 us | 199 to 205 us | 5.5x to 13.4x |
 | gte-modernbert-base, 29,000 x 768 | Intel Xeon Platinum 8573C | 2,652 to 4,411 us | 777 to 1,030 us | 296 to 413 us | 3.4x to 11.9x |
+|  | AMD EPYC 7763 | 4,947 to 5,580 us | 901 to 1,264 us | 291 to 323 us | 4.3x to 18.8x |
 |  | AMD EPYC 9V45 | 2,884 to 2,975 us | 401 to 417 us | 132 to 155 us | 7.1x to 22.0x |
 | all-MiniLM-L6-v2, 99,800 x 384 (training split) | Intel Xeon Platinum 8573C | 5,889 to 6,331 us | 684 to 747 us | 666 to 735 us | 7.9x to 9.4x |
 |  | AMD EPYC 9V74 | 6,061 to 6,158 us | 1,668 to 1,699 us | 1,493 to 1,739 us | 3.5x to 4.1x |
@@ -99,7 +100,7 @@ The index uses the first of AVX-VNNI, AVX-512 and AVX2 that the processor has. E
 
 Both newer versions are faster than AVX2, so all of them stay. AVX-VNNI gains between nothing and a fifth over AVX-512, and some processors have it without AVX-512.
 
-**One case missed the bar of 3x.** With both newer versions switched off on the Xeon, gte-modernbert-base at 0.80 was 2.7x faster than the flat scan (two runs). On another, slower machine with the same processor it was 4.3x. At that threshold nearly half of its vectors need the full comparison. The same processor with its normal settings passed. A processor that has only AVX2 has not been measured with this model.
+**One case missed the bar of 3x.** With both newer versions switched off on the Xeon, gte-modernbert-base at 0.80 was 2.7x faster than the flat scan (two runs). On another, slower machine with the same processor it was 4.3x. At that threshold nearly half of its vectors need the full comparison. The same processor with its normal settings passed. So did the EPYC 7763, which really has only AVX2: 4.3x to 5.6x at 0.80, on three machines.
 
 **Made-up vectors**, `SemanticLookupBenchmarks`, 10,000 x 1536, short job. Random vectors are nowhere near each other, so this is the best case for two steps; quote the table above instead.
 
