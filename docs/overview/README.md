@@ -71,7 +71,7 @@ These references come from the `.csproj` files in each folder. The direction is 
 
 - **Abstractions depends on no other Semdis package, on purpose.** A store provider needs only the contracts, not the in-memory engine. Keeping the contracts in their own package makes that possible: `Semdis.Storage.PostgreSql` references `Semdis.Abstractions` and Npgsql, nothing else.
 - **InMemory knows only the contracts.** It implements the asynchronous `ISemdisStore`. Nothing above it reaches into its internals.
-- **Semdis wires parts together.** It builds a `SemdisCache` from one store and one embedder. `CacheComposer` asks an `ISemdisStoreFactory` for the store, and the default factory builds an `InMemoryStore`, so another store plugs in with `UseStore(...)` (see [storage providers](../extending/storage-providers.md)). `Semdis` still references `Semdis.InMemory`.
+- **Semdis wires parts together.** It builds a `SemdisCache` from one store and one embedder. `CacheComposer` asks an `ISemdisStoreFactory` for the store, and the default factory builds an `InMemoryStore`, so another store plugs in with `UseStore(...)` (see [storage providers](../extending/storage-providers.md)). `Semdis` references `Semdis.InMemory` for that default; an application with only database stores can [leave it out](../components/hosting-and-di/README.md#leave-out-the-in-memory-engine).
 - **Extensions.AI sits on top.** The chat middleware only needs the cache, so it depends on Semdis and nothing depends on it.
 - **Dashboard stands beside it.** It reads the `Semdis` meter, not the packages that write to it, so it works with any store and with or without the chat middleware. It is its own package because it brings ASP.NET Core, which an app that only caches should not have to load. It is not in the figures.
 
@@ -116,6 +116,7 @@ tests/
   Semdis.Storage.<Db>.Tests/    tests of the other database stores
   Semdis.Dashboard.Tests/       dashboard tests
   Semdis.Testing.Tests/         tests of the conformance kit
+  Semdis.NoInMemory.Tests/      an app without the in-memory engine
   Semdis.Architecture.Tests/    rules about structure and dependencies
 samples/Semdis.Sample/          runnable example
 samples/Semdis.DashboardSample/  web app with made-up traffic that shows the dashboard

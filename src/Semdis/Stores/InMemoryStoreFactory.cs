@@ -1,5 +1,8 @@
+using System.Globalization;
+using System.Runtime.CompilerServices;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Stores;
+using Semdis.Constants;
 using Semdis.InMemory;
 using Semdis.InMemory.Sizing;
 
@@ -10,6 +13,10 @@ namespace Semdis.Stores;
 /// (<see cref="ComposedStoreCreationContext"/>) the in-memory component overrides (<c>UseNormalizer</c>, <c>UseVectorIndex</c> and so on) apply;
 /// for any other context the engine defaults are used.
 /// </summary>
+/// <remarks>
+/// An application can leave the <c>Semdis.InMemory</c> assembly out. Then this factory can still be registered, and only creating a store
+/// throws <see cref="InvalidOperationException"/>.
+/// </remarks>
 /// <param name="normalizerFactory">Builds the default question normalizer for the exact-match mode, or <see langword="null"/> for the engine default.</param>
 public class InMemoryStoreFactory(IQuestionNormalizerFactory? normalizerFactory = null) : SemdisStoreFactoryBase
 {
@@ -23,6 +30,22 @@ public class InMemoryStoreFactory(IQuestionNormalizerFactory? normalizerFactory 
 
     /// <inheritdoc/>
     protected override ISemdisStore CreateStore(StoreCreationContext context)
+    {
+        try
+        {
+            return CreateInMemoryStore(context);
+        }
+        catch (FileNotFoundException ex) when (ex.FileName?.StartsWith(SemdisConstants.Assemblies.InMemoryNamePrefix, StringComparison.Ordinal) == true)
+        {
+            throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.InMemoryAssemblyMissing, context.CacheName), ex);
+        }
+    }
+
+    // The runtime loads Semdis.InMemory when it compiles this method. Inlined, that would happen in the caller, before its try block starts.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+#pragma warning disable CA1859 // Returning InMemoryStore would make the caller load the assembly too
+    private ISemdisStore CreateInMemoryStore(StoreCreationContext context)
+#pragma warning restore CA1859
     {
         StoreSettings settings = context.Settings;
         var storeOptions = new InMemoryStoreOptions

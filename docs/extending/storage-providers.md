@@ -556,6 +556,8 @@ services.AddSingleton<ISemdisStoreFactory, PgVectorStoreFactory>();  // before A
 services.AddSemdis();
 ```
 
+If no cache is in memory, you can [leave out the in-memory engine](../components/hosting-and-di/README.md#leave-out-the-in-memory-engine).
+
 Because the choice is stored per cache, two named caches can use different stores. Without dependency injection it works the same way:
 
 ```csharp
@@ -640,7 +642,7 @@ Be honest about these before you promise a provider. They are facts about the cu
 1. **No store for SQL Server or Azure SQL**, and no database store has size limits (see the [roadmap](../roadmap.md)).
 2. **Scope versions are per process** for the in-memory store only. A database store needs a durable counter; `SemdisStoreBase` keeps one in the database, and the PostgreSQL store has [its own](#how-the-compare-and-store-stays-race-free).
 3. **Limits options are in-memory ideas.** `MaxEntries` and `MaxBytes` (`SemdisLimitsOptions`) are an in-memory budget presented as general options. A provider that does not report `SizeLimits` makes a cache that sets them fail at startup. `MaxEntryBytes` works with every store.
-4. **`Semdis` still references `Semdis.InMemory`**, so every app pulls the in-memory engine even when it uses another store (`src/Semdis/Semdis.csproj`).
+4. **`Semdis` references `Semdis.InMemory`**, because the in-memory store is the default, so an app with only database stores gets the engine too unless it [leaves it out](../components/hosting-and-di/README.md#leave-out-the-in-memory-engine) with one line in its project file.
 5. **`CacheEntry` keeps in-memory members** (`IsReferenced`, `MarkReferenced`, `TryClearReferenced`, `IsRemoved`, `EstimatedBytes`). They are documented as in-memory only; splitting them out is step 5 of the engine plan ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)).
 6. **The chat middleware bounds a store by its deadlines, but cannot stop a store that blocks.** Each store stage of the chat middleware (`Semdis.Extensions.AI`) passes the store a cancellation token. A call that goes asynchronous is raced against the stage deadline; when the deadline wins, the stage times out and the token is cancelled. So honour the token: pass it to your driver, so an abandoned query stops. The scope version is read inside the exact lookup stage, before the lookup, so with a database store `Timeouts.ExactLookup` covers two round trips. Its default of 25 ms fits the in-memory store and usually needs raising. A call that blocks its thread instead of going asynchronous cannot be cut short: it is bounded only by the probe-level wait (`TotalPreProviderBudget` or `MaxPostProviderWait`), not per stage. Admission writes run off the caller's thread and get a token of their own, not linked to the caller's, that is cancelled at the `Admission` deadline or when the caller cancels. See [chat middleware](../components/chat-middleware/README.md).
 

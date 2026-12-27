@@ -135,7 +135,7 @@ The full list of options and defaults is on the [configuration](../configuration
 3. `CacheComposer.Compose(context)` runs.
 4. It asks `IEmbedderResolver` for the `IEmbedder`, and passes it through every registered `IEmbedderDecorator` in turn. With none registered, the embedder stays as it was resolved.
 5. It requires `SimilarityThreshold` and builds a `StoreSettings` record (threshold, exact-match mode, time to live and the three limits).
-6. **Store choice.** It uses the factory from `UseStore`/`UseInMemory` (`IComponentRegistry.StoreFactory`) or, if the cache did not choose one, the container's default `ISemdisStoreFactory`. That default is `InMemoryStoreFactory` unless you replaced it.
+6. **Store choice.** It uses the factory from `UseStore`/`UseInMemory` (`IComponentRegistry.StoreFactory`) or, if the cache did not choose one, the container's default `ISemdisStoreFactory`. That default is `InMemoryStoreFactory` unless you replaced it. An application with only database stores can [leave the engine out](#leave-out-the-in-memory-engine).
 7. **Capability check.** `IStoreCapabilityValidator` compares what the cache settings need with `ISemdisStoreFactory.Capabilities` and throws one plain `InvalidOperationException` that names the cache, each setting and each missing capability. Startup validation (below) reports it as "Semdis cache 'x' failed to start: ...".
 8. **Create the store.** `factory.Create(new ComposedStoreCreationContext(...))` builds the store. For `InMemoryStoreFactory` this is the same code that used to live in the composer: it builds `InMemoryStoreOptions` from the settings and the optional components (normalizer, vector index, eviction policy, size estimator, match guard). The normalizer defaults to `IQuestionNormalizerFactory.Create(options.ExactMatch)`, a registered and replaceable service, so the `ExactMatch` option decides which normalizer you get. The other four are passed as `null` and the engine picks its own default.
 9. **Wrap the store.** Every registered `ISemdisStoreDecorator` gets the store in turn (see [store decorators](#store-decorators)). With none registered, the store stays as its factory made it.
@@ -263,6 +263,22 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
 - **A normalizer of your own must support `GetStorageKey`.** If it does not, creating the cache fails with `NotSupportedException`.
 
 The code is `src/Semdis/Concurrency/SharedCalls.cs`, and the reasons are in [ADR 0024](../../decisions/0024-shared-misses-belong-to-all-their-callers.md).
+
+### Leave out the in-memory engine
+
+`Semdis` depends on `Semdis.InMemory`, because a cache with no chosen store uses the in-memory store. If every cache of your application is in a database, you can leave the engine out. Add one line to the project file of the application, with the version of `Semdis` that you use:
+
+```xml
+<PackageReference Include="Semdis.InMemory" Version="..." ExcludeAssets="all" PrivateAssets="all" />
+```
+
+This is a standard NuGet setting, and nothing else changes. `Semdis.InMemory.dll` is no longer in the output. `System.Numerics.Tensors.dll` stays, because `Semdis.Abstractions` uses it.
+
+- **Choose a store for every cache,** with `UseStore` or with an `ISemdisStoreFactory` registered before `AddSemdis`. A cache that still needs the in-memory store fails with an `InvalidOperationException` that names the cache and says what to do. The [startup check](#startup-validation) reports it when the host starts.
+- **`UseTwoStepIndex()` does not compile,** because its options are a type of the engine. It works only with the in-memory store anyway.
+- **The line belongs in the application.** In a library it has no effect on the applications that use the library.
+
+`tests/Semdis.NoInMemory.Tests` runs without the assembly, so a change that makes a database-only application need it fails there. The reasons are in [ADR 0029](../../decisions/0029-the-in-memory-engine-is-the-default-and-can-be-left-out.md).
 
 ### Without dependency injection
 

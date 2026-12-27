@@ -80,6 +80,19 @@ public sealed class InMemoryStoreFactoryTests
     }
 
     [Fact]
+    public void A_File_That_A_Component_Cannot_Find_Is_Not_Reported_As_The_Missing_Engine()
+    {
+        var missing = new FileNotFoundException("No such file.", "Semdis.InMemory.model.onnx");
+
+        FileNotFoundException ex = Assert.Throws<FileNotFoundException>(() => SemdisCache.Create("orders", b => b
+            .Configure(o => o.SimilarityThreshold = 0.9f)
+            .UseEmbeddingGenerator(new FakeEmbeddingGenerator())
+            .UseMatchGuard(_ => throw missing)));
+
+        Assert.Same(missing, ex);
+    }
+
+    [Fact]
     public void Factory_Base_Rejects_A_Null_Context()
     {
         Assert.Throws<ArgumentNullException>(() => new InMemoryStoreFactory().Create(null!));
