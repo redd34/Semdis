@@ -35,11 +35,15 @@ public class InMemoryStoreFactory(IQuestionNormalizerFactory? normalizerFactory 
         {
             return CreateInMemoryStore(context);
         }
-        catch (FileNotFoundException ex) when (ex.FileName?.StartsWith(SemdisConstants.Assemblies.InMemoryNamePrefix, StringComparison.Ordinal) == true)
+        catch (FileNotFoundException ex) when (IsInMemoryAssembly(ex.FileName))
         {
             throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SemdisConstants.Messages.InMemoryAssemblyMissing, context.CacheName), ex);
         }
     }
+
+    // The runtime reports the full name of the assembly, with its version after a comma. Under native AOT it reports only the simple name.
+    private static bool IsInMemoryAssembly(string? fileName) =>
+        string.Equals(fileName?.Split(',')[0], SemdisConstants.Assemblies.InMemory, StringComparison.Ordinal);
 
     // The runtime loads Semdis.InMemory when it compiles this method. Inlined, that would happen in the caller, before its try block starts.
     [MethodImpl(MethodImplOptions.NoInlining)]

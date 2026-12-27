@@ -17,8 +17,8 @@ internal static class SemdisConstants
     /// <summary>Assemblies that an application can leave out.</summary>
     internal static class Assemblies
     {
-        /// <summary>How the full name of the in-memory engine's assembly starts. The comma ends the simple name.</summary>
-        internal const string InMemoryNamePrefix = "Semdis.InMemory,";
+        /// <summary>The simple name of the in-memory engine's assembly.</summary>
+        internal const string InMemory = "Semdis.InMemory";
     }
 
     /// <summary>Numeric limits.</summary>
