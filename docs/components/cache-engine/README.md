@@ -259,7 +259,7 @@ To test time, inject a fake `TimeProvider` (the tests use `FakeTimeProvider`, se
 - 48 bytes for a tag array and per tag the string size plus 8, if there are tags, plus
 - 24 bytes if the entry expires.
 
-It assumes a 64-bit runtime. It is an **estimate**, not a measurement from the garbage collector. It does not count the shared `CacheScope`, partition objects, the box that the eviction queue and expiry heap hold for each entry (about 32 bytes), the place of each tag in the tag index (about 35 to 45 bytes, or about 110 for a tag that exactly two entries share), or queue slots of removed entries. The estimate is stored in `CacheEntry.EstimatedBytes` and tests pin its values. The estimator is called with no lock held. Numbers are in `InMemoryConstants.SizeEstimator`.
+It assumes a 64-bit runtime. It is an **estimate**, not a measurement from the garbage collector. It does not count the shared `CacheScope`, partition objects, the box that the eviction queue and expiry heap hold for each entry (about 32 bytes), the place of each tag in the tag index (about 35 to 80 bytes, or about 115 for a tag that exactly two entries share; [entries with many tags or sources need room above `MaxBytes`](../../decisions/0007-core-engine-frozen-until-redesign.md#amendment-of-2026-12-24)), or queue slots of removed entries. The estimate is stored in `CacheEntry.EstimatedBytes` and tests pin its values. The estimator is called with no lock held. Numbers are in `InMemoryConstants.SizeEstimator`.
 
 `IndexAwareSizeEstimator` wraps an estimator and adds `IVectorIndexFactory.EstimateBytesPerVector`. The `Semdis` package applies it whenever a vector index is configured. If you build an `InMemoryStore` by hand with an index that keeps extra memory, pass it yourself.
 

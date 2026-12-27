@@ -31,15 +31,38 @@ Second change: **a tag index** (first half of [issue 28](https://github.com/redd
 |---|---:|---:|
 | Remove a tag of 10 entries, scope of 10,000 | 47 µs | 3 µs |
 | Remove a tag of 10 entries, scope of 100,000 | 1.3 ms | 5 µs |
-| Remove a tag of about half the entries, scope of 10,000 | 0.9 ms | 1.5 ms |
-| Remove a tag of about half the entries, scope of 100,000 | 14 ms | 27 ms |
 | Replacing write, no tags | 0.84 µs | 0.85 µs |
 | Replacing write, one tag that all entries share | 0.91 µs | 1.03 µs |
 | Replacing write, five tags of its own | 0.99 µs | 1.30 µs |
 | Exact hit | 73 ns | 71 ns |
 | Semantic lookup, 1,000 entries | 81 µs | 81 µs |
 
-These are the best of 5 to 8 runs of each version, taken in turns on a machine that was busy with other work, so small differences mean nothing. **Removing a large part of a scope by tag is slower than before**: each removed entry also leaves the index, which costs more than the scan once a tag covers roughly 5% of the scope. We accept that, because the scan made every small removal hold up the whole scope. Lookups still allocate nothing, and so do entries without tags in the index. A tag takes about 35 to 45 bytes in the index, or about 110 when exactly two entries share it. The size estimate does not count this, as it does not count the box of the eviction queue.
+These are the best of 5 to 8 runs of each version, taken in turns on a machine that was busy with other work, so small differences mean nothing. Lookups still allocate nothing, and so do entries without tags in the index.
+
+**Removing a large part of a scope by tag is slower than before**, because each removed entry also leaves the index. How much depends on the share of the scope that has the tag, and on how many other entries have tags, because the old scan had to compare those too. The two versions were as fast as each other somewhere between 20% and 50% of the scope when only the removed entries had a tag, and at just under 20% when every entry had one more tag, shared by ten entries:
+
+| Share of the scope removed | 10,000 entries, only those tagged | 10,000 entries, all tagged | 100,000 entries, only those tagged | 100,000 entries, all tagged |
+|---|---:|---:|---:|---:|
+| 1% | 0.27 → 0.07 ms | 0.54 → 0.09 ms | 4.4 → 0.9 ms | 8.9 → 1.0 ms |
+| 5% | 0.49 → 0.26 ms | 0.68 → 0.33 ms | 6.5 → 3.7 ms | 10.6 → 4.5 ms |
+| 10% | 0.59 → 0.39 ms | 0.84 → 0.62 ms | 8.7 → 5.0 ms | 12.2 → 9.1 ms |
+| 20% | 0.78 → 0.69 ms | 0.93 → 0.97 ms | 11.8 → 9.1 ms | 14.8 → 15.4 ms |
+| 50% | 1.1 → 1.3 ms | 1.3 → 2.1 ms | 19.3 → 21.8 ms | 23.1 → 38.8 ms |
+
+These are a separate run on the same busy machine: one removal from each freshly filled store, the best of 48 (10,000 entries) or 12 (100,000 entries) for each version, in four processes each, taken in turns. We accept the slower large removals, because the scan made every small removal hold up the whole scope.
+
+**`MaxBytes` does not see the index.** A tag takes about 35 to 80 bytes in it for each entry, or about 115 when exactly two entries share the tag. The size estimate was within 1% of the measured memory before this change. It is now too low for entries with many tags, and each source of an answer is a tag too:
+
+| 10,000 entries, 384 dimensions, short texts | Estimate | Measured before | Measured after |
+|---|---:|---:|---:|
+| No tags | 1,904 | 1,919 | 1,919 |
+| 1 tag that ten entries share | 2,000 | 2,015 | 2,066 |
+| 5 tags of its own | 2,228 | 2,243 | 2,454 |
+| 5 tags, each shared by two entries | 2,224 | 2,239 | 2,780 |
+| 16 tags of its own | 2,840 | 2,854 | 3,763 |
+| 16 tags, each shared by two entries | 2,831 | 2,846 | 4,692 |
+
+Counting the index would change sizes that existing tests pin, which the rules above do not allow without a decision, so the estimate is as it was. Until then, leave room above `MaxBytes` if your entries have many tags or sources.
 
 ## Context
 
