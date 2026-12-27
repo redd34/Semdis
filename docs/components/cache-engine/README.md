@@ -30,6 +30,7 @@ All paths are under `src/Semdis.InMemory/`. Namespaces follow folders.
 | `InMemoryStoreOptions.cs` | `InMemoryStoreOptions` | public | Validated, init-only settings. |
 | `InMemoryStoreComponents.cs` | `InMemoryStoreComponents` | public sealed record | The five replaceable parts. (`sealed` is allowed for equality records and for the internal engine types on the architecture-test allowlist.) |
 | `Partitioning/Partition.cs` | `Partition` | internal sealed | Per-scope data and lock. |
+| `Partitioning/TagIndex.cs` | `TagIndex` | internal sealed | The entries of one scope by tag, for `RemoveByTag`. |
 | `Indexing/FlatVectorIndex.cs` | `FlatVectorIndex<TScorer>` | public | Brute-force vector index. |
 | `Indexing/FlatVectorIndexFactory.cs` | `FlatVectorIndexFactory` | public | Creates `FlatVectorIndex<CosineUnitScorer>`. |
 | `Indexing/TwoStepVectorIndex.cs`, `TwoStepVectorIndexFactory.cs`, `TwoStepIndexOptions.cs` | same names | public | Opt-in index with the same answers, faster. |
@@ -73,7 +74,7 @@ Why there is no default threshold: the right value depends on the embedding mode
 
 ## Partitions and locking
 
-A partition is everything the store keeps for one `CacheScope`: a key map, an entry list, a vector index, expiry times, a lock, a version and a dead flag. `Partition` is in `src/Semdis.InMemory/Partitioning/Partition.cs`.
+A partition is everything the store keeps for one `CacheScope`: a key map, an entry list, a vector index, expiry times, a tag index, a lock, a version and a dead flag. `Partition` is in `src/Semdis.InMemory/Partitioning/Partition.cs`.
 
 ![Anatomy of one partition](../../assets/images/components/engine-partition-anatomy.svg)
 
@@ -82,6 +83,8 @@ A partition is everything the store keeps for one `CacheScope`: a key map, an en
 ### Why slots must stay aligned
 
 The key map, the entry list, the vector index and the expiry-time array all use the same slot number for the same entry. The slot is the join key. If one structure falls out of step, a lookup would return the wrong entry. To keep them dense, removal is a swap-remove: the last entry moves into the hole.
+
+The tag index is the exception: it holds the entries themselves, so it does not change when an entry moves to another slot. It is empty until the first entry with a tag, and it drops a tag when its last entry goes.
 
 `Partition` is careful about order: it calls the vector index **first** (a plug-in may throw), and only changes its own lists after the index call succeeds. That way an exception leaves the store consistent.
 
@@ -253,10 +256,10 @@ To test time, inject a fake `TimeProvider` (the tests use `FakeTimeProvider`, se
 
 - a fixed overhead of 232 bytes (entry object, response object, dictionary entry, list slot, id index node, eviction slot, rounding), plus
 - the question string, the canonical key (only if it is a different string), the response string, and the float array, each rounded up to 8 bytes (`22 + 2 * length` for a string, `24 + 4 * dimensions` for the vectors), plus
-- 48 bytes for a tag array and per tag the string size plus 8, if there are tags, plus
+- 48 bytes for a tag array and per tag the string size plus 8 for its slot and 80 for its place in the tag index, if there are tags, plus
 - 24 bytes if the entry expires.
 
-It assumes a 64-bit runtime. It is an **estimate**, not a measurement from the garbage collector. It does not count the shared `CacheScope`, partition objects, the box that the eviction queue and expiry heap hold for each entry (about 32 bytes), or queue slots of removed entries. The estimate is stored in `CacheEntry.EstimatedBytes` and tests pin its values. The estimator is called with no lock held. Numbers are in `InMemoryConstants.SizeEstimator`.
+It assumes a 64-bit runtime. It is an **estimate**, not a measurement from the garbage collector. It does not count the shared `CacheScope`, partition objects, the box that the eviction queue and expiry heap hold for each entry (about 32 bytes), or queue slots of removed entries. The place of a tag in the tag index costs [less or more than 80 bytes](../../decisions/0007-core-engine-frozen-until-redesign.md#amendment-of-2026-12-24), depending on how many entries share the tag. The estimate is stored in `CacheEntry.EstimatedBytes` and tests pin its values. The estimator is called with no lock held. Numbers are in `InMemoryConstants.SizeEstimator`.
 
 `IndexAwareSizeEstimator` wraps an estimator and adds `IVectorIndexFactory.EstimateBytesPerVector`. The `Semdis` package applies it whenever a vector index is configured. If you build an `InMemoryStore` by hand with an index that keeps extra memory, pass it yourself.
 
@@ -300,6 +303,7 @@ The store compares `ExpectedScopeVersion` for equality under the write lock. See
 | 9 | The just-stored entry is passed over once, and the futile limit stops a spinning eviction loop. | A store does not evict itself and a writer cannot spin forever. |
 | 10 | Stored vectors are private unit-length copies. Queries are never normalized. | Cheap ranking and no caller-owned memory is kept. |
 | 11 | Plug-in results are distrusted. | A buggy index cannot return expired or low-scoring entries. |
+| 12 | The tag index holds exactly the tags of the linked entries. | Removal by tag misses nothing, and a removed entry does not stay in memory. |
 
 The store has internal test hooks for these: `ValidateInvariants()`, `ExpiryHeapLength`, `PartitionCount`, `EvictionQueueLength` and `IsAnyLockHeldByCurrentThread()` (used from `tests/Semdis.InMemory.Tests/`).
 
@@ -320,7 +324,7 @@ The engine is written so the hot path does not allocate. Where it is documented 
 | Referenced flag instead of a policy call | `CacheEntry.MarkReferenced` | No lock on the hit path. |
 | `BannedSymbols.Engine.txt` | repo root | The build bans LINQ and `Task.Run` in the engine. |
 
-Costs to be aware of: a semantic lookup is a linear scan of one scope (much cheaper per entry with the two-step index), a store allocates (the entry and the unit vector), and a lookup of decomposed Unicode allocates a small buffer.
+Costs to be aware of: a semantic lookup is a linear scan of one scope (much cheaper per entry with the two-step index), a store allocates (the entry and the unit vector), removing by tag costs what it removes and holds the write lock meanwhile, and a lookup of decomposed Unicode allocates a small buffer.
 
 ## Limits at a glance
 
