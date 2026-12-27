@@ -42,7 +42,7 @@ public class DefaultSizeEstimator : ISizeEstimator
             bytes += InMemoryConstants.SizeEstimator.TagArrayBytes;
             foreach (string tag in tags)
             {
-                bytes += StringBytes(tag.Length) + InMemoryConstants.SizeEstimator.TagSlotBytes;
+                bytes += StringBytes(tag.Length) + InMemoryConstants.SizeEstimator.TagSlotBytes + InMemoryConstants.SizeEstimator.TagIndexBytes;
             }
         }
 

@@ -232,14 +232,14 @@ public sealed class LimitsTests(ITestOutputHelper output)
         // Distinct canonical key: 232 + Str(7)=40 + Str(3)=32 + Str(1)=24 + 56.
         Assert.Equal(384, DefaultSizeEstimator.EstimateEntryBytes("  a  b ", "a b", "r", 8, [], hasExpiry: false));
 
-        // Tags and TTL: 352 + (48 + (24 + 8) + (32 + 8)) + 24.
-        Assert.Equal(496, DefaultSizeEstimator.EstimateEntryBytes(same, same, "hello", 8, ["x", "yy"], hasExpiry: true));
+        // Tags and TTL: 352 + (48 + (24 + 8 + 80) + (32 + 8 + 80)) + 24.
+        Assert.Equal(656, DefaultSizeEstimator.EstimateEntryBytes(same, same, "hello", 8, ["x", "yy"], hasExpiry: true));
 
         // TTL only: 352 + 24.
         Assert.Equal(376, DefaultSizeEstimator.EstimateEntryBytes(same, same, "hello", 8, [], hasExpiry: true));
 
-        // Tags only: 352 + 48 + (24 + 8).
-        Assert.Equal(432, DefaultSizeEstimator.EstimateEntryBytes(same, same, "hello", 8, ["x"], hasExpiry: false));
+        // Tags only: 352 + 48 + (24 + 8 + 80).
+        Assert.Equal(512, DefaultSizeEstimator.EstimateEntryBytes(same, same, "hello", 8, ["x"], hasExpiry: false));
 
         // Minimal strings: 232 + 24 + 24 + 56.
         Assert.Equal(336, DefaultSizeEstimator.EstimateEntryBytes("q", "q", "r", 8, [], hasExpiry: false));
@@ -261,8 +261,8 @@ public sealed class LimitsTests(ITestOutputHelper output)
         Assert.Equal(352, ordinal.EstimatedBytes);
 
         CacheEntry rich = Put(ordinal, scope, "abd", "hello", new CacheEntryOptions { Tags = ["x", "yy"], TimeToLive = TimeSpan.FromMinutes(1) });
-        Assert.Equal(496, rich.EstimatedBytes);
-        Assert.Equal(352 + 496, ordinal.EstimatedBytes);
+        Assert.Equal(656, rich.EstimatedBytes);
+        Assert.Equal(352 + 656, ordinal.EstimatedBytes);
 
         // Normalized mode: an already canonical question shares its instance; a messy one does not.
         InMemoryStore normalized = NewCache(exactMatch: ExactMatchMode.Normalized);

@@ -59,6 +59,12 @@ internal static class InMemoryConstants
         /// <summary>Each tag's array slot.</summary>
         internal const long TagSlotBytes = 8;
 
+        /// <summary>
+        /// Each tag's place in the tag index. The real cost is about 35 to 80 bytes, or about 115 when exactly two entries share the tag; an
+        /// entry is measured before the index knows which, so this charges the usual upper end.
+        /// </summary>
+        internal const long TagIndexBytes = 80;
+
         /// <summary>The list of an answer's sources: array header (24) and read-only wrapper (24).</summary>
         internal const long SourceListBytes = 48;
 

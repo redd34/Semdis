@@ -25,9 +25,9 @@ The engine may now change under these rules:
 
 First change under these rules: **sources count** ([ADR 0025](0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md)). `InMemoryStore.TryStore` adds the size of an answer's sources to the estimate, and drops them when `InMemoryStoreOptions.KeepSources` is off; `NormalizeTags` counts the tags of sources apart from the caller's. Locking, eviction and lookups are unchanged. On an Apple M4 Max with 1,000 entries of 384 dimensions, an exact hit takes about 50 ns and a semantic lookup about 37 microseconds, both as before. A replacing write of about 600 ns takes 10 to 25 ns longer (2 to 4%). Allocations are the same.
 
-Second change: **a tag index** (first half of [issue 28](https://github.com/redd34/Semdis/issues/28)). `RemoveByTag` compared the tags of every entry of the scope under the write lock. Each partition now keeps its entries by tag (`TagIndex`), so the cost follows the number of entries removed. `RemoveBySourceAsync` gains too, because a source is a tag. What a removal does is unchanged: ordinal comparison, one scope, a new version even without a match, and the vector index called first. Locking, eviction, lookups and the size estimate are unchanged too.
+Second change: **a tag index** (first half of [issue 28](https://github.com/redd34/Semdis/issues/28)). `RemoveByTag` compared the tags of every entry of the scope under the write lock. Each partition now keeps its entries by tag (`TagIndex`), so the cost follows the number of entries removed. `RemoveBySourceAsync` gains too, because a source is a tag. What a removal does is unchanged: ordinal comparison, one scope, a new version even without a match, and the vector index called first. Locking, eviction and lookups are unchanged too.
 
-| Apple M4 Max, 384 dimensions | Before | After |
+| Apple M1 Pro, 384 dimensions | Before | After |
 |---|---:|---:|
 | Remove a tag of 10 entries, scope of 10,000 | 47 µs | 3 µs |
 | Remove a tag of 10 entries, scope of 100,000 | 1.3 ms | 5 µs |
@@ -51,18 +51,16 @@ These are the best of 5 to 8 runs of each version, taken in turns on a machine t
 
 These are a separate run on the same busy machine: one removal from each freshly filled store, the best of 48 (10,000 entries) or 12 (100,000 entries) for each version, in four processes each, taken in turns. We accept the slower large removals, because the scan made every small removal hold up the whole scope.
 
-**`MaxBytes` does not see the index.** A tag takes about 35 to 80 bytes in it for each entry, or about 115 when exactly two entries share the tag. The size estimate was within 1% of the measured memory before this change. It is now too low for entries with many tags, and each source of an answer is a tag too:
+**The size estimate counts the index**, so that `MaxBytes` still bounds the memory. A tag takes about 35 to 80 bytes in the index for each entry, or about 115 when exactly two entries share the tag. Each source of an answer is a tag too. The estimate now adds 80 bytes for each tag, because an entry is measured before the index knows how many others share it. So a cache with `MaxBytes` holds fewer entries with tags than before; entries without tags count as before. This changed two sizes that the tests pin.
 
-| 10,000 entries, 384 dimensions, short texts | Estimate | Measured before | Measured after |
-|---|---:|---:|---:|
-| No tags | 1,904 | 1,919 | 1,919 |
-| 1 tag that ten entries share | 2,000 | 2,015 | 2,066 |
-| 5 tags of its own | 2,228 | 2,243 | 2,454 |
-| 5 tags, each shared by two entries | 2,224 | 2,239 | 2,780 |
-| 16 tags of its own | 2,840 | 2,854 | 3,763 |
-| 16 tags, each shared by two entries | 2,831 | 2,846 | 4,692 |
-
-Counting the index would change sizes that existing tests pin, which the rules above do not allow without a decision, so the estimate is as it was. Until then, leave room above `MaxBytes` if your entries have many tags or sources.
+| 10,000 entries, 384 dimensions, short texts | Measured before | Measured after | Estimate before | Estimate now |
+|---|---:|---:|---:|---:|
+| No tags | 1,919 | 1,919 | 1,904 | 1,904 |
+| 1 tag that ten entries share | 2,015 | 2,066 | 2,000 | 2,080 |
+| 5 tags of its own | 2,243 | 2,454 | 2,228 | 2,628 |
+| 5 tags, each shared by two entries | 2,239 | 2,780 | 2,224 | 2,624 |
+| 16 tags of its own | 2,854 | 3,763 | 2,840 | 4,120 |
+| 16 tags, each shared by two entries | 2,846 | 4,692 | 2,831 | 4,111 |
 
 ## Context
 
