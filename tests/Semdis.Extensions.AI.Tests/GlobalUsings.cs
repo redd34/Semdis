@@ -13,3 +13,4 @@ global using Semdis.Extensions.AI.Scoping;
 global using Semdis.Extensions.AI.Telemetry;
 global using Semdis.Extensions.AI.Tests.Support;
 global using Semdis.Interfaces;
+global using Semdis.Tests.Shared;

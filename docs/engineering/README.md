@@ -72,7 +72,7 @@ All of these come from `Directory.Build.props` unless noted.
 | `AnalysisLevel` / `AnalysisMode` | `10.0` / `Recommended` | The broad .NET analyzer set. |
 | `EnforceCodeStyleInBuild` | true | `IDE*` rules run in the build, not only in the editor. |
 | `Deterministic`, `ContinuousIntegrationBuild` | true (the second only when `CI=true`) | Reproducible packages. |
-| Central package management | `Directory.Packages.props` | One version per package. Libraries floor at 10.0.x so .NET 10 hosts are not forced onto 11.x; tests and the sample use 11.x. |
+| Central package management | `Directory.Packages.props` | One version per package. Libraries floor at 10.0.x so .NET 10 hosts are not forced onto 11.x; tests and the sample use 11.x, and [a CI job](quality-tools.md#ci-workflows) runs the tests on the floors too. |
 | Package validation | `EnablePackageValidation` | Catches breaking changes between releases once there is a baseline. |
 | AOT | `IsAotCompatible` true by default; false in `Semdis`, `Semdis.Extensions.AI`, `Semdis.Dashboard` and `Semdis.Testing` | Options binding in `Semdis` and `Semdis.Extensions.AI` uses reflection, and the dashboard builds on `Semdis`. Abstractions and InMemory stay AOT-clean. |
 | Banned APIs | `BannedSymbols.txt` (all packages) and `BannedSymbols.Engine.txt` (InMemory only) | See [quality tools](quality-tools.md#banned-apis). |

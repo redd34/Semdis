@@ -101,7 +101,7 @@ public sealed class SemdisTests
             s.AddSemdis().AddCache("faq");
         });
 
-        OptionsValidationException ex = await Assert.ThrowsAsync<OptionsValidationException>(() => sp.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken));
+        OptionsValidationException ex = await Assert.ThrowsAsync<OptionsValidationException>(() => sp.ValidateOnStartAsync(TestContext.Current.CancellationToken));
         Assert.Contains("faq", ex.Message, StringComparison.Ordinal);
         Assert.Contains("SimilarityThreshold", ex.Message, StringComparison.Ordinal);
     }
@@ -274,7 +274,7 @@ public sealed class SemdisTests
             s.AddSemdis().AddCache("a", c => c.Configure(o => o.SimilarityThreshold = 0.9f).ConfigureComponent<DummyOptions>("Dummy", d => d.Level = 99));
         });
 
-        await Assert.ThrowsAsync<OptionsValidationException>(() => sp.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<OptionsValidationException>(() => sp.ValidateOnStartAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
