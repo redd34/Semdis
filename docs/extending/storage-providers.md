@@ -294,6 +294,8 @@ var factory = new QdrantStoreFactory(client);
 
 **Limits.** A cache name holds ASCII letters, digits, `_` and `-`, and with the prefix at most 249 characters. Use names that differ in more than case. An entry must fit in one gRPC reply: over about 4 MB it can be stored but not read, unless you raise the client's receive limit.
 
+**Your own collections as sources.** `QdrantSourceMapper` turns points of a collection of yours into the sources of an answer, for a cache in any store: see [the guide](../guides/source-caching.md#documents-you-search-for-yourself).
+
 Tested on one node of Qdrant 1.20.0. **A cluster was not tested: do not rely on invalidation there without testing it.**
 
 ### Redis 8

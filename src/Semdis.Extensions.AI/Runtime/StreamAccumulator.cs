@@ -1,17 +1,27 @@
 using System.Text;
 using Microsoft.Extensions.AI;
+using Semdis.Abstractions.Results;
 using Semdis.Extensions.AI.Interfaces;
 
 namespace Semdis.Extensions.AI.Runtime;
 
 /// <summary>Accumulates a stream on the side, without altering it, so a clean completion can be admitted. Reusable for replay and trace export.</summary>
 /// <param name="maxChars">The most text to keep. Past it the accumulator is truncated and keeps nothing.</param>
-public class StreamAccumulator(int maxChars) : IStreamAccumulator
+/// <param name="keepSources">Whether the cache saves sources. When it does not, text with citations counts as non-text.</param>
+public class StreamAccumulator(int maxChars, bool keepSources) : IStreamAccumulator
 {
+    private readonly CitationReader _citations = new(keepSources);
     private readonly StringBuilder _text = new();
     private string? _firstMessageId;
     private bool _multipleMessages;
     private bool _hasContent;
+
+    /// <summary>Initializes a new instance of the <see cref="StreamAccumulator"/> class for a cache that saves no sources.</summary>
+    /// <param name="maxChars">The most text to keep. Past it the accumulator is truncated and keeps nothing.</param>
+    public StreamAccumulator(int maxChars)
+        : this(maxChars, keepSources: false)
+    {
+    }
 
     /// <inheritdoc/>
     public int Updates { get; private set; }
@@ -21,6 +31,12 @@ public class StreamAccumulator(int maxChars) : IStreamAccumulator
 
     /// <inheritdoc/>
     public bool HasNonText { get; private set; }
+
+    /// <inheritdoc/>
+    public bool HasUnsupportedCitation => keepSources && !Truncated && !_citations.Fits(_text.Length);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<CachedSource>? Sources => _citations.Finish(_text.Length);
 
     /// <inheritdoc/>
     public bool HasContinuationToken { get; private set; }
@@ -89,7 +105,7 @@ public class StreamAccumulator(int maxChars) : IStreamAccumulator
             switch (content)
             {
                 case TextContent text:
-                    HasNonText |= text.Annotations is { Count: > 0 };
+                    AddCitations(text);
                     Append(text.Text);
                     break;
                 case UsageContent usage:
@@ -97,6 +113,9 @@ public class StreamAccumulator(int maxChars) : IStreamAccumulator
                     OutputTokens = Sum(OutputTokens, usage.Details?.OutputTokenCount);
                     break;
                 case TextReasoningContent:
+                    break;
+                case { } bare when CitationReader.CarriesOnlyCitations(bare):
+                    AddCitations(bare);
                     break;
                 default:
                     HasNonText = true;
@@ -106,7 +125,11 @@ public class StreamAccumulator(int maxChars) : IStreamAccumulator
     }
 
     /// <inheritdoc/>
-    public void Poison() => Truncated = true;
+    public void Poison()
+    {
+        Truncated = true;
+        _citations.GiveUp();
+    }
 
     /// <inheritdoc/>
     public string Text() => _text.ToString();
@@ -121,6 +144,15 @@ public class StreamAccumulator(int maxChars) : IStreamAccumulator
         return right is null ? left : left + right;
     }
 
+    private void AddCitations(AIContent content)
+    {
+        if (!Truncated)
+        {
+            _citations.Add(content, _text.Length);
+            HasNonText |= _citations.Unsupported;
+        }
+    }
+
     private void Append(string? text)
     {
         if (string.IsNullOrEmpty(text) || Truncated)
@@ -130,7 +162,7 @@ public class StreamAccumulator(int maxChars) : IStreamAccumulator
 
         if (_text.Length + text.Length > maxChars)
         {
-            Truncated = true;
+            Poison();
             _text.Clear();
             return;
         }

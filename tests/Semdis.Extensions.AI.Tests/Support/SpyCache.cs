@@ -18,6 +18,8 @@ internal sealed class SpyCache : ISemdisCache, ISemdisCacheEngine
 
     public IEmbedder Embedder { get; }
 
+    public bool KeepsSources => _inner is ISemdisCacheEngine { KeepsSources: true };
+
     public SpyStore Spy => (SpyStore)Store;
 
     public SpyEmbedder SpyEmbedder => (SpyEmbedder)Embedder;

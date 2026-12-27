@@ -1,6 +1,7 @@
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Results;
 using Semdis.Abstractions.Scoping;
+using Semdis.Extensions.AI.Constants;
 using Semdis.Extensions.AI.Eligibility;
 using Semdis.Extensions.AI.Observation;
 
@@ -47,6 +48,12 @@ public class ChatProbe
 
     /// <summary>Gets or sets the scoped cache of the degraded path.</summary>
     public ISemdisScopedCache? Scoped { get; set; }
+
+    /// <summary>Determines whether the cache saved sources when it stored this answer and returns none now, as after <c>Sources:Save</c> was turned off.</summary>
+    /// <param name="entry">The entry of a hit.</param>
+    /// <returns><see langword="true"/> when the answer lost its sources.</returns>
+    internal static bool LostSources(CacheEntry? entry) =>
+        entry is { Response.Sources.Count: 0 } && entry.Tags.Contains(ChatConstants.Cache.SourcesTag, StringComparer.Ordinal);
 
     /// <summary>Gets or sets a value indicating whether the caller cancelled the request.</summary>
     public bool CallerCanceled { get; set; }

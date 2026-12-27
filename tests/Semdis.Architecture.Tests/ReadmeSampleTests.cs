@@ -1,8 +1,8 @@
 namespace Semdis.Architecture.Tests;
 
 /// <summary>
-/// The README quickstart is what a new user copies, so it must be code that the build compiles: the block is the
-/// whole <c>Program.cs</c> of the quickstart sample.
+/// What a new user copies from the docs must be code that the build compiles: the README quickstart is the whole <c>Program.cs</c> of the
+/// quickstart sample, and the source policy of the guide is a file of the general sample.
 /// </summary>
 public sealed class ReadmeSampleTests
 {
@@ -20,5 +20,15 @@ public sealed class ReadmeSampleTests
         int end = readme.IndexOf("```", start, StringComparison.Ordinal);
 
         Assert.Equal(sample, readme[start..end]);
+    }
+
+    [Fact]
+    public void Source_Policy_In_The_Guide_Is_The_Compiled_Sample()
+    {
+        string root = DocumentationLinkTests.FindRepositoryRoot();
+        string guide = File.ReadAllText(Path.Combine(root, "docs", "guides", "source-caching.md")).ReplaceLineEndings("\n");
+        string sample = File.ReadAllText(Path.Combine(root, "samples", "Semdis.Sample", "TrustedSourcesOnly.cs")).ReplaceLineEndings("\n");
+
+        Assert.Contains("```csharp\n" + sample[sample.IndexOf("public class", StringComparison.Ordinal)..] + "```", guide, StringComparison.Ordinal);
     }
 }

@@ -40,7 +40,7 @@ The public async API is `ISemdisCache` and `ISemdisScopedCache` (`src/Semdis.Abs
 | `ISemdisScopedCache.InvalidateScopeAsync()` | Delete a whole scope |
 | `ISemdisScopedCache.GetScopeVersionAsync()` | Read the stale-write token |
 
-Types that would cross the wire: `SemdisScope` (four strings: tenant, authorization scope, knowledge revision, request context), `CachedResponse` (text only), `CacheEntryOptions` (`TimeToLive`, `Tags`, `ExpectedScopeVersion`), and the lookup result (`CacheLookupResult`: entry, `CacheMatchKind`, similarity).
+Types that would cross the wire: `SemdisScope` (four strings: tenant, authorization scope, knowledge revision, request context), `CachedResponse` (the text and its sources), `CacheEntryOptions` (`TimeToLive`, `Tags`, `ExpectedScopeVersion`), and the lookup result (`CacheLookupResult`: entry, `CacheMatchKind`, similarity).
 
 Do not put `CacheEntry` itself on the wire. It carries the embedding and internal bookkeeping. A slim result type is better: entry id, question, response text, tags, expiry, match kind, similarity. Defining it is part of the work.
 

@@ -3,7 +3,10 @@ using Semdis.Extensions.AI.Runtime;
 
 namespace Semdis.Extensions.AI.Interfaces;
 
-/// <summary>Rebuilds a chat response, or a stream of updates, from a cached answer.</summary>
+/// <summary>
+/// Rebuilds a chat response, or a stream of updates, from a cached answer. When the answer has <see cref="ChatServedAnswer.Sources"/>, at least one
+/// content must carry a <see cref="CitationAnnotation"/>: an answer rebuilt without its sources is not served, and the provider is called instead.
+/// </summary>
 public interface IChatReplayFactory
 {
     /// <summary>Builds the response of a non-streaming call.</summary>

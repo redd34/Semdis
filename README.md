@@ -100,7 +100,7 @@ with your own traffic:
 - **Concurrent identical misses each call the model by default.** `ShareConcurrentMisses` lets the `GetOrCreateAsync` calls of one process share a call. It does not work across processes, and the chat middleware does not use it.
 - **Scope hashes are not keyed.** The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed. See the [privacy guide](https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md).
 - **Entries stay after a model change.** They are in a separate partition and never match, but they still use memory until evicted or removed.
-- **Served answers are text only.** A served answer has no token usage, model id or response id, and there is no staleness policy or token-savings metric for served hits yet (use `EntryTimeToLive` or a hit verifier).
+- **Served answers are text, with citations if you save sources** (`Sources:Save`, [guide](https://github.com/redd34/Semdis/blob/main/docs/guides/source-caching.md)). By default an answer with citations is not cached. A served answer has no token usage, model id or response id, and there is no staleness policy or token-savings metric for served hits yet (use `EntryTimeToLive` or a hit verifier).
 
 ## Packages
 
@@ -229,7 +229,7 @@ Other namespaces you may need, by package:
 | `Semdis` | `Semdis` | `SemdisCache`, `SemdisCacheOptions` |
 | | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ISemdisRegistrations` (replaceable: register an instance before `AddSemdis`) |
 | `Semdis.Extensions.AI` | `Semdis.Extensions.AI` | `SemdisChatClient`, `SemdisChatBuilder`, `SemdisChatDependencies` |
-| | `Semdis.Extensions.AI.Interfaces` | `ISemdisChatBuilder`, `ISemdisChatScopeResolver`, `IChatBypassRule`, `ISemdisChatObserver`, `ISemdisChatRegistry`, `IChatProbeRunner`, `IChatHitVerifier`, `IChatReplayFactory` |
+| | `Semdis.Extensions.AI.Interfaces` | `ISemdisChatBuilder`, `ISemdisChatScopeResolver`, `IChatBypassRule`, `ISemdisChatObserver`, `ISemdisChatRegistry`, `IChatProbeRunner`, `IChatHitVerifier`, `IChatSourceProvider`, `IChatReplayFactory` |
 | | `Semdis.Extensions.AI.Options` / `.Observation` | `SemdisChatOptions`, `SemdisChatMode` / `ChatCacheOutcome`, `ChatOutcomeKind` |
 | | `Semdis.Extensions.AI.Eligibility` / `.Scoping` | `ChatRequestView` / `ChatScopeResolution`, `SingleTenantScopeResolver` |
 | | `Semdis.Extensions.AI.Verification` | `ChatHitVerifierBase`, `ChatHitCandidate`, `ChatHitVerdict` |
@@ -332,7 +332,7 @@ IChatClient client = new ChatClientBuilder(inner)
 
 **What it does for each request.** It decides eligibility first (no cache, embedding or resolver work for an ineligible request), computes a
 request-context fingerprint, resolves the scope, runs an exact lookup, embeds only after an exact miss, runs a semantic lookup, calls the provider once,
-and then stores the answer only if the response was complete, `Stop`-finished and text-only. A would-be hit never stores the fresh response.
+and then stores the answer only if the response was complete, `Stop`-finished and text-only (with citations, if the cache saves sources). A would-be hit never stores the fresh response.
 By default the cache probe runs **concurrently** with the provider call, so Observe adds about zero latency. Streaming calls are supported: updates pass
 through untouched, and the answer is admitted only after the stream ends cleanly.
 

@@ -61,6 +61,7 @@ public sealed class StructureRulesTests
         "Semdis.Storage.CosmosDb.CosmosDbStoreOptions",
         "Semdis.Storage.DynamoDb.DynamoDbStoreOptions",
         "Semdis.Storage.Qdrant.QdrantStoreOptions",
+        "Semdis.Storage.Qdrant.QdrantSourceMapperOptions",
         "Semdis.Storage.Redis.RedisStoreOptions",
         "Semdis.SemdisCacheOptions",
         "Semdis.SemdisEmbeddingOptions",
@@ -104,6 +105,8 @@ public sealed class StructureRulesTests
         "Semdis.Resilience.CircuitBreaker",
         // The table of running misses behind the public scope handle.
         "Semdis.Concurrency.SharedCalls",
+        // Reads the citations of one answer, for the stream accumulator and the handler.
+        "Semdis.Extensions.AI.Runtime.CitationReader",
         // Internal bookkeeping of the dashboard's metrics collector, on the path of every measurement.
         "Semdis.Dashboard.Collection.InstrumentSeries",
         "Semdis.Dashboard.Collection.MetricSeries",
@@ -128,6 +131,8 @@ public sealed class StructureRulesTests
         "Semdis.Resilience.CircuitBreaker",
         // The table of running misses behind the public scope handle.
         "Semdis.Concurrency.SharedCalls",
+        // Reads the citations of one answer, for the stream accumulator and the handler.
+        "Semdis.Extensions.AI.Runtime.CitationReader",
         // Internal bookkeeping of the dashboard's metrics collector.
         "Semdis.Dashboard.Collection.InstrumentSeries",
         "Semdis.Dashboard.Collection.MetricSeries",

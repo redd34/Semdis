@@ -38,11 +38,15 @@ internal sealed class Rig : IDisposable
 
     public SpyEmbedder Embedder => Cache.SpyEmbedder;
 
-    public static Rig Create(Action<SemdisChatOptions>? options = null, Action<Rig>? beforeBuild = null, bool opaque = false, Action<SemdisChatBuilder>? builder = null, Action<SemdisChatDependenciesBuilder>? deps = null, Action<SemdisCacheOptions>? cache = null)
+    public static Rig Create(Action<SemdisChatOptions>? options = null, Action<Rig>? beforeBuild = null, bool opaque = false, Action<SemdisChatBuilder>? builder = null, Action<SemdisChatDependenciesBuilder>? deps = null, Action<SemdisCacheOptions>? cache = null, Action<ISemdisCacheBuilder>? store = null)
     {
         string name = "t" + Guid.NewGuid().ToString("N")[..10];
         var rig = new Rig(name);
-        ISemdisCache real = SemdisCache.Create(name, b => b.Configure(o => { o.SimilarityThreshold = 0.9f; cache?.Invoke(o); }).UseEmbeddingGenerator(new FakeEmbeddingGenerator()));
+        ISemdisCache real = SemdisCache.Create(name, b =>
+        {
+            b.Configure(o => { o.SimilarityThreshold = 0.9f; cache?.Invoke(o); }).UseEmbeddingGenerator(new FakeEmbeddingGenerator());
+            store?.Invoke(b);
+        });
         var engine = (ISemdisCacheEngine)real;
         rig.Cache = new SpyCache(real, new SpyStore(engine.Store), new SpyEmbedder(engine.Embedder));
         var opts = new SemdisChatOptions();
@@ -72,7 +76,7 @@ internal sealed class Rig : IDisposable
     }
 
     /// <summary>Creates a rig in serve mode. Extra option changes are applied after the mode is set.</summary>
-    public static Rig Serve(Action<SemdisChatOptions>? options = null, Action<Rig>? beforeBuild = null, Action<SemdisChatBuilder>? builder = null, Action<SemdisChatDependenciesBuilder>? deps = null, Action<SemdisCacheOptions>? cache = null) =>
+    public static Rig Serve(Action<SemdisChatOptions>? options = null, Action<Rig>? beforeBuild = null, Action<SemdisChatBuilder>? builder = null, Action<SemdisChatDependenciesBuilder>? deps = null, Action<SemdisCacheOptions>? cache = null, Action<ISemdisCacheBuilder>? store = null) =>
         Create(
             o =>
             {
@@ -83,7 +87,8 @@ internal sealed class Rig : IDisposable
             opaque: false,
             builder,
             deps,
-            cache);
+            cache,
+            store);
 
     public static IList<ChatMessage> Ask(string question) => [new ChatMessage(ChatRole.User, question)];
 
@@ -148,6 +153,7 @@ internal sealed class SemdisChatDependenciesBuilder(Rig rig)
             TimeProvider = rig.Time,
             Verifier = Verifier ?? built.Verifier,
             QuestionSelector = built.QuestionSelector,
+            SourceProvider = built.SourceProvider,
             Replay = Replay ?? built.Replay,
             ProbeRunner = ProbeRunner ?? built.ProbeRunner,
         };

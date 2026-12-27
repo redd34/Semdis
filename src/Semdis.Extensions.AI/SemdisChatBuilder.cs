@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Semdis.Abstractions.Results;
 using Semdis.Extensions.AI.Admission;
 using Semdis.Extensions.AI.Constants;
 using Semdis.Extensions.AI.Eligibility;
@@ -8,6 +9,7 @@ using Semdis.Extensions.AI.Interfaces;
 using Semdis.Extensions.AI.Options;
 using Semdis.Extensions.AI.Runtime;
 using Semdis.Extensions.AI.Scoping;
+using Semdis.Extensions.AI.Sources;
 using Semdis.Extensions.AI.Verification;
 
 namespace Semdis.Extensions.AI;
@@ -29,6 +31,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     private IChatRequestFingerprinter? _fingerprinter;
     private IChatAdmissionPolicy? _admission;
     private Func<IServiceProvider, Source<IChatHitVerifier>>? _verifier;
+    private IChatSourceProvider? _sourceProvider;
     private TimeProvider? _timeProvider;
 
     /// <summary>Initializes a new instance of the <see cref="SemdisChatBuilder"/> class.</summary>
@@ -155,6 +158,21 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     }
 
     /// <inheritdoc/>
+    public ISemdisChatBuilder UseSourceProvider(IChatSourceProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        _sourceProvider = provider;
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public ISemdisChatBuilder UseSourceProvider(Func<ChatSourceContext, CancellationToken, ValueTask<IReadOnlyCollection<CachedSource>>> getSources)
+    {
+        ArgumentNullException.ThrowIfNull(getSources);
+        return UseSourceProvider(new DelegateSourceProvider(getSources));
+    }
+
+    /// <inheritdoc/>
     public ISemdisChatBuilder UseHitVerifier(IChatHitVerifier verifier)
     {
         ArgumentNullException.ThrowIfNull(verifier);
@@ -214,6 +232,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
         merged._eligibility = other._eligibility ?? _eligibility;
         merged._fingerprinter = other._fingerprinter ?? _fingerprinter;
         merged._admission = other._admission ?? _admission;
+        merged._sourceProvider = other._sourceProvider ?? _sourceProvider;
         merged._verifier = other._verifier ?? _verifier;
         merged._timeProvider = other._timeProvider ?? _timeProvider;
         return merged;
@@ -240,6 +259,7 @@ public class SemdisChatBuilder : ISemdisChatBuilder
             Eligibility = _eligibility ?? services?.GetService<IChatEligibilityPolicy>() ?? new DefaultChatEligibilityPolicy(rules, adapters, builtInRules),
             Fingerprinter = _fingerprinter ?? services?.GetService<IChatRequestFingerprinter>() ?? new Sha256ChatRequestFingerprinter(contributors, builtInRules),
             Admission = _admission ?? services?.GetService<IChatAdmissionPolicy>() ?? DefaultChatAdmissionPolicy.Instance,
+            SourceProvider = _sourceProvider,
             Observers = observers,
             LoggerFactory = services?.GetService<Microsoft.Extensions.Logging.ILoggerFactory>(),
             TimeProvider = _timeProvider ?? services?.GetService<TimeProvider>() ?? TimeProvider.System,
@@ -359,6 +379,11 @@ public class SemdisChatBuilder : ISemdisChatBuilder
     private sealed class DelegateScopeResolver(Func<ChatRequestView, CancellationToken, ValueTask<ChatScopeResolution>> resolve) : ISemdisChatScopeResolver
     {
         public ValueTask<ChatScopeResolution> ResolveAsync(ChatRequestView request, CancellationToken cancellationToken) => resolve(request, cancellationToken);
+    }
+
+    private sealed class DelegateSourceProvider(Func<ChatSourceContext, CancellationToken, ValueTask<IReadOnlyCollection<CachedSource>>> getSources) : IChatSourceProvider
+    {
+        public ValueTask<IReadOnlyCollection<CachedSource>> GetSourcesAsync(ChatSourceContext context, CancellationToken cancellationToken) => getSources(context, cancellationToken);
     }
 
     private sealed class PerRequestScopeResolver(Func<IServiceProvider, Source<ISemdisChatScopeResolver>?> find, IServiceProvider services, IServiceScopeFactory? scopes) : ISemdisChatScopeResolver

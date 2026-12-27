@@ -482,9 +482,9 @@
         <li><strong>Serve extends Observe instead of copying it.</strong> The provider call, admission, stream capture and failure handling are inherited, so the tests that protect "the provider is called exactly once" protect Serve too.</li>
         <li><strong>The budget is shared and paid once.</strong> The probe wait and the verifier live inside <code>TotalPreProviderBudget</code>, so the worst-case extra delay before the provider is that one number, with or without a verifier. A custom replay factory runs on the caller's thread, and if it fails, its time before the provider fallback is not covered.</li>
         <li><strong>The verifier fails closed.</strong> Anything other than a clear "accept" means the hit is not served. A verifier that hangs and ignores its token still cannot hold the caller up.</li>
-        <li><strong>A served answer is text only.</strong> Observe stores only the answer text from single, finished, text-only answers, so that is all that can be rebuilt. No usage, model id or timestamp is invented. The response carries <code>semdis.served</code> markers so callers can tell.</li>
+        <li><strong>A served answer is text, with its citations when the cache saves sources.</strong> Observe stores only that from single, finished answers, so that is all that can be rebuilt. No usage, model id or timestamp is invented. The response carries <code>semdis.served</code> markers so callers can tell.</li>
         <li><strong>A retry costs one provider call.</strong> A durable workflow that sends the same prompt again gets an exact hit, so the second attempt is served from the cache.</li>
-        <li><strong>Streaming replay</strong> sends the cached text as chunked updates (<code>ReplayChunkChars</code>, 32 by default). A streamed miss is admitted only after a clean end, as in Flow 9.</li>
+        <li><strong>Streaming replay</strong> sends the cached text as chunked updates (<code>ReplayChunkChars</code>, 32 by default; one update for an answer with citations). A streamed miss is admitted only after a clean end, as in Flow 9.</li>
       </ul>
 
       <div class="callout planned">

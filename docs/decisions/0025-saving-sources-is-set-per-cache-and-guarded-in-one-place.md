@@ -38,7 +38,7 @@ Rejected:
 - One question has one entry. An application that caches both the answer to a question and the list of documents for it needs two caches.
 - An in-memory cache that saves no sources costs what it did before. The in-memory engine changed in three places: the size of the sources is added to the estimate, the tags of sources are counted apart, and sources are dropped when `KeepSources` is off.
 - A third-party store must keep `StoreRecord.Sources`, or `CachedResponse.Sources` when it implements `ISemdisStore` itself, before it may report the capability.
-- **PLANNED - not built yet:** the chat middleware still does not cache an answer with citations.
+- The chat middleware saves and returns citations ([ADR 0026](0026-a-chat-answer-is-cached-with-all-its-citations-or-not-at-all.md)).
 
 ## Related
 

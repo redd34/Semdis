@@ -314,7 +314,7 @@ public sealed class ServeVerifierTests
 
         public ValueTask AfterProviderAsync() => inner.AfterProviderAsync();
 
-        public ValueTask AdmitAsync(ChatAdmissionCandidate candidate, Func<string> text) => inner.AdmitAsync(candidate, text);
+        public ValueTask AdmitAsync(ChatAdmissionCandidate candidate, Func<CachedResponse> answer) => inner.AdmitAsync(candidate, answer);
 
         public ValueTask AbandonAsync() => inner.AbandonAsync();
 

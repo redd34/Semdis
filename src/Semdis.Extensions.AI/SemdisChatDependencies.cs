@@ -36,6 +36,9 @@ public class SemdisChatDependencies
     /// <summary>Gets the admission policy.</summary>
     public IChatAdmissionPolicy Admission { get; init; } = DefaultChatAdmissionPolicy.Instance;
 
+    /// <summary>Gets the provider of the application's own sources, or <see langword="null"/> when only citations are saved. It is not asked when the cache saves no sources.</summary>
+    public IChatSourceProvider? SourceProvider { get; init; }
+
     /// <summary>Gets the outcome observers.</summary>
     public IReadOnlyList<ISemdisChatObserver> Observers { get; init; } = [];
 

@@ -94,7 +94,7 @@ Serve mode is Observe plus one step, and you opt in with `Mode = Serve`. The num
 2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms) counted from the start of the request; a probe that finishes later is not used. A timeout or fault falls through to step 6. Source: `ServeChatHandler.TryServeAsync`, `ObserveSession.AwaitProbeAsync`.
 3. **Hit check.** The probe must report an exact or semantic hit and carry the matched entry (`ChatProbe.Entry`). A miss, an ineligible request or a failed probe goes to step 6.
 4. **Verify (optional).** A registered `IChatHitVerifier` runs under the smaller of `Timeouts.Verifier` (100 ms) and the budget that is left. Reject, exception or timeout means not served: outcome `HitRejected`, then step 6.
-5. **Serve.** `IChatReplayFactory` rebuilds the response (one assistant message with the cached text, finish reason Stop, `semdis.served` markers) or, for a stream, the chunked updates. The provider is not called. Outcome `ServedExact` or `ServedSemantic`.
+5. **Serve.** `IChatReplayFactory` rebuilds the response (one assistant message with the cached text and its saved citations, finish reason Stop, `semdis.served` markers) or, for a stream, the chunked updates. The provider is not called. Outcome `ServedExact` or `ServedSemantic`.
 6. **Call the provider once**, with the caller's own data and token (the unchanged Observe path).
 7. **Admit the answer** with the tag `semdis:serve`, after a clean end for streams. A rejected hit is not re-admitted.
 8. **Emit one outcome**, then 9. **return** the response.

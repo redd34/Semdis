@@ -38,6 +38,11 @@ public class DefaultChatAdmissionPolicy : ChatAdmissionPolicyBase
     /// <inheritdoc/>
     protected override ChatAdmissionDecision? CheckContent(ChatAdmissionCandidate candidate, SemdisChatOptions options)
     {
+        if (candidate.HasUnsupportedCitation)
+        {
+            return ChatAdmissionDecision.Reject(ChatConstants.Codes.Admission.UnsupportedCitation);
+        }
+
         if (candidate.HasNonTextContent)
         {
             return ChatAdmissionDecision.Reject(ChatConstants.Codes.Admission.NonText);
