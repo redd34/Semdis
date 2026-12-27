@@ -445,7 +445,7 @@ services.AddSemdis()
         .ConfigureComponent<MyIndexOptions>("MyIndex"));   // bound from Semdis:Caches:docs:Components:MyIndex
 ```
 
-The component interfaces are marked `[Experimental("SEMDIS001")]` until 1.0: using the built-in
+The component interfaces are marked `[Experimental("SEMDIS001")]`: using the built-in
 components needs nothing, but implementing your own reports `SEMDIS001`, so opt in with
 `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>`. Their documentation
 states which callbacks run under the store's locks and what they must not do. The store checks what

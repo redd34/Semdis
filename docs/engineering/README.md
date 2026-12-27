@@ -57,7 +57,7 @@ The layering is checked in two ways: the project references in each `.csproj`, a
 
 Every packable project tracks its public surface in `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt` (Microsoft.CodeAnalysis.PublicApiAnalyzers, added in `src/Directory.Build.props`). In `.globalconfig`, `RS0016`, `RS0017` and `RS0041` are errors, so adding, removing or changing a public member without updating the file fails the build. Until the first release `PublicAPI.Shipped.txt` holds only `#nullable enable`; everything lives in `PublicAPI.Unshipped.txt`.
 
-The component interfaces that outside code may implement (`IVectorIndex`, `IQuestionNormalizer`, `IEvictionPolicy`, `IMatchGuard` and others) carry `[Experimental("SEMDIS001")]` until 1.0. The id is a constant in `AbstractionsConstants.Diagnostics.ExperimentalId`. `Directory.Build.props` suppresses `SEMDIS001` inside the repo; users opt in with `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>`.
+The component interfaces that outside code may implement (`IVectorIndex`, `IQuestionNormalizer`, `IEvictionPolicy`, `IMatchGuard` and others) carry `[Experimental("SEMDIS001")]`; [STABILITY.md](../../STABILITY.md#experimental-apis) says for how long. The id is a constant in `AbstractionsConstants.Diagnostics.ExperimentalId`. `Directory.Build.props` suppresses `SEMDIS001` inside the repo; users opt in with `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>`.
 
 ## Build settings
 

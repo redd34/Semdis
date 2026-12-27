@@ -39,7 +39,7 @@
       <ul>
         <li><strong>Arrows between groups</strong> point from a package to the package it depends on. <code>Semdis.Extensions.AI</code> uses <code>Semdis</code>; <code>Semdis</code> uses <code>Semdis.Abstractions</code> and <code>Semdis.InMemory</code>. <code>Semdis.Abstractions</code> depends on no other Semdis package.</li>
         <li><strong>Contracts live at the bottom.</strong> A new provider package only needs to reference <code>Semdis.Abstractions</code>.</li>
-        <li><strong>Teal means experimental.</strong> These contracts can change before 1.0, and you need <code>&lt;NoWarn&gt;SEMDIS001&lt;/NoWarn&gt;</code> to use them.</li>
+        <li><strong>Teal means experimental.</strong> These contracts can change in any release, and you need <code>&lt;NoWarn&gt;SEMDIS001&lt;/NoWarn&gt;</code> to use them.</li>
         <li><strong>Dashed coral means planned.</strong> The arrows from the planned row show which seam each future piece would plug into.</li>
       </ul>
 

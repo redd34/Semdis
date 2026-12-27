@@ -222,7 +222,7 @@ Fifteen types are marked `[Experimental("SEMDIS001")]`: `IVectorIndex`, `IVector
 
 What it means for you:
 
-- These are the plug-in contracts for the engine. They may change in a minor release while the engine changes.
+- These are the plug-in contracts for the engine. They may change in any release. [STABILITY.md](../../../STABILITY.md#experimental-apis) says which of them lose the mark, and when.
 - Using one produces compiler error `SEMDIS001` until you opt in, either with `#pragma warning disable SEMDIS001` or `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` in your project.
 - The stable contracts are `ISemdisStore`, the app-facing cache interfaces and the result types. Build providers against `ISemdisStore` when you want the most stable seam.
 

@@ -111,6 +111,7 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 | [decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md](decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md) | ADR 0008: durable agents and the chat client |
 | [decisions/0009-unset-temperature-defaults-to-bypass.md](decisions/0009-unset-temperature-defaults-to-bypass.md) | ADR 0009: an unset temperature bypasses |
 | [decisions/0027-semdis-does-not-key-the-scope-fingerprint.md](decisions/0027-semdis-does-not-key-the-scope-fingerprint.md) | ADR 0027: Semdis does not key the scope fingerprint |
+| [decisions/0028-the-store-seam-stays-experimental-until-the-1-0-candidate.md](decisions/0028-the-store-seam-stays-experimental-until-the-1-0-candidate.md) | ADR 0028: when the store provider seam stops being experimental |
 | [decisions/0010-lint-and-quality-tooling.md](decisions/0010-lint-and-quality-tooling.md) | ADR 0010: lint and quality tooling |
 | [decisions/0013-versioning-from-tags-and-trusted-publishing.md](decisions/0013-versioning-from-tags-and-trusted-publishing.md) | ADR 0013: versioning from tags and trusted publishing |
 | [decisions/0014-async-store-contract.md](decisions/0014-async-store-contract.md) | ADR 0014: the store contract is asynchronous |
