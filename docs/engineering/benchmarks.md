@@ -79,23 +79,27 @@ The command prints PASS when every row is at least 3x faster at the median, no s
 | bge-small-en-v1.5, 29,000 x 384 | Intel Xeon Platinum 8573C | 1,480 to 1,695 us | 409 to 432 us | 196 to 226 us | 3.7x to 7.6x |
 |  | AMD EPYC 9V74 | 1,455 to 1,512 us | 326 us | 160 to 163 us | 4.5x to 9.3x |
 |  | AMD EPYC 7763 | 2,403 to 2,701 us | 427 to 465 us | 199 to 205 us | 5.5x to 13.4x |
-| gte-modernbert-base, 29,000 x 768 | Intel Xeon Platinum 8573C | 2,652 to 2,782 us | 777 to 786 us | 296 to 317 us | 3.4x to 9.3x |
+| gte-modernbert-base, 29,000 x 768 | Intel Xeon Platinum 8573C | 2,652 to 4,411 us | 777 to 1,030 us | 296 to 413 us | 3.4x to 11.9x |
 |  | AMD EPYC 9V45 | 2,884 to 2,975 us | 401 to 417 us | 132 to 155 us | 7.1x to 22.0x |
 | all-MiniLM-L6-v2, 99,800 x 384 (training split) | Intel Xeon Platinum 8573C | 5,889 to 6,331 us | 684 to 747 us | 666 to 735 us | 7.9x to 9.4x |
 |  | AMD EPYC 9V74 | 6,061 to 6,158 us | 1,668 to 1,699 us | 1,493 to 1,739 us | 3.5x to 4.1x |
 |  | AMD EPYC 9V45 | 5,694 to 6,298 us | 396 to 473 us | 371 to 415 us | 12.8x to 16.1x |
 
-The index uses the first of AVX-VNNI, AVX-512 and AVX2 that the processor has. Each was also timed with the better ones switched off (all-MiniLM-L6-v2, 29,000 entries; the middle of all medians). The EPYC 7763 has only AVX2.
+The index uses the first of AVX-VNNI, AVX-512 and AVX2 that the processor has. Each was also timed on the same machine with the better ones switched off. A cell is the middle of all medians, from runs that reported which version they used. Whether AVX-VNNI is there also depends on the virtual machine, not only on the processor. The EPYC 7763 has only AVX2.
 
-| Processor | AVX-VNNI | AVX-512 | AVX2 |
-|---|---:|---:|---:|
-| Intel Xeon Platinum 8573C | 219 us | 224 us | 249 us |
-| AMD EPYC 9V74 | not available | 161 us | 172 us |
-| AMD EPYC 9V45 | 91 us | 95 us | 131 us |
+| Processor | Data | AVX-VNNI | AVX-512 | AVX2 |
+|---|---|---:|---:|---:|
+| Intel Xeon Platinum 8573C | gte-modernbert-base, 29,000 x 768 | 314 us | 352 us | 397 us |
+| Intel Xeon Platinum 8573C | all-MiniLM-L6-v2, 99,800 x 384 (training split) | 724 us | 738 us | 879 us |
+| AMD EPYC 9V74 | all-MiniLM-L6-v2, 29,000 x 384 | not available | 161 us | 170 us |
+| AMD EPYC 9V74 | all-MiniLM-L6-v2, 99,800 x 384 (training split) | not available | 1,626 us | 1,842 us |
+| AMD EPYC 9V45 | all-MiniLM-L6-v2, 29,000 x 384 | 91 us | 95 us | 131 us |
+| AMD EPYC 9V45 | gte-modernbert-base, 29,000 x 768 | 148 us | 145 us | 197 us |
+| AMD EPYC 9V45 | all-MiniLM-L6-v2, 99,800 x 384 (training split) | 391 us | 494 us | 571 us |
 
-Both newer versions are faster than AVX2, so all of them stay. AVX-VNNI gains little over AVX-512, but some processors have it without AVX-512.
+Both newer versions are faster than AVX2, so all of them stay. AVX-VNNI gains between nothing and a fifth over AVX-512, and some processors have it without AVX-512.
 
-**One case missed the bar of 3x.** With both newer versions switched off on the Xeon, gte-modernbert-base at 0.80 was 2.7x faster than the flat scan (two runs). At that threshold nearly half of its vectors need the full comparison. The same processor with its normal settings passed. A processor that has only AVX2 has not been measured with this model.
+**One case missed the bar of 3x.** With both newer versions switched off on the Xeon, gte-modernbert-base at 0.80 was 2.7x faster than the flat scan (two runs). On another, slower machine with the same processor it was 4.3x. At that threshold nearly half of its vectors need the full comparison. The same processor with its normal settings passed. A processor that has only AVX2 has not been measured with this model.
 
 **Made-up vectors**, `SemanticLookupBenchmarks`, 10,000 x 1536, short job. Random vectors are nowhere near each other, so this is the best case for two steps; quote the table above instead.
 
