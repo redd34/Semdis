@@ -76,7 +76,6 @@ The stores from 2 to 7 are built on `SemdisStoreBase` ([ADR 0021](decisions/0021
 
 | Question | Why it matters | Status |
 |---|---|---|
-| Keyed scope hashing | The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed. A keyed hash (HMAC) would fix that but needs key handling. See the [privacy guide](guides/privacy-and-isolation.md). | DECISION NEEDED |
 | `FailureMode.Throw` | Whether an option should let cache failures throw instead of being swallowed. Today the cache never causes a request to fail. | DECISION NEEDED |
 | `UnsetTemperature` default | Today a request with no temperature is bypassed. See [ADR 0009](decisions/0009-unset-temperature-defaults-to-bypass.md). | DECISION NEEDED |
 | Empty request context | Whether an empty `RequestContext` should be allowed or always be an error. | DECISION NEEDED |

@@ -86,10 +86,44 @@ Where the data lives depends on the store. Semdis encrypts nothing itself.
 | Tags | Plain text | Used to remove groups of entries. A tag the cache adds for a source holds an unkeyed hash of its id. |
 | Sources of the answer | Plain text | Only when `Sources:Save` is set, and only the parts it names. See [below](#sources-of-answers). |
 | The vector | Floats | An embedding can leak some meaning of the text. Treat it like the text. |
-| The scope | In memory: plain strings on the entry. PostgreSQL: only the fingerprint below | Four strings plus the model and dimensions. |
-| Scope fingerprint | SHA-256 hash | An **unkeyed** hash: anyone who can read it can try guesses. A low-entropy value such as a tenant id `1` or `acme` can be recovered by guessing. Do not treat the fingerprint as secret. |
+| The scope | In memory: plain strings on the entry. A database store: only the fingerprint below | Four strings plus the model and dimensions. |
+| Scope fingerprint | SHA-256 hash | An **unkeyed** hash: anyone who can read it can try guesses. A low-entropy value such as a tenant id `1` or `acme` can be recovered by guessing. Do not treat the fingerprint as secret. You can [key the fields yourself](#hide-tenant-ids-from-someone-who-reads-the-database). |
 
 Logs, metrics and traces do not include question text, vectors, credentials, tenant ids or fingerprint values by default. If you set `CaptureText = true` in the chat options, a truncated question is added to the outcome, one activity tag and a debug log. After a hit, the outcome also carries the cached question that matched (`MatchedQuestion`): an earlier request from the same scope, so possibly another user's words. Semdis puts that one on the outcome only. Leave it off in production. Details: [telemetry](../components/telemetry/README.md) and [chat middleware](../components/chat-middleware/README.md).
+
+## Hide tenant ids from someone who reads the database
+
+A database store holds the fingerprint of a scope, not its fields. But anyone who can read a fingerprint can test guesses against it. If that matters to you, key the tenant id before you give it to Semdis. The scope fields are opaque strings, so Semdis does not need to know:
+
+```csharp
+using System.Security.Cryptography;
+using System.Text;
+using Semdis.Abstractions.Scoping;
+
+public sealed class KeyedScopes(byte[] key)   // 32 random bytes from your secret store, used for nothing else
+{
+    public SemdisScope For(string tenantId, string authorizationScope) => new()
+    {
+        TenantId = Keyed(tenantId),
+        AuthorizationScope = Keyed(authorizationScope),
+        KnowledgeRevision = "kb-2026-12-01",
+        RequestContext = "faq-assistant:v3",
+    };
+
+    private string Keyed(string value) =>
+        Convert.ToHexString(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(value)));
+}
+```
+
+In the chat middleware, do the same in your scope resolver, with the values you pass to `ChatScopeResolution.Resolved`.
+
+- **It protects** the scope fields from someone who can read the database or a backup but does not have the key. The fingerprint covers all fields together, so for the database one keyed field is enough. Key the others too if they are easy to guess and you do not want them as plain text in the memory of the process.
+- **It does not protect** questions, answers, tags, sources or vectors, which may name the tenant. It also does not hide which entries belong together, or anything from someone who has the key.
+- **Use the same key in every process** that shares the store. Processes with different keys do not see each other's entries, and an invalidation in one does not reach the entries of the other.
+
+> **Warning:** a new key means a cold cache. Every scope gets a new fingerprint, so no old entry matches again, and Semdis cannot tell you. The old entries stay until they expire or are removed: without a time to live, a database keeps them for good. While you still have the old key you can build an old scope and call `InvalidateScopeAsync` on it; that does not reach [chat entries](#removing-cached-answers). The same is true when you start to use a key: the old fingerprints can still be guessed until their entries are gone.
+
+Semdis has no key of its own, on purpose: it would have to keep and change the key for you, and a change would lose every entry. [ADR 0027](../decisions/0027-semdis-does-not-key-the-scope-fingerprint.md) has the reasons and what would make us look again.
 
 ## Sources of answers
 
@@ -131,11 +165,10 @@ Three things to know:
 7. **Do not share one process cache across trust boundaries.** A process owns its cache, and a bug anywhere in the process can read it.
 8. **Tell us about problems.** See [SECURITY.md](https://github.com/redd34/Semdis/blob/main/SECURITY.md) for private reporting.
 
-> **Note:** keyed (HMAC) scope hashing, so that the fingerprint cannot be guessed, is an open decision on the [roadmap](../roadmap.md).
-
 ## Related
 
 - [Overview](../overview/README.md)
+- [ADR 0027: Semdis does not key the scope fingerprint](../decisions/0027-semdis-does-not-key-the-scope-fingerprint.md)
 - [Abstractions: scoping types](../components/abstractions/README.md)
 - [Chat middleware](../components/chat-middleware/README.md)
 - [Dashboard](../components/dashboard/README.md)

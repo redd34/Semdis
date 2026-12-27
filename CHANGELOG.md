@@ -27,6 +27,7 @@ Fixes for defects found by trying Semdis the way a new user would, and for two w
 - `SemdisCacheOptions.ShareConcurrentMisses`: concurrent `GetOrCreateAsync` calls that miss with the same question in the same scope share one embedding and one factory call. A caller that cancels leaves alone; the shared call is cancelled only when every caller has gone, and new callers no longer join it, so a call that hangs does not hold them up. A failure reaches every caller and is not remembered. Off by default, per process, and not used by the chat middleware. See [sharing concurrent misses](docs/components/hosting-and-di/README.md#sharing-concurrent-misses).
 - `IEmbedderDecorator` (experimental): wraps the embedder of every cache in the container, as `ISemdisStoreDecorator` does for the store. `CacheComposer` has a new optional constructor argument for it, so code compiled against an older preview must be rebuilt.
 - `IChatProviderAdapter.TrustsOptionsProperty`: an adapter can vouch for a property of a derived `ChatOptions` type that it covers in the fingerprint. The default is `false`. The chat middleware guide has [an adapter for Semantic Kernel](docs/components/chat-middleware/README.md#an-adapter-for-semantic-kernel), so calls that carry a `Kernel` can use the cache.
+- The privacy guide shows how to stop someone who reads the database from guessing tenant ids: pass an HMAC of the id as `TenantId`. Semdis does not key its scope fingerprint itself ([ADR 0027](docs/decisions/0027-semdis-does-not-key-the-scope-fingerprint.md)).
 
 ### Changed
 
