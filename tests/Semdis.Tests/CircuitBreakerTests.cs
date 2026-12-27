@@ -478,7 +478,7 @@ public sealed class CircuitBreakerTests
             o.MinCancelledCallDuration = TimeSpan.FromSeconds(minCancelledSeconds);
         }));
 
-        await Assert.ThrowsAnyAsync<Exception>(() => services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(Ct));
+        await Assert.ThrowsAnyAsync<Exception>(() => services.ValidateOnStartAsync(Ct));
         Assert.Throws<OptionsValidationException>(() => services.GetRequiredKeyedService<ISemdisCache>("faq"));
     }
 

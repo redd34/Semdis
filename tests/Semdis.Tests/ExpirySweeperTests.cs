@@ -73,7 +73,7 @@ public sealed class ExpirySweeperTests : IDisposable
             .AddCache("one", c => c.UseStore(one))
             .AddCache("two", c => c.UseStore(two))
             .AddSweeper(o => o.Interval = s_interval));
-        await services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(Ct);
+        await services.ValidateOnStartAsync(Ct);
 
         for (int sweep = 1; sweep <= 3; sweep++)
         {
@@ -109,7 +109,7 @@ public sealed class ExpirySweeperTests : IDisposable
                     }
                 };
             }));
-        await services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(Ct);
+        await services.ValidateOnStartAsync(Ct);
 
         for (int i = 0; i < 3; i++)
         {
@@ -263,7 +263,7 @@ public sealed class ExpirySweeperTests : IDisposable
     {
         await using ServiceProvider services = Build(b => b.AddCache("faq").AddSweeper(o => o.Interval = TimeSpan.FromSeconds(seconds)));
 
-        Exception error = await Assert.ThrowsAnyAsync<Exception>(async () => await services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(Ct));
+        Exception error = await Assert.ThrowsAnyAsync<Exception>(async () => await services.ValidateOnStartAsync(Ct));
 
         Assert.Contains(nameof(SemdisSweeperOptions.Interval), error.ToString(), StringComparison.Ordinal);
         Assert.Throws<OptionsValidationException>(() => services.GetRequiredKeyedService<ISemdisCache>("faq"));

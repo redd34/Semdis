@@ -208,15 +208,7 @@ public sealed class ChatFingerprintTests
     [Fact]
     public void Options_property_unknown_to_semdis_bypasses_when_set()
     {
-        System.Reflection.PropertyInfo? reasoning = typeof(ChatOptions).GetProperty("Reasoning");
-        if (reasoning is null)
-        {
-            return; // the floor version of Microsoft.Extensions.AI has no such property
-        }
-
-        var options = new ChatOptions { Temperature = 0f };
-        object? value = Activator.CreateInstance(reasoning.PropertyType);
-        reasoning.SetValue(options, value);
+        var options = new ChatOptions { Temperature = 0f, Reasoning = new ReasoningOptions() };
         var view = new ChatRequestView("c", [new ChatMessage(ChatRole.User, "q")], options, new ChatClientMetadata("p", null, "m"), false, new SemdisChatOptions());
         Assert.Equal(BypassReason.UnknownOptions, new DefaultChatEligibilityPolicy().Evaluate(view, view.Settings));
     }

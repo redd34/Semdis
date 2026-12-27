@@ -94,3 +94,31 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: TestResults/**
           if-no-files-found: warn
+
+  floor:
+    name: floor (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # MinVer reads git tags and history to set the package version
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+
+      - name: Build with the lowest dependency versions the packages allow
+        run: dotnet build Semdis.slnx --configuration Release -p:SemdisFloorDependencies=true
+
+      - name: Test
+        shell: bash
+        # The projects that start database containers are left out: build-test runs them, and once is enough for their cost.
+        run: |
+          for project in $(grep -L Testcontainers tests/*.Tests/*.csproj); do
+            dotnet test --project "$project" --configuration Release --no-build
+          done

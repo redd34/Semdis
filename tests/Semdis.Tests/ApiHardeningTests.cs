@@ -1,6 +1,5 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace Semdis.Tests;
 
@@ -31,7 +30,7 @@ public sealed class ApiHardeningTests
         var services = new ServiceCollection();
         services.AddSemdis().ConfigureDefaults(o => o.SimilarityThreshold = 0.9f).AddCache("broken"); // no embedding generator registered
         using ServiceProvider sp = services.BuildServiceProvider(validateScopes: true);
-        Exception ex = await Assert.ThrowsAnyAsync<Exception>(async () => await sp.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken));
+        Exception ex = await Assert.ThrowsAnyAsync<Exception>(async () => await sp.ValidateOnStartAsync(TestContext.Current.CancellationToken));
         Assert.Contains("Semdis cache 'broken' failed to start", ex.ToString(), StringComparison.Ordinal);
     }
 
@@ -42,7 +41,7 @@ public sealed class ApiHardeningTests
         services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(new FakeEmbeddingGenerator());
         services.AddSemdis().ConfigureDefaults(o => o.SimilarityThreshold = 0.9f).AddCache("a").AddCache("b");
         using ServiceProvider sp = services.BuildServiceProvider(validateScopes: true);
-        await sp.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
+        await sp.ValidateOnStartAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]

@@ -26,7 +26,7 @@ All of them use xUnit v3 on the Microsoft Testing Platform (package `xunit.v3.mt
 
 Layering of the test projects mirrors the packages: InMemory tests reference `Semdis.InMemory`, facade tests reference `Semdis` (and get `Semdis.InMemory` through it), middleware tests reference `Semdis.Extensions.AI`, the conformance-kit tests reference `Semdis.Testing`, `Semdis` and the reference provider, the PostgreSQL tests reference `Semdis.Storage.PostgreSql`, `Semdis.Testing` and `Semdis`, the tests of the six other stores reference their package and `Semdis.Testing` (those of Qdrant also `Semdis.Extensions.AI`), the dashboard tests reference `Semdis.Dashboard`, and the architecture tests load all thirteen packages.
 
-Shared settings for every test project live in `tests/Directory.Build.props` (not packable, XML docs on, warning `CS1591` for missing docs off, `Microsoft.Extensions.Options` and `DependencyInjection.Abstractions` lifted to 11.x so tests can use `IAsyncStartupValidator`).
+Shared settings for every test project live in `tests/Directory.Build.props` (not packable, XML docs on, warning `CS1591` for missing docs off, `Microsoft.Extensions.Options` and `DependencyInjection.Abstractions` lifted to 11.x, or kept at the declared floor with `-p:SemdisFloorDependencies=true`). `tests/Shared` holds helpers that more than one test project compiles in. `ValidateOnStartAsync` runs the startup checks as a host does, whichever Options version is in use; call it instead of `IAsyncStartupValidator`, which Options 10 does not have.
 
 ## The store conformance kit
 
@@ -131,12 +131,16 @@ dotnet test --solution Semdis.slnx -c Release --no-build \
 
 # one project
 dotnet test --project tests/Semdis.InMemory.Tests -c Release
+
+# one project, on the lowest dependency versions the packages declare; build again without the property afterwards
+dotnet build Semdis.slnx -c Release -p:SemdisFloorDependencies=true
+dotnet test --project tests/Semdis.Tests -c Release --no-build
 ```
 
 - Each test project is also a plain executable, so `dotnet run --project tests/Semdis.Tests -c Release` runs that project directly.
 - A test filter is passed through the runner. The exact flag names depend on the xUnit v3 / MTP version; run the test executable with `--help` to list them. This page does not guess them.
 - The whole gate, including coverage and analyzers, is `eng/lint.sh` ([quality tools](quality-tools.md#the-local-gate)).
-- CI runs the same tests on Ubuntu, Windows and macOS and uploads the results as an artifact.
+- CI runs the same tests on Ubuntu, Windows and macOS and uploads the results as an artifact. Its `floor` job runs the ones that need no container again on the lowest dependency versions.
 
 ## The database tests
 
