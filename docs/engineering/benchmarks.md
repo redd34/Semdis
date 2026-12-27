@@ -117,11 +117,15 @@ The made-up vectors are 500 topics, with groups of three similar questions aroun
 | 32 | 163 us | 0 | 33 | 1 and 32 |
 | 64 (default) | 268 us | 0 | 12 | 0 and 9 |
 
-The first two tables come from this command, which also counts the different answers. The rows with 100,000 vectors, and the run with 2,000 queries, were made with programs that are not in the repository.
+This command runs the comparison of the first two tables on real questions, and counts the different answers:
 
 ```sh
 dotnet run -c Release --project eval/Semdis.Eval -- --search 29200
 ```
+
+The bge-small rows are its output. The all-MiniLM-L6-v2 and the made-up rows come from the same comparison code, started by a small program that is not in the repository, on saved vectors. The run with 2,000 queries comes from another such program.
+
+Each comparison was run two or three times, and the tables show the last run, when the machine was least busy. The other runs had medians up to about 50% higher, once three times higher, and some far higher 99th percentiles. No run had a different answer at any of the thresholds.
 
 > **Not measured on x64**, and not with 100,000 real questions.
 

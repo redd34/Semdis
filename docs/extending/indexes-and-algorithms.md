@@ -96,7 +96,7 @@ What you should know:
 - **Removed entries leave the graph at once.** Their neighbours are linked to each other, so the graph does not get worse with time and is never rebuilt.
 - **Expired entries slow lookups down until they are removed**, because a lookup walks through them without counting them. Use the [sweeper](../components/hosting-and-di/README.md#removing-expired-entries-on-a-timer) if a cache has many expiring entries and few writes.
 
-In our measurements it missed no match at 0.80 or higher. Your data can differ. Measure it with `dotnet run -c Release --project eval/Semdis.Eval -- --search 29200`, which counts the different answers. If there are any, raise `SearchCandidates`. It has not been measured on x64.
+In our measurements the default settings missed no match at 0.80 or higher. Your data can differ. Measure it with `dotnet run -c Release --project eval/Semdis.Eval -- --search 29200`, which counts the different answers. If there are any, raise `SearchCandidates`. It has not been measured on x64.
 
 The parts: `HnswNodes` stores the links, `HnswLinker` decides which there are, `HnswSearch` walks through them, `HnswSlots` knows which slots a node stands for, and `HnswGraph` puts them together. Why it is built this way is in [ADR 0031](../decisions/0031-hnsw-index-is-opt-in-and-keeps-its-graph-whole.md).
 

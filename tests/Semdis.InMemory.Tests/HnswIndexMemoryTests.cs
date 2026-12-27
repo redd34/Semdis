@@ -17,14 +17,25 @@ public sealed class HnswIndexMemoryTests
     public void The_Estimate_Covers_What_The_Graph_Allocates(int maxLinks)
     {
         var options = new HnswIndexOptions { MinEntries = 128, MaxLinks = maxLinks, BuildCandidates = 32 };
-        float[][] vectors = Vectors();
-        Fill(new HnswVectorIndexFactory(options).Create(Dimensions), vectors); // fills the array pools
-        long flat = AllocatedByAdding(new FlatVectorIndexFactory(), vectors);
+        var index = new HnswVectorIndex(Dimensions, options);
+        Fill(index, Vectors());
+        HnswNodes filled = index.Graph!.Nodes;
+        int[] levels = [.. Enumerable.Range(0, Count).Select(filled.GetLevel)];
 
-        long graph = AllocatedByAdding(new HnswVectorIndexFactory(options), vectors) - flat;
+        // Only the graph's own storage: searching for the links also rents pooled arrays, which are not part of any entry.
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var nodes = new HnswNodes(new HnswLayout(maxLinks), new FlatVectorIndex<CosineUnitScorer>(Dimensions));
+        var slots = new HnswSlots(nodes);
+        for (int slot = 0; slot < Count; slot++)
+        {
+            slots.Reserve(slot);
+            slots.Attach(slot, nodes.Add(levels[slot]));
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         long estimate = Count * new HnswVectorIndexFactory(options).EstimateBytesPerVector(Dimensions);
-        Assert.InRange(graph, estimate * 0.9, estimate * 1.1); // the number of links depends on the levels drawn
+        Assert.InRange(allocated, estimate * 0.95, estimate * 1.05); // the number of links depends on the levels drawn
     }
 
     [Theory]
@@ -37,11 +48,9 @@ public sealed class HnswIndexMemoryTests
         long[] expiresAt = new long[index.Count];
         Array.Fill(expiresAt, mostExpired ? 0 : long.MaxValue);
         expiresAt[7] = long.MaxValue;
-        index.TryFindBest(query, 1f, -1f, expiresAt, 0, out _);
+        bool found = false;
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        bool found = index.TryFindBest(query, 1f, -1f, expiresAt, 0, out _);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = LeastAllocatedBy(() => found = index.TryFindBest(query, 1f, -1f, expiresAt, 0, out _));
 
         Assert.True(found);
         Assert.Equal(0, allocated);
@@ -51,15 +60,16 @@ public sealed class HnswIndexMemoryTests
     public void A_Removal_Allocates_Nothing()
     {
         HnswVectorIndex index = CreateFilled();
-        index.RemoveAt(0);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100; i++)
+        long allocated = LeastAllocatedBy(() =>
         {
-            index.RemoveAt(i);
-        }
+            for (int i = 0; i < 100; i++)
+            {
+                index.RemoveAt(i);
+            }
+        });
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, allocated);
     }
 
     [Theory]
@@ -104,15 +114,24 @@ public sealed class HnswIndexMemoryTests
         return index;
     }
 
-    private static long AllocatedByAdding(IVectorIndexFactory factory, float[][] vectors)
+    /// <summary>
+    /// The least of several runs. A garbage collection, which any other test can cause, may empty the shared array pool, and the next run then fills
+    /// it again. What the code itself allocates is in every run.
+    /// </summary>
+    private static long LeastAllocatedBy(Action action)
     {
-        IVectorIndex index = factory.Create(Dimensions);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        Fill(index, vectors);
-        return GC.GetAllocatedBytesForCurrentThread() - before;
+        long least = long.MaxValue;
+        for (int run = 0; run < 5; run++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            action();
+            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
+        return least;
     }
 
-    private static void Fill(IVectorIndex index, float[][] vectors)
+    private static void Fill(HnswVectorIndex index, float[][] vectors)
     {
         foreach (float[] vector in vectors)
         {

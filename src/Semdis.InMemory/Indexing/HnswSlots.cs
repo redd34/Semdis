@@ -116,7 +116,7 @@ internal sealed class HnswSlots(HnswNodes nodes)
         }
     }
 
-    /// <summary>The node of a slot and the slots before and after it in the node's list.</summary>
-    [StructLayout(LayoutKind.Auto)]
+    /// <summary>The node of a slot and the slots before and after it in the node's list. An automatic layout would round its 12 bytes up to 16.</summary>
+    [StructLayout(LayoutKind.Sequential)]
     private record struct Membership(int Node, int Previous, int Next);
 }
