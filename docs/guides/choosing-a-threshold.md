@@ -30,7 +30,7 @@ The table in the project README (0.90 as "a good first choice", 0.80 to 0.85 as 
 
 The harness is `eval/Semdis.Eval`. The solution build compiles it, but CI and the tests never run it, because it downloads files.
 
-1. **Embedder.** It runs the model in process with ONNX Runtime and the BERT WordPiece tokenizer from Microsoft.ML.Tokenizers. Each text gets `[CLS]` and `[SEP]` and is cut at the model's limit (256 word pieces for all-MiniLM-L6-v2, 512 for bge-small-en-v1.5). The token vectors are pooled the way each model's own pooling config says (mean for all-MiniLM-L6-v2, `[CLS]` for bge-small-en-v1.5), then scaled to length 1. It is wrapped as an `IEmbeddingGenerator<string, Embedding<float>>`, so the cache uses it like any other embedder. Code: `eval/Semdis.Eval/OnnxEmbeddingGenerator.cs`.
+1. **Embedder.** It runs the model in process with ONNX Runtime and a tokenizer from Microsoft.ML.Tokenizers (BERT WordPiece for these two models). Each text gets `[CLS]` and `[SEP]` and is cut at the model's limit (256 word pieces for all-MiniLM-L6-v2, 512 for bge-small-en-v1.5). The token vectors are pooled the way each model's own pooling config says (mean for all-MiniLM-L6-v2, `[CLS]` for bge-small-en-v1.5), then scaled to length 1. It is wrapped as an `IEmbeddingGenerator<string, Embedding<float>>`, so the cache uses it like any other embedder. Code: `eval/Semdis.Eval/OnnxEmbeddingGenerator.cs` and `SentenceTokenizer.cs`.
 2. **Downloads.** The model, the vocabulary and the dataset are downloaded on the first run into a `semdis-eval` folder under the system temp folder, from their official locations at pinned revisions. Every run checks each file against a SHA-256 pinned in `eval/Semdis.Eval/Constants/EvalConstants.cs` and stops if one differs.
 3. **Sanity check.** Before measuring, it embeds sentences with known scores. The sentence-transformers quickstart publishes 0.6660 and 0.1046 for two of them with all-MiniLM-L6-v2; the harness must reproduce both within 0.001 or it stops. It reproduces them exactly. The bge-small-en-v1.5 scores were checked against an independent Python run (onnxruntime and the Hugging Face tokenizer) and match to four decimals.
 4. **Through the cache.** Every score comes from the public API: `SemdisCache.Create`, `ForScope`, `SetAsync`, then `GetAsync`. The cache threshold is set to 0.000001, the smallest value it accepts, so every lookup returns its best match and that match's similarity. The real thresholds are applied afterwards to the recorded scores. `CacheLookupResult.Similarity` is 0 on a miss, so a best match at or below 0 is recorded as 0. That only happens to pairs far below any useful threshold. An exact text match reports 1, as it would in production.
@@ -125,7 +125,7 @@ An embedding model places these as close as true paraphrases, so raising the thr
 - **QQP labels are noisy.** The examples above show it. Label errors push the measured precision down at high thresholds and the measured recall down at low ones. The true numbers are somewhat better than shown, by an amount these runs cannot tell.
 - **all-MiniLM-L6-v2 was trained on Quora duplicates.** Its model card lists 103,663 "Quora Question Triplets" in its training data. Some dev questions may be near what it saw, so its numbers may be better than on traffic it never saw. The bge-small-en-v1.5 card does not list its training data in that detail, so this was not checked for it.
 - **QQP is not your traffic.** These are short, English, general-interest questions. Support questions, code questions or other languages will score differently.
-- **Only two small models were measured.** Larger or hosted models were not run.
+- **Only two small models were measured.** Larger or hosted models were not run. The harness can also run gte-modernbert-base, but its thresholds have not been measured.
 - **One run per model.** The seed fixes the sample; another seed gives slightly different numbers within the intervals above.
 
 ## Run it again
@@ -138,20 +138,21 @@ Options, all optional:
 
 | Option | Default | What it does |
 |---|---|---|
-| `--model minilm` or `--model bge-small` | `minilm` | Which built-in model to run. |
+| `--model minilm`, `--model bge-small` or `--model gte-modernbert-base` | `minilm` | Which built-in model to run. |
 | `--pairs N` | 4000 | Pairs in experiment 1. The dev split has 40,430. |
 | `--populated N` | 2000 | Questions loaded in experiment 2 (half paraphrase targets, half related). |
 | `--seed N` | 42 | The sampling seed. |
-| `--data file.tsv` | the QQP dev split | Your own labelled pairs: a tab-separated file with a header row naming `question1`, `question2` and `is_duplicate` (1 or 0), and optionally `qid1` and `qid2`. |
+| `--split dev` or `--split train` | `dev` | Which split of QQP to read. All numbers on this page use the dev split. The training split is for a `--search` above the 73,000 or so different questions of the dev split. |
+| `--data file.tsv` | the QQP split above | Your own labelled pairs: a tab-separated file with a header row naming `question1`, `question2` and `is_duplicate` (1 or 0), and optionally `qid1` and `qid2`. |
 | `--out dir` | `artifacts/eval` | Where the CSV files go: `pairs-thresholds.csv`, `pairs-scores.csv` (every pair's score) and `populated-thresholds.csv`. |
-| `--cache dir` | `semdis-eval` under the temp folder | Where the model and dataset are kept between runs. |
+| `--cache dir` | `semdis-eval` under the temp folder | Where the model, the dataset and the vectors of `--search` are kept between runs. |
 | `--search N` | off | Instead of the threshold experiments, compare the speed and the answers of the flat scan and the [two-step index](../extending/indexes-and-algorithms.md#the-two-step-index) on N questions (at least 1,000). |
 
-The first run downloads about 90 MB (all-MiniLM-L6-v2) or 130 MB (bge-small-en-v1.5), plus 42 MB of dataset. Later runs are offline.
+The first run downloads about 90 MB (all-MiniLM-L6-v2), 130 MB (bge-small-en-v1.5) or 600 MB (gte-modernbert-base), plus 42 MB of dataset. Later runs are offline.
 
 **Your own traffic is the best dataset.** Run Observe mode with `CaptureText` on for a while, collect the pairs that would have hit (`Question` and `MatchedQuestion` on the [outcome](../components/chat-middleware/README.md#observers-and-outcomes)), label a few hundred by hand (same question or not), and pass them with `--data`. These are real users' words: keep the file as safe as the cache, and turn `CaptureText` off again. The tables then describe your users, not Quora's.
 
-**Another model.** For another BERT-style ONNX model, add an `EmbeddingModel` entry (repository, revision, checksum, token limit, pooling) in `eval/Semdis.Eval/EmbeddingModel.cs` and its constants. For a hosted model, such as an OpenAI or Azure OpenAI embedding model, replace the `OnnxEmbeddingGenerator` in `eval/Semdis.Eval/Program.cs` with that provider's `IEmbeddingGenerator<string, Embedding<float>>` from its Microsoft.Extensions.AI package. The experiments take any embedder. This was left out on purpose: it needs a key and costs money per run.
+**Another model.** For another BERT or ModernBERT ONNX model, add an `EmbeddingModel` entry (repository, revision, checksums, tokenizer, dimensions, token limit, pooling, and similarities its authors publish) in `eval/Semdis.Eval/EmbeddingModel.cs` and its constants. For a hosted model, such as an OpenAI or Azure OpenAI embedding model, replace the `OnnxEmbeddingGenerator` in `eval/Semdis.Eval/Program.cs` with that provider's `IEmbeddingGenerator<string, Embedding<float>>` from its Microsoft.Extensions.AI package. The experiments take any embedder. This was left out on purpose: it needs a key and costs money per run.
 
 ## Related
 
