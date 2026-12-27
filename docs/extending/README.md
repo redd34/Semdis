@@ -8,7 +8,7 @@
 2. **Every part has a default.** Out of the box you get the in-memory store, a flat vector index, CLOCK eviction, Unicode normalizing, and (for chat) a safe eligibility policy. You replace one part at a time and keep the rest.
 3. **You plug in through a builder.** `ISemdisCacheBuilder` has `Use...` methods that take a factory (`Func<ComponentContext, T>`). `ISemdisChatBuilder` has `Use...`, `Add...` and `Replace...` methods for the chat middleware (`src/Semdis/Interfaces/ISemdisCacheBuilder.cs`, `src/Semdis.Extensions.AI/Interfaces/ISemdisChatBuilder.cs`).
 4. **Template base classes do the boring half.** For some seams there is an abstract `<Concept>Base` class that implements the interface and handles the shared logic. Examples: `EvictionPolicyBase`, `QuestionNormalizerBase`, `ChatAdmissionPolicyBase`. Prefer deriving from the base when one exists. Small seams with nothing to share, such as `IMatchGuard` and `ISemdisStoreDecorator`, have none.
-5. **Some seams are experimental.** Types marked `[Experimental("SEMDIS001")]` can change before 1.0. To use them you must suppress the `SEMDIS001` warning (`<NoWarn>SEMDIS001</NoWarn>` or `#pragma warning disable SEMDIS001`). The id is defined in `src/Semdis.Abstractions/Constants/AbstractionsConstants.cs`.
+5. **Some seams are experimental.** Types marked `[Experimental("SEMDIS001")]` can change in any release ([when that ends](../../STABILITY.md#experimental-apis)). To use them you must suppress the `SEMDIS001` warning (`<NoWarn>SEMDIS001</NoWarn>` or `#pragma warning disable SEMDIS001`). The id is defined in `src/Semdis.Abstractions/Constants/AbstractionsConstants.cs`.
 
 ![Map of every extension point, grouped by package](../assets/images/extending/extension-points-map.svg)
 

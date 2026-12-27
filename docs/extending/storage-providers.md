@@ -8,7 +8,7 @@
 
 *Figure 1. `SemdisCache` talks only to `ISemdisStore`. A provider implements that contract and may ignore the in-memory components. (The picture shows the store; the factory that creates it is described below.)*
 
-> **Opt in to the experimental seam.** `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreCreationContext`, `StoreSettings` and `IQuestionNormalizer` (with `IQuestionNormalizerFactory` and `QuestionNormalizerBase`) are `[Experimental("SEMDIS001")]`. A provider project that uses them does not build until it opts in: add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to the project. `ISemdisStore` itself is not experimental.
+> **Opt in to the experimental seam.** `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreCreationContext`, `StoreSettings` and `IQuestionNormalizer` (with `IQuestionNormalizerFactory` and `QuestionNormalizerBase`) are `[Experimental("SEMDIS001")]`. A provider project that uses them does not build until it opts in: add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to the project. `ISemdisStore` itself is not experimental. The marker stays until the first 1.0 release candidate; [ADR 0028](../decisions/0028-the-store-seam-stays-experimental-until-the-1-0-candidate.md) says what must be true before it comes off.
 
 ## Why a provider is a store, not a cache
 
@@ -44,6 +44,14 @@ A database store may differ from `InMemoryStore` in five ways, and no other:
 - **A database item limit** may give `RejectedTooLarge` (`StoreAsync` throws `CacheEntryTooLargeException`) from a store that does not report `SizeLimits`.
 - **A versioned write is ordered at its version check.** In a store built on `SemdisStoreBase`, an invalidation that lands while the write is in flight and does not target the entry (another tag, another id) does not reject it. `InMemoryStore` and the PostgreSQL store reject such a write. A targeted entry is never readable in any store.
 - **The status of writes that race on one question may be approximate.** Two of them may both report `Stored`, and one that was applied and then replaced at once by a newer one may report `RejectedStaleScope`.
+
+## Several processes and concurrent misses
+
+This holds for every database store on this page. [`ShareConcurrentMisses`](../components/hosting-and-di/README.md#sharing-concurrent-misses) shares a miss **inside one process only**. Processes that share a database do not wait for each other.
+
+- **The cost.** When the same new question reaches several processes at the same moment, each of them embeds it and calls the factory. With sharing on, that is at most one extra factory call for each extra process, as long as no caller gives up early. The last write wins: it replaces the answers before it, and later lookups find that one.
+- **Why it stays so.** Sharing across processes needs a lock or lease in every store, with a time limit for a process that dies while it holds one. That is too much for so small a gain ([ADR 0024](../decisions/0024-shared-misses-belong-to-all-their-callers.md)).
+- **What would change it.** A user with several instances who reports the duplicate calls as a real cost. If that is you, open an issue with your numbers.
 
 ## PostgreSQL with pgvector
 
@@ -192,6 +200,7 @@ DROP INDEX CONCURRENTLY IF EXISTS "public"."semdis_orders$hnsw";
 
 ### Not supported
 
+- **Sharing a miss with other processes**: see [several processes and concurrent misses](#several-processes-and-concurrent-misses).
 - **Size limits** (`MaxEntries`, `MaxBytes`) and the in-memory **component overrides**: the startup check refuses a cache that sets them. Use time to live and `AddSweeper()` instead.
 - **Text PostgreSQL cannot store**: a question, answer or tag with U+0000 fails with a `PostgresException`, and one with an unpaired surrogate fails with Npgsql's `EncoderFallbackException`. Nothing is stored, and nothing is stored changed.
 - **Schema migration**: a changed vector length fails clearly, it is not migrated. There is no table partitioning.
@@ -206,6 +215,7 @@ Six stores derive from [`SemdisStoreBase`](#write-a-provider-on-semdisstorebase)
 - Expiry is decided with the cache's clock, never with the database's own time to live. Expired and invalidated entries that are still stored are deleted by `CompactAsync`; call it on a schedule. `GetStatsAsync` counts them too and reports a size of 0.
 - An exact hit reads the database twice (the record, then the scope's state), an exact miss once. A semantic lookup searches, and reads the state only when an entry matches. The chat middleware's `Timeouts.ExactLookup` (25 ms) also covers its read of the scope version, so a database over a network usually needs a longer one.
 - **Never restore the data of a cache to an older point in time while it is in use**, and never delete a scope state. A state that goes back can make removed answers readable again.
+- Concurrent misses are shared [inside one process only](#several-processes-and-concurrent-misses).
 - The cancellation token goes to the driver where the driver takes one.
 - Each is tested against one container or emulator (SQLite against a file). Managed cloud services, clusters, failover and power loss were not tried.
 

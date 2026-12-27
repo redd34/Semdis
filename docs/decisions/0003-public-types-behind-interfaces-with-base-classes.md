@@ -2,7 +2,7 @@
 
 **What this is:** the decision that public behaviour is exposed as interfaces (in an `Interfaces/` folder per package), implemented by unsealed classes, with abstract `<Concept>Base` template classes for extension points, and that `sealed` and `internal` are rare and listed. Read it before you add a public class.
 
-- **Status:** Accepted. Recorded in git by commit `4762f2a` (2026-12-17).
+- **Status:** Accepted. Recorded in git by commit `4762f2a` (2026-12-17). Amended by [ADR 0028](0028-the-store-seam-stays-experimental-until-the-1-0-candidate.md): the plug-ins of the in-memory engine stay experimental after 1.0 too.
 
 ## Context
 

@@ -23,10 +23,10 @@ A semantic cache can leak data in a way a normal cache cannot: a similar questio
 
 - Tenant and permission isolation holds by construction, and is tested (`ScopeIsolationTests`, `TenantIsolationTests`, the 10,000-operation concurrency test).
 - Each distinct scope creates its own partition, so a very large number of tiny scopes means a very large number of partitions. How the limits and eviction interact with that is described in the cache engine page.
-- The `v1:` prefix versions the fingerprint. Changing the format would be a breaking change for anything that stored it. No code stores it today (the in-process engine does not use it).
+- The `v1:` prefix versions the fingerprint. Changing the format would be a breaking change for anything that stored it. The database stores hold it for every entry and scope; the in-process engine does not use it.
 - A provider must preserve the same isolation: it cannot do "nearest vector first, filter later".
 
-> **PLANNED - not built yet:** database providers (PostgreSQL with pgvector, Azure Cosmos DB, MongoDB, Redis, Qdrant and others) that could use the fingerprint to partition data. How a provider keys its data is not decided. Today only the in-memory store exists.
+The database stores partition their data by the fingerprint. Anyone who can read it can test guesses against it: see [ADR 0027](0027-semdis-does-not-key-the-scope-fingerprint.md).
 
 ## Related
 

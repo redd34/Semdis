@@ -2,7 +2,7 @@
 
 **What this is:** the guide to the parts that decide *which cached entry matches a question*: the vector index (how the nearest neighbour is found), the similarity scorer (the math), the match guard (a last veto), the question normalizer (exact-match keys) and the eviction policy (what to drop when full). Read it when you want a faster or smarter matcher, such as HNSW or IVF, or a simple custom rule. All of these plug into `Semdis.InMemory` today.
 
-> **Experimental:** `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IQuestionNormalizer`, `QuestionNormalizerBase`, `IEvictionPolicy`, `EvictionPolicyBase`, `ISizeEstimator` and `IQuestionNormalizerFactory` carry `[Experimental("SEMDIS001")]`. Add `<NoWarn>SEMDIS001</NoWarn>` to your project to use them. They may change before 1.0. `ISimilarityScorer` is not experimental.
+> **Experimental:** `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IQuestionNormalizer`, `QuestionNormalizerBase`, `IEvictionPolicy`, `EvictionPolicyBase`, `ISizeEstimator` and `IQuestionNormalizerFactory` carry `[Experimental("SEMDIS001")]`. Add `<NoWarn>SEMDIS001</NoWarn>` to your project to use them. They may change in any release, and the engine plug-ins among them [stay experimental after 1.0](../../STABILITY.md#experimental-apis). `ISimilarityScorer` is not experimental.
 
 ## Where these parts run
 

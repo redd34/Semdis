@@ -98,7 +98,7 @@ with your own traffic:
 - **Expired entries stay until something removes them.** That is a later write, eviction, `Compact()`, or the background sweeper if you turn it on with `AddSweeper()`.
 - **The circuit breaker is off by default.** Without `AddCircuitBreaker()`, a failing store or embedder is tried again on every request. In the chat middleware each of those tries is bounded by a timeout.
 - **Concurrent identical misses each call the model by default.** `ShareConcurrentMisses` lets the `GetOrCreateAsync` calls of one process share a call. It does not work across processes, and the chat middleware does not use it.
-- **Scope hashes are not keyed.** The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed. See the [privacy guide](https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md).
+- **Scope hashes are not keyed.** The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed by anyone who can read the database. If that matters, pass an HMAC of the id as the tenant id: see the [privacy guide](https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md).
 - **Entries stay after a model change.** They are in a separate partition and never match, but they still use memory until evicted or removed.
 - **Served answers are text, with citations if you save sources** (`Sources:Save`, [guide](https://github.com/redd34/Semdis/blob/main/docs/guides/source-caching.md)). By default an answer with citations is not cached. A served answer has no token usage, model id or response id, and there is no staleness policy or token-savings metric for served hits yet (use `EntryTimeToLive` or a hit verifier).
 
@@ -445,7 +445,7 @@ services.AddSemdis()
         .ConfigureComponent<MyIndexOptions>("MyIndex"));   // bound from Semdis:Caches:docs:Components:MyIndex
 ```
 
-The component interfaces are marked `[Experimental("SEMDIS001")]` until 1.0: using the built-in
+The component interfaces are marked `[Experimental("SEMDIS001")]`: using the built-in
 components needs nothing, but implementing your own reports `SEMDIS001`, so opt in with
 `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>`. Their documentation
 states which callbacks run under the store's locks and what they must not do. The store checks what

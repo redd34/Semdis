@@ -61,7 +61,7 @@ The stores from 2 to 7 are built on `SemdisStoreBase` ([ADR 0021](decisions/0021
 |---|---|---|
 | Standalone server | A dockerized Semdis server other languages can call. See [servers and hosting](extending/servers-and-hosting.md). | PLANNED |
 | Sources of answers | Save the documents an answer came from: ids, references or passages, set for each cache ([ADR 0025](decisions/0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md)). The chat middleware saves citations and gives them back ([ADR 0026](decisions/0026-a-chat-answer-is-cached-with-all-its-citations-or-not-at-all.md)). See [the guide](guides/source-caching.md). | DONE |
-| Engine steps 2 to 5 | Better match checks, scans that do not block writers, exact limits, and smaller contracts ([ADR 0007](decisions/0007-core-engine-frozen-until-redesign.md)). Step 1, the faster scan, is done. | PLANNED |
+| Engine steps 2 to 5 | Better match checks, scans that do not block writers, exact limits, and smaller contracts ([ADR 0007](decisions/0007-core-engine-frozen-until-redesign.md)). Step 1, the faster scan, is done. The store provider seam stays experimental until step 5, the smaller contracts, has landed ([ADR 0028](decisions/0028-the-store-seam-stays-experimental-until-the-1-0-candidate.md)). | PLANNED |
 | Eviction counter | A metric for evicted entries. It needs a change inside the engine. Today evictions are [not counted](components/telemetry/README.md#removals-and-evictions). | PLANNED |
 | Lexical and sparse guards | Extra checks that can veto a match (for example, matching key words). They need step 2 of the engine. See [indexes and algorithms](extending/indexes-and-algorithms.md). | PLANNED |
 | Durable agents guide and sample | How to use Semdis inside agent frameworks ([ADR 0008](decisions/0008-durable-agents-semdis-in-the-agent-chat-client.md)). | PLANNED |
@@ -76,7 +76,6 @@ The stores from 2 to 7 are built on `SemdisStoreBase` ([ADR 0021](decisions/0021
 
 | Question | Why it matters | Status |
 |---|---|---|
-| Keyed scope hashing | The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed. A keyed hash (HMAC) would fix that but needs key handling. See the [privacy guide](guides/privacy-and-isolation.md). | DECISION NEEDED |
 | `FailureMode.Throw` | Whether an option should let cache failures throw instead of being swallowed. Today the cache never causes a request to fail. | DECISION NEEDED |
 | `UnsetTemperature` default | Today a request with no temperature is bypassed. See [ADR 0009](decisions/0009-unset-temperature-defaults-to-bypass.md). | DECISION NEEDED |
 | Empty request context | Whether an empty `RequestContext` should be allowed or always be an error. | DECISION NEEDED |

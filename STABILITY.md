@@ -25,6 +25,14 @@ Some types are marked `[Experimental("SEMDIS001")]`. They are the extension poin
 - Using the built-in components needs nothing. Implementing your own interface reports warning `SEMDIS001`. To opt in, add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to your project.
 - The engine behind them is changing in small steps ([ADR 0007](docs/decisions/0007-core-engine-frozen-until-redesign.md)), so expect these to move first.
 
+**When the marker comes off.** The types a store provider is built on (`ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreCreationContext`, `StoreSettings`, `IQuestionNormalizer`, and `SemdisStoreBase` with its three helper types) lose it in the first 1.0 release candidate, if by then:
+
+1. the in-memory bookkeeping is out of `CacheEntry`, which changes what a provider sees;
+2. the last two previews brought no breaking change to these types;
+3. a provider that lives outside this repository passes the conformance kit, or the owner decides to go without one.
+
+From then on the normal rules of this page hold for them, like for any other public type. The plug-ins of the in-memory engine (`IVectorIndex`, `IVectorIndexFactory`, `IEvictionPolicy`, `EvictionPolicyBase`, `ISizeEstimator` and `IMatchGuard`) stay experimental on purpose, also after 1.0. The reasons are in [ADR 0028](docs/decisions/0028-the-store-seam-stays-experimental-until-the-1-0-candidate.md).
+
 ## How breaking changes are announced
 
 - In [CHANGELOG.md](CHANGELOG.md) under a **Changed** or **Removed** heading.
@@ -37,4 +45,4 @@ Where possible, a member is first marked `[Obsolete]` for at least one preview b
 
 ## What 1.0 will mean
 
-We plan to call it 1.0 when: at least one database store ships beside the in-memory one (done), the experimental markers can be removed or kept on purpose, and the public API has been used for real for a while. 1.0 does not wait for all the planned steps of the in-memory engine: that work sits behind `ISemdisStore` and the experimental interfaces, so it can land in a later version. From 1.0 on, we follow semantic versioning: breaking changes only in a new major version.
+We plan to call it 1.0 when: at least one database store ships beside the in-memory one (done), the experimental markers can be removed or kept on purpose ([when](#experimental-apis)), and the public API has been used for real for a while. 1.0 does not wait for all the planned steps of the in-memory engine: that work sits behind `ISemdisStore` and the experimental interfaces, so it can land in a later version. From 1.0 on, we follow semantic versioning: breaking changes only in a new major version.
