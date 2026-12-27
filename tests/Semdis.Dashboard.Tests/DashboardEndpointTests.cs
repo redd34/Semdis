@@ -221,7 +221,8 @@ public sealed partial class DashboardEndpointTests
 
         var feed = new Feed(JsonElement.Parse(body));
         Assert.DoesNotContain("SECRET", body, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(Environment.MachineName, body, StringComparison.OrdinalIgnoreCase);
+        // Without the numbers: a machine can be named after its address, and "192" is also part of a size.
+        Assert.DoesNotContain(Environment.MachineName, JsonNumber().Replace(body, string.Empty), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(30, feed.Total("semdis.cache.writes"));
         Assert.Equal(30, Assert.Single(feed.Series("semdis.cache.entries"), s => s.GetProperty("tags").GetProperty("semdis.cache.name").GetString() == "traffic").GetProperty("value").GetDouble());
         Assert.Single(feed.Series("semdis.cache.writes"));
@@ -240,6 +241,9 @@ public sealed partial class DashboardEndpointTests
         await cache.GetAsync(text + " question", ct);
         await cache.SetAsync(text + " question", new(text + " answer"), new() { Tags = [text + "-tag"] }, ct);
     }
+
+    [GeneratedRegex(@"(?<=[:,\[])-?\d[\d.eE+-]*(?=[,\]}])", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex JsonNumber();
 
     [GeneratedRegex("<script type=\"module\">(?<text>.*?)</script>", RegexOptions.Singleline | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex Script();
