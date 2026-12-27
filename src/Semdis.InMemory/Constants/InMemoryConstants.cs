@@ -254,5 +254,8 @@ internal static class InMemoryConstants
 
         /// <summary>Message for expiry timestamps that do not line up with the entry list.</summary>
         internal const string ExpiryTimestampsNotAligned = "Expiry timestamps are not aligned with the entry list.";
+
+        /// <summary>Message for a tag index that does not hold exactly the tags of the entries.</summary>
+        internal const string TagIndexAndEntriesDiffer = "The tag index does not match the tags of the entries.";
     }
 }

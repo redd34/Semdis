@@ -25,6 +25,22 @@ The engine may now change under these rules:
 
 First change under these rules: **sources count** ([ADR 0025](0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md)). `InMemoryStore.TryStore` adds the size of an answer's sources to the estimate, and drops them when `InMemoryStoreOptions.KeepSources` is off; `NormalizeTags` counts the tags of sources apart from the caller's. Locking, eviction and lookups are unchanged. On an Apple M4 Max with 1,000 entries of 384 dimensions, an exact hit takes about 50 ns and a semantic lookup about 37 microseconds, both as before. A replacing write of about 600 ns takes 10 to 25 ns longer (2 to 4%). Allocations are the same.
 
+Second change: **a tag index** (first half of [issue 28](https://github.com/redd34/Semdis/issues/28)). `RemoveByTag` compared the tags of every entry of the scope under the write lock. Each partition now keeps its entries by tag (`TagIndex`), so the cost follows the number of entries removed. `RemoveBySourceAsync` gains too, because a source is a tag. What a removal does is unchanged: ordinal comparison, one scope, a new version even without a match, and the vector index called first. Locking, eviction, lookups and the size estimate are unchanged too.
+
+| Apple M4 Max, 384 dimensions | Before | After |
+|---|---:|---:|
+| Remove a tag of 10 entries, scope of 10,000 | 47 µs | 3 µs |
+| Remove a tag of 10 entries, scope of 100,000 | 1.3 ms | 5 µs |
+| Remove a tag of about half the entries, scope of 10,000 | 0.9 ms | 1.5 ms |
+| Remove a tag of about half the entries, scope of 100,000 | 14 ms | 27 ms |
+| Replacing write, no tags | 0.84 µs | 0.85 µs |
+| Replacing write, one tag that all entries share | 0.91 µs | 1.03 µs |
+| Replacing write, five tags of its own | 0.99 µs | 1.30 µs |
+| Exact hit | 73 ns | 71 ns |
+| Semantic lookup, 1,000 entries | 81 µs | 81 µs |
+
+These are the best of 5 to 8 runs of each version, taken in turns on a machine that was busy with other work, so small differences mean nothing. **Removing a large part of a scope by tag is slower than before**: each removed entry also leaves the index, which costs more than the scan once a tag covers roughly 5% of the scope. We accept that, because the scan made every small removal hold up the whole scope. Lookups still allocate nothing, and so do entries without tags in the index. A tag takes about 35 to 45 bytes in the index, or about 110 when exactly two entries share it. The size estimate does not count this, as it does not count the box of the eviction queue.
+
 ## Context
 
 The engine is the part of Semdis with the strictest promises: thread-safe (one reader-writer lock per scope), allocation-free lookups, strict isolation, never returning an expired or wrong answer even if a component fails. It was built carefully in phases 0 and 1 (`8db3e85`, `7569e69`) and has the densest test suite. The owner plans to redesign it so it can sit behind many stores and index algorithms. Small unplanned edits now would be wasted, and could break guarantees that tests only partly cover.

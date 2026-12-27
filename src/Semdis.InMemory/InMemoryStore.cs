@@ -540,18 +540,15 @@ public partial class InMemoryStore : ISemdisStore
                     continue;
                 }
 
-                int removed = 0;
-                for (int i = partition.Entries.Count - 1; i >= 0; i--)
+                // Newest first: those are mostly in the last slots, where a removal moves no other entry.
+                CacheEntry[] tagged = partition.EntriesWithTag(tag);
+                for (int i = tagged.Length - 1; i >= 0; i--)
                 {
-                    if (Array.IndexOf(partition.Entries[i].TagArray, tag) >= 0)
-                    {
-                        UnlinkAt(partition, i);
-                        removed++;
-                    }
+                    UnlinkAt(partition, partition.IndexByKey[tagged[i].CanonicalKey]);
                 }
 
                 BumpVersion(partition);
-                return removed;
+                return tagged.Length;
             }
             finally
             {

@@ -54,6 +54,26 @@ public sealed class RemovedEntryRetentionTests
             return entries;
         });
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void RemoveByAnotherTag_ReleasesEntries_HoweverManyShareATag(int entriesPerTag) =>
+        AssertOnlyLiveEntriesAreReachable(NewCache(expires: false), expectedCount: 0, cache =>
+        {
+            WeakReference[] entries = Fill(cache, Question, i => [Tag, "group " + (i / entriesPerTag)]);
+            Assert.Equal(Writes, cache.RemoveByTag(TestData.Scope(), Tag));
+            return entries;
+        });
+
+    [Fact]
+    public void Replace_WithoutTheTag_ReleasesTheEntriesThatHadIt() =>
+        AssertOnlyLiveEntriesAreReachable(NewCache(expires: false), expectedCount: Writes, cache =>
+        {
+            WeakReference[] old = Fill(cache, Question);
+            return [.. old, .. Fill(cache, Question, i => ["other " + i])];
+        });
+
     private static InMemoryStore NewCache(bool expires, int? maxEntries = null) =>
         new(new InMemoryStoreOptions
         {
@@ -83,12 +103,12 @@ public sealed class RemovedEntryRetentionTests
     private static WeakReference[] Run(InMemoryStore cache, Func<InMemoryStore, WeakReference[]> act) => act(cache);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference[] Fill(InMemoryStore cache, Func<int, string> question)
+    private static WeakReference[] Fill(InMemoryStore cache, Func<int, string> question, Func<int, string[]>? tags = null)
     {
         var entries = new WeakReference[Writes];
         for (int i = 0; i < Writes; i++)
         {
-            entries[i] = new WeakReference(cache.Store(TestData.Scope(), question(i), TestData.Answer("answer " + i), TestData.ReturnVector, new CacheEntryOptions { Tags = [Tag] }));
+            entries[i] = new WeakReference(cache.Store(TestData.Scope(), question(i), TestData.Answer("answer " + i), TestData.ReturnVector, new CacheEntryOptions { Tags = tags?.Invoke(i) ?? [Tag] }));
         }
 
         return entries;
