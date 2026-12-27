@@ -35,6 +35,7 @@ public sealed class StoreCapabilityValidationTests
     [Theory]
     [InlineData("Limits.MaxEntries")]
     [InlineData("Limits.MaxBytes")]
+    [InlineData("Limits.MaxTenantShare")]
     public void Each_Size_Limit_Needs_The_SizeLimits_Capability(string setting)
     {
         InvalidOperationException ex = Compose(Baseline, b => b.Configure(o =>
@@ -42,6 +43,7 @@ public sealed class StoreCapabilityValidationTests
             switch (setting)
             {
                 case "Limits.MaxEntries": o.Limits.MaxEntries = 5; break;
+                case "Limits.MaxTenantShare": o.Limits.MaxEntries = 5; o.Limits.MaxTenantShare = 0.5; break;
                 default: o.Limits.MaxBytes = 5000; break;
             }
         }), out _);

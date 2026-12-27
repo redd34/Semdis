@@ -131,6 +131,32 @@ public class InMemoryStoreOptions
         }
     }
 
+    /// <summary>
+    /// Gets the largest share of <see cref="MaxEntries"/> and of <see cref="MaxBytes"/>, whichever are set, that the entries
+    /// of one tenant (<see cref="Semdis.Abstractions.Scoping.CacheScope.TenantId"/>, over all its scopes) may hold. A tenant
+    /// that goes over it evicts its own entries. <see langword="null"/>, the default, means no limit for each tenant.
+    /// </summary>
+    /// <remarks>
+    /// It is a cap, not a reservation: when the shares of the active tenants add up to more than <c>1</c> they can still fill the
+    /// cache, and then entries of every tenant can be evicted. An entry larger than a tenant's share of <see cref="MaxBytes"/> is
+    /// rejected as too large. The share needs <see cref="MaxEntries"/> or <see cref="MaxBytes"/>, and must come to at least one
+    /// entry of <see cref="MaxEntries"/>; both are checked when the store is constructed.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a number greater than <c>0</c> and at most <c>1</c>.</exception>
+    public double? MaxTenantShare
+    {
+        get;
+        init
+        {
+            if (value is { } share && !(share > 0 && share <= 1))
+            {
+                throw new ArgumentOutOfRangeException(nameof(MaxTenantShare), value, InMemoryConstants.Messages.MaxTenantShareRange);
+            }
+
+            field = value;
+        }
+    }
+
     /// <summary>Gets a value indicating whether the sources of an answer are kept with it. When <see langword="false"/> they are dropped, and a list of sources without an answer is refused.</summary>
     public bool KeepSources { get; init; } = true;
 

@@ -44,6 +44,8 @@ Semdis.InMemory.InMemoryStoreOptions.MaxEntries.get -> int?
 Semdis.InMemory.InMemoryStoreOptions.MaxEntries.init -> void
 Semdis.InMemory.InMemoryStoreOptions.MaxEntryBytes.get -> long?
 Semdis.InMemory.InMemoryStoreOptions.MaxEntryBytes.init -> void
+Semdis.InMemory.InMemoryStoreOptions.MaxTenantShare.get -> double?
+Semdis.InMemory.InMemoryStoreOptions.MaxTenantShare.init -> void
 Semdis.InMemory.InMemoryStoreOptions.SimilarityThreshold.get -> float
 Semdis.InMemory.InMemoryStoreOptions.SimilarityThreshold.init -> void
 Semdis.InMemory.InMemoryStoreOptions.TimeProvider.get -> System.TimeProvider!

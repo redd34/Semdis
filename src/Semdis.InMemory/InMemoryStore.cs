@@ -38,7 +38,8 @@ namespace Semdis.InMemory;
 /// decomposed Unicode (for example an accent typed as a separate combining mark), which needs a small
 /// buffer to compose. Entries can expire (<see cref="InMemoryStoreOptions.TimeToLive"/>), and the cache
 /// can be bounded by entry count and estimated bytes; when full, it evicts entries in insertion
-/// order, giving entries that were hit since the last pass a second chance. Under concurrent writes
+/// order, giving entries that were hit since the last pass a second chance. With
+/// <see cref="InMemoryStoreOptions.MaxTenantShare"/> a tenant over its share evicts its own entries first. Under concurrent writes
 /// the limits can be exceeded briefly by the entries in flight.
 /// </para>
 /// <para>
@@ -69,10 +70,10 @@ public partial class InMemoryStore : ISemdisStore
     // Concurrency model
     // -----------------
     // * Each partition has a ReaderWriterLockSlim: lookups take the read lock, mutations the write lock.
-    // * Lock order: a partition lock may be held while taking the eviction policy's or expiry tracker's lock, _partitionGate or
-    //   concurrent dictionary internals. A partition lock is never taken while holding one of those leaf
-    //   locks, and a thread never holds two partition locks. Eviction and expiry pop under their own leaf lock,
-    //   release it, then take the partition lock.
+    // * Lock order: a partition lock may be held while taking the eviction policy's or expiry tracker's lock, the usage or queue
+    //   lock of a tenant (_tenantShares, only with MaxTenantShare), _partitionGate or concurrent dictionary internals. A partition
+    //   lock is never taken while holding one of those leaf locks, and a thread never holds two partition locks. Eviction and
+    //   expiry pop under their own leaf lock, release it, then take the partition lock.
     // * _partitionGate makes "read the version floor and publish a new partition" atomic with "raise the
     //   floor and unpublish a dropped partition", so a partition can never be published with a version
     //   below a token that was already invalidated.
@@ -92,12 +93,20 @@ public partial class InMemoryStore : ISemdisStore
     //   store's own structures consistent; the index's internal state is then the plug-in's responsibility.
     // * Exactly one thread unlinks an entry (setting Removed under the partition write lock), and only
     //   that thread refunds its bytes, decrements the count and removes it from the id index.
+    // * With MaxTenantShare, an entry is in two queues: the eviction policy's and its tenant's. Whichever yields it first, unlinking
+    //   it empties the box that both hold, so the other one skips it. The hit flag is shared too: a pass of either queue spends it.
+    //   A tenant's usage goes up and down with _count, under the partition write lock.
+    // * With MaxTenantShare, the global eviction does not compare _count and _bytes with the limits but the totals of _tenantShares,
+    //   where each tenant counts for at most its share. Between a write that takes a tenant over its share and the eviction that
+    //   follows, the cache can be over a limit, and another writer must not take an entry of a quiet tenant for that. Once no tenant
+    //   is over its share both are equal, so the limits still hold when the writers are done.
 
     private readonly TimeProvider _time;
     private readonly IQuestionNormalizer _normalizer;
     private readonly IVectorIndexFactory _indexFactory;
     private readonly IMatchGuard? _matchGuard;
     private readonly IEvictionPolicy _eviction;
+    private readonly TenantShares? _tenantShares;
     private readonly bool _evictionObservesAccess;
     private readonly ISizeEstimator _sizeEstimator;
     private readonly bool _keepSources;
@@ -123,7 +132,10 @@ public partial class InMemoryStore : ISemdisStore
     /// <summary>Initializes a new instance of the <see cref="InMemoryStore"/> class.</summary>
     /// <param name="options">The cache configuration. Values are copied; later changes have no effect.</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><see cref="InMemoryStoreOptions.MaxEntryBytes"/> exceeds <see cref="InMemoryStoreOptions.MaxBytes"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <see cref="InMemoryStoreOptions.MaxEntryBytes"/> exceeds <see cref="InMemoryStoreOptions.MaxBytes"/>, or
+    /// <see cref="InMemoryStoreOptions.MaxTenantShare"/> has no limit to take a share of or comes to less than one entry.
+    /// </exception>
     public InMemoryStore(InMemoryStoreOptions options)
         : this(options, new InMemoryStoreComponents())
     {
@@ -133,7 +145,10 @@ public partial class InMemoryStore : ISemdisStore
     /// <param name="options">The cache configuration. Values are copied; later changes have no effect.</param>
     /// <param name="components">The replaceable parts; <see langword="null"/> members select the defaults.</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> or <paramref name="components"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><see cref="InMemoryStoreOptions.MaxEntryBytes"/> exceeds <see cref="InMemoryStoreOptions.MaxBytes"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <see cref="InMemoryStoreOptions.MaxEntryBytes"/> exceeds <see cref="InMemoryStoreOptions.MaxBytes"/>, or
+    /// <see cref="InMemoryStoreOptions.MaxTenantShare"/> has no limit to take a share of or comes to less than one entry.
+    /// </exception>
     public InMemoryStore(InMemoryStoreOptions options, InMemoryStoreComponents components)
     {
         ArgumentNullException.ThrowIfNull(components);
@@ -154,6 +169,13 @@ public partial class InMemoryStore : ISemdisStore
         _maxEntries = options.MaxEntries;
         _maxBytes = options.MaxBytes;
         _maxEntryBytes = options.MaxEntryBytes ?? options.MaxBytes;
+        _tenantShares = TenantShares.Create(options);
+        if (_tenantShares is not null && _maxEntryBytes is long entryBytes)
+        {
+            // A larger entry could never stay: it would evict everything its tenant has, and then itself.
+            _maxEntryBytes = Math.Min(_tenantShares.MaxBytes, entryBytes);
+        }
+
         _keepSources = options.KeepSources;
         _time = options.TimeProvider;
     }
@@ -314,6 +336,7 @@ public partial class InMemoryStore : ISemdisStore
                 _byId[entry.Id] = entry;
                 Interlocked.Add(ref _bytes, bytes);
                 Interlocked.Increment(ref _count);
+                _tenantShares?.Add(entry);
                 Enqueue(entry);
                 break;
             }
@@ -324,7 +347,12 @@ public partial class InMemoryStore : ISemdisStore
         }
 
         DrainExpired(now, InMemoryConstants.Store.DrainPerWrite);
-        EvictUntilWithinBudget(entry);
+        if (_tenantShares?.Find(scope.TenantId) is { } tenant)
+        {
+            EvictUntilWithinBudget(entry, tenant);
+        }
+
+        EvictUntilWithinBudget(entry, tenant: null);
         SweepEmptyPartitionsIfMany();
         return new StoreResult(replaced ? StoreStatus.Replaced : StoreStatus.Stored, entry, bytes);
     }
@@ -566,6 +594,7 @@ public partial class InMemoryStore : ISemdisStore
     {
         int expired = DrainExpired(_time.GetTimestamp(), int.MaxValue);
         _eviction.Compact();
+        _tenantShares?.Compact();
         _expiry.Compact();
 
         DropEmptyPartitions();
@@ -965,6 +994,7 @@ public partial class InMemoryStore : ISemdisStore
         _byId.TryRemove(new KeyValuePair<Guid, CacheEntry>(entry.Id, entry));
         Interlocked.Add(ref _bytes, -entry.EstimatedBytes);
         Interlocked.Decrement(ref _count);
+        _tenantShares?.Remove(entry);
     }
 
     /// <summary>Adds a new entry to the eviction policy and, if it expires, the expiry tracker. Caller holds the partition write lock.</summary>
@@ -1011,31 +1041,36 @@ public partial class InMemoryStore : ISemdisStore
         return removed;
     }
 
-    private bool OverBudget() =>
-        (_maxEntries is int maxEntries && Volatile.Read(ref _count) > maxEntries)
-        || (_maxBytes is long maxBytes && Volatile.Read(ref _bytes) > maxBytes);
+    private bool OverBudget(TenantUsage? tenant) =>
+        tenant is not null
+            ? tenant.IsOverShare
+            : (_maxEntries is int maxEntries && (_tenantShares?.EntriesWithinShares ?? Volatile.Read(ref _count)) > maxEntries)
+                || (_maxBytes is long maxBytes && (_tenantShares?.BytesWithinShares ?? Volatile.Read(ref _bytes)) > maxBytes);
 
     /// <summary>
-    /// Evicts with second-chance CLOCK until within limits. <paramref name="justStored"/> is passed over
+    /// Evicts with the eviction policy until the store is within its limits. With a <paramref name="tenant"/>, evicts only entries of
+    /// that tenant instead, with second-chance CLOCK, until it is within its share. <paramref name="justStored"/> is passed over
     /// once, so a store does not evict its own entry while older entries hold reprieves. Holds no lock on entry.
     /// </summary>
-    private void EvictUntilWithinBudget(CacheEntry? justStored)
+    private void EvictUntilWithinBudget(CacheEntry? justStored, TenantUsage? tenant)
     {
-        if (!OverBudget())
+        if (!OverBudget(tenant))
         {
             return;
         }
 
         DrainExpired(_time.GetTimestamp(), int.MaxValue);
-        int reprieveBudget = Volatile.Read(ref _count) + InMemoryConstants.Store.EvictionReprieveSlack;
+        IEvictionPolicy policy = tenant?.Clock ?? _eviction;
+        int liveCount = tenant?.Count ?? Volatile.Read(ref _count);
+        int reprieveBudget = liveCount + InMemoryConstants.Store.EvictionReprieveSlack;
 
         // A policy may keep returning victims that are already gone or belong to another store. Skipping them
         // is cheap, but an unbounded run of them would spin the writer forever, so give up after a generous bound.
         int futile = 0;
-        int futileLimit = (2 * (Volatile.Read(ref _count) + 1)) + InMemoryConstants.Store.FutileSlack;
-        while (OverBudget())
+        int futileLimit = (2 * (liveCount + 1)) + InMemoryConstants.Store.FutileSlack;
+        while (OverBudget(tenant))
         {
-            if (!_eviction.TryTakeVictim(ref justStored, ref reprieveBudget, out CacheEntry? victim))
+            if (!policy.TryTakeVictim(ref justStored, ref reprieveBudget, out CacheEntry? victim))
             {
                 return;
             }
@@ -1099,6 +1134,8 @@ public partial class InMemoryStore : ISemdisStore
             throw new InvalidOperationException($"Counters drifted: count {Volatile.Read(ref _count)} vs {count}, bytes {Volatile.Read(ref _bytes)} vs {bytes}, ids {_byId.Count}.");
         }
 
+        _tenantShares?.Validate(_byId.Values);
+
         if (_absentVersions.Count > InMemoryConstants.Store.AbsentScopeVersionCap)
         {
             throw new InvalidOperationException(InMemoryConstants.Messages.AbsentVersionsOverCap);
@@ -1119,10 +1156,14 @@ public partial class InMemoryStore : ISemdisStore
     /// <summary>Gets the number of scope partitions, including empty ones. For tests.</summary>
     internal int PartitionCount => Volatile.Read(ref _partitionCount);
 
+    /// <summary>Gets the number of tenants with accounting for <see cref="InMemoryStoreOptions.MaxTenantShare"/>. For tests.</summary>
+    internal int TrackedTenantCount => _tenantShares?.TenantCount ?? 0;
+
     /// <summary>Returns whether the current thread holds any engine lock. For tests that check no user code runs under a lock.</summary>
     internal bool IsAnyLockHeldByCurrentThread()
     {
-        if ((_eviction is ClockEvictionPolicy clock && clock.IsLockHeldByCurrentThread) || _expiry.IsLockHeldByCurrentThread || _partitionGate.IsHeldByCurrentThread)
+        if ((_eviction is ClockEvictionPolicy clock && clock.IsLockHeldByCurrentThread) || _expiry.IsLockHeldByCurrentThread || _partitionGate.IsHeldByCurrentThread
+            || _tenantShares?.IsAnyLockHeldByCurrentThread() == true)
         {
             return true;
         }

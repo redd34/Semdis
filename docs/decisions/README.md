@@ -37,6 +37,7 @@ Code shows *what* the system does. It rarely shows *why*, or what was rejected. 
 | [0027](0027-semdis-does-not-key-the-scope-fingerprint.md) | Semdis does not key the scope fingerprint | Accepted |
 | [0028](0028-the-store-seam-stays-experimental-until-the-1-0-candidate.md) | The store provider seam stays experimental until the 1.0 release candidate | Accepted |
 | [0029](0029-the-in-memory-engine-is-the-default-and-can-be-left-out.md) | The in-memory engine is the default and can be left out | Accepted |
+| [0030](0030-a-tenant-share-is-a-cap-not-a-reservation.md) | A tenant share is a cap, not a reservation | Accepted |
 
 ## Statuses
 
@@ -61,7 +62,7 @@ Dates in these records come from `git log` (the project history so far runs from
 ## How the records fit together
 
 - Structure rules: [0001](0001-namespaces-follow-folders.md), [0002](0002-constants-in-one-file-per-package.md), [0003](0003-public-types-behind-interfaces-with-base-classes.md). Enforced by tests; see [engineering](../engineering/README.md).
-- Behaviour promises: [0004](0004-observe-mode-default-calls-provider-once.md), [0005](0005-cache-scope-partitions-and-sha256-fingerprint.md), [0006](0006-normalized-exact-matching-no-added-latency.md), [0015](0015-postgresql-search-is-exact-by-default.md), [0017](0017-dashboard-safety-defaults.md), [0018](0018-two-step-index-is-opt-in-and-exact.md), [0019](0019-multi-line-text-keeps-its-layout.md), [0020](0020-the-application-selects-the-question.md), [0021](0021-store-base-and-scope-ledger.md), [0024](0024-shared-misses-belong-to-all-their-callers.md).
+- Behaviour promises: [0004](0004-observe-mode-default-calls-provider-once.md), [0005](0005-cache-scope-partitions-and-sha256-fingerprint.md), [0006](0006-normalized-exact-matching-no-added-latency.md), [0015](0015-postgresql-search-is-exact-by-default.md), [0017](0017-dashboard-safety-defaults.md), [0018](0018-two-step-index-is-opt-in-and-exact.md), [0019](0019-multi-line-text-keeps-its-layout.md), [0020](0020-the-application-selects-the-question.md), [0021](0021-store-base-and-scope-ledger.md), [0024](0024-shared-misses-belong-to-all-their-callers.md), [0030](0030-a-tenant-share-is-a-cap-not-a-reservation.md).
 - Boundaries and direction: [0007](0007-core-engine-frozen-until-redesign.md), [0008](0008-durable-agents-semdis-in-the-agent-chat-client.md), [0011](0011-store-factory-and-capabilities.md), [0014](0014-async-store-contract.md), [0016](0016-cache-metrics-as-an-opt-in-store-decorator.md), [0022](0022-the-sweeper-lives-as-long-as-the-container.md), [0023](0023-circuit-breakers-count-cancelled-calls.md), [0027](0027-semdis-does-not-key-the-scope-fingerprint.md), [0028](0028-the-store-seam-stays-experimental-until-the-1-0-candidate.md), [0029](0029-the-in-memory-engine-is-the-default-and-can-be-left-out.md).
 - Open question: [0009](0009-unset-temperature-defaults-to-bypass.md).
 - Process: [0010](0010-lint-and-quality-tooling.md), [0013](0013-versioning-from-tags-and-trusted-publishing.md).

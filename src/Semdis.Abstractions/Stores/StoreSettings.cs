@@ -25,4 +25,10 @@ public sealed record StoreSettings(
     /// <see langword="false"/> no entry has any, so a store need not have a place for them.
     /// </summary>
     public bool KeepSources { get; init; }
+
+    /// <summary>
+    /// Gets the largest share of <see cref="MaxEntries"/> and <see cref="MaxBytes"/> that the entries of one tenant may hold, above 0 and
+    /// at most 1, or <see langword="null"/> for no limit for each tenant. A tenant over it evicts its own entries.
+    /// </summary>
+    public double? MaxTenantShare { get; init; }
 }

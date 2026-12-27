@@ -323,6 +323,8 @@ static Semdis.Abstractions.Sources.SourcePolicyContext.operator ==(Semdis.Abstra
 [SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxEntries.init -> void
 [SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxEntryBytes.get -> long?
 [SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxEntryBytes.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxTenantShare.get -> double?
+[SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.MaxTenantShare.init -> void
 [SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.SimilarityThreshold.get -> float
 [SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.SimilarityThreshold.init -> void
 [SEMDIS001]Semdis.Abstractions.Stores.StoreSettings.StoreSettings(float SimilarityThreshold, Semdis.Abstractions.Matching.ExactMatchMode ExactMatch, System.TimeSpan? TimeToLive, int? MaxEntries, long? MaxBytes, long? MaxEntryBytes) -> void

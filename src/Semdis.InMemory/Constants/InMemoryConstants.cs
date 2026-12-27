@@ -202,6 +202,12 @@ internal static class InMemoryConstants
     {
         /// <summary>Slack added to twice the live count before the queue is rebuilt.</summary>
         internal const int QueueSlack = 1024;
+
+        /// <summary>The same slack for the queue of one tenant. Small, because there can be thousands of tenants and no limit counts these slots.</summary>
+        internal const int TenantQueueSlack = 16;
+
+        /// <summary>Decimals kept of a tenant's share before it is rounded down: enough for any real share, too few for the error of a double.</summary>
+        internal const int TenantShareDecimals = 6;
     }
 
     /// <summary>Fixed exception and validation messages.</summary>
@@ -227,6 +233,18 @@ internal static class InMemoryConstants
 
         /// <summary>Message for a single-entry limit above the total limit.</summary>
         internal const string MaxEntryBytesExceedsMaxBytes = "MaxEntryBytes must not exceed MaxBytes.";
+
+        /// <summary>Message for a tenant share outside (0, 1].</summary>
+        internal const string MaxTenantShareRange = "MaxTenantShare must be greater than 0 and at most 1.";
+
+        /// <summary>Message for a tenant share without a limit to take it of.</summary>
+        internal const string MaxTenantShareNeedsLimit = "MaxTenantShare is a share of MaxEntries and MaxBytes. Set at least one of them.";
+
+        /// <summary>Message for a tenant share that leaves no room for an entry.</summary>
+        internal const string MaxTenantShareBelowOneEntry = "MaxTenantShare of MaxEntries must be at least one entry.";
+
+        /// <summary>Message for tenant accounting that disagrees with the entries.</summary>
+        internal const string TenantUsageDrifted = "The accounting of tenants disagrees with the linked entries.";
 
         /// <summary>Message for a two-step index that starts at too small a scope.</summary>
         internal const string TwoStepMinEntries = "MinEntries of the two-step index must be at least 128.";

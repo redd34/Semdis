@@ -101,6 +101,8 @@ public sealed class StructureRulesTests
         "Semdis.InMemory.Partitioning.Partition",
         "Semdis.InMemory.Partitioning.TagIndex",
         "Semdis.InMemory.Expiry.ExpiryTracker",
+        "Semdis.InMemory.Eviction.TenantShares",
+        "Semdis.InMemory.Eviction.TenantUsage",
         "Semdis.InMemory.Indexing.CompressedVectors",
         // The state machine behind the public store and embedder wrappers.
         "Semdis.Resilience.CircuitBreaker",
@@ -123,6 +125,8 @@ public sealed class StructureRulesTests
         "Semdis.InMemory.Partitioning.Partition",
         "Semdis.InMemory.Partitioning.TagIndex",
         "Semdis.InMemory.Expiry.ExpiryTracker",
+        "Semdis.InMemory.Eviction.TenantShares",
+        "Semdis.InMemory.Eviction.TenantUsage",
         // The parts of the two-step index: its storage, split, measurements and byte comparison.
         "Semdis.InMemory.Indexing.CompressedVectors",
         "Semdis.InMemory.Indexing.CompressedPart",

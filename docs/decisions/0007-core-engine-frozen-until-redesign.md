@@ -6,14 +6,14 @@
 
 ## Amendment of 2026-12-24
 
-The redesign was proposed as five small steps in [issue 42](https://github.com/redd34/Semdis/issues/42). Step 1 is done, steps 2 to 5 are open.
+The redesign was proposed as five small steps in [issue 42](https://github.com/redd34/Semdis/issues/42). Step 1 and half of step 4 are done, the rest is open.
 
 | Step | State |
 |---|---|
 | 1. Faster scan | Done as the opt-in two-step index ([ADR 0018](0018-two-step-index-is-opt-in-and-exact.md)) |
 | 2. Better match checks: several candidates, outside the lock, with the question text | Open |
 | 3. Scans that do not block writers | Open. Measure again first |
-| 4. Exact entry limits and capacity for each tenant | Open ([issue 27](https://github.com/redd34/Semdis/issues/27)) |
+| 4. Exact entry limits and capacity for each tenant | Capacity for each tenant is done, as an opt-in cap ([ADR 0030](0030-a-tenant-share-is-a-cap-not-a-reservation.md)). Limits that are exact under concurrent writes are open |
 | 5. Smaller contracts: in-memory bookkeeping out of `CacheEntry` | Open. It should land before 1.0 |
 
 The engine may now change under these rules:
