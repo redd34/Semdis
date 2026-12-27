@@ -123,6 +123,9 @@ internal static class SemdisConstants
         /// <summary>The total-bytes limit.</summary>
         internal const string MaxBytes = "Limits.MaxBytes";
 
+        /// <summary>The share of the limits one tenant may hold.</summary>
+        internal const string MaxTenantShare = "Limits.MaxTenantShare";
+
         /// <summary>What is saved of sources.</summary>
         internal const string SaveSources = "Sources.Save";
 

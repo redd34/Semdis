@@ -394,6 +394,50 @@ public sealed class ConcurrencyTests
         Assert.Equal(0L, cache.EstimatedBytes);
     }
 
+    /// <summary>Few questions and many removals, so tenants lose their last entry and get a new one all the time, on several threads at once.</summary>
+    [Fact]
+    public void Tenant_Accounting_Is_Exact_After_Concurrent_Writes_And_Removals()
+    {
+        const int tenants = 4;
+        InMemoryStore cache = new(new InMemoryStoreOptions { SimilarityThreshold = TestData.Threshold, MaxEntries = 16, MaxTenantShare = 0.25 });
+        CacheScope[] scopes = [.. Enumerable.Range(0, 2 * tenants).Select(i => TestData.Scope("tenant" + (i % tenants), revision: "kb" + (i / tenants)))];
+
+        RunParallel(8, thread =>
+        {
+            Random rng = new(thread);
+            for (int i = 0; i < 20_000; i++)
+            {
+                CacheScope scope = scopes[rng.Next(scopes.Length)];
+                string question = "q" + rng.Next(8);
+                switch (rng.Next(8))
+                {
+                    case 0:
+                        cache.RemoveScope(scope);
+                        break;
+                    case 1 when cache.FindExact(scope, question).Entry is { } entry:
+                        cache.Remove(entry.Id);
+                        break;
+                    case 2 when i % 50 == 0:
+                        cache.Compact();
+                        break;
+                    default:
+                        cache.Store(scope, question, TestData.Answer("answer"), TestData.ReturnVector);
+                        break;
+                }
+            }
+        });
+
+        cache.ValidateInvariants();
+        for (int tenant = 0; tenant < tenants; tenant++)
+        {
+            Assert.InRange(cache.RemoveScope(scopes[tenant]) + cache.RemoveScope(scopes[tenant + tenants]), 0, 4);
+        }
+
+        Assert.Equal(0, cache.TrackedTenantCount);
+        Assert.Equal(0, cache.Count);
+        Assert.Equal(0L, cache.EstimatedBytes);
+    }
+
     /// <summary>
     /// Each stable vector is always stored at least once, but every round stores it again under another question, between entries that
     /// are then removed. So live rows move between blocks all the time, and each round compresses the scope and drops the copies again.

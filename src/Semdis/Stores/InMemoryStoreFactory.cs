@@ -60,6 +60,7 @@ public class InMemoryStoreFactory(IQuestionNormalizerFactory? normalizerFactory 
             MaxEntries = settings.MaxEntries,
             MaxBytes = settings.MaxBytes,
             MaxEntryBytes = settings.MaxEntryBytes,
+            MaxTenantShare = settings.MaxTenantShare,
             KeepSources = settings.KeepSources,
             TimeProvider = context.TimeProvider,
         };
