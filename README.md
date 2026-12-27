@@ -107,7 +107,7 @@ with your own traffic:
 | Package | What it contains | Depends on |
 |---|---|---|
 | `Semdis.Abstractions` | Interfaces and contracts: `ISemdisCache`, the asynchronous `ISemdisStore`, scopes, entries, results, the component interfaces for extending the engine, and the helpers every store shares (the question normalizer and `EmbeddingValidator`) | System.Numerics.Tensors |
-| `Semdis.InMemory` | The in-memory store (`InMemoryStore`) and its default components | Abstractions, System.Numerics.Tensors |
+| `Semdis.InMemory` | The in-memory store (`InMemoryStore`) and its default components. Comes with `Semdis`; an app with only database stores can [leave it out](https://github.com/redd34/Semdis/blob/main/docs/components/hosting-and-di/README.md#leave-out-the-in-memory-engine) | Abstractions, System.Numerics.Tensors |
 | `Semdis` | The easy-to-use cache (`SemdisCache`), dependency injection (`AddSemdis`), settings, embedding support, opt-in cache metrics (`AddMetrics`), an opt-in sweeper for expired entries (`AddSweeper`) and opt-in circuit breakers (`AddCircuitBreaker`) | Abstractions, InMemory, Microsoft.Extensions.AI.Abstractions, Microsoft.Extensions.Options |
 | `Semdis.Extensions.AI` | The `IChatClient` middleware (`UseSemdis`): passive Observe mode, opt-in Serve mode, scope resolution, request fingerprint, bypass rules, telemetry | Semdis, Microsoft.Extensions.AI |
 | `Semdis.Storage.PostgreSql` | A durable store on PostgreSQL with pgvector (`PgVectorStoreFactory`): exact and cosine lookup, tags, time to live and scope versions shared by every process. See [PostgreSQL with pgvector](https://github.com/redd34/Semdis/blob/main/docs/extending/storage-providers.md#postgresql-with-pgvector) | Abstractions, Npgsql |
@@ -576,6 +576,7 @@ tests/Semdis.Extensions.AI.Tests/  middleware tests (fakes only, no network)
 tests/Semdis.Storage.PostgreSql.Tests/  PostgreSQL store tests (the kit and more; need Docker or a database)
 tests/Semdis.Dashboard.Tests/  dashboard tests (in-memory test server)
 tests/Semdis.Testing.Tests/    tests for the conformance kit
+tests/Semdis.NoInMemory.Tests/  an app without the in-memory engine
 tests/Semdis.Architecture.Tests/  rule checks for the repo (layout, docs links, public API)
 samples/Semdis.Quickstart/     offline quickstart (no API key)
 samples/Semdis.Sample/         runnable example with dependency injection

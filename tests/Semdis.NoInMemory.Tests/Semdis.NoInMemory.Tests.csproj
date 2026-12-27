@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Compile Include="..\Shared\StartupValidation.cs" Link="Shared\StartupValidation.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Semdis.Extensions.AI\Semdis.Extensions.AI.csproj" />
+    <ProjectReference Include="..\..\src\Semdis.Storage.Sqlite\Semdis.Storage.Sqlite.csproj" />
+    <!-- Leaves Semdis.InMemory.dll out of the output folder. ExcludeAssets alone is enough for a package, but a project reference also needs Private="false". -->
+    <ProjectReference Include="..\..\src\Semdis.InMemory\Semdis.InMemory.csproj" Private="false" ExcludeAssets="all" />
+  </ItemGroup>
+
+</Project>
