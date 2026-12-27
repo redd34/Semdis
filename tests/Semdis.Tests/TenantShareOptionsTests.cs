@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,9 +49,19 @@ public sealed class TenantShareOptionsTests
     {
         using ServiceProvider sp = maxEntries is null ? Build(("MaxTenantShare", share)) : Build(("MaxTenantShare", share), ("MaxEntries", maxEntries));
 
-        OptionsValidationException ex = await Assert.ThrowsAsync<OptionsValidationException>(() => sp.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(Ct));
+        OptionsValidationException ex = await Assert.ThrowsAsync<OptionsValidationException>(() => sp.ValidateOnStartAsync(Ct));
 
         Assert.Equal("Cache 'orders': " + message, Assert.Single(ex.Failures));
+    }
+
+    [Fact]
+    public async Task A_Share_Of_Exactly_One_Entry_Is_Accepted()
+    {
+        using ServiceProvider sp = Build(("MaxTenantShare", (1.0 / 49).ToString("R", CultureInfo.InvariantCulture)), ("MaxEntries", "49"));
+
+        await sp.ValidateOnStartAsync(Ct);
+
+        Assert.NotNull(sp.GetRequiredKeyedService<ISemdisCache>("orders"));
     }
 
     private static SemdisScope TenantScope(string tenant) => CoverageHelpers.Scope with { TenantId = tenant };

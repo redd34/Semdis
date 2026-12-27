@@ -53,7 +53,7 @@ public class SemdisCacheOptionsValidator : IValidateOptions<SemdisCacheOptions>
             {
                 failures.Add($"Cache '{cache}': Limits:MaxTenantShare ({share}) is a share of Limits:MaxEntries and Limits:MaxBytes. Set at least one of them.");
             }
-            else if (limits.MaxEntries is > 0 and { } entries && entries * (decimal)share < 1)
+            else if (limits.MaxEntries is > 0 and { } entries && Math.Round(entries * share, SemdisConstants.Limits.TenantShareDecimals) < 1)
             {
                 failures.Add($"Cache '{cache}': Limits:MaxTenantShare ({share}) of Limits:MaxEntries ({entries}) is less than one entry, so nothing could be stored.");
             }

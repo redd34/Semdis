@@ -205,6 +205,9 @@ internal static class InMemoryConstants
 
         /// <summary>The same slack for the queue of one tenant. Small, because there can be thousands of tenants and no limit counts these slots.</summary>
         internal const int TenantQueueSlack = 16;
+
+        /// <summary>Decimals kept of a tenant's share before it is rounded down: enough for any real share, too few for the error of a double.</summary>
+        internal const int TenantShareDecimals = 6;
     }
 
     /// <summary>Fixed exception and validation messages.</summary>

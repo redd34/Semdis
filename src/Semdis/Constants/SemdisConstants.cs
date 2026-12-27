@@ -27,6 +27,9 @@ internal static class SemdisConstants
         /// <summary>The most scoped-cache handles a cache memoizes. Past it a cheap handle is allocated per call.</summary>
         internal const int MaxMemoizedHandles = 1024;
 
+        /// <summary>Decimals kept of a tenant's share of the entries, as the in-memory store does, so the error of a double does not make one entry less than one.</summary>
+        internal const int TenantShareDecimals = 6;
+
         /// <summary>The smallest accepted similarity threshold as a range bound, so that 0 itself is rejected.</summary>
         internal const double MinSimilarityThreshold = 0.0000001;
 

@@ -57,13 +57,15 @@ internal sealed class TenantShares
             throw new ArgumentException(InMemoryConstants.Messages.MaxTenantShareNeedsLimit, nameof(options));
         }
 
-        // Decimal, because 100 * 0.29 is 28.999999999999996 as a double, which would cost the tenant an entry.
-        decimal exactShare = (decimal)share;
-        var maxEntries = (long?)(options.MaxEntries * exactShare);
+        long? maxEntries = ShareOf(options.MaxEntries, share);
         return maxEntries is 0
             ? throw new ArgumentException(InMemoryConstants.Messages.MaxTenantShareBelowOneEntry, nameof(options))
-            : new TenantShares(maxEntries, (long?)(options.MaxBytes * exactShare));
+            : new TenantShares(maxEntries, ShareOf(options.MaxBytes, share));
     }
+
+    // Rounds before it cuts off the fraction, because 100 * 0.29 is 28.999999999999996 as a double, which would cost the tenant an entry.
+    private static long? ShareOf(long? limit, double share) =>
+        limit is { } all ? (long)Math.Round(all * share, InMemoryConstants.EvictionQueue.TenantShareDecimals) : null;
 
     /// <summary>Counts a new entry. Caller holds the entry's partition write lock.</summary>
     public void Add(CacheEntry entry)

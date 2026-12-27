@@ -374,6 +374,8 @@ public sealed class TenantShareTests
     [InlineData(10, 0.25, 2)]
     [InlineData(3, 1, 3)]
     [InlineData(10, 0.1, 1)]
+    [InlineData(30, 1.0 / 3, 10)]
+    [InlineData(49, 1.0 / 49, 1)]
     public void The_Share_Of_Entries_Is_Rounded_Down_And_Not_Hurt_By_Binary_Fractions(int maxEntries, double share, int expected)
     {
         InMemoryStore cache = Cache(share, maxEntries);
