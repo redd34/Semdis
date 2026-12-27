@@ -211,8 +211,8 @@ internal static class InMemoryConstants
         internal const int LinkedPerWrite = 4;
 
         /// <summary>
-        /// How often a link may be handed on to find a node with a spare link or room. With the fewest links allowed, 200,000 changes needed 8 at most, and
-        /// each further step was three times rarer. The limit keeps the time of a write bounded; past it the farthest link is dropped.
+        /// How often a link may be handed on to find a node with a spare link or room. With the fewest links allowed, 200,000 nodes over their limit needed
+        /// 8 at most, and each further step was about three times rarer. The limit keeps the time of a write bounded; past it the farthest link is dropped.
         /// </summary>
         internal const int MaxHandovers = 32;
 

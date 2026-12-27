@@ -18,11 +18,11 @@ Lookup order for a semantic hit: normalizer (exact key, no embedding) then, on a
 
 | Entries in one scope | Choose | Why |
 |---|---|---|
-| up to a few hundred | the default flat scan | it takes only microseconds |
-| up to about 100,000 | `UseTwoStepIndex()` | exact, cheap writes, and a lookup takes about 1 ms or less |
-| more, or when a lookup of 1 ms is too slow | `UseHnswIndex()` | a lookup takes about 0.1 ms at 100,000 entries, but it can miss a match and an insert takes about 0.5 ms |
+| up to a few hundred | the default flat scan | exact, and it takes only microseconds |
+| up to about 100,000 | `UseTwoStepIndex()` | exact, cheap writes, and a lookup takes less than 1 ms |
+| more | `UseHnswIndex()` | a lookup takes about 0.2 ms at 100,000 entries, against 0.8 ms, and hardly more in larger scopes, but it can miss a match, and an insert takes about 0.5 ms |
 
-The times are for 384 dimensions on an Apple M1 Pro ([all numbers](../engineering/benchmarks.md#hnsw-index)). Count the entries of **one scope**, not of the cache: each tenant and context has an index of its own. A cache has one kind of index, so the last `Use...Index()` call wins.
+At 30,000 entries both take about the same time, and somewhere above that the HNSW index gets ahead. We would still take exact answers in under 1 ms. The times are for 384 dimensions on an Apple M1 Pro ([all numbers](../engineering/benchmarks.md#hnsw-index)). Count the entries of **one scope**, not of the cache: each tenant and context has an index of its own. A cache has one kind of index, so the last `Use...Index()` call wins.
 
 ### The contract
 
@@ -92,7 +92,7 @@ It keeps a graph, in which every vector is linked to some near ones. A lookup st
 What you should know:
 
 - **Scopes under `MinEntries` (10,000) are scanned** and stay exact. When a scope reaches it, each write links four entries, and lookups scan until all are linked.
-- **Writes are slower**: about 0.5 ms for an insert and 0.1 ms for a removal, while lookups of that scope wait. If a scope is written to hundreds of times a second, prefer the two-step index.
+- **Writes are slower**: about 0.5 ms for an insert and 0.1 to 0.3 ms for a removal, while lookups of that scope wait. If a scope is written to hundreds of times a second, prefer the two-step index.
 - **Removed entries leave the graph at once.** Their neighbours are linked to each other, so the graph does not get worse with time and is never rebuilt.
 - **Expired entries slow lookups down until they are removed**, because a lookup walks through them without counting them. Use the [sweeper](../components/hosting-and-di/README.md#removing-expired-entries-on-a-timer) if a cache has many expiring entries and few writes.
 

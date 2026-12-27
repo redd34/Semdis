@@ -6,7 +6,7 @@
 
 ## Context
 
-The flat scan and the [two-step index](0018-two-step-index-is-opt-in-and-exact.md) are exact, and both take longer the more entries a scope has. At 100,000 entries in one scope that is about 7 ms and 1 ms for each lookup. [Issue 28](https://github.com/redd34/Semdis/issues/28) asks for an index whose lookup time hardly grows.
+The flat scan and the [two-step index](0018-two-step-index-is-opt-in-and-exact.md) are exact, and both take longer the more entries a scope has. At 100,000 entries of 384 dimensions in one scope that is about 5.7 ms and 0.8 ms for each lookup on an Apple M1 Pro. [Issue 28](https://github.com/redd34/Semdis/issues/28) asks for an index whose lookup time hardly grows.
 
 HNSW (hierarchical navigable small world) does that: it links each vector to some near ones, and a lookup follows the links. Two things make it hard here:
 
@@ -24,14 +24,14 @@ HNSW (hierarchical navigable small world) does that: it links each vector to som
 - **Small scopes are scanned.** The graph starts at `MinEntries` (10,000). From there each write links four entries until the graph is complete, and lookups scan until then. No write pays for the whole graph.
 - **If memory runs out while linking, the graph is dropped** and lookups scan. The write does not fail.
 
-The defaults (`MaxLinks` 16, `BuildCandidates` 100, `SearchCandidates` 64) come from measurements with 25,400 stored and 2,000 other questions. With them no match at 0.80 or higher was missed, also after 60,000 entries had been removed and added again. With `MaxLinks` 4 some were, so the lowest value allowed is 8.
+The defaults (`MaxLinks` 16, `BuildCandidates` 100, `SearchCandidates` 64) come from measurements with 25,400 stored and 2,000 other questions. With them no match at 0.80 or higher was missed, also after 60,000 entries had been removed and added again. With `SearchCandidates` 32 one of 919 was. With `MaxLinks` 4 more were, so the lowest value allowed is 8.
 
 Rejected: marks for removed entries with a rebuild (see above), links in one direction (a removal would have to search for the links to an entry), and using the two-step index below `MinEntries` (two copies of the settings for scopes where a scan takes less than a millisecond).
 
 ## Consequences
 
-- Writes are slower: about half a millisecond for an insert, against about 2 microseconds with the two-step index. It happens under the write lock of the scope, so lookups there wait for it.
-- At about 30,000 entries it is no faster than the two-step index, which is exact. See [when to use which](../extending/indexes-and-algorithms.md#which-index-to-choose) and the [numbers](../engineering/benchmarks.md#hnsw-index).
+- Writes are slower: about half a millisecond for an insert, against about 1 microsecond with the two-step index. It happens under the write lock of the scope, so lookups there wait for it.
+- At about 30,000 entries it is about as fast as the two-step index, which is exact. At 100,000 it is about 3.5x faster. See [when to use which](../extending/indexes-and-algorithms.md#which-index-to-choose) and the [numbers](../engineering/benchmarks.md#hnsw-index).
 - A lookup whose nearest entries have nearly all expired walks through them all. Writes and the [sweeper](../components/hosting-and-di/README.md#removing-expired-entries-on-a-timer) remove expired entries.
 - It uses 212 bytes per entry with the default settings, which count against `MaxBytes`.
 - The store did not change. `InMemoryStore` sees one more `IVectorIndexFactory`.

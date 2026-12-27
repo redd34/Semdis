@@ -83,6 +83,48 @@ The command prints PASS when every row is at least 3x faster at the median, no s
 | 256 | 8.8 / 1.2 us | 45 / 4.0 us |
 | 512 | 17 / 1.9 us | 89 / 6.4 us |
 
+### HNSW index
+
+Run on 28 December 2026 on an **Apple M1 Pro** (macOS 15.7, .NET 10.0.16), one thread, so do not compare these times with the M4 Max tables above. Other programs were running. The [HNSW index](../extending/indexes-and-algorithms.md#the-hnsw-index) has its default settings, except that its graph starts at 128 entries. Per lookup, median with the 99th percentile in brackets.
+
+| Vectors, 384 dimensions | Threshold | Flat scan | Two-step | HNSW |
+|---|---:|---:|---:|---:|
+| 29,000 real, all-MiniLM-L6-v2 | 0.80 | 1,683 us (2,057) | 126 us (149) | 206 us (309) |
+| | 0.90 | 1,684 us (2,321) | 126 us (142) | 204 us (298) |
+| | 0.95 | 1,686 us (2,009) | 122 us (135) | 202 us (286) |
+| 29,000 real, bge-small-en-v1.5 | 0.80 | 1,749 us (3,459) | 362 us (859) | 257 us (428) |
+| | 0.90 | 1,732 us (3,488) | 182 us (348) | 269 us (443) |
+| | 0.95 | 1,756 us (3,090) | 180 us (376) | 266 us (435) |
+| 100,000 **made up** | 0.80 | 5,734 us (8,009) | 809 us (914) | 227 us (381) |
+| | 0.90 | 5,734 us (7,987) | 813 us (825) | 230 us (375) |
+| | 0.95 | 5,735 us (8,014) | 812 us (910) | 224 us (368) |
+
+The made-up vectors are 500 topics, with groups of three similar questions around each topic. Real questions are less regular, so take these rows as a guide to the time, not to how many matches are missed.
+
+**Writes**, in an index of that size, median with the 99th percentile in brackets:
+
+| Vectors | Two-step, insert | Two-step, removal | HNSW, insert | HNSW, removal |
+|---|---:|---:|---:|---:|
+| 29,000 real, all-MiniLM-L6-v2 | 0.8 us (0.9) | 0.1 us (0.3) | 358 us (675) | 124 us (313) |
+| 29,000 real, bge-small-en-v1.5 | 0.8 us (1.8) | 0.3 us (4.2) | 453 us (943) | 132 us (406) |
+| 100,000 made up | 0.7 us (0.8) | under 0.1 us (0.2) | 528 us (1,048) | 282 us (429) |
+
+**Missed matches.** In every row above all three indexes gave the same answers for all 200 queries. Without a threshold, the HNSW index found the nearest entry for 198 of 200 queries on real data, for both models. A larger run with 25,400 stored and 2,000 other questions (all-MiniLM-L6-v2) shows what `SearchCandidates` does. 919 of the queries have a match at 0.80 or higher:
+
+| `SearchCandidates` | Median lookup | Matches missed at 0.80 | Nearest entry not found, without a threshold | The same two, after 60,000 random entries were removed and added again |
+|---:|---:|---:|---:|---:|
+| 16 | 103 us | 2 of 919 | 79 of 2,000 | 1 and 73 |
+| 32 | 163 us | 0 | 33 | 1 and 32 |
+| 64 (default) | 268 us | 0 | 12 | 0 and 9 |
+
+The first two tables come from this command, which also counts the different answers. The rows with 100,000 vectors, and the run with 2,000 queries, were made with programs that are not in the repository.
+
+```sh
+dotnet run -c Release --project eval/Semdis.Eval -- --search 29200
+```
+
+> **Not measured on x64**, and not with 100,000 real questions.
+
 ### Normalization overhead (exact lookups)
 
 | Case | Mean | P95 | Compared with ordinal clean text |
