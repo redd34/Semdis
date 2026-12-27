@@ -16,7 +16,7 @@ What the changelog and `git log` say about the seam so far:
 | `0.1.0-preview.2` | 2026-12-21 | **Breaking.** `ISemdisStore` became asynchronous (`ed240c2`, [ADR 0014](0014-async-store-contract.md)), `IQuestionNormalizer` got `GetStorageKey` (`cf9953c`), and `IQuestionNormalizerFactory` moved to another package |
 | `0.1.0-preview.3` | 2026-12-22 | Nothing |
 | `0.1.0-preview.4` | 2026-12-22 | One new type, `ISemdisStoreDecorator`. Nothing that existed changed |
-| Not released yet | from 2026-12-24 | `SemdisStoreBase` with three helper types (`690fc85`). A day later `StoreRecord`, `StoreCapabilities` and `StoreSettings` each got a member for sources (`8be9f74`). The conformance kit grew from 53 to 77 tests, so a store that passed before can fail |
+| Not released yet | from 2026-12-22 | **`GetStorageKey` of the built-in normalizer gives another key for text on several lines** (`fd5210e`, [ADR 0019](0019-multi-line-text-keeps-its-layout.md)), so the keys a provider stored for such text no longer match. `SemdisStoreBase` came with three helper types on 2026-12-24 (`690fc85`), and a day later `StoreRecord`, `StoreCapabilities` and `StoreSettings` each got a member for sources (`8be9f74`). The conformance kit grew from 53 to 77 tests in three steps (`8ba37f0`, `690fc85`, `8be9f74`), and one of the old tests became stricter (`823aa0b`), so a store that passed before can fail |
 
 `preview.3` and `preview.4` broke nothing in the seam, but both came out on one day, so they prove little. The largest part of it, `SemdisStoreBase`, has never been in a release. Every provider we know of was written in this repository, by the people who can change the seam when it does not fit.
 
