@@ -8,7 +8,7 @@
 
 *Figure 1. `SemdisCache` talks only to `ISemdisStore`. A provider implements that contract and may ignore the in-memory components. (The picture shows the store; the factory that creates it is described below.)*
 
-> **Opt in to the experimental seam.** `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreCreationContext`, `StoreSettings` and `IQuestionNormalizer` (with `IQuestionNormalizerFactory` and `QuestionNormalizerBase`) are `[Experimental("SEMDIS001")]`. A provider project that uses them does not build until it opts in: add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to the project. `ISemdisStore` itself is not experimental.
+> **Opt in to the experimental seam.** `ISemdisStoreFactory`, `SemdisStoreFactoryBase`, `StoreCapabilities`, `StoreCreationContext`, `StoreSettings` and `IQuestionNormalizer` (with `IQuestionNormalizerFactory` and `QuestionNormalizerBase`) are `[Experimental("SEMDIS001")]`. A provider project that uses them does not build until it opts in: add `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` to the project. `ISemdisStore` itself is not experimental. The marker stays until the first 1.0 release candidate; [ADR 0028](../decisions/0028-the-store-seam-stays-experimental-until-the-1-0-candidate.md) says what must be true before it comes off.
 
 ## Why a provider is a store, not a cache
 
@@ -29,7 +29,7 @@
 | **Tags** | Up to 16 tags, each up to 128 characters (`AbstractionsConstants.Limits`). `RemoveByTagAsync(scope, tag)` deletes by exact tag and always bumps the scope version, even when nothing matched. | Index tags (join table, array column, set, or payload filter). Keep the "bump even if nothing matched" rule: a late write may still carry that tag. |
 | **Scope version** | `GetScopeVersionAsync` returns a number that rises on `RemoveScopeAsync`, `RemoveByTagAsync` and a successful `RemoveAsync`. `TryStoreAsync` with `CacheEntryOptions.ExpectedScopeVersion` returns `RejectedStaleScope` if the number moved. | Keep a **durable, monotonic** counter per scope and do the compare-and-store atomically. See "Version tokens" below. |
 | **Ids** | The store assigns a v7 `Guid` per entry. The only remove on the contract is `RemoveAsync(scope, id)`. It removes the entry only if it belongs to that scope; otherwise it returns `false` and changes nothing, not even a version. (`InMemoryStore` also has a store-wide `Remove(Guid)` as its own admin method; it is not part of `ISemdisStore`.) The scope handle's `RemoveAsync(id)` calls it. | Generate `Guid.CreateVersion7()`. Filter the delete by scope and id together (for example `WHERE scope = @scope AND id = @id`), and bump the version only when a row was deleted. |
-| **Size limits** | `ISizeEstimator`, `MaxEntryBytes`, `MaxBytes`, `MaxEntries`, eviction. Too-large entries give `RejectedTooLarge` (`StoreAsync` throws `CacheEntryTooLargeException`). | Optional (`StoreCapabilities.SizeLimits`). If you do not report it, a startup check refuses a cache that sets `MaxEntries` or `MaxBytes`, and the cache itself checks `MaxEntryBytes` before it calls you. |
+| **Size limits** | `ISizeEstimator`, `MaxEntryBytes`, `MaxBytes`, `MaxEntries`, `MaxTenantShare`, eviction. Too-large entries give `RejectedTooLarge` (`StoreAsync` throws `CacheEntryTooLargeException`). | Optional (`StoreCapabilities.SizeLimits`). If you do not report it, a startup check refuses a cache that sets `MaxEntries`, `MaxBytes` or `MaxTenantShare`, and the cache itself checks `MaxEntryBytes` before it calls you. |
 | **Sources** | `CachedResponse.Sources` is kept and returned with the answer. | Optional (`StoreCapabilities.Sources`). Keep the text of `CachedResponse.SerializeSources()` in one field and rebuild the answer with `CachedResponse.TryRestore`; when that fails, report a miss. A replacing write must also replace or clear the field. `StoreSettings.KeepSources` says whether the cache can have any. |
 | **Results** | `StoreAsync` returns a `CacheEntry`. `TryStoreAsync` returns a `StoreResult` with a `StoreStatus`. Lookups return `CacheLookupResult.ExactHit`, `SemanticHit` or `Miss`. | Same. Build results with `StoreResult.Stored`, `Replaced`, `RejectedTooLarge` and `RejectedStaleScope`, entries with the public `CacheEntry` constructor, and throw `CacheEntryTooLargeException(estimatedBytes, limitBytes)` from `StoreAsync`. See [Building results and entries](#building-results-and-entries). |
 | **Counters** | `GetStatsAsync` returns a `StoreStats` (`EntryCount`, `EstimatedBytes`). The count includes expired-but-not-removed entries. | Approximate values are acceptable for a remote store. Document the cost. |
@@ -44,6 +44,14 @@ A database store may differ from `InMemoryStore` in five ways, and no other:
 - **A database item limit** may give `RejectedTooLarge` (`StoreAsync` throws `CacheEntryTooLargeException`) from a store that does not report `SizeLimits`.
 - **A versioned write is ordered at its version check.** In a store built on `SemdisStoreBase`, an invalidation that lands while the write is in flight and does not target the entry (another tag, another id) does not reject it. `InMemoryStore` and the PostgreSQL store reject such a write. A targeted entry is never readable in any store.
 - **The status of writes that race on one question may be approximate.** Two of them may both report `Stored`, and one that was applied and then replaced at once by a newer one may report `RejectedStaleScope`.
+
+## Several processes and concurrent misses
+
+This holds for every database store on this page. [`ShareConcurrentMisses`](../components/hosting-and-di/README.md#sharing-concurrent-misses) shares a miss **inside one process only**. Processes that share a database do not wait for each other.
+
+- **The cost.** When the same new question reaches several processes at the same moment, each of them embeds it and calls the factory. With sharing on, that is at most one extra factory call for each extra process, as long as no caller gives up early. The last write wins: it replaces the answers before it, and later lookups find that one.
+- **Why it stays so.** Sharing across processes needs a lock or lease in every store, with a time limit for a process that dies while it holds one. That is too much for so small a gain ([ADR 0024](../decisions/0024-shared-misses-belong-to-all-their-callers.md)).
+- **What would change it.** A user with several instances who reports the duplicate calls as a real cost. If that is you, open an issue with your numbers.
 
 ## PostgreSQL with pgvector
 
@@ -192,6 +200,7 @@ DROP INDEX CONCURRENTLY IF EXISTS "public"."semdis_orders$hnsw";
 
 ### Not supported
 
+- **Sharing a miss with other processes**: see [several processes and concurrent misses](#several-processes-and-concurrent-misses).
 - **Size limits** (`MaxEntries`, `MaxBytes`) and the in-memory **component overrides**: the startup check refuses a cache that sets them. Use time to live and `AddSweeper()` instead.
 - **Text PostgreSQL cannot store**: a question, answer or tag with U+0000 fails with a `PostgresException`, and one with an unpaired surrogate fails with Npgsql's `EncoderFallbackException`. Nothing is stored, and nothing is stored changed.
 - **Schema migration**: a changed vector length fails clearly, it is not migrated. There is no table partitioning.
@@ -206,6 +215,7 @@ Six stores derive from [`SemdisStoreBase`](#write-a-provider-on-semdisstorebase)
 - Expiry is decided with the cache's clock, never with the database's own time to live. Expired and invalidated entries that are still stored are deleted by `CompactAsync`; call it on a schedule. `GetStatsAsync` counts them too and reports a size of 0.
 - An exact hit reads the database twice (the record, then the scope's state), an exact miss once. A semantic lookup searches, and reads the state only when an entry matches. The chat middleware's `Timeouts.ExactLookup` (25 ms) also covers its read of the scope version, so a database over a network usually needs a longer one.
 - **Never restore the data of a cache to an older point in time while it is in use**, and never delete a scope state. A state that goes back can make removed answers readable again.
+- Concurrent misses are shared [inside one process only](#several-processes-and-concurrent-misses).
 - The cancellation token goes to the driver where the driver takes one.
 - Each is tested against one container or emulator (SQLite against a file). Managed cloud services, clusters, failover and power loss were not tried.
 
@@ -452,7 +462,7 @@ Why a factory and not just a store? To build a store you need the cache name, th
 | Member | What it is for |
 |---|---|
 | `CacheName` | Name the table, collection or key prefix. |
-| `Settings` | A `StoreSettings` record: `SimilarityThreshold`, `ExactMatch`, `TimeToLive`, `MaxEntries`, `MaxBytes`, `MaxEntryBytes`, `KeepSources`. It lives in `Semdis.Abstractions`, so your package needs no other Semdis package. |
+| `Settings` | A `StoreSettings` record: `SimilarityThreshold`, `ExactMatch`, `TimeToLive`, `MaxEntries`, `MaxBytes`, `MaxEntryBytes`, `MaxTenantShare`, `KeepSources`. It lives in `Semdis.Abstractions`, so your package needs no other Semdis package. |
 | `Embedder` | `EmbedderIdentity`: the model id and the vector length. |
 | `Services` | The container, or `null` when the cache is built without dependency injection. Read connection strings and clients from it. |
 | `TimeProvider` | The clock. Use it for expiry so tests can move time. |
@@ -504,7 +514,7 @@ public async ValueTask<StoreResult> TryStoreAsync(
 | `ScopeVersions` | Keeps version tokens and rejects late writes | Always (part of `Baseline`) |
 | `Tags` | Per-entry tags and `RemoveByTag` | An entry is stored with tags |
 | `TimeToLive` | Expiry after a time to live | The cache sets `TimeToLive`, or an entry sets its own |
-| `SizeLimits` | Enforces `MaxEntries`, `MaxBytes`, `MaxEntryBytes` | The cache sets `MaxEntries` or `MaxBytes` |
+| `SizeLimits` | Enforces `MaxEntries`, `MaxBytes`, `MaxEntryBytes`, `MaxTenantShare` | The cache sets `MaxEntries`, `MaxBytes` or `MaxTenantShare` |
 | `Sources` | Keeps the sources of an answer | The cache sets `Sources:Save` |
 | `ComponentOverrides` | Accepts `UseNormalizer`, `UseVectorIndex`, `UseEvictionPolicy`, `UseSizeEstimator`, `UseMatchGuard` | Any of those is configured |
 
@@ -545,6 +555,8 @@ services.AddSemdis()
 services.AddSingleton<ISemdisStoreFactory, PgVectorStoreFactory>();  // before AddSemdis
 services.AddSemdis();
 ```
+
+If no cache is in memory, you can [leave out the in-memory engine](../components/hosting-and-di/README.md#leave-out-the-in-memory-engine).
 
 Because the choice is stored per cache, two named caches can use different stores. Without dependency injection it works the same way:
 
@@ -629,8 +641,8 @@ Be honest about these before you promise a provider. They are facts about the cu
 
 1. **No store for SQL Server or Azure SQL**, and no database store has size limits (see the [roadmap](../roadmap.md)).
 2. **Scope versions are per process** for the in-memory store only. A database store needs a durable counter; `SemdisStoreBase` keeps one in the database, and the PostgreSQL store has [its own](#how-the-compare-and-store-stays-race-free).
-3. **Limits options are in-memory ideas.** `MaxEntries` and `MaxBytes` (`SemdisLimitsOptions`) are an in-memory budget presented as general options. A provider that does not report `SizeLimits` makes a cache that sets them fail at startup. `MaxEntryBytes` works with every store.
-4. **`Semdis` still references `Semdis.InMemory`**, so every app pulls the in-memory engine even when it uses another store (`src/Semdis/Semdis.csproj`).
+3. **Limits options are in-memory ideas.** `MaxEntries`, `MaxBytes` and `MaxTenantShare` (`SemdisLimitsOptions`) are an in-memory budget presented as general options. A provider that does not report `SizeLimits` makes a cache that sets them fail at startup. `MaxEntryBytes` works with every store.
+4. **`Semdis` references `Semdis.InMemory`**, because the in-memory store is the default, so an app with only database stores gets the engine too unless it [leaves it out](../components/hosting-and-di/README.md#leave-out-the-in-memory-engine) with one line in its project file.
 5. **`CacheEntry` keeps in-memory members** (`IsReferenced`, `MarkReferenced`, `TryClearReferenced`, `IsRemoved`, `EstimatedBytes`). They are documented as in-memory only; splitting them out is step 5 of the engine plan ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)).
 6. **The chat middleware bounds a store by its deadlines, but cannot stop a store that blocks.** Each store stage of the chat middleware (`Semdis.Extensions.AI`) passes the store a cancellation token. A call that goes asynchronous is raced against the stage deadline; when the deadline wins, the stage times out and the token is cancelled. So honour the token: pass it to your driver, so an abandoned query stops. The scope version is read inside the exact lookup stage, before the lookup, so with a database store `Timeouts.ExactLookup` covers two round trips. Its default of 25 ms fits the in-memory store and usually needs raising. A call that blocks its thread instead of going asynchronous cannot be cut short: it is bounded only by the probe-level wait (`TotalPreProviderBudget` or `MaxPostProviderWait`), not per stage. Admission writes run off the caller's thread and get a token of their own, not linked to the caller's, that is cancelled at the `Admission` deadline or when the caller cancels. See [chat middleware](../components/chat-middleware/README.md).
 

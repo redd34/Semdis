@@ -99,7 +99,10 @@ public sealed class StructureRulesTests
         "Semdis.Abstractions.Scoping.CacheScope", // equality value type; IEquatable<T> is a capability, not a service contract
         // Internal engine types (exceptions and equality records are exempt by rule and need no entry).
         "Semdis.InMemory.Partitioning.Partition",
+        "Semdis.InMemory.Partitioning.TagIndex",
         "Semdis.InMemory.Expiry.ExpiryTracker",
+        "Semdis.InMemory.Eviction.TenantShares",
+        "Semdis.InMemory.Eviction.TenantUsage",
         "Semdis.InMemory.Indexing.CompressedVectors",
         "Semdis.InMemory.Indexing.HnswGraph",
         "Semdis.InMemory.Indexing.HnswLinker",
@@ -124,7 +127,10 @@ public sealed class StructureRulesTests
         "Semdis.Abstractions.Matching.QuestionKey",
         // The internal InMemory engine types.
         "Semdis.InMemory.Partitioning.Partition",
+        "Semdis.InMemory.Partitioning.TagIndex",
         "Semdis.InMemory.Expiry.ExpiryTracker",
+        "Semdis.InMemory.Eviction.TenantShares",
+        "Semdis.InMemory.Eviction.TenantUsage",
         // The parts of the two-step index: its storage, split, measurements and byte comparison.
         "Semdis.InMemory.Indexing.CompressedVectors",
         "Semdis.InMemory.Indexing.CompressedPart",

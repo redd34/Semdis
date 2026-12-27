@@ -27,7 +27,7 @@
       </div>
 
       <h2 id="partition">1. Partition anatomy</h2>
-      <p>The store keeps one <em>partition</em> per <code>CacheScope</code>. A partition joins four parallel structures by slot number: the key map (<code>IndexByKey</code>), the entry list, the vector index and the expiry times. It also has a <code>ReaderWriterLockSlim</code>, a version number and a dead flag. Source: <code>src/Semdis.InMemory/Partitioning/Partition.cs</code>.</p>
+      <p>The store keeps one <em>partition</em> per <code>CacheScope</code>. A partition joins four parallel structures by slot number: the key map (<code>IndexByKey</code>), the entry list, the vector index and the expiry times. It also has a tag index, which finds the entries of a tag without a scan, a <code>ReaderWriterLockSlim</code>, a version number and a dead flag. Source: <code>src/Semdis.InMemory/Partitioning/Partition.cs</code>.</p>
       <figure class="diagram">
         <img src="../../assets/images/components/engine-partition-anatomy.svg" alt="One partition showing the key map, entries, vector index and expiry times joined by slot, and the five steps of a swap-remove">
         <figcaption><strong>Figure 1.</strong> The same slot number means the same entry in every column. Removing slot 0 moves the last entry into it, so the lists stay dense.</figcaption>

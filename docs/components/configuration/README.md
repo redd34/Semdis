@@ -49,6 +49,9 @@ Why `SimilarityThreshold` has no default: a threshold that is good for one embed
 | `MaxEntries` | `int?` | `null` (unlimited) | Most entries across all scopes of the cache. | greater than 0 when set |
 | `MaxBytes` | `long?` | `null` (unlimited) | Most estimated bytes across all scopes. | greater than 0 when set |
 | `MaxEntryBytes` | `long?` | `null` | Largest single entry; bigger entries are rejected. It works with every store. The in-memory store compares its memory estimate; for a store without limits of its own it is the bytes of the question, answer, tags and sources in UTF-8 plus 4 for each vector component. If null, the in-memory limit is `MaxBytes` when that is set. | greater than 0 when set, and not above `MaxBytes` |
+| `MaxTenantShare` | `double?` | `null` (off) | The largest share of `MaxEntries` and of `MaxBytes`, whichever are set, that one tenant may hold over all its scopes. A tenant over it evicts its own entries. An entry larger than its share of `MaxBytes` is rejected. In-memory store only. | greater than 0 and at most 1; needs `MaxEntries` or `MaxBytes`, and must come to at least one entry |
+
+`MaxTenantShare` keeps one busy tenant from evicting everyone else. **It is a cap, not a reservation:** with 0.25, five busy tenants can still fill the cache, and then entries of every tenant can be evicted. See [the share of a tenant](../cache-engine/README.md#the-share-of-a-tenant).
 
 ### SemdisSourceOptions (`Sources`)
 
@@ -139,7 +142,7 @@ These are not options, but they shape behavior (`src/Semdis/Constants/SemdisCons
 
 ## InMemoryStoreOptions
 
-Set by `CacheComposer` from the cache options. Setters are `init`-only and **throw `ArgumentOutOfRangeException` immediately** on a bad value. The relation between `MaxEntryBytes` and `MaxBytes` is checked when the `InMemoryStore` is constructed (`ArgumentException`).
+Set by `CacheComposer` from the cache options. Setters are `init`-only and **throw `ArgumentOutOfRangeException` immediately** on a bad value. The relations between the limits (`MaxEntryBytes` and `MaxBytes`, `MaxTenantShare` and the two totals) are checked when the `InMemoryStore` is constructed (`ArgumentException`).
 
 | Name | Type | Default | Meaning | Valid range |
 |---|---|---|---|---|
@@ -149,6 +152,7 @@ Set by `CacheComposer` from the cache options. Setters are `init`-only and **thr
 | `MaxEntries` | `int?` | `null` | Entry cap across all scopes. | greater than 0 |
 | `MaxBytes` | `long?` | `null` | Estimated-byte cap across all scopes. | greater than 0 |
 | `MaxEntryBytes` | `long?` | `null` | Per-entry cap; falls back to `MaxBytes` if that is set. | greater than 0; not above `MaxBytes` (checked by the store constructor) |
+| `MaxTenantShare` | `double?` | `null` | Largest share of `MaxEntries` and `MaxBytes` for the entries of one tenant. | greater than 0, at most 1; the store constructor checks that a limit is set and that the share is at least one entry |
 | `TimeProvider` | `TimeProvider` | `TimeProvider.System` | Clock used for expiry. Replace it in tests. | not null |
 
 The engine has more internal tuning numbers (buffer sizes, size-estimator constants, slack values). They are engine bookkeeping, are not options, and live in `src/Semdis.InMemory/Constants/InMemoryConstants.cs`. This page does not document them one by one.
@@ -415,11 +419,11 @@ When the same value is set in several places, the later layer wins: config `Defa
 | Where | What fails | How it shows up |
 |---|---|---|
 | `SemdisCacheOptions` DataAnnotations | `SimilarityThreshold` outside 0 to 1 | `OptionsValidationException` at startup (or first resolve without a host) |
-| `SemdisCacheOptionsValidator` | missing threshold, undefined `ExactMatch`, bad TTL, non-positive limits, `MaxEntryBytes` above `MaxBytes`, a bad `Sources` setting | all failures listed together, each naming the cache |
+| `SemdisCacheOptionsValidator` | missing threshold, undefined `ExactMatch`, bad TTL, non-positive limits, `MaxEntryBytes` above `MaxBytes`, a `MaxTenantShare` that cannot work, a bad `Sources` setting | all failures listed together, each naming the cache |
 | `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, `ReplayChunkChars` outside 1 to 4096, `ServeSimilarityThreshold` outside (0, 1] or below the cache's threshold (only when the middleware can read it), negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
 | `SemdisSweeperOptions` DataAnnotations | `Interval` outside 1 second to 49 days | `OptionsValidationException` at startup (or first resolve without a host) |
 | `SemdisCircuitBreakerOptions` DataAnnotations | `FailureThreshold` below 1, `BreakDuration` outside 1 second to 1 day, or `MinCancelledCallDuration` outside 0 to 1 day | `OptionsValidationException` at startup (or first resolve without a host) |
-| `InMemoryStoreOptions` setters and `InMemoryStore` constructor | a bad value, or `MaxEntryBytes` above `MaxBytes` | `ArgumentOutOfRangeException` / `ArgumentException` at construction |
+| `InMemoryStoreOptions` setters and `InMemoryStore` constructor | a bad value, `MaxEntryBytes` above `MaxBytes`, or a `MaxTenantShare` that cannot work | `ArgumentOutOfRangeException` / `ArgumentException` at construction |
 | `HnswIndexOptions` | A value outside the valid range | As for `TwoStepIndexOptions`; `ArgumentException` from the `HnswVectorIndexFactory` constructor |
 | `TwoStepIndexOptions` | `MinEntries` below 128, `SliceDimensions` not a positive multiple of 64 | `OptionsValidationException` when the cache is first composed (at startup with a host); `ValidationException` from `SemdisCache.Create`; `ArgumentException` from the `TwoStepVectorIndexFactory` constructor |
 | Embedder resolution | blank model id, missing dimensions, config versus metadata conflict | `InvalidOperationException` when the cache is first composed |

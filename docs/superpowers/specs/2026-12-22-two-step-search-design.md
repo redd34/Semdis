@@ -2,7 +2,7 @@
 
 **What this is:** the design for a faster semantic lookup in the in-memory store. It covers the method, the measurements behind it, the memory it costs, and what must be true before it ships. Read it before you build or review the index.
 
-> **Status: reviewed, corrected and built, as an opt-in index.** One gate is open: the speed on x64 has not been measured (see [Order of work](#order-of-work)). [What the review changed](#what-the-review-changed) lists every correction to the first draft.
+> **Status: reviewed, corrected and built, as an opt-in index.** The speed on x64 was measured on 27 December 2026 and passes, except in one case with AVX2 only (see [Order of work](#order-of-work)). [What the review changed](#what-the-review-changed) lists every correction to the first draft.
 
 ## Why
 
@@ -135,7 +135,6 @@ In all 1,800 lookups the two-step scan returned exactly the same entry as today'
 
 **Not measured yet:**
 
-- **any x64 processor.** The AVX2 version gives the right answers under emulation, which says nothing about its speed. The AVX-512 and AVX-VNNI versions have not run at all: their tests skip on processors without the instructions
 - real vectors of 1,536 or 3,072 dimensions
 
 ## Design
@@ -225,8 +224,8 @@ Settings that may follow, each only when somebody needs it: a low-memory mode (s
 
 ## Order of work
 
-1. **x64 benchmark. Still open.** It was meant to come first, but no x64 machine was available, so the index was built as opt-in and this gate moved to before a release recommends it on x64. It needs a real x64 machine. Emulation on a Mac is not valid for timing.
-   - **Data anyone can rebuild:** Quora questions, as in `eval/Semdis.Eval`. Use the 29,000 or so from the dev split with MiniLM, bge-small and gte-modernbert-base, and 100,000 from the training split of the same download with MiniLM. **`--search` covers the first two models on the dev split. gte and the training split are still to be added.** The chat prompts in the table above are not in the repository.
+1. **x64 benchmark. Done on 27 December 2026.** Four server processors pass with their normal settings, on every data set that was run on them. With AVX2 only, one case gave 2.7x: gte at 0.80 on an Intel Xeon. See [the results](../../engineering/benchmarks.md#flat-scan-against-two-step-index). It was meant to come first, but no x64 machine was available, so the index was built as opt-in before it.
+   - **Data anyone can rebuild:** Quora questions, as in `eval/Semdis.Eval`. Use the 29,000 or so from the dev split with MiniLM, bge-small and gte-modernbert-base, and 100,000 from the training split of the same download with MiniLM. `--search` covers all of them. The chat prompts in the table above are not in the repository.
    - **To pass:** at least 3x faster than today's scan at the median, and never slower at the 99th percentile, for every data set at thresholds 0.80, 0.90 and 0.95, with exactly the same answers. `--search` checks this.
    - **Each instruction set is judged alone.** AVX2 must pass, because nearly every x64 server has it. If it fails, change the design. If AVX-512 or AVX-VNNI is no faster than AVX2, leave it out.
    - Record the processor with the results. The runtime can switch newer instruction sets off through environment variables, so one modern machine can time several. Tests must report which ones they ran, because CI does not let us choose the processor: a version that did not run shows as skipped.

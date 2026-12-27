@@ -12,6 +12,7 @@ public sealed class EngineHardeningTests
         ThrowAdd,
         ThrowReplace,
         ThrowRemoveAt,
+        ThrowLastRemoveAt,
         ThrowClear,
         BadAddSlot,
         BadSlot,
@@ -55,7 +56,10 @@ public sealed class EngineHardeningTests
             inner.Replace(slot, unitVector);
         }
 
-        public int RemoveAt(int slot) => owner.Mode == Mode.ThrowRemoveAt ? throw new IOException("remove failed") : inner.RemoveAt(slot);
+        public int RemoveAt(int slot) =>
+            owner.Mode == Mode.ThrowRemoveAt || (owner.Mode == Mode.ThrowLastRemoveAt && inner.Count == 1)
+                ? throw new IOException("remove failed")
+                : inner.RemoveAt(slot);
 
         public void Clear()
         {
@@ -102,8 +106,8 @@ public sealed class EngineHardeningTests
         return (cache, factory, time);
     }
 
-    private static CacheEntry Put(InMemoryStore cache, CacheScope scope, string q) =>
-        cache.Store(scope, q, TestData.Answer("a " + q), TestData.Axis);
+    private static CacheEntry Put(InMemoryStore cache, CacheScope scope, string q, params string[] tags) =>
+        cache.Store(scope, q, TestData.Answer("a " + q), TestData.Axis, new CacheEntryOptions { Tags = tags });
 
     [Fact]
     public void Throwing_Add_Leaves_Store_Consistent_And_Retry_Works()
@@ -168,12 +172,54 @@ public sealed class EngineHardeningTests
     }
 
     [Fact]
+    public void Throwing_Add_Or_Replace_Leaves_The_Tags_As_They_Were()
+    {
+        (InMemoryStore cache, FaultyFactory factory, _) = Make(Mode.None);
+        CacheScope scope = TestData.Scope();
+        Put(cache, scope, "one", "old");
+
+        factory.Mode = Mode.ThrowAdd;
+        Assert.Throws<IOException>(() => Put(cache, scope, "two", "new"));
+        factory.Mode = Mode.ThrowReplace;
+        Assert.Throws<IOException>(() => Put(cache, scope, "one", "new"));
+        cache.ValidateInvariants();
+
+        factory.Mode = Mode.None;
+        Assert.Equal(0, cache.RemoveByTag(scope, "new"));
+        Assert.Equal(1, cache.RemoveByTag(scope, "old"));
+        cache.ValidateInvariants();
+    }
+
+    [Theory]
+    [InlineData(Mode.ThrowRemoveAt, 3)]
+    [InlineData(Mode.ThrowLastRemoveAt, 1)]
+    public void Throwing_RemoveAt_During_RemoveByTag_Keeps_The_Rest_And_A_Retry_Finishes(Mode mode, int left)
+    {
+        (InMemoryStore cache, FaultyFactory factory, _) = Make(Mode.None);
+        CacheScope scope = TestData.Scope();
+        for (int i = 0; i < 3; i++)
+        {
+            Put(cache, scope, "q" + i, "shared", "own-" + i);
+        }
+
+        factory.Mode = mode;
+        Assert.Throws<IOException>(() => cache.RemoveByTag(scope, "shared"));
+        Assert.Equal(left, cache.Count);
+        cache.ValidateInvariants();
+
+        factory.Mode = Mode.None;
+        Assert.Equal(left, cache.RemoveByTag(scope, "shared"));
+        Assert.Equal(0, cache.Count);
+        cache.ValidateInvariants();
+    }
+
+    [Fact]
     public void Throwing_Clear_Does_Not_Adjust_Counters()
     {
         (InMemoryStore cache, FaultyFactory factory, _) = Make(Mode.None);
         CacheScope scope = TestData.Scope();
         Put(cache, scope, "a");
-        Put(cache, scope, "b");
+        Put(cache, scope, "b", "tag");
 
         factory.Mode = Mode.ThrowClear;
         Assert.Throws<IOException>(() => cache.RemoveScope(scope));

@@ -2,7 +2,7 @@
 
 **What this is:** the guide to the parts that decide *which cached entry matches a question*: the vector index (how the nearest neighbour is found), the similarity scorer (the math), the match guard (a last veto), the question normalizer (exact-match keys) and the eviction policy (what to drop when full). Read it when you want a faster or smarter matcher, such as IVF, or a simple custom rule. All of these plug into `Semdis.InMemory` today.
 
-> **Experimental:** `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IQuestionNormalizer`, `QuestionNormalizerBase`, `IEvictionPolicy`, `EvictionPolicyBase`, `ISizeEstimator` and `IQuestionNormalizerFactory` carry `[Experimental("SEMDIS001")]`. Add `<NoWarn>SEMDIS001</NoWarn>` to your project to use them. They may change before 1.0. `ISimilarityScorer` is not experimental.
+> **Experimental:** `IVectorIndex`, `IVectorIndexFactory`, `IMatchGuard`, `IQuestionNormalizer`, `QuestionNormalizerBase`, `IEvictionPolicy`, `EvictionPolicyBase`, `ISizeEstimator` and `IQuestionNormalizerFactory` carry `[Experimental("SEMDIS001")]`. Add `<NoWarn>SEMDIS001</NoWarn>` to your project to use them. They may change in any release, and the engine plug-ins among them [stay experimental after 1.0](../../STABILITY.md#experimental-apis). `ISimilarityScorer` is not experimental.
 
 ## Where these parts run
 
@@ -79,7 +79,7 @@ The maximum includes the error made by compressing and by rounding, so a vector 
 | a scope holds more than a few hundred entries | scopes are small (under `MinEntries` it scans directly anyway) |
 | vectors have 192 to about 25,000 dimensions | memory matters more than lookup time: it adds about a quarter to the vectors |
 
-How much faster depends on the processor, the model and the threshold: about 6x to 12x in [our measurements](../engineering/benchmarks.md#flat-scan-against-two-step-index), on ARM only. **It has not been measured on x64.** Measure on your own server with `dotnet run -c Release --project eval/Semdis.Eval -- --search 29200`.
+How much faster depends on the processor, the model and the threshold: about 6x to 12x in [our measurements](../engineering/benchmarks.md#flat-scan-against-two-step-index) on an ARM processor, and 3x to 22x on four x64 server processors. Measure on your own server with `dotnet run -c Release --project eval/Semdis.Eval -- --search 29200`.
 
 ### The HNSW index
 
@@ -363,6 +363,8 @@ public class FifoEvictionPolicy : EvictionPolicyBase
 The default `ClockEvictionPolicy` (`src/Semdis.InMemory/Eviction/ClockEvictionPolicy.cs`) is a second-chance CLOCK. It sets only a flag on the entry on a hit (`CacheEntry.MarkReferenced`), so hits stay allocation-free. A policy that needs every access (LFU, LRU) sets `ObservesAccess` to true and pays a cost on the read path, so keep `OnAccessed` tiny.
 
 > **Careful:** `ObservesAccess` is read once when the store is created. Do not change it later.
+
+With [`MaxTenantShare`](../components/cache-engine/README.md#the-share-of-a-tenant), a tenant over its share evicts its own entries with CLOCK, not with your policy. Your policy still decides the evictions of the whole cache.
 
 ## Size estimators
 

@@ -14,11 +14,21 @@ internal static class SemdisConstants
         internal const string ExperimentalId = "SEMDIS001";
     }
 
+    /// <summary>Assemblies that an application can leave out.</summary>
+    internal static class Assemblies
+    {
+        /// <summary>The simple name of the in-memory engine's assembly.</summary>
+        internal const string InMemory = "Semdis.InMemory";
+    }
+
     /// <summary>Numeric limits.</summary>
     internal static class Limits
     {
         /// <summary>The most scoped-cache handles a cache memoizes. Past it a cheap handle is allocated per call.</summary>
         internal const int MaxMemoizedHandles = 1024;
+
+        /// <summary>Decimals kept of a tenant's share of the entries, as the in-memory store does, so the error of a double does not make one entry less than one.</summary>
+        internal const int TenantShareDecimals = 6;
 
         /// <summary>The smallest accepted similarity threshold as a range bound, so that 0 itself is rejected.</summary>
         internal const double MinSimilarityThreshold = 0.0000001;
@@ -118,6 +128,9 @@ internal static class SemdisConstants
 
         /// <summary>The total-bytes limit.</summary>
         internal const string MaxBytes = "Limits.MaxBytes";
+
+        /// <summary>The share of the limits one tenant may hold.</summary>
+        internal const string MaxTenantShare = "Limits.MaxTenantShare";
 
         /// <summary>What is saved of sources.</summary>
         internal const string SaveSources = "Sources.Save";
@@ -300,6 +313,9 @@ internal static class SemdisConstants
 
         /// <summary>Composite format for a store type that cannot be created: cache name, factory type name.</summary>
         internal static readonly CompositeFormat StoreFactoryNotCreatable = CompositeFormat.Parse("Cache '{0}': store factory '{1}' is not registered in the container and has no public parameterless constructor. Register it with AddSingleton, or give it a parameterless constructor.");
+
+        /// <summary>Composite format for a cache that needs the in-memory store in an application without that assembly: cache name.</summary>
+        internal static readonly CompositeFormat InMemoryAssemblyMissing = CompositeFormat.Parse("Cache '{0}' uses the in-memory store, but the assembly Semdis.InMemory is not part of this application. Choose another store with UseStore, or remove the package reference that excludes Semdis.InMemory (ExcludeAssets) from the project file.");
 
         /// <summary>Composite format for a UseStore selector that returned no store factory: cache name.</summary>
         internal static readonly CompositeFormat StoreFactorySelectorReturnedNull = CompositeFormat.Parse("Cache '{0}': the UseStore selector returned null. Return a store factory, or remove the UseStore call to use the default store.");

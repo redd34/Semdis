@@ -6,14 +6,14 @@
 
 ## Amendment of 2026-12-24
 
-The redesign was proposed as five small steps in [issue 42](https://github.com/redd34/Semdis/issues/42). Step 1 is done, steps 2 to 5 are open.
+The redesign was proposed as five small steps in [issue 42](https://github.com/redd34/Semdis/issues/42). Step 1 and half of step 4 are done, the rest is open.
 
 | Step | State |
 |---|---|
 | 1. Faster scan | Done as the opt-in two-step index ([ADR 0018](0018-two-step-index-is-opt-in-and-exact.md)). For very large scopes there is also the opt-in HNSW index ([ADR 0031](0031-hnsw-index-is-opt-in-and-keeps-its-graph-whole.md)) |
 | 2. Better match checks: several candidates, outside the lock, with the question text | Open |
 | 3. Scans that do not block writers | Open. Measure again first |
-| 4. Exact entry limits and capacity for each tenant | Open ([issue 27](https://github.com/redd34/Semdis/issues/27)) |
+| 4. Exact entry limits and capacity for each tenant | Capacity for each tenant is done, as an opt-in cap ([ADR 0030](0030-a-tenant-share-is-a-cap-not-a-reservation.md)). Limits that are exact under concurrent writes are open |
 | 5. Smaller contracts: in-memory bookkeeping out of `CacheEntry` | Open. It should land before 1.0 |
 
 The engine may now change under these rules:
@@ -25,6 +25,43 @@ The engine may now change under these rules:
 
 First change under these rules: **sources count** ([ADR 0025](0025-saving-sources-is-set-per-cache-and-guarded-in-one-place.md)). `InMemoryStore.TryStore` adds the size of an answer's sources to the estimate, and drops them when `InMemoryStoreOptions.KeepSources` is off; `NormalizeTags` counts the tags of sources apart from the caller's. Locking, eviction and lookups are unchanged. On an Apple M4 Max with 1,000 entries of 384 dimensions, an exact hit takes about 50 ns and a semantic lookup about 37 microseconds, both as before. A replacing write of about 600 ns takes 10 to 25 ns longer (2 to 4%). Allocations are the same.
 
+Second change: **a tag index** (first half of [issue 28](https://github.com/redd34/Semdis/issues/28)). `RemoveByTag` compared the tags of every entry of the scope under the write lock. Each partition now keeps its entries by tag (`TagIndex`), so the cost follows the number of entries removed. `RemoveBySourceAsync` gains too, because a source is a tag. What a removal does is unchanged: ordinal comparison, one scope, a new version even without a match, and the vector index called first. Locking, eviction and lookups are unchanged too.
+
+| Apple M1 Pro, 384 dimensions | Before | After |
+|---|---:|---:|
+| Remove a tag of 10 entries, scope of 10,000 | 47 µs | 3 µs |
+| Remove a tag of 10 entries, scope of 100,000 | 1.3 ms | 5 µs |
+| Replacing write, no tags | 0.84 µs | 0.85 µs |
+| Replacing write, one tag that all entries share | 0.91 µs | 1.03 µs |
+| Replacing write, five tags of its own | 0.99 µs | 1.30 µs |
+| Exact hit | 73 ns | 71 ns |
+| Semantic lookup, 1,000 entries | 81 µs | 81 µs |
+
+These are the best of 5 to 8 runs of each version, taken in turns on a machine that was busy with other work, so small differences mean nothing. Lookups still allocate nothing, and so do entries without tags in the index.
+
+**Removing a large part of a scope by tag is slower than before**, because each removed entry also leaves the index. How much depends on the share of the scope that has the tag, and on how many other entries have tags, because the old scan had to compare those too. The two versions were as fast as each other somewhere between 20% and 50% of the scope when only the removed entries had a tag, and at just under 20% when every entry had one more tag, shared by ten entries:
+
+| Share of the scope removed | 10,000 entries, only those tagged | 10,000 entries, all tagged | 100,000 entries, only those tagged | 100,000 entries, all tagged |
+|---|---:|---:|---:|---:|
+| 1% | 0.27 → 0.07 ms | 0.54 → 0.09 ms | 4.4 → 0.9 ms | 8.9 → 1.0 ms |
+| 5% | 0.49 → 0.26 ms | 0.68 → 0.33 ms | 6.5 → 3.7 ms | 10.6 → 4.5 ms |
+| 10% | 0.59 → 0.39 ms | 0.84 → 0.62 ms | 8.7 → 5.0 ms | 12.2 → 9.1 ms |
+| 20% | 0.78 → 0.69 ms | 0.93 → 0.97 ms | 11.8 → 9.1 ms | 14.8 → 15.4 ms |
+| 50% | 1.1 → 1.3 ms | 1.3 → 2.1 ms | 19.3 → 21.8 ms | 23.1 → 38.8 ms |
+
+These are a separate run on the same busy machine: one removal from each freshly filled store, the best of 48 (10,000 entries) or 12 (100,000 entries) for each version, in four processes each, taken in turns. We accept the slower large removals, because the scan made every small removal hold up the whole scope.
+
+**The size estimate counts the index**, so that `MaxBytes` still bounds the memory. A tag takes about 35 to 80 bytes in the index for each entry, or about 115 when exactly two entries share the tag. Each source of an answer is a tag too. The estimate now adds 80 bytes for each tag, because an entry is measured before the index knows how many others share it. So a cache with `MaxBytes` holds fewer entries with tags than before; entries without tags count as before. This changed two sizes that the tests pin.
+
+| 10,000 entries, 384 dimensions, short texts | Measured before | Measured after | Estimate before | Estimate now |
+|---|---:|---:|---:|---:|
+| No tags | 1,919 | 1,919 | 1,904 | 1,904 |
+| 1 tag that ten entries share | 2,015 | 2,066 | 2,000 | 2,080 |
+| 5 tags of its own | 2,243 | 2,454 | 2,228 | 2,628 |
+| 5 tags, each shared by two entries | 2,239 | 2,780 | 2,224 | 2,624 |
+| 16 tags of its own | 2,854 | 3,763 | 2,840 | 4,120 |
+| 16 tags, each shared by two entries | 2,846 | 4,692 | 2,831 | 4,111 |
+
 ## Context
 
 The engine is the part of Semdis with the strictest promises: thread-safe (one reader-writer lock per scope), allocation-free lookups, strict isolation, never returning an expired or wrong answer even if a component fails. It was built carefully in phases 0 and 1 (`8db3e85`, `7569e69`) and has the densest test suite. The owner plans to redesign it so it can sit behind many stores and index algorithms. Small unplanned edits now would be wasted, and could break guarantees that tests only partly cover.
@@ -34,7 +71,7 @@ The engine is the part of Semdis with the strictest promises: thread-safe (one r
 - (Until the amendment above.) Do not change engine logic in `src/Semdis.InMemory` until the redesign. Allowed: namespace moves, constants extraction with identical values, unsealing, base-class overrides (what the restructure did).
 - When an analyzer flags engine code, **configure that rule off for the file with a reason** instead of rewriting. The existing examples are in `.editorconfig`: `InMemoryStore.cs` (`S3267`, `S1121`, some ReSharper rules) and `QuestionKey.cs`. The comment there reads: "rewriting these would change engine logic or structure, which is frozen until the planned engine redesign."
 - New behaviour goes **around** the engine (the `Semdis` facade, the chat middleware, new components behind the existing interfaces), not inside it.
-- The contracts in `Semdis.Abstractions` (`ISemdisStore`, `ISemdisCacheEngine`, the component interfaces) are the stable seam. The component interfaces are `[Experimental("SEMDIS001")]` until 1.0, so they can still change when the redesign lands.
+- The contracts in `Semdis.Abstractions` (`ISemdisStore`, `ISemdisCacheEngine`, the component interfaces) are the stable seam. The component interfaces are `[Experimental("SEMDIS001")]`, so they can still change when the redesign lands. [ADR 0028](0028-the-store-seam-stays-experimental-until-the-1-0-candidate.md) says which of them lose the marker, and when.
 
 ## Consequences
 

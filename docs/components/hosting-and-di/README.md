@@ -135,8 +135,8 @@ The full list of options and defaults is on the [configuration](../configuration
 2. `SemdisCacheFactory.Create` reads `IOptionsMonitor<SemdisCacheOptions>.Get(name)` and builds a `CacheBuildContext` (name, options, registry, services, `TimeProvider`).
 3. `CacheComposer.Compose(context)` runs.
 4. It asks `IEmbedderResolver` for the `IEmbedder`, and passes it through every registered `IEmbedderDecorator` in turn. With none registered, the embedder stays as it was resolved.
-5. It requires `SimilarityThreshold` and builds a `StoreSettings` record (threshold, exact-match mode, time to live and the three limits).
-6. **Store choice.** It uses the factory from `UseStore`/`UseInMemory` (`IComponentRegistry.StoreFactory`) or, if the cache did not choose one, the container's default `ISemdisStoreFactory`. That default is `InMemoryStoreFactory` unless you replaced it.
+5. It requires `SimilarityThreshold` and builds a `StoreSettings` record (threshold, exact-match mode, time to live and the limits).
+6. **Store choice.** It uses the factory from `UseStore`/`UseInMemory` (`IComponentRegistry.StoreFactory`) or, if the cache did not choose one, the container's default `ISemdisStoreFactory`. That default is `InMemoryStoreFactory` unless you replaced it. An application with only database stores can [leave the engine out](#leave-out-the-in-memory-engine).
 7. **Capability check.** `IStoreCapabilityValidator` compares what the cache settings need with `ISemdisStoreFactory.Capabilities` and throws one plain `InvalidOperationException` that names the cache, each setting and each missing capability. Startup validation (below) reports it as "Semdis cache 'x' failed to start: ...".
 8. **Create the store.** `factory.Create(new ComposedStoreCreationContext(...))` builds the store. For `InMemoryStoreFactory` this is the same code that used to live in the composer: it builds `InMemoryStoreOptions` from the settings and the optional components (normalizer, vector index, eviction policy, size estimator, match guard). The normalizer defaults to `IQuestionNormalizerFactory.Create(options.ExactMatch)`, a registered and replaceable service, so the `ExactMatch` option decides which normalizer you get. The other four are passed as `null` and the engine picks its own default.
 9. **Wrap the store.** Every registered `ISemdisStoreDecorator` gets the store in turn (see [store decorators](#store-decorators)). With none registered, the store stays as its factory made it.
@@ -257,13 +257,29 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
 - **So the factory can outlive the request that started it.** Do not use anything in it that ends with that request, such as a scoped `DbContext` or `HttpContext`. Create what it needs inside the factory.
 - **A failure reaches every caller that waits, and is not remembered.** The next call tries again.
 - **A factory must not ask the same cache the same question in the same scope.** It would wait for itself.
-- **It works within one cache instance.** Processes that share a database do not see each other's calls, so each of them can still call the model once for the same question.
+- **It works within one cache instance.** Processes that share a database do not see each other's calls, so each of them can still call the model once for the same question. See [what that costs and what would change it](../../extending/storage-providers.md#several-processes-and-concurrent-misses).
 - **The [chat middleware](../chat-middleware/README.md) does not use it.** Neither do `GetAsync` and `SetAsync`.
 - **With `AddMetrics()`,** each caller still counts its own exact miss, but only the shared call makes a semantic lookup and a write.
 - **The database stores always use the default normalizer,** so a replaced `IQuestionNormalizerFactory` does not change what is shared with them. If you pass your own `InMemoryStoreFactory` to `UseStore`, give it the same `IQuestionNormalizerFactory` that is registered; `UseInMemory()` does that for you.
 - **A normalizer of your own must support `GetStorageKey`.** If it does not, creating the cache fails with `NotSupportedException`.
 
 The code is `src/Semdis/Concurrency/SharedCalls.cs`, and the reasons are in [ADR 0024](../../decisions/0024-shared-misses-belong-to-all-their-callers.md).
+
+### Leave out the in-memory engine
+
+`Semdis` depends on `Semdis.InMemory`, because a cache with no chosen store uses the in-memory store. If every cache of your application is in a database, you can leave the engine out. Add one line to the project file of the application, with the version of `Semdis` that you use:
+
+```xml
+<PackageReference Include="Semdis.InMemory" Version="..." ExcludeAssets="all" PrivateAssets="all" />
+```
+
+This is a standard NuGet setting, and nothing else changes. `Semdis.InMemory.dll` is no longer in the output. `System.Numerics.Tensors.dll` stays, because `Semdis.Abstractions` uses it.
+
+- **Choose a store for every cache,** with `UseStore` or with an `ISemdisStoreFactory` registered before `AddSemdis`. A cache that still needs the in-memory store fails with an `InvalidOperationException` that names the cache and says what to do. The [startup check](#startup-validation) reports it when the host starts.
+- **`UseTwoStepIndex()` and `UseHnswIndex()` do not compile,** because their options are types of the engine. They work only with the in-memory store anyway.
+- **The line belongs in the application.** In a library it has no effect on the applications that use the library.
+
+`tests/Semdis.NoInMemory.Tests` runs without the assembly, so a change that makes a database-only application need it fails there. The reasons are in [ADR 0029](../../decisions/0029-the-in-memory-engine-is-the-default-and-can-be-left-out.md).
 
 ### Without dependency injection
 
@@ -332,7 +348,7 @@ Per-cache swaps (embedder, store, normalizer, vector index, eviction policy, siz
 Mistakes should surface when the app starts, not on the first user request. Three checks cooperate:
 
 1. **DataAnnotations.** `SemdisCacheOptions.SimilarityThreshold` has a `[Range]` attribute. Each cache is registered with `ValidateDataAnnotations().ValidateOnStart()`.
-2. **`SemdisCacheOptionsValidator`** (`src/Semdis/SemdisCacheOptionsValidator.cs`). It collects **all** failures, each naming the cache. It checks: threshold required, above 0 and at most 1; `ExactMatch` is a defined value; `TimeToLive` positive or infinite; limits positive when set; `MaxEntryBytes` not above `MaxBytes`.
+2. **`SemdisCacheOptionsValidator`** (`src/Semdis/SemdisCacheOptionsValidator.cs`). It collects **all** failures, each naming the cache. It checks: threshold required, above 0 and at most 1; `ExactMatch` is a defined value; `TimeToLive` positive or infinite; limits positive when set; `MaxEntryBytes` not above `MaxBytes`; `MaxTenantShare` above 0 and at most 1, with a limit to take a share of, and at least one entry.
 3. **`SemdisStartupValidator`** (`src/Semdis/DependencyInjection/SemdisStartupValidator.cs`), triggered through the marker type `SemdisStartupCheck`. For each registered cache it calls `ISemdisCacheProvider.GetCache(name)`, which forces composition: embedder resolution, component factories, the store capability check and store creation. A failure becomes "Semdis cache 'x' failed to start: ...". Option-value failures are skipped here because check 2 already reports them with the cache name.
 
 > `ValidateOnStart` runs only in a host that runs the startup validators, which the .NET Generic Host does. With a bare `ServiceCollection.BuildServiceProvider()` (as the sample does) nothing runs at startup, and the same errors appear on the **first resolve** of the cache instead.

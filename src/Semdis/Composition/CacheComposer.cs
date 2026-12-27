@@ -55,6 +55,7 @@ public class CacheComposer(
             options.Limits.MaxEntryBytes)
         {
             KeepSources = options.Sources.Save != SemdisSourceContent.None,
+            MaxTenantShare = options.Limits.MaxTenantShare,
         };
 
         ISemdisStoreFactory storeFactory = registry.StoreFactory is { } selectStoreFactory

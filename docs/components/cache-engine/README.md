@@ -10,7 +10,7 @@
 - Entries live in **partitions**, one per `CacheScope`. A lookup picks the partition first, so one tenant's text and vectors are never compared with another's.
 - Exact lookup uses a dictionary of canonical question keys. It needs no embedding.
 - Semantic lookup scans the partition's vectors (a flat index) and returns the best live entry at or above the similarity threshold.
-- Entries can expire (time to live) and the cache can be bounded by entry count and estimated bytes. When full it evicts with a CLOCK (second chance) policy.
+- Entries can expire (time to live) and the cache can be bounded by entry count and estimated bytes. When full it evicts with a CLOCK (second chance) policy. A tenant can be held to a share of the limits.
 - Everything is thread-safe. Lookups share a reader lock and allocate nothing on the normal path.
 - The engine has no background thread. Cleanup happens on writes, on eviction, and when you call `Compact()` (or `CompactAsync`).
 - Each process owns its own cache. Nothing is shared between processes.
@@ -30,6 +30,7 @@ All paths are under `src/Semdis.InMemory/`. Namespaces follow folders.
 | `InMemoryStoreOptions.cs` | `InMemoryStoreOptions` | public | Validated, init-only settings. |
 | `InMemoryStoreComponents.cs` | `InMemoryStoreComponents` | public sealed record | The five replaceable parts. (`sealed` is allowed for equality records and for the internal engine types on the architecture-test allowlist.) |
 | `Partitioning/Partition.cs` | `Partition` | internal sealed | Per-scope data and lock. |
+| `Partitioning/TagIndex.cs` | `TagIndex` | internal sealed | The entries of one scope by tag, for `RemoveByTag`. |
 | `Indexing/FlatVectorIndex.cs` | `FlatVectorIndex<TScorer>` | public | Brute-force vector index. |
 | `Indexing/FlatVectorIndexFactory.cs` | `FlatVectorIndexFactory` | public | Creates `FlatVectorIndex<CosineUnitScorer>`. |
 | `Indexing/TwoStepVectorIndex.cs`, `TwoStepVectorIndexFactory.cs`, `TwoStepIndexOptions.cs` | same names | public | Opt-in index with the same answers, faster. |
@@ -39,6 +40,7 @@ All paths are under `src/Semdis.InMemory/`. Namespaces follow folders.
 | `Indexing/CosineUnitScorer.cs` | `CosineUnitScorer` | public readonly struct | Dot-product scorer. |
 | `Interfaces/ISimilarityScorer.cs` | `ISimilarityScorer` | public | Static-abstract `Score` and `Finish`. |
 | `Eviction/ClockEvictionPolicy.cs` | `ClockEvictionPolicy` | public | CLOCK policy, derives from `EvictionPolicyBase`. |
+| `Eviction/TenantShares.cs`, `TenantUsage.cs` | same names | internal sealed | What each tenant holds. Exists only with `MaxTenantShare`. |
 | `Expiry/ExpiryTracker.cs` | `ExpiryTracker` | internal sealed | Min-heap of expiry times. |
 | `Sizing/DefaultSizeEstimator.cs` | `DefaultSizeEstimator` | public | Byte estimate. |
 | `Sizing/IndexAwareSizeEstimator.cs` | `IndexAwareSizeEstimator` | public | Adds the memory of the vector index to another estimate. |
@@ -67,6 +69,7 @@ The engine logic did not change for the async contract ([ADR 0014](../../decisio
 | `MaxEntries` | `int?` | `null` (no limit) | Must be above zero. |
 | `MaxBytes` | `long?` | `null` (no limit) | Must be above zero. |
 | `MaxEntryBytes` | `long?` | `null`, falls back to `MaxBytes` | The setter checks it is above zero. Not above `MaxBytes` is checked at store construction (`ArgumentException`). |
+| `MaxTenantShare` | `double?` | `null` (off) | Above 0 and at most 1. That `MaxEntries` or `MaxBytes` is set, and that the share is at least one entry, is checked at store construction (`ArgumentException`). |
 | `TimeProvider` | `TimeProvider` | `TimeProvider.System` | `null` is rejected. |
 
 Why there is no default threshold: the right value depends on the embedding model, so a default would be a silent guess. The code forces you to choose. Defaults live in `Constants/InMemoryConstants.cs`.
@@ -75,7 +78,7 @@ Why there is no default threshold: the right value depends on the embedding mode
 
 ## Partitions and locking
 
-A partition is everything the store keeps for one `CacheScope`: a key map, an entry list, a vector index, expiry times, a lock, a version and a dead flag. `Partition` is in `src/Semdis.InMemory/Partitioning/Partition.cs`.
+A partition is everything the store keeps for one `CacheScope`: a key map, an entry list, a vector index, expiry times, a tag index, a lock, a version and a dead flag. `Partition` is in `src/Semdis.InMemory/Partitioning/Partition.cs`.
 
 ![Anatomy of one partition](../../assets/images/components/engine-partition-anatomy.svg)
 
@@ -85,13 +88,15 @@ A partition is everything the store keeps for one `CacheScope`: a key map, an en
 
 The key map, the entry list, the vector index and the expiry-time array all use the same slot number for the same entry. The slot is the join key. If one structure falls out of step, a lookup would return the wrong entry. To keep them dense, removal is a swap-remove: the last entry moves into the hole.
 
+The tag index is the exception: it holds the entries themselves, so it does not change when an entry moves to another slot. It is empty until the first entry with a tag, and it drops a tag when its last entry goes.
+
 `Partition` is careful about order: it calls the vector index **first** (a plug-in may throw), and only changes its own lists after the index call succeeds. That way an exception leaves the store consistent.
 
 ### Lock rules
 
 - Each partition has a `ReaderWriterLockSlim` (no recursion). Lookups take the read lock; stores, removals, eviction and expiry take the write lock.
 - Lookups in the same scope share the read lock, so they run side by side while no write is waiting. Once a writer waits (behind a long scan or a slow match guard), new lookups of that scope, exact ones too, queue behind it until it has run. Different scopes never touch each other's locks.
-- **Lock order:** a partition lock may be held while taking a leaf lock (the eviction policy's lock, the expiry tracker's lock, the partition gate, or a concurrent-dictionary internal lock). A partition lock is never taken while one of those leaf locks is held, and a thread never holds two partition locks.
+- **Lock order:** a partition lock may be held while taking a leaf lock (the eviction policy's lock, the expiry tracker's lock, the usage or queue lock of a tenant, the partition gate, or a concurrent-dictionary internal lock). A partition lock is never taken while one of those leaf locks is held, and a thread never holds two partition locks.
 - Eviction and expiry therefore pop a candidate under their own lock, release it, and only then take the partition lock.
 - Plug-in code runs under locks. `IVectorIndex` members, `IMatchGuard.Accept` and `IEvictionPolicy.OnAdded` run under the partition lock, and `OnAccessed` runs under the read lock. Such code must not call back into the store. `TryTakeVictim` and `Compact` run with no partition lock held. `TimeProvider` and `ISizeEstimator` are only called with no lock held.
 - Counters use `Interlocked` and `Volatile`. `Count` and `EstimatedBytes` are exact only when no write is in progress.
@@ -239,6 +244,20 @@ Why CLOCK: a hit only sets a flag on the entry (`MarkReferenced`, which reads be
 
 The reprieve budget is `count + 16` (`InMemoryConstants.Store.EvictionReprieveSlack`). The queue is rebuilt when it grows past `2 * liveCount + 1024` entries, to drop removed ones. The queue and the expiry heap hold a small box per entry, not the entry itself. The store empties the box when it removes the entry, so the answer and vector are freed at once and only the empty box waits for the rebuild.
 
+### The share of a tenant
+
+One queue for the whole cache means that a tenant that writes a lot evicts everyone. With `MaxTenantShare`, the entries of one `TenantId`, over all its scopes, may hold at most that share of `MaxEntries` and of `MaxBytes`, whichever are set. The share is rounded down.
+
+After a write, the steps above run first for the tenant that wrote, if it is over its share, and then for the whole cache. For the tenant they use a CLOCK queue of its own entries, whatever policy the cache has, so no live entry of another tenant is evicted in that step. In the step for the whole cache, a tenant that is over its share counts for its share only: its own step removes the rest.
+
+It is a cap, not a reservation. What it does **not** promise:
+
+- Shares that add up to more than 1 can still fill the cache. Then the eviction of the whole cache applies to everyone, quiet tenants included. To rule that out, keep the share times the number of tenants at 1 or less. That also holds when many threads write at once.
+- A tenant cannot use more than its share, even when the rest of the cache is empty.
+- Like the other limits, it can be exceeded briefly under concurrent writes. Other tenants lose no entries because of that.
+
+An entry larger than the tenant's share of `MaxBytes` is rejected as too large. The accounting (`Eviction/TenantShares.cs`) exists only with the option on, and only for tenants that have entries. The reasons and the measured cost are in [ADR 0030](../../decisions/0030-a-tenant-share-is-a-cap-not-a-reservation.md).
+
 ## Expiry
 
 - Entries with an expiry are added to `ExpiryTracker`, a `PriorityQueue` min-heap on the expiry timestamp, behind its own leaf lock (`src/Semdis.InMemory/Expiry/ExpiryTracker.cs`).
@@ -255,10 +274,10 @@ To test time, inject a fake `TimeProvider` (the tests use `FakeTimeProvider`, se
 
 - a fixed overhead of 232 bytes (entry object, response object, dictionary entry, list slot, id index node, eviction slot, rounding), plus
 - the question string, the canonical key (only if it is a different string), the response string, and the float array, each rounded up to 8 bytes (`22 + 2 * length` for a string, `24 + 4 * dimensions` for the vectors), plus
-- 48 bytes for a tag array and per tag the string size plus 8, if there are tags, plus
+- 48 bytes for a tag array and per tag the string size plus 8 for its slot and 80 for its place in the tag index, if there are tags, plus
 - 24 bytes if the entry expires.
 
-It assumes a 64-bit runtime. It is an **estimate**, not a measurement from the garbage collector. It does not count the shared `CacheScope`, partition objects, the box that the eviction queue and expiry heap hold for each entry (about 32 bytes), or queue slots of removed entries. The estimate is stored in `CacheEntry.EstimatedBytes` and tests pin its values. The estimator is called with no lock held. Numbers are in `InMemoryConstants.SizeEstimator`.
+It assumes a 64-bit runtime. It is an **estimate**, not a measurement from the garbage collector. It does not count the shared `CacheScope`, partition objects, the box that the eviction queue and expiry heap hold for each entry (about 32 bytes), queue slots of removed entries, or the accounting of `MaxTenantShare`. The place of a tag in the tag index costs [less or more than 80 bytes](../../decisions/0007-core-engine-frozen-until-redesign.md#amendment-of-2026-12-24), depending on how many entries share the tag. The estimate is stored in `CacheEntry.EstimatedBytes` and tests pin its values. The estimator is called with no lock held. Numbers are in `InMemoryConstants.SizeEstimator`.
 
 `IndexAwareSizeEstimator` wraps an estimator and adds `IVectorIndexFactory.EstimateBytesPerVector`. The `Semdis` package applies it whenever a vector index is configured. If you build an `InMemoryStore` by hand with an index that keeps extra memory, pass it yourself.
 
@@ -302,8 +321,10 @@ The store compares `ExpectedScopeVersion` for equality under the write lock. See
 | 9 | The just-stored entry is passed over once, and the futile limit stops a spinning eviction loop. | A store does not evict itself and a writer cannot spin forever. |
 | 10 | Stored vectors are private unit-length copies. Queries are never normalized. | Cheap ranking and no caller-owned memory is kept. |
 | 11 | Plug-in results are distrusted. | A buggy index cannot return expired or low-scoring entries. |
+| 12 | The tag index holds exactly the tags of the linked entries. | Removal by tag misses nothing, and a removed entry does not stay in memory. |
+| 13 | With `MaxTenantShare`, what is counted for a tenant equals its linked entries, and a tenant without entries has no accounting. | Eviction takes the right amount, and tenant ids are unbounded. |
 
-The store has internal test hooks for these: `ValidateInvariants()`, `ExpiryHeapLength`, `PartitionCount`, `EvictionQueueLength` and `IsAnyLockHeldByCurrentThread()` (used from `tests/Semdis.InMemory.Tests/`).
+The store has internal test hooks for these: `ValidateInvariants()`, `ExpiryHeapLength`, `PartitionCount`, `EvictionQueueLength`, `TrackedTenantCount` and `IsAnyLockHeldByCurrentThread()` (used from `tests/Semdis.InMemory.Tests/`).
 
 ## Performance notes and zero-allocation design
 
@@ -322,7 +343,7 @@ The engine is written so the hot path does not allocate. Where it is documented 
 | Referenced flag instead of a policy call | `CacheEntry.MarkReferenced` | No lock on the hit path. |
 | `BannedSymbols.Engine.txt` | repo root | The build bans LINQ and `Task.Run` in the engine. |
 
-Costs to be aware of: a semantic lookup is a linear scan of one scope (much cheaper per entry with the two-step index; the HNSW index avoids it), a store allocates (the entry and the unit vector), and a lookup of decomposed Unicode allocates a small buffer.
+Costs to be aware of: a semantic lookup is a linear scan of one scope (much cheaper per entry with the two-step index; the HNSW index avoids it), a store allocates (the entry and the unit vector), removing by tag costs what it removes and holds the write lock meanwhile, and a lookup of decomposed Unicode allocates a small buffer.
 
 ## Limits at a glance
 
@@ -338,7 +359,7 @@ Costs to be aware of: a semantic lookup is a linear scan of one scope (much chea
 
 ## Open steps, and known follow-ups
 
-Four steps of the engine plan are open: better match checks, scans that do not block writers, exact limits, and smaller contracts ([ADR 0007](../../decisions/0007-core-engine-frozen-until-redesign.md)). The ideas in this page (partitions, flat scan, CLOCK, lazy expiry) describe the current design and may change.
+Four steps of the engine plan are open: better match checks, scans that do not block writers, limits that are exact under concurrent writes, and smaller contracts ([ADR 0007](../../decisions/0007-core-engine-frozen-until-redesign.md)). The ideas in this page (partitions, flat scan, CLOCK, lazy expiry) describe the current design and may change.
 
 ### Known follow-ups
 

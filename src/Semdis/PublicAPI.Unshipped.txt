@@ -188,6 +188,8 @@ Semdis.SemdisLimitsOptions.MaxEntries.get -> int?
 Semdis.SemdisLimitsOptions.MaxEntries.set -> void
 Semdis.SemdisLimitsOptions.MaxEntryBytes.get -> long?
 Semdis.SemdisLimitsOptions.MaxEntryBytes.set -> void
+Semdis.SemdisLimitsOptions.MaxTenantShare.get -> double?
+Semdis.SemdisLimitsOptions.MaxTenantShare.set -> void
 Semdis.SemdisLimitsOptions.SemdisLimitsOptions() -> void
 Semdis.SemdisScopedCache
 Semdis.SemdisScopedCache.GetAsync(string! question, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheLookupResult>

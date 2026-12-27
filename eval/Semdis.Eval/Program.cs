@@ -15,6 +15,7 @@ EmbeddingModel model = Option(options, EvalConstants.Options.Model, EvalConstant
 {
     EvalConstants.Models.MiniLmName => EmbeddingModel.MiniLm,
     EvalConstants.Models.BgeName => EmbeddingModel.BgeSmall,
+    EvalConstants.Models.GteName => EmbeddingModel.GteModernBertBase,
     _ => throw new ArgumentException(EvalConstants.Output.Usage, nameof(args)),
 };
 int pairCount = int.Parse(Option(options, EvalConstants.Options.Pairs, EvalConstants.Defaults.Pairs.ToString(CultureInfo.InvariantCulture)), CultureInfo.InvariantCulture);
@@ -23,13 +24,18 @@ int seed = int.Parse(Option(options, EvalConstants.Options.Seed, EvalConstants.D
 string cacheFolder = Option(options, EvalConstants.Options.Cache, Path.Combine(Path.GetTempPath(), EvalConstants.Defaults.CacheFolder));
 string outputFolder = Option(options, EvalConstants.Options.Out, EvalConstants.Defaults.OutputFolder);
 options.TryGetValue(EvalConstants.Options.Data, out string? dataFile);
+string split = Option(options, EvalConstants.Options.Split, EvalConstants.Dataset.DevSplit);
+if (split is not (EvalConstants.Dataset.DevSplit or EvalConstants.Dataset.TrainSplit))
+{
+    throw new ArgumentException(EvalConstants.Output.Usage, nameof(args));
+}
 
-// 1. Model, vocabulary and dataset: downloaded once, checked against the pinned SHA-256 every run.
+// 1. Model, tokenizer and dataset: downloaded once, checked against the pinned SHA-256 every run.
 using var http = new HttpClient();
 http.DefaultRequestHeaders.UserAgent.ParseAdd(EvalConstants.Defaults.UserAgent);
 string modelFolder = Path.Combine(cacheFolder, model.Name, model.Revision);
 string modelPath = await Downloads.GetVerifiedAsync(http, model.FileUrl(EvalConstants.Models.ModelFile), model.ModelSha256, Path.Combine(modelFolder, "model.onnx"), CancellationToken.None).ConfigureAwait(false);
-string vocabPath = await Downloads.GetVerifiedAsync(http, model.FileUrl(EvalConstants.Models.VocabFile), EvalConstants.Models.VocabSha256, Path.Combine(modelFolder, EvalConstants.Models.VocabFile), CancellationToken.None).ConfigureAwait(false);
+string tokenizerPath = await Downloads.GetVerifiedAsync(http, model.FileUrl(model.Tokenizer.Name), model.Tokenizer.Sha256, Path.Combine(modelFolder, model.Tokenizer.Name), CancellationToken.None).ConfigureAwait(false);
 List<QuestionPair> allPairs;
 string datasetName;
 if (dataFile is null)
@@ -38,11 +44,11 @@ if (dataFile is null)
     ZipArchive zip = await ZipFile.OpenReadAsync(zipPath, CancellationToken.None).ConfigureAwait(false);
     await using (zip.ConfigureAwait(false))
     {
-        using var reader = new StreamReader(await zip.GetEntry(EvalConstants.Dataset.DevEntry)!.OpenAsync(CancellationToken.None).ConfigureAwait(false));
+        using var reader = new StreamReader(await zip.GetEntry(string.Format(CultureInfo.InvariantCulture, EvalConstants.Dataset.s_entryFormat, split))!.OpenAsync(CancellationToken.None).ConfigureAwait(false));
         allPairs = QuestionPairs.Read(reader);
     }
 
-    datasetName = EvalConstants.Dataset.Name + ", SHA-256 " + EvalConstants.Dataset.ZipSha256;
+    datasetName = string.Format(CultureInfo.InvariantCulture, EvalConstants.Dataset.s_nameFormat, split) + ", SHA-256 " + EvalConstants.Dataset.ZipSha256;
 }
 else
 {
@@ -51,18 +57,23 @@ else
     datasetName = Path.GetFileName(dataFile);
 }
 
-using var embedder = new OnnxEmbeddingGenerator(model, modelPath, vocabPath);
+using var embedder = new OnnxEmbeddingGenerator(model, modelPath, model.Tokenizer.Load(tokenizerPath));
 
-// 2. Sanity check: a paraphrase must score well above unrelated text. all-MiniLM-L6-v2 must also match its published scores.
+// 2. Sanity check: a paraphrase must score well above unrelated text. A model with published scores must also match them.
 float Similarity(string a, string b) => TensorPrimitives.Dot(embedder.Embed(a), embedder.Embed(b));
 float weatherSunny = Similarity(EvalConstants.Sanity.Weather, EvalConstants.Sanity.Sunny);
 float weatherStadium = Similarity(EvalConstants.Sanity.Weather, EvalConstants.Sanity.Stadium);
 float resetForgot = Similarity(EvalConstants.Sanity.Reset, EvalConstants.Sanity.Forgot);
 float resetWeather = Similarity(EvalConstants.Sanity.Reset, EvalConstants.Sanity.Weather);
 Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Sanity: weather/sunny {weatherSunny:F4}, weather/stadium {weatherStadium:F4}, password paraphrase {resetForgot:F4}, password/weather {resetWeather:F4}"));
-bool publishedMismatch = model == EmbeddingModel.MiniLm
-    && (MathF.Abs(weatherSunny - EvalConstants.Sanity.PublishedWeatherSunny) > EvalConstants.Sanity.Tolerance
-        || MathF.Abs(weatherStadium - EvalConstants.Sanity.PublishedWeatherStadium) > EvalConstants.Sanity.Tolerance);
+bool publishedMismatch = false;
+foreach (PublishedSimilarity published in model.PublishedSimilarities)
+{
+    float measured = Similarity(published.First, published.Second);
+    Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Published {published.Similarity:F4}, measured {measured:F4}: {published.First} / {published.Second}"));
+    publishedMismatch |= MathF.Abs(measured - published.Similarity) > EvalConstants.Sanity.Tolerance;
+}
+
 if (publishedMismatch || resetForgot <= resetWeather || weatherSunny <= weatherStadium)
 {
     await Console.Error.WriteLineAsync("Sanity check failed: the embedder does not behave like the reference model. No results were produced.").ConfigureAwait(false);
@@ -124,12 +135,13 @@ async Task<int> CompareSearchAsync(int count)
         return 1;
     }
 
-    float[][] vectors = [.. questions.Select(embedder.Embed)];
+    float[][] vectors = VectorFile.LoadOrCreate(modelFolder, questions, model.Dimensions, embedder.Embed);
     embedder.Dispose(); // its worker threads would disturb the timing
     (string table, bool passed) = SearchComparison.Run(vectors);
     Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"""
 
-        Model: {model.Id}. Machine: {RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture}, {RuntimeInformation.FrameworkDescription}
+        Model: {model.Id}. Data: {datasetName}
+        Machine: {RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture}, {RuntimeInformation.FrameworkDescription}
 
         {table}
         {(passed ? "PASS" : "FAIL")} (two-step index): at least {EvalConstants.SearchGate.RequiredSpeedup}x at the median, no slower at the 99th percentile, no different answers.

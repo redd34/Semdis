@@ -4,7 +4,7 @@ using Semdis.InMemory.Constants;
 
 namespace Semdis.InMemory.Partitioning;
 
-/// <summary>The entries of one scope: an exact-match index, a dense entry list, slot-aligned expiry timestamps and a vector index.</summary>
+/// <summary>The entries of one scope: an exact-match index, a dense entry list, slot-aligned expiry timestamps, a tag index and a vector index.</summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "A dropped partition may still be locked by a thread that fetched it earlier; disposing the lock would turn its retry into an exception.")]
 internal sealed class Partition
 {
@@ -17,6 +17,7 @@ internal sealed class Partition
     public readonly IVectorIndex Index;
     public long Version;
     public bool Dead;
+    private readonly TagIndex _tags = new();
     private long[] _expiresAt = new long[InMemoryConstants.PartitionStorage.InitialExpiryCapacity];
 
     public Partition(StringComparer comparer, IVectorIndex index, long version)
@@ -50,14 +51,17 @@ internal sealed class Partition
 
         Entries.Add(entry);
         _expiresAt[slot] = entry.ExpiresAtTimestamp;
+        _tags.Add(entry);
     }
 
     /// <summary>Replaces the entry in <paramref name="slot"/> in place.</summary>
     public void ReplaceAt(int slot, CacheEntry entry)
     {
         Index.Replace(slot, entry.Vector); // fallible plug-in call first; a throw leaves the old entry in place
+        _tags.Remove(Entries[slot]);
         Entries[slot] = entry;
         _expiresAt[slot] = entry.ExpiresAtTimestamp;
+        _tags.Add(entry);
     }
 
     /// <summary>Removes <paramref name="slot"/> by swapping the last entry into it, keeping every parallel structure aligned.</summary>
@@ -75,6 +79,7 @@ internal sealed class Partition
         }
 
         IndexByKey.Remove(entry.CanonicalKey);
+        _tags.Remove(entry);
         if (slot != last)
         {
             CacheEntry moved = Entries[last];
@@ -86,14 +91,18 @@ internal sealed class Partition
         Entries.RemoveAt(last);
     }
 
+    /// <summary>Gets a copy of the list of entries that have <paramref name="tag"/> (ordinal). Caller holds the write lock.</summary>
+    public CacheEntry[] EntriesWithTag(string tag) => _tags.EntriesWith(tag);
+
     /// <summary>Removes every entry from the vector index only (the fallible step). Call before <see cref="ClearEntries"/>.</summary>
     public void ClearIndex() => Index.Clear();
 
-    /// <summary>Removes every entry from the entry list and exact-match index. Call after <see cref="ClearIndex"/>.</summary>
+    /// <summary>Removes every entry from the entry list, exact-match index and tag index. Call after <see cref="ClearIndex"/>.</summary>
     public void ClearEntries()
     {
         Entries.Clear();
         IndexByKey.Clear();
+        _tags.Clear();
     }
 
     /// <summary>Checks that every parallel structure agrees. For tests.</summary>
@@ -110,6 +119,11 @@ internal sealed class Partition
             {
                 throw new InvalidOperationException(InMemoryConstants.Messages.ExpiryTimestampsNotAligned);
             }
+        }
+
+        if (!_tags.Matches(Entries))
+        {
+            throw new InvalidOperationException(InMemoryConstants.Messages.TagIndexAndEntriesDiffer);
         }
     }
 }

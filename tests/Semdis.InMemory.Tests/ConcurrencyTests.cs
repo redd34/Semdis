@@ -394,6 +394,73 @@ public sealed class ConcurrencyTests
         Assert.Equal(0L, cache.EstimatedBytes);
     }
 
+    /// <summary>Few questions and many removals, so tenants lose their last entry and get a new one all the time, on several threads at once.</summary>
+    [Fact]
+    public void Tenant_Accounting_Is_Exact_After_Concurrent_Writes_And_Removals()
+    {
+        const int tenants = 4;
+        InMemoryStore cache = new(new InMemoryStoreOptions { SimilarityThreshold = TestData.Threshold, MaxEntries = 16, MaxTenantShare = 0.25 });
+        CacheScope[] scopes = [.. Enumerable.Range(0, 2 * tenants).Select(i => TestData.Scope("tenant" + (i % tenants), revision: "kb" + (i / tenants)))];
+
+        RunParallel(8, thread =>
+        {
+            Random rng = new(thread);
+            for (int i = 0; i < 20_000; i++)
+            {
+                CacheScope scope = scopes[rng.Next(scopes.Length)];
+                string question = "q" + rng.Next(8);
+                switch (rng.Next(8))
+                {
+                    case 0:
+                        cache.RemoveScope(scope);
+                        break;
+                    case 1 when cache.FindExact(scope, question).Entry is { } entry:
+                        cache.Remove(entry.Id);
+                        break;
+                    case 2 when i % 50 == 0:
+                        cache.Compact();
+                        break;
+                    default:
+                        cache.Store(scope, question, TestData.Answer("answer"), TestData.ReturnVector);
+                        break;
+                }
+            }
+        });
+
+        cache.ValidateInvariants();
+        for (int tenant = 0; tenant < tenants; tenant++)
+        {
+            Assert.InRange(cache.RemoveScope(scopes[tenant]) + cache.RemoveScope(scopes[tenant + tenants]), 0, 4);
+        }
+
+        Assert.Equal(0, cache.TrackedTenantCount);
+        Assert.Equal(0, cache.Count);
+        Assert.Equal(0L, cache.EstimatedBytes);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void A_Quiet_Tenant_Keeps_Everything_While_Others_Write_At_Once_And_The_Shares_Fit_The_Cache(int tenants)
+    {
+        const int perTenant = 25;
+        InMemoryStore cache = new(new InMemoryStoreOptions { SimilarityThreshold = TestData.Threshold, MaxEntries = perTenant * tenants, MaxTenantShare = 1.0 / tenants });
+        CacheEntry[] quiet = [.. Enumerable.Range(0, perTenant).Select(i => cache.Store(TestData.Scope("quiet"), "q" + i, TestData.Answer("answer"), TestData.ReturnVector))];
+
+        RunParallel(8, thread =>
+        {
+            CacheScope scope = TestData.Scope("noisy" + (thread % (tenants - 1)));
+            for (int i = 0; i < 20_000; i++)
+            {
+                cache.Store(scope, $"n{thread}-{i}", TestData.Answer("answer"), TestData.ReturnVector);
+            }
+        });
+
+        Assert.DoesNotContain(quiet, entry => entry.IsRemoved);
+        Assert.Equal(perTenant * tenants, cache.Count);
+        cache.ValidateInvariants();
+    }
+
     [Fact]
     public void Two_Step_Lookups_Find_Every_Stable_Entry_While_A_Writer_Changes_The_Scope() =>
         AssertStableEntriesAreFoundWhileAWriterChangesTheScope(new TwoStepVectorIndexFactory(), rounds: 20);

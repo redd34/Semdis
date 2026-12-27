@@ -127,7 +127,7 @@ public sealed class DependencyInjectionTests
         services.AddSemdisChat("faq", config.GetSection("Semdis"), chat => chat.UseSingleTenantScope("public", "kb-1"));
         await using ServiceProvider sp = services.BuildServiceProvider();
 
-        Exception ex = await Assert.ThrowsAnyAsync<Exception>(async () => await sp.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken));
+        Exception ex = await Assert.ThrowsAnyAsync<Exception>(async () => await sp.ValidateOnStartAsync(TestContext.Current.CancellationToken));
 
         Assert.Contains("faq", ex.ToString(), StringComparison.Ordinal);
     }
@@ -213,7 +213,7 @@ public sealed class DependencyInjectionTests
         services.AddSemdisChat("ghost", config.GetSection("Semdis"), chat => chat.UseSingleTenantScope("public", "kb-1"));
         await using ServiceProvider sp = services.BuildServiceProvider();
 
-        Exception ex = await Assert.ThrowsAnyAsync<Exception>(async () => await sp.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken));
+        Exception ex = await Assert.ThrowsAnyAsync<Exception>(async () => await sp.ValidateOnStartAsync(TestContext.Current.CancellationToken));
 
         Assert.Contains("ghost", ex.ToString(), StringComparison.Ordinal);
     }
@@ -226,7 +226,7 @@ public sealed class DependencyInjectionTests
         services.AddSemdisChat("faq", config.GetSection("Semdis"), chat => chat.UseSingleTenantScope("public", "kb-1"));
         await using ServiceProvider sp = services.BuildServiceProvider();
 
-        await sp.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
+        await sp.ValidateOnStartAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]

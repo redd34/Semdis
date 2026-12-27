@@ -94,7 +94,7 @@ Use `EmbeddingValidator` (below) and `QuestionNormalizerFactory` so every store 
 |---|---|
 | `ISemdisStoreFactory` | `Capabilities` and `Create(StoreCreationContext)`. One factory can build the store of many caches. |
 | `StoreCapabilities` | A `[Flags]` enum: `SemanticSearch`, `ExactMatch`, `Tags`, `TimeToLive`, `ScopeVersions`, `SizeLimits`, `ComponentOverrides`, `Sources`, and `Baseline` (`SemanticSearch`, `ExactMatch` and `ScopeVersions` together, which every store must report). |
-| `StoreSettings` | A sealed record with the cache settings a store needs: `SimilarityThreshold`, `ExactMatch`, `TimeToLive`, `MaxEntries`, `MaxBytes`, `MaxEntryBytes`, and `KeepSources`. It exists so a provider needs only this package, not `Semdis`. |
+| `StoreSettings` | A sealed record with the cache settings a store needs: `SimilarityThreshold`, `ExactMatch`, `TimeToLive`, `MaxEntries`, `MaxBytes`, `MaxEntryBytes`, `MaxTenantShare`, and `KeepSources`. It exists so a provider needs only this package, not `Semdis`. |
 | `StoreCreationContext` | A record: `CacheName`, `Settings`, `Embedder` (model id and vector length), `Services` (null without DI) and `TimeProvider`. It is not sealed: the `Semdis` package derives `ComposedStoreCreationContext` from it to pass in-memory component overrides. |
 | `SemdisStoreFactoryBase` | The template class (see below). |
 
@@ -222,7 +222,7 @@ Fifteen types are marked `[Experimental("SEMDIS001")]`: `IVectorIndex`, `IVector
 
 What it means for you:
 
-- These are the plug-in contracts for the engine. They may change in a minor release while the engine changes.
+- These are the plug-in contracts for the engine. They may change in any release. [STABILITY.md](../../../STABILITY.md#experimental-apis) says which of them lose the mark, and when.
 - Using one produces compiler error `SEMDIS001` until you opt in, either with `#pragma warning disable SEMDIS001` or `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` in your project.
 - The stable contracts are `ISemdisStore`, the app-facing cache interfaces and the result types. Build providers against `ISemdisStore` when you want the most stable seam.
 

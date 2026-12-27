@@ -9,3 +9,4 @@ global using Semdis.InMemory.Eviction;
 global using Semdis.InMemory.Indexing;
 global using Semdis.InMemory.Sizing;
 global using Semdis.Interfaces;
+global using Semdis.Tests.Shared;

@@ -10,7 +10,18 @@ namespace Semdis.InMemory.Eviction;
 public class ClockEvictionPolicy : EvictionPolicyBase
 {
     private readonly Lock _queueLock = new();
+    private readonly int _slack;
     private Queue<StrongBox<CacheEntry?>> _clock = new(); // boxes, so a removed entry is not kept alive by its queue slot
+
+    /// <summary>Initializes a new instance of the <see cref="ClockEvictionPolicy"/> class.</summary>
+    public ClockEvictionPolicy()
+        : this(InMemoryConstants.EvictionQueue.QueueSlack)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="ClockEvictionPolicy"/> class that keeps fewer slots of removed entries.</summary>
+    /// <param name="slack">The queue is rebuilt when it is longer than twice the live count plus this.</param>
+    internal ClockEvictionPolicy(int slack) => _slack = slack;
 
     /// <inheritdoc/>
     public override bool ObservesAccess => false; // the hit path sets the entry's own referenced flag
@@ -33,7 +44,7 @@ public class ClockEvictionPolicy : EvictionPolicyBase
     /// <inheritdoc/>
     public override void OnAdded(CacheEntry entry, int liveCount)
     {
-        int liveBound = (2 * liveCount) + InMemoryConstants.EvictionQueue.QueueSlack;
+        int liveBound = (2 * liveCount) + _slack;
         lock (_queueLock)
         {
             _clock.Enqueue(entry.TrackingBox);
