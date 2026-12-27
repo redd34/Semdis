@@ -43,7 +43,7 @@ If one of them is not true, the marker stays.
 ## Consequences
 
 - Nothing changes in the code today. A provider keeps `<NoWarn>$(NoWarn);SEMDIS001</NoWarn>` in its project.
-- Step 5 must land before 1.0, as ADR 0007 already says it should.
+- 1.0 does not wait for step 5. If it comes first, the seam is still experimental in 1.0.
 - The third condition needs somebody else. If you write a provider, open an issue and tell us what did not fit.
 
 ## Related

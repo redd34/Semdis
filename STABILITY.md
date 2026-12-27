@@ -45,4 +45,4 @@ Where possible, a member is first marked `[Obsolete]` for at least one preview b
 
 ## What 1.0 will mean
 
-We plan to call it 1.0 when: at least one database store ships beside the in-memory one (done), the experimental markers can be removed or kept on purpose ([when](#experimental-apis)), and the public API has been used for real for a while. 1.0 waits for one planned step of the in-memory engine, the smaller contracts, and not for the others: that work sits behind `ISemdisStore` and the experimental interfaces, so it can land in a later version. From 1.0 on, we follow semantic versioning: breaking changes only in a new major version.
+We plan to call it 1.0 when: at least one database store ships beside the in-memory one (done), the experimental markers can be removed or kept on purpose ([when](#experimental-apis)), and the public API has been used for real for a while. 1.0 does not wait for all the planned steps of the in-memory engine: that work sits behind `ISemdisStore` and the experimental interfaces, so it can land in a later version. From 1.0 on, we follow semantic versioning: breaking changes only in a new major version.
