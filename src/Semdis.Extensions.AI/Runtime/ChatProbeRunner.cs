@@ -129,10 +129,17 @@ public class ChatProbeRunner : IChatProbeRunner
         }
 
         probe.Version = exact.Version;
+        bool lostSources = false;
         if (exact.Result.IsHit)
         {
             SetHit(probe, ChatOutcomeKind.WouldHitExact, exact.Result);
-            return;
+
+            // An answer that lost its sources is never served. The question is embedded all the same, so that the provider's answer can take its place.
+            lostSources = p.Settings.Mode == SemdisChatMode.Serve && ChatProbe.LostSources(exact.Result.Entry);
+            if (!lostSources)
+            {
+                return;
+            }
         }
 
         // P4: embed only after an exact miss.
@@ -148,13 +155,22 @@ public class ChatProbeRunner : IChatProbeRunner
 
         if (embedStatus != StageStatus.Ok)
         {
-            StageFailure(rt, p, probe, ChatConstants.Stages.Embedding, embedStatus, embedError, timeouts.Embedding);
+            if (!lostSources)
+            {
+                StageFailure(rt, p, probe, ChatConstants.Stages.Embedding, embedStatus, embedError, timeouts.Embedding);
+            }
+
             return;
         }
 
         // Kept for a semantic hit too: the fresh answer is stored when the hit turns out to be too distant to serve.
         probe.Vector = vector;
         probe.HasVector = true;
+        if (lostSources)
+        {
+            return;
+        }
+
         if (question.Length > options.MaxSemanticQuestionChars)
         {
             probe.Kind = ChatOutcomeKind.WouldMiss;

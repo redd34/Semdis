@@ -55,7 +55,7 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
         }
 
         // The cache saved sources when it stored this answer, and saves none now.
-        if (entry.Response.Sources.Count == 0 && entry.Tags.Contains(ChatConstants.Cache.SourcesTag, StringComparer.Ordinal))
+        if (ChatProbe.LostSources(entry))
         {
             Reject(session, prepared, ChatConstants.Codes.Serve.SourcesMissing, null, null, TimeSpan.Zero);
             return null;

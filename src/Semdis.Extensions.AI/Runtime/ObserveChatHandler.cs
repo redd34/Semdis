@@ -122,7 +122,8 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
     {
         try
         {
-            return rt.Dependencies.Replay.CreateResponse(served) ?? throw new InvalidOperationException(ChatConstants.Messages.ReplayReturnedNull);
+            ChatResponse response = rt.Dependencies.Replay.CreateResponse(served) ?? throw new InvalidOperationException(ChatConstants.Messages.ReplayReturnedNull);
+            return KeepsSources(served, response.Messages.SelectMany(message => message.Contents)) ? response : throw new InvalidOperationException(ChatConstants.Messages.ReplayDroppedSources);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -138,7 +139,12 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
         try
         {
             ChatResponseUpdate[] updates = [.. rt.Dependencies.Replay.CreateUpdates(served, prepared.Settings.Options.ReplayChunkChars)];
-            return updates.Length > 0 ? updates : throw new InvalidOperationException(ChatConstants.Messages.ReplayReturnedNull);
+            if (updates.Length == 0)
+            {
+                throw new InvalidOperationException(ChatConstants.Messages.ReplayReturnedNull);
+            }
+
+            return KeepsSources(served, updates.SelectMany(update => update.Contents)) ? updates : throw new InvalidOperationException(ChatConstants.Messages.ReplayDroppedSources);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -146,6 +152,10 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
             return null;
         }
     }
+
+    // An answer saved with sources is never served without them, whoever rebuilds it.
+    private static bool KeepsSources(ChatServedAnswer served, IEnumerable<AIContent> contents) =>
+        served.Sources.Count == 0 || contents.Any(content => content.Annotations?.Any(annotation => annotation is CitationAnnotation) == true);
 
     private void ReplayFailed(IObserveSession session, PreparedChatRequest prepared, Exception exception)
     {
@@ -156,6 +166,12 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
     private (ChatAdmissionCandidate Facts, IReadOnlyList<CachedSource> Sources) CandidateOf(ChatResponse response, ChatOptions? options)
     {
         var citations = new CitationReader(_keepsSources);
+        if (response.Messages.Count > 1 && response.Messages.SelectMany(message => message.Contents).Any(content => content.Annotations is { Count: > 0 }))
+        {
+            // The text of several messages has a line break between them, so a position in one message is not a position in the answer.
+            citations.GiveUp();
+        }
+
         bool nonText = false;
         int offset = 0;
         foreach (AIContent content in response.Messages.SelectMany(message => message.Contents))

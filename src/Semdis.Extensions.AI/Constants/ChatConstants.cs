@@ -678,6 +678,7 @@ internal static class ChatConstants
         internal const string EmbedderWrongDimension = "The embedder returned a vector of the wrong dimension.";
         internal const string ProbeRunnerReturnedNull = "The probe runner returned no probe.";
         internal const string ReplayReturnedNull = "The replay factory returned no response.";
+        internal const string ReplayDroppedSources = "The replay factory returned an answer without its sources. Put ChatServedAnswer.Sources on the content as citation annotations.";
         internal const string SourceProviderReturnedNull = "The source provider returned no list.";
         internal const string SourceOutsideAnswer = "The source provider returned a source that is cited outside the answer.";
     }

@@ -72,9 +72,26 @@ public class ChatReplayFactory : IChatReplayFactory
             Title = source.Title,
             Snippet = source.Passage,
             AnnotatedRegions = source.Citations.Count == 0 ? null : [.. source.Citations.Select(span => new TextSpanAnnotatedRegion { StartIndex = span.Start, EndIndex = span.End })],
-            AdditionalProperties = source.Metadata.Count == 0 ? null : new(source.Metadata.Select(field => KeyValuePair.Create(field.Key, (object?)field.Value))),
+            AdditionalProperties = Properties(source),
             RawRepresentation = source,
         };
+    }
+
+    // The properties ignore case and the fields of a source do not: of two fields that differ only in case the first is kept. Both are in RawRepresentation.
+    private static AdditionalPropertiesDictionary? Properties(CachedSource source)
+    {
+        if (source.Metadata.Count == 0)
+        {
+            return null;
+        }
+
+        var properties = new AdditionalPropertiesDictionary();
+        foreach ((string name, System.Text.Json.JsonElement value) in source.Metadata)
+        {
+            properties.TryAdd(name, value);
+        }
+
+        return properties;
     }
 
     private static bool IsWebAddress(string id) =>

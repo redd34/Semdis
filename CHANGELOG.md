@@ -30,7 +30,7 @@ Fixes for defects found by trying Semdis the way a new user would, and for two w
 
 ### Changed
 
-- **Breaking for your own implementations:** `ISemdisChatBuilder` has a new method with two overloads, `UseSourceProvider`; `IStreamAccumulator` has `Sources` and `HasUnsupportedCitation`; and `IObserveSession.AdmitAsync` takes the answer as a `CachedResponse`. A cache of your own that wraps another one must pass on the new `ISemdisCacheEngine.KeepsSources`, or it does not cache cited answers.
+- **Breaking for your own implementations:** `ISemdisChatBuilder` has a new method with two overloads, `UseSourceProvider`; `IStreamAccumulator` has `Sources` and `HasUnsupportedCitation`; and `IObserveSession.AdmitAsync` takes the answer as a `CachedResponse`. A cache of your own that wraps another one must pass on the new `ISemdisCacheEngine.KeepsSources`, or it does not cache cited answers. An `IChatReplayFactory` of your own must put `ChatServedAnswer.Sources` on the content as citation annotations: an answer with sources that is rebuilt without any is not served (`replay_error`).
 - Chat: an answer that a limit or the source policy of the cache refuses is reported as `RejectedTooLarge` or `RejectedByPolicy`, with the reason in `AdmissionCode`.
 - `Limits:MaxEntryBytes` works with every store. Before, a cache that set it on a database store failed at startup.
 - PostgreSQL: new tables have a nullable `sources` column. An existing table gets it only when its cache saves sources and `CreateSchema` is on; without `CreateSchema` the error gives the statement to run.

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.AI;
 using Semdis.Abstractions.Sources;
+using Semdis.Extensions.AI.Runtime;
 
 namespace Semdis.Extensions.AI.Tests;
 
@@ -154,6 +155,76 @@ public sealed class CitationTests
         Assert.Equal((ChatOutcomeKind.HitRejected, "sources_missing"), (rig.Observer.Single.Kind, rig.Observer.Single.RejectionCode));
     }
 
+    // Without this the question would call the provider on every request, for as long as the old entry lives.
+    [Fact]
+    public async Task Answer_That_Lost_Its_Citations_Is_Replaced_By_The_Next_One()
+    {
+        using Rig rig = Serve(SemdisSourceContent.None);
+        await rig.Store.Inner.StoreAsync(rig.ScopeFor(Q), Q, new CachedResponse("cited"), await rig.Embedder.EmbedAsync(Q, TestContext.Current.CancellationToken), new CacheEntryOptions { Tags = ["semdis:serve", "semdis:sources"] }, TestContext.Current.CancellationToken);
+
+        await rig.SendAsync(Q);
+        Assert.Equal(ChatAdmissionResult.Replaced, rig.Observer.Single.Admission);
+
+        Assert.Equal("answer 1", (await rig.SendAsync(Q)).Text);
+        Assert.Equal(1, rig.Inner.Calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Replay_Factory_That_Drops_The_Sources_Does_Not_Serve_The_Answer(bool streaming)
+    {
+        using Rig rig = Rig.Serve(deps: d => d.Replay = new TextOnlyReplay(), cache: o => o.Sources.Save = SemdisSourceContent.References);
+        rig.Inner.Respond = _ => Reply(new TextContent(Answer) { Annotations = [Cite("f1", null, At(8, 14))] });
+        await rig.SendAsync(Q);
+
+        _ = streaming ? (object)await rig.StreamAsync(Q) : await rig.SendAsync(Q);
+
+        Assert.Equal(2, rig.Inner.Calls);
+        Assert.Equal((ChatOutcomeKind.HitRejected, "replay_error"), (rig.Observer.Outcomes[^1].Kind, rig.Observer.Outcomes[^1].RejectionCode));
+    }
+
+    [Fact]
+    public async Task Replay_Factory_That_Drops_Nothing_Serves_An_Answer_Without_Sources()
+    {
+        using Rig rig = Rig.Serve(deps: d => d.Replay = new TextOnlyReplay(), cache: o => o.Sources.Save = SemdisSourceContent.References);
+        await rig.SendAsync(Q);
+
+        Assert.Equal("answer 1", (await rig.SendAsync(Q)).Text);
+        Assert.Equal(1, rig.Inner.Calls);
+    }
+
+    // The properties of a citation ignore case, the fields of a source do not.
+    [Fact]
+    public async Task Source_With_Fields_That_Differ_Only_In_Case_Is_Served()
+    {
+        System.Text.Json.JsonElement four = System.Text.Json.JsonSerializer.SerializeToElement(4);
+        var source = new CachedSource("f1") { Metadata = new Dictionary<string, System.Text.Json.JsonElement> { ["Page"] = four, ["page"] = four } };
+        using Rig rig = Serve(
+            cache: o => { o.Sources.MetadataFields.Add("Page"); o.Sources.MetadataFields.Add("page"); },
+            builder: chat => chat.UseSourceProvider((_, _) => ValueTask.FromResult<IReadOnlyCollection<CachedSource>>([source])));
+        await rig.SendAsync(Q);
+        Assert.Equal(2, (await SavedAsync(rig))[0].Metadata.Count);
+
+        ChatResponse served = await rig.SendAsync(Q);
+
+        Assert.Equal(1, rig.Inner.Calls);
+        Assert.Single(Assert.Single(served.Messages[0].Contents).Annotations!);
+    }
+
+    // The text of a response with several messages has a line break between them, so a position in one message is not a position in the answer.
+    [Fact]
+    public async Task Citations_Of_A_Response_With_Several_Messages_Are_Not_Saved_At_The_Wrong_Place()
+    {
+        using Rig rig = Rig.Serve(deps: d => d.Admission = new AdmitAll(), cache: o => o.Sources.Save = SemdisSourceContent.References);
+        rig.Inner.Respond = _ => new ChatResponse([new ChatMessage(ChatRole.Assistant, "ab"), new ChatMessage(ChatRole.Assistant, [new TextContent("cd") { Annotations = [Cite("f1", null, At(0, 2))] }])]) { FinishReason = ChatFinishReason.Stop };
+
+        await rig.SendAsync(Q);
+
+        Assert.True(rig.Observer.Single.Admission == ChatAdmissionResult.Stored, rig.Observer.Single.AdmissionCode);
+        Assert.Empty(await SavedAsync(rig));
+    }
+
     [Fact]
     public async Task Entry_With_Sources_Is_Marked()
     {
@@ -239,6 +310,18 @@ public sealed class CitationTests
         await rig.SendAsync(Q);
 
         Assert.Equal("non_text", rig.Observer.Single.AdmissionCode);
+    }
+
+    private sealed class TextOnlyReplay : IChatReplayFactory
+    {
+        public ChatResponse CreateResponse(ChatServedAnswer answer) => new(new ChatMessage(ChatRole.Assistant, answer.Text)) { FinishReason = ChatFinishReason.Stop };
+
+        public IReadOnlyList<ChatResponseUpdate> CreateUpdates(ChatServedAnswer answer, int chunkChars) => [new ChatResponseUpdate(ChatRole.Assistant, answer.Text) { FinishReason = ChatFinishReason.Stop }];
+    }
+
+    private sealed class AdmitAll : IChatAdmissionPolicy
+    {
+        public ChatAdmissionDecision Evaluate(ChatAdmissionCandidate candidate, SemdisChatOptions options) => ChatAdmissionDecision.Allow;
     }
 
     private sealed class RefusingPolicy(string code) : ISourcePolicy

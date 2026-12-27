@@ -51,7 +51,8 @@ When the model's answer has citations (`CitationAnnotation`), there is nothing m
 - **An answer is cached with all of its citations, or not at all.** It is refused with the code `unsupported_citation` when an annotation is not a citation, names neither a file nor a link, or points outside the answer, and when there are more than 64 sources. Some clients cite a document that was sent inside the prompt by its title only; those answers are not cached.
 - **Different snippets count as different sources.** An answer that quotes one document in 25 places can be over `MaxSources` (20). Raise it, up to 64.
 - **The tool name and additional properties of the model's citations are not saved.** Add what you need yourself, as below.
-- **If you turn `Save` off later**, chat answers that were saved with sources are not served any more (`sources_missing`).
+- **If you turn `Save` off later**, chat answers that were saved with sources are not served any more (`sources_missing`). The next answer the provider gives to such a question replaces the old entry.
+- **A response with several messages keeps no citations.** Positions in one message are not positions in the whole answer, so its citations count as unsupported. The default admission policy does not cache such a response at all.
 - Requests with tools, such as a hosted file search, still bypass the cache.
 
 ## Documents you search for yourself

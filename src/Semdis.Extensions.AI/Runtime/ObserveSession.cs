@@ -236,6 +236,10 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
             // Too distant to serve is the same as not found: without storing the answer, this question would miss for ever.
             case ChatOutcomeKind.WouldHitSemantic when string.Equals(_rejectionCode, ChatConstants.Codes.Serve.BelowServeThreshold, StringComparison.Ordinal):
                 break;
+
+            // An answer that lost its sources is never served again, so the new answer takes its place.
+            case ChatOutcomeKind.WouldHitExact or ChatOutcomeKind.WouldHitSemantic when string.Equals(_rejectionCode, ChatConstants.Codes.Serve.SourcesMissing, StringComparison.Ordinal):
+                break;
             case ChatOutcomeKind.WouldHitExact:
             case ChatOutcomeKind.WouldHitSemantic:
                 _admission = ChatAdmissionResult.SkippedWouldHit;
