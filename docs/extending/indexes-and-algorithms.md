@@ -334,6 +334,8 @@ The default `ClockEvictionPolicy` (`src/Semdis.InMemory/Eviction/ClockEvictionPo
 
 > **Careful:** `ObservesAccess` is read once when the store is created. Do not change it later.
 
+With [`MaxTenantShare`](../components/cache-engine/README.md#the-share-of-a-tenant), a tenant over its share evicts its own entries with CLOCK, not with your policy. Your policy still decides the evictions of the whole cache.
+
 ## Size estimators
 
 `ISizeEstimator.Estimate(question, canonicalKey, response, dimensions, tags, hasExpiry)` returns the byte count that becomes `CacheEntry.EstimatedBytes` and is counted against `MaxBytes` and `MaxEntryBytes`. It runs with no lock held. The default, `DefaultSizeEstimator` (`src/Semdis.InMemory/Sizing/DefaultSizeEstimator.cs`), assumes 64-bit .NET object layout. Memory that belongs to the vector index does not need a new estimator: report it from `IVectorIndexFactory.EstimateBytesPerVector`. Replace the estimator only if something else uses memory the default cannot see.
