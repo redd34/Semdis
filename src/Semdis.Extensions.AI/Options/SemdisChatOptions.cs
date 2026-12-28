@@ -29,6 +29,15 @@ public class SemdisChatOptions
     public float? ServeSimilarityThreshold { get; set; }
 
     /// <summary>
+    /// Gets or sets how many semantic matches <see cref="SemdisChatMode.Serve"/> may try for one request, in [1, 8]. With the default, 1, only the closest
+    /// cached question counts. With more, the next closest is tried when the one before it is refused, by the hit verifier or because it is too old, for example.
+    /// The answer that is served passes every check itself.
+    /// All verifier calls of a request share <see cref="SemdisChatTimeouts.Verifier"/>, so raise that too when the verifier is slow, such as one that asks a model.
+    /// A cache that exposes no engine always gives one. Reloadable at run time: it applies to the next request.
+    /// </summary>
+    public int MaxCandidates { get; set; } = ChatConstants.Defaults.Options.MaxCandidates;
+
+    /// <summary>
     /// Gets or sets the oldest answer that <see cref="SemdisChatMode.Serve"/> returns, counted from when it was stored. An older hit, exact or semantic,
     /// is not served: the provider is called once, its answer is stored, and the outcome is <c>HitRejected</c> with code <c>too_old</c>.
     /// Unlike <see cref="EntryTimeToLive"/> it also applies to answers that are stored already. <see langword="null"/> (the default) sets no limit.
@@ -117,6 +126,7 @@ public class SemdisChatOptions
             ObserveStreaming = ObserveStreaming,
             ReplayChunkChars = ReplayChunkChars,
             ServeSimilarityThreshold = ServeSimilarityThreshold,
+            MaxCandidates = MaxCandidates,
             MaxServedAge = MaxServedAge,
             MaxTemperature = MaxTemperature,
             UnsetTemperature = UnsetTemperature,

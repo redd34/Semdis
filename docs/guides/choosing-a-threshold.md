@@ -118,7 +118,7 @@ Above 0.95, 53 non-duplicate pairs still hit in experiment 1. Reading the first 
 - **About half are label errors.** "What are some easy ways to make money?" and "What are some easy ways of making money?" (0.987) are labelled different. So are "How can I overcome regret?" and "How do you overcome regret?".
 - **The other half differ in one word, number or name.** "rings twice" against "rings once" (0.971), a "2 day" against a "3 days" tour plan (0.978), "Greene County" against "Stone County" (0.964), "lower crime" against "higher crime" (0.977), "How can you inspire me?" against "How can I inspire you?" (0.978).
 
-An embedding model places these as close as true paraphrases, so raising the threshold cannot separate them. That is what the hit verifier and `ServeSimilarityThreshold` in the chat middleware are for: serve only above a high bar, and check what is served when a wrong number or name would hurt.
+An embedding model places these as close as true paraphrases, so raising the threshold cannot separate them. That is what the hit verifier and `ServeSimilarityThreshold` in the chat middleware are for: serve only above a high bar, and check what is served when a wrong number or name would hurt. For numbers and negation in English there is a [verifier without a model call](../components/chat-middleware/README.md#numbers-and-negation).
 
 ## Limits of these numbers
 

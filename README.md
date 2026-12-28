@@ -237,7 +237,7 @@ Other namespaces you may need, by package:
 | | `Semdis.Extensions.AI.Interfaces` | `ISemdisChatBuilder`, `ISemdisChatScopeResolver`, `IChatBypassRule`, `ISemdisChatObserver`, `ISemdisChatRegistry`, `IChatProbeRunner`, `IChatHitVerifier`, `IChatSourceProvider`, `IChatReplayFactory` |
 | | `Semdis.Extensions.AI.Options` / `.Observation` | `SemdisChatOptions`, `SemdisChatMode` / `ChatCacheOutcome`, `ChatOutcomeKind` |
 | | `Semdis.Extensions.AI.Eligibility` / `.Scoping` | `ChatRequestView` / `ChatScopeResolution`, `SingleTenantScopeResolver` |
-| | `Semdis.Extensions.AI.Verification` | `ChatHitVerifierBase`, `ChatHitCandidate`, `ChatHitVerdict` |
+| | `Semdis.Extensions.AI.Verification` | `ChatHitVerifierBase`, `NumberAndNegationVerifier`, `ChatHitCandidate`, `ChatHitVerdict` |
 
 Every interface lives in the `Interfaces` folder and namespace of its package. Chat callbacks such as
 `AddSemdisChat(..., chat => ...)` and `UseSemdis("faq", chat => ...)` receive an `ISemdisChatBuilder`.
@@ -407,7 +407,9 @@ in Observe are served after you switch.
   outcome is `HitRejected` (`too_old`).
 - **Optional hit verifier.** `UseHitVerifier(...)` registers an `IChatHitVerifier` (or derive from `ChatHitVerifierBase`) that checks every hit before it
   is served, within `Timeouts.Verifier` (100 ms) and the same budget. Reject, exception and timeout all fail closed: the provider is called and the outcome
-  is `HitRejected`.
+  is `HitRejected`. `NumberAndNegationVerifier` is built in: it refuses "5 users" for "50 users" and "can I" for "can I not", without a model call.
+- **More than one match.** `MaxCandidates` (1 by default) lets a request try the next closest cached question when the closest is refused, within the
+  same time.
 - **What is served.** One assistant message with the cached text and finish reason `Stop`, marked in `AdditionalProperties` with `semdis.served = true` and
   `semdis.served.match` (`exact` or `semantic`). It has no token usage, model id or response id. Streaming replays the text in chunks of
   `ReplayChunkChars` (32 by default). `IChatReplayFactory` builds served responses and can be replaced.

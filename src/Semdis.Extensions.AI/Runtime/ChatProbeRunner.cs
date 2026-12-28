@@ -179,22 +179,31 @@ public class ChatProbeRunner : IChatProbeRunner
 
         // P5: semantic lookup.
         probeToken.ThrowIfCancellationRequested();
-        (StageStatus similarStatus, CacheLookupResult similar, Exception? similarError) = await LookupAsync(
-            rt, p, ChatConstants.Stages.Semantic, timeouts.SemanticLookup, ct => store.FindSimilarAsync(cacheScope, vector, cancellationToken: ct), probeToken, callerToken).ConfigureAwait(false);
+        int count = p.Settings.Mode == SemdisChatMode.Serve ? options.MaxCandidates : 1; // only Serve can refuse a match and take the next
+        (StageStatus similarStatus, IReadOnlyList<CacheLookupResult> similar, Exception? similarError) = await LookupAsync(
+            rt, p, ChatConstants.Stages.Semantic, timeouts.SemanticLookup, ct => FindSimilarAsync(store, cacheScope, vector, count, ct), probeToken, callerToken).ConfigureAwait(false);
         if (similarStatus != StageStatus.Ok)
         {
             StageFailure(rt, p, probe, ChatConstants.Stages.Semantic, similarStatus, similarError, timeouts.SemanticLookup, reported: true);
             return;
         }
 
-        if (similar.IsHit && !TooLongForSemantic(options, question, similar))
+        CacheLookupResult[] matches = [.. similar.Where(match => match.IsHit && !TooLongForSemantic(options, question, match))];
+        if (matches.Length > 0)
         {
-            SetHit(rt, probe, ChatOutcomeKind.WouldHitSemantic, similar);
+            SetHit(rt, probe, ChatOutcomeKind.WouldHitSemantic, matches[0]);
+            probe.RunnersUp = matches[1..];
             return;
         }
 
         probe.Kind = ChatOutcomeKind.WouldMiss;
     }
+
+    // One match is the plain lookup, which every store has and which costs the least.
+    private static async ValueTask<IReadOnlyList<CacheLookupResult>> FindSimilarAsync(ISemdisStore store, CacheScope scope, ReadOnlyMemory<float> vector, int count, CancellationToken cancellationToken) =>
+        count == 1
+            ? [await store.FindSimilarAsync(scope, vector, cancellationToken: cancellationToken).ConfigureAwait(false)]
+            : await store.FindCandidatesAsync(scope, vector, count, cancellationToken: cancellationToken).ConfigureAwait(false);
 
     // The degraded path for caches that do not expose their stages: one combined deadline, and admission embeds again.
     private static async Task DegradedAsync(IChatRuntime rt, PreparedChatRequest p, ChatProbe probe, SemdisScope scope, CancellationToken probeToken, CancellationToken callerToken)
@@ -248,14 +257,7 @@ public class ChatProbeRunner : IChatProbeRunner
     private static void SetHit(IChatRuntime rt, ChatProbe probe, ChatOutcomeKind kind, CacheLookupResult result)
     {
         probe.Kind = kind;
-        probe.MatchKind = result.MatchKind;
-        probe.Similarity = result.Similarity;
-        probe.EntryId = result.Entry?.Id;
-        probe.Entry = result.Entry;
-
-        // Read once, so that the probe and the handler cannot disagree. The clock of the store may be ahead of this one.
-        TimeSpan? age = rt.TimeProvider.GetUtcNow() - result.Entry?.CreatedAt;
-        probe.EntryAge = age < TimeSpan.Zero ? TimeSpan.Zero : age;
+        probe.UseMatch(result, rt.TimeProvider.GetUtcNow()); // the age is read once, so that the probe and the handler cannot disagree
     }
 
     // A stage under a deadline token. Raced, a call that goes asynchronous is also abandoned when the token is cancelled: the token is released only once

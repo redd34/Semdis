@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Semdis.Extensions.AI.Options;
 
 namespace Semdis.Extensions.AI.Constants;
@@ -32,6 +33,7 @@ internal static class ChatConstants
             internal const bool RequireFinishReasonStop = true;
             internal const int MaxCapturedChars = 256;
             internal const int ReplayChunkChars = 32;
+            internal const int MaxCandidates = 1;
             internal static readonly TimeSpan LogThrottle = TimeSpan.FromSeconds(30);
         }
 
@@ -72,6 +74,8 @@ internal static class ChatConstants
         internal const int MaxCapturedChars = 4096;
         internal const int MinReplayChunkChars = 1;
         internal const int MaxReplayChunkChars = 4096;
+        internal const int MinCandidates = 1;
+        internal const int MaxCandidates = 8;
         internal const int MaxRejectionCodeChars = 64;
 
         /// <summary>The most characters and places that the citations of one answer may take together while they are collected. A cache saves far less.</summary>
@@ -158,7 +162,84 @@ internal static class ChatConstants
 
             /// <summary>The option limits the age, and the entry does not say when it was stored.</summary>
             internal const string AgeUnknown = "age_unknown";
+
+            /// <summary>The two questions do not have the same numbers in the same order.</summary>
+            internal const string NumbersDiffer = "numbers_differ";
+
+            /// <summary>Only one of the two questions has a negation.</summary>
+            internal const string NegationDiffers = "negation_differs";
         }
+    }
+
+    /// <summary>What the check for numbers and negation reads in a question.</summary>
+    internal static class QuestionWords
+    {
+        /// <summary>A number or a word. A sign counts only when no letter or digit is before it, so <c>gpt-4</c> and <c>2024-01-02</c> have none.</summary>
+        internal const string TokenPattern = @"(?:(?<![\p{L}\p{N}])[-\u2212])?\d+(?:[.,]\d+)*|\p{L}+(?:['\u2019]\p{L}+)*";
+        internal const int TokenTimeoutMilliseconds = 100;
+        internal const char Apostrophe = '\'';
+        internal const char CurlyApostrophe = '\u2019';
+        internal const char Minus = '-';
+        internal const char MinusSign = '\u2212';
+
+        /// <summary>The end of <c>isn't</c>, <c>can't</c> and the like.</summary>
+        internal const string NegationEnding = "n't";
+
+        /// <summary>
+        /// Number words and what they are compared as. "One" and "second" are left out, because they often are not numbers. The large ones stay words,
+        /// so that "5 million" is not "5 billion".
+        /// </summary>
+        internal static readonly FrozenDictionary<string, string> Numbers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["two"] = "2",
+            ["three"] = "3",
+            ["four"] = "4",
+            ["five"] = "5",
+            ["six"] = "6",
+            ["seven"] = "7",
+            ["eight"] = "8",
+            ["nine"] = "9",
+            ["ten"] = "10",
+            ["eleven"] = "11",
+            ["twelve"] = "12",
+            ["twenty"] = "20",
+            ["thirty"] = "30",
+            ["forty"] = "40",
+            ["fifty"] = "50",
+            ["sixty"] = "60",
+            ["seventy"] = "70",
+            ["eighty"] = "80",
+            ["ninety"] = "90",
+            ["hundred"] = "hundred",
+            ["thousand"] = "thousand",
+            ["million"] = "million",
+            ["billion"] = "billion",
+        }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Words that negate a question. The second half is what people type without the apostrophe.</summary>
+        internal static readonly FrozenSet<string> Negations = new[]
+        {
+            "not",
+            "no",
+            "never",
+            "without",
+            "cannot",
+            "neither",
+            "nor",
+            "none",
+            "nothing",
+            "nobody",
+            "dont",
+            "cant",
+            "wont",
+            "isnt",
+            "arent",
+            "doesnt",
+            "didnt",
+            "shouldnt",
+            "couldnt",
+            "wouldnt",
+        }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>The additional properties that mark a served response.</summary>

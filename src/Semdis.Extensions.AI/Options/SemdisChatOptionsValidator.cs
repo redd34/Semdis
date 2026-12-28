@@ -58,6 +58,11 @@ public class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
             failures.Add($"{prefix}: ReplayChunkChars must be in [{ChatConstants.Limits.MinReplayChunkChars}, {ChatConstants.Limits.MaxReplayChunkChars}].");
         }
 
+        if (options.MaxCandidates is < ChatConstants.Limits.MinCandidates or > ChatConstants.Limits.MaxCandidates)
+        {
+            failures.Add($"{prefix}: MaxCandidates must be in [{ChatConstants.Limits.MinCandidates}, {ChatConstants.Limits.MaxCandidates}].");
+        }
+
         if (options.ServeSimilarityThreshold is { } serve)
         {
             if (serve is <= 0f or > 1f || float.IsNaN(serve))

@@ -76,7 +76,7 @@ public interface IObserveSession
     /// <returns>A task that completes when the probe finished or the wait ran out.</returns>
     ValueTask AfterProviderAsync();
 
-    /// <summary>Admission: only a would-miss with a vector, a live observe mode and an accepting policy stores anything.</summary>
+    /// <summary>Admission: only a would-miss, or a hit that was refused and may be stored anew, with a vector, a live mode and an accepting policy stores anything.</summary>
     /// <param name="candidate">What the admission policy sees of the response.</param>
     /// <param name="answer">Reads the answer to store and the sources it cites, called only when it is stored.</param>
     /// <returns>A task that completes when admission is decided.</returns>
