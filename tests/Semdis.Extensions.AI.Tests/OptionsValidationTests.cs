@@ -7,7 +7,7 @@ public sealed class OptionsValidationTests
     public static TheoryData<string> BadValues =>
     [
         "mode", "temperature_high", "temperature_negative", "timeout_zero", "timeout_too_long", "observe_embedding_too_long", "stage_over_budget", "question_zero", "admit_zero", "buffer_zero",
-        "captured_zero", "captured_huge", "empty_trusted_key", "bad_ttl", "served_age_zero", "negative_throttle",
+        "captured_zero", "captured_huge", "empty_trusted_key", "bad_ttl", "served_age_zero", "candidates_zero", "candidates_huge", "near_miss_zero", "near_miss_nan", "negative_throttle",
     ];
 
     [Fact]
@@ -122,6 +122,18 @@ public sealed class OptionsValidationTests
             case "served_age_zero":
                 options.MaxServedAge = TimeSpan.Zero;
                 break;
+            case "candidates_zero":
+                options.MaxCandidates = 0;
+                break;
+            case "candidates_huge":
+                options.MaxCandidates = 9;
+                break;
+            case "near_miss_zero":
+                options.NearMissFloor = 0f;
+                break;
+            case "near_miss_nan":
+                options.NearMissFloor = float.NaN;
+                break;
             default:
                 options.LogThrottle = TimeSpan.FromSeconds(-1);
                 break;
@@ -134,9 +146,18 @@ public sealed class OptionsValidationTests
     }
 
     [Fact]
+    public void A_near_miss_floor_must_be_below_a_known_cache_threshold()
+    {
+        var validator = new SemdisChatOptionsValidator(0.8f);
+
+        Assert.Contains("NearMissFloor", validator.Validate("c", new SemdisChatOptions { NearMissFloor = 0.8f }).FailureMessage, StringComparison.Ordinal);
+        Assert.True(validator.Validate("c", new SemdisChatOptions { NearMissFloor = 0.79f }).Succeeded);
+    }
+
+    [Fact]
     public void Clone_copies_everything()
     {
-        var options = new SemdisChatOptions { Mode = SemdisChatMode.Bypass, CaptureText = true, FingerprintSalt = "s", EntryTimeToLive = TimeSpan.FromHours(1), MaxServedAge = TimeSpan.FromHours(6) };
+        var options = new SemdisChatOptions { Mode = SemdisChatMode.Bypass, CaptureText = true, CaptureReviewSamples = true, FingerprintSalt = "s", EntryTimeToLive = TimeSpan.FromHours(1), MaxServedAge = TimeSpan.FromHours(6), MaxCandidates = 3, NearMissFloor = 0.5f };
         options.Timeouts.Embedding = TimeSpan.FromMilliseconds(123);
         options.Timeouts.ObserveEmbedding = TimeSpan.FromSeconds(7);
         options.Bypass.Tools = false;
@@ -146,8 +167,11 @@ public sealed class OptionsValidationTests
 
         Assert.Equal(SemdisChatMode.Bypass, copy.Mode);
         Assert.True(copy.CaptureText);
+        Assert.True(copy.CaptureReviewSamples);
         Assert.Equal("s", copy.FingerprintSalt);
         Assert.Equal(TimeSpan.FromHours(6), copy.MaxServedAge);
+        Assert.Equal(3, copy.MaxCandidates);
+        Assert.Equal(0.5f, copy.NearMissFloor);
         Assert.Equal(TimeSpan.FromMilliseconds(123), copy.Timeouts.Embedding);
         Assert.Equal(TimeSpan.FromSeconds(7), copy.Timeouts.ObserveEmbedding);
         Assert.False(copy.Bypass.Tools);

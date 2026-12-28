@@ -29,6 +29,23 @@ public class SemdisChatOptions
     public float? ServeSimilarityThreshold { get; set; }
 
     /// <summary>
+    /// Gets or sets how many semantic matches <see cref="SemdisChatMode.Serve"/> may try for one request, in [1, 8]. With the default, 1, only the closest
+    /// cached question counts. With more, the next closest is tried when the one before it is refused, by the hit verifier or because it is too old, for example.
+    /// The answer that is served passes every check itself.
+    /// All verifier calls of a request share <see cref="SemdisChatTimeouts.Verifier"/>, so raise that too when the verifier is slow, such as one that asks a model.
+    /// A cache that exposes no engine always gives one. Reloadable at run time: it applies to the next request.
+    /// </summary>
+    public int MaxCandidates { get; set; } = ChatConstants.Defaults.Options.MaxCandidates;
+
+    /// <summary>
+    /// Gets or sets how close a cached question must be for a miss to report it as a near miss, in (0, 1] and below the threshold of the cache.
+    /// The outcome then has <see cref="Observation.ChatCacheOutcome.NearMissSimilarity"/>, to see whether a lower threshold would find more. A near miss is never
+    /// served and never counts as a hit. <see langword="null"/> (the default) does not look for one. With a database store it can make the lookup of a miss slower.
+    /// A cache that exposes no engine reports none. Reloadable at run time: it applies to the next request.
+    /// </summary>
+    public float? NearMissFloor { get; set; }
+
+    /// <summary>
     /// Gets or sets the oldest answer that <see cref="SemdisChatMode.Serve"/> returns, counted from when it was stored. An older hit, exact or semantic,
     /// is not served: the provider is called once, its answer is stored, and the outcome is <c>HitRejected</c> with code <c>too_old</c>.
     /// Unlike <see cref="EntryTimeToLive"/> it also applies to answers that are stored already. <see langword="null"/> (the default) sets no limit.
@@ -88,10 +105,19 @@ public class SemdisChatOptions
     /// <summary>Gets the <c>AdditionalProperties</c> keys that are safe to ignore for isolation: their values are mixed into the fingerprint.</summary>
     public ISet<string> TrustedAdditionalProperties { get; } = new HashSet<string>(StringComparer.Ordinal);
 
-    /// <summary>Gets or sets a value indicating whether question text may be captured into the outcome, an activity tag and a debug log. The question a hit matched is added to the outcome only (<see cref="Observation.ChatCacheOutcome.MatchedQuestion"/>). Off by default. It does not enable exception detail logging (see <see cref="CaptureFailureDetail"/>).</summary>
+    /// <summary>Gets or sets a value indicating whether question text may be captured into the outcome, an activity tag and a debug log. The question a hit matched, or a near miss was close to, is added to the outcome only (<see cref="Observation.ChatCacheOutcome.MatchedQuestion"/>, <see cref="Observation.ChatCacheOutcome.NearMissQuestion"/>). Off by default. It does not enable exception detail logging (see <see cref="CaptureFailureDetail"/>).</summary>
     public bool CaptureText { get; set; }
 
-    /// <summary>Gets or sets the longest captured question, in characters, in [1, 4096].</summary>
+    /// <summary>
+    /// Gets or sets a value indicating whether a would-be semantic hit in <see cref="SemdisChatMode.Observe"/> hands both questions and both answers to the observers
+    /// (<see cref="Observation.ChatCacheOutcome.Review"/>), to be checked for a threshold. Off by default.
+    /// <b>The cached question and answer can be the words of another user in the same scope.</b> They are on the outcome only, never in metrics, traces or logs,
+    /// but an observer that logs the whole outcome logs them too. It does not need <see cref="CaptureText"/>.
+    /// Raise <see cref="MaxCapturedChars"/> with it: an answer that is cut can mislead whoever checks it.
+    /// </summary>
+    public bool CaptureReviewSamples { get; set; }
+
+    /// <summary>Gets or sets the longest captured text, in characters, in [1, 4096]: a question, or an answer in a review sample.</summary>
     public int MaxCapturedChars { get; set; } = ChatConstants.Defaults.Options.MaxCapturedChars;
 
     /// <summary>Gets or sets the minimum interval between repeated warning logs of the same kind.</summary>
@@ -117,6 +143,8 @@ public class SemdisChatOptions
             ObserveStreaming = ObserveStreaming,
             ReplayChunkChars = ReplayChunkChars,
             ServeSimilarityThreshold = ServeSimilarityThreshold,
+            MaxCandidates = MaxCandidates,
+            NearMissFloor = NearMissFloor,
             MaxServedAge = MaxServedAge,
             MaxTemperature = MaxTemperature,
             UnsetTemperature = UnsetTemperature,
@@ -130,6 +158,7 @@ public class SemdisChatOptions
             FingerprintSalt = FingerprintSalt,
             EntryTimeToLive = EntryTimeToLive,
             CaptureText = CaptureText,
+            CaptureReviewSamples = CaptureReviewSamples,
             CaptureFailureDetail = CaptureFailureDetail,
             MaxCapturedChars = MaxCapturedChars,
             LogThrottle = LogThrottle,

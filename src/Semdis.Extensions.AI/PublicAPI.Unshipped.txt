@@ -267,6 +267,10 @@ Semdis.Extensions.AI.Observation.ChatCacheOutcome.Mode.get -> Semdis.Extensions.
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.Mode.init -> void
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.ModelId.get -> string?
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.ModelId.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.NearMissQuestion.get -> string?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.NearMissQuestion.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.NearMissSimilarity.get -> float?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.NearMissSimilarity.init -> void
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.OutputTokens.get -> long?
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.OutputTokens.init -> void
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.OverheadDuration.get -> System.TimeSpan
@@ -279,6 +283,8 @@ Semdis.Extensions.AI.Observation.ChatCacheOutcome.ProviderResult.get -> Semdis.E
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.ProviderResult.init -> void
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.Question.get -> string?
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.Question.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Review.get -> Semdis.Extensions.AI.Observation.ChatReviewSample?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.Review.init -> void
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.Similarity.get -> float?
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.Similarity.init -> void
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.Streaming.get -> bool
@@ -295,6 +301,26 @@ Semdis.Extensions.AI.Observation.ChatProviderResult.Canceled = 3 -> Semdis.Exten
 Semdis.Extensions.AI.Observation.ChatProviderResult.Failed = 2 -> Semdis.Extensions.AI.Observation.ChatProviderResult
 Semdis.Extensions.AI.Observation.ChatProviderResult.NotCalled = 0 -> Semdis.Extensions.AI.Observation.ChatProviderResult
 Semdis.Extensions.AI.Observation.ChatProviderResult.Succeeded = 1 -> Semdis.Extensions.AI.Observation.ChatProviderResult
+Semdis.Extensions.AI.Observation.ChatReviewSample
+Semdis.Extensions.AI.Observation.ChatReviewSample.<Clone>$() -> Semdis.Extensions.AI.Observation.ChatReviewSample!
+Semdis.Extensions.AI.Observation.ChatReviewSample.Answer.get -> string!
+Semdis.Extensions.AI.Observation.ChatReviewSample.Answer.init -> void
+Semdis.Extensions.AI.Observation.ChatReviewSample.ChatReviewSample(string! Question, string! MatchedQuestion, string! Answer, string! MatchedAnswer, float Similarity) -> void
+Semdis.Extensions.AI.Observation.ChatReviewSample.Deconstruct(out string! Question, out string! MatchedQuestion, out string! Answer, out string! MatchedAnswer, out float Similarity) -> void
+Semdis.Extensions.AI.Observation.ChatReviewSample.Equals(Semdis.Extensions.AI.Observation.ChatReviewSample? other) -> bool
+Semdis.Extensions.AI.Observation.ChatReviewSample.MatchedAnswer.get -> string!
+Semdis.Extensions.AI.Observation.ChatReviewSample.MatchedAnswer.init -> void
+Semdis.Extensions.AI.Observation.ChatReviewSample.MatchedQuestion.get -> string!
+Semdis.Extensions.AI.Observation.ChatReviewSample.MatchedQuestion.init -> void
+Semdis.Extensions.AI.Observation.ChatReviewSample.Question.get -> string!
+Semdis.Extensions.AI.Observation.ChatReviewSample.Question.init -> void
+Semdis.Extensions.AI.Observation.ChatReviewSample.Similarity.get -> float
+Semdis.Extensions.AI.Observation.ChatReviewSample.Similarity.init -> void
+override Semdis.Extensions.AI.Observation.ChatReviewSample.Equals(object? obj) -> bool
+override Semdis.Extensions.AI.Observation.ChatReviewSample.GetHashCode() -> int
+override Semdis.Extensions.AI.Observation.ChatReviewSample.ToString() -> string!
+static Semdis.Extensions.AI.Observation.ChatReviewSample.operator !=(Semdis.Extensions.AI.Observation.ChatReviewSample? left, Semdis.Extensions.AI.Observation.ChatReviewSample? right) -> bool
+static Semdis.Extensions.AI.Observation.ChatReviewSample.operator ==(Semdis.Extensions.AI.Observation.ChatReviewSample? left, Semdis.Extensions.AI.Observation.ChatReviewSample? right) -> bool
 Semdis.Extensions.AI.Observation.SemdisChatObserverBase
 Semdis.Extensions.AI.Observation.SemdisChatObserverBase.SemdisChatObserverBase() -> void
 Semdis.Extensions.AI.Options.LayeredOptionsMonitor
@@ -329,6 +355,8 @@ Semdis.Extensions.AI.Options.SemdisChatOptions.AllowUnknownProvider.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.Bypass.get -> Semdis.Extensions.AI.Options.SemdisChatBypassToggles!
 Semdis.Extensions.AI.Options.SemdisChatOptions.CaptureFailureDetail.get -> bool
 Semdis.Extensions.AI.Options.SemdisChatOptions.CaptureFailureDetail.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.CaptureReviewSamples.get -> bool
+Semdis.Extensions.AI.Options.SemdisChatOptions.CaptureReviewSamples.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.CaptureText.get -> bool
 Semdis.Extensions.AI.Options.SemdisChatOptions.CaptureText.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.ConcurrentProbe.get -> bool
@@ -341,6 +369,8 @@ Semdis.Extensions.AI.Options.SemdisChatOptions.LogThrottle.get -> System.TimeSpa
 Semdis.Extensions.AI.Options.SemdisChatOptions.LogThrottle.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.MaxAdmitChars.get -> int
 Semdis.Extensions.AI.Options.SemdisChatOptions.MaxAdmitChars.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxCandidates.get -> int
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxCandidates.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.MaxCapturedChars.get -> int
 Semdis.Extensions.AI.Options.SemdisChatOptions.MaxCapturedChars.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.MaxQuestionChars.get -> int
@@ -353,6 +383,8 @@ Semdis.Extensions.AI.Options.SemdisChatOptions.MaxTemperature.get -> float
 Semdis.Extensions.AI.Options.SemdisChatOptions.MaxTemperature.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.Mode.get -> Semdis.Extensions.AI.Options.SemdisChatMode
 Semdis.Extensions.AI.Options.SemdisChatOptions.Mode.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.NearMissFloor.get -> float?
+Semdis.Extensions.AI.Options.SemdisChatOptions.NearMissFloor.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.ObserveStreaming.get -> bool
 Semdis.Extensions.AI.Options.SemdisChatOptions.ObserveStreaming.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.ProviderIdentityOverride.get -> string?
@@ -430,6 +462,10 @@ Semdis.Extensions.AI.Runtime.ChatProbe.Kind.get -> Semdis.Extensions.AI.Observat
 Semdis.Extensions.AI.Runtime.ChatProbe.Kind.set -> void
 Semdis.Extensions.AI.Runtime.ChatProbe.MatchKind.get -> Semdis.Abstractions.Results.CacheMatchKind?
 Semdis.Extensions.AI.Runtime.ChatProbe.MatchKind.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.NearMiss.get -> Semdis.Abstractions.Results.CacheLookupResult
+Semdis.Extensions.AI.Runtime.ChatProbe.NearMiss.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.RunnersUp.get -> System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CacheLookupResult>!
+Semdis.Extensions.AI.Runtime.ChatProbe.RunnersUp.set -> void
 Semdis.Extensions.AI.Runtime.ChatProbe.Scoped.get -> Semdis.Abstractions.Interfaces.ISemdisScopedCache?
 Semdis.Extensions.AI.Runtime.ChatProbe.Scoped.set -> void
 Semdis.Extensions.AI.Runtime.ChatProbe.Similarity.get -> float?
@@ -867,6 +903,7 @@ Semdis.Extensions.AI.Observation.ChatEntryHandle
 Semdis.Extensions.AI.Observation.ChatEntryHandle.ChatEntryHandle(System.Guid entryId, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>! remove) -> void
 Semdis.Extensions.AI.Observation.ChatEntryHandle.EntryId.get -> System.Guid
 override Semdis.Extensions.AI.Observation.ChatEntryHandle.ToString() -> string!
+override Semdis.Extensions.AI.Verification.NumberAndNegationVerifier.VerifyCoreAsync(Semdis.Extensions.AI.Verification.ChatHitCandidate candidate, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Extensions.AI.Verification.ChatHitVerdict>
 virtual Semdis.Extensions.AI.Observation.ChatEntryHandle.RemoveAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
 Semdis.Extensions.AI.Interfaces.IChatProviderAdapter.TrustsOptionsProperty(Microsoft.Extensions.AI.ChatOptions! options, string! propertyName) -> bool
 Semdis.Extensions.AI.Interfaces.IChatSourceProvider
@@ -897,3 +934,7 @@ Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedUsage.get -> Semdis.Abs
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedUsage.init -> void
 Semdis.Extensions.AI.Options.SemdisChatTimeouts.ObserveEmbedding.get -> System.TimeSpan
 Semdis.Extensions.AI.Options.SemdisChatTimeouts.ObserveEmbedding.set -> void
+Semdis.Extensions.AI.Verification.NumberAndNegationVerifier
+Semdis.Extensions.AI.Verification.NumberAndNegationVerifier.Next.get -> Semdis.Extensions.AI.Interfaces.IChatHitVerifier?
+Semdis.Extensions.AI.Verification.NumberAndNegationVerifier.Next.init -> void
+Semdis.Extensions.AI.Verification.NumberAndNegationVerifier.NumberAndNegationVerifier() -> void

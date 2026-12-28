@@ -21,7 +21,10 @@ public enum ChatAdmissionResult
     /// <summary>The response is too large for the policy or the engine.</summary>
     RejectedTooLarge = 5,
 
-    /// <summary>The request was a would-hit, so the fresh response is never stored.</summary>
+    /// <summary>
+    /// The request was a would-hit, so the fresh response was not stored. A semantic hit that was refused by a decision, and an exact hit that was too old
+    /// or lost its sources, do not count as one.
+    /// </summary>
     SkippedWouldHit = 6,
 
     /// <summary>The response was incomplete, or the probe did not finish.</summary>

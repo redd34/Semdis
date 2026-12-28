@@ -118,7 +118,7 @@ Above 0.95, 53 non-duplicate pairs still hit in experiment 1. Reading the first 
 - **About half are label errors.** "What are some easy ways to make money?" and "What are some easy ways of making money?" (0.987) are labelled different. So are "How can I overcome regret?" and "How do you overcome regret?".
 - **The other half differ in one word, number or name.** "rings twice" against "rings once" (0.971), a "2 day" against a "3 days" tour plan (0.978), "Greene County" against "Stone County" (0.964), "lower crime" against "higher crime" (0.977), "How can you inspire me?" against "How can I inspire you?" (0.978).
 
-An embedding model places these as close as true paraphrases, so raising the threshold cannot separate them. That is what the hit verifier and `ServeSimilarityThreshold` in the chat middleware are for: serve only above a high bar, and check what is served when a wrong number or name would hurt.
+An embedding model places these as close as true paraphrases, so raising the threshold cannot separate them. That is what the hit verifier and `ServeSimilarityThreshold` in the chat middleware are for: serve only above a high bar, and check what is served when a wrong number or name would hurt. For numbers and negation in English there is a [verifier without a model call](../components/chat-middleware/README.md#numbers-and-negation).
 
 ## Limits of these numbers
 
@@ -154,16 +154,44 @@ The first run downloads about 90 MB (all-MiniLM-L6-v2), 130 MB (bge-small-en-v1.
 
 **Another model.** For another BERT or ModernBERT ONNX model, add an `EmbeddingModel` entry (repository, revision, checksums, tokenizer, dimensions, token limit, pooling, and similarities its authors publish) in `eval/Semdis.Eval/EmbeddingModel.cs` and its constants. For a hosted model, such as an OpenAI or Azure OpenAI embedding model, replace the `OnnxEmbeddingGenerator` in `eval/Semdis.Eval/Program.cs` with that provider's `IEmbeddingGenerator<string, Embedding<float>>` from its Microsoft.Extensions.AI package. The experiments take any embedder. This was left out on purpose: it needs a key and costs money per run.
 
+## How close were the misses
+
+A hit tells its similarity. To learn whether the threshold is too high, look at the misses: set `NearMissFloor` in the chat options, for example to 0.60 with a cache threshold of 0.80, and read the metric `semdis.chat.near_miss.similarity`. If most near misses are far below the threshold, a lower one finds little more. If many are just below it, lower the threshold **in Observe mode** and check those would-be hits as described next. The number says how many more would match, not whether they would be right. See [near misses](../components/chat-middleware/README.md#near-misses).
+
 ## Calibrate with your own traffic
 
 `ThresholdCalibrator` (`src/Semdis/Calibration/`) reads would-be hits that you checked by hand, and returns the lowest threshold at which wrong hits are rare enough. Rare enough is a number you choose.
 
-1. **Collect.** Run Observe mode with `CaptureText` on and a low threshold, such as 0.80. In an [observer](../components/chat-middleware/README.md#observers-and-outcomes), save `Question`, `MatchedQuestion` and `Similarity` of outcomes with the kind `WouldHitSemantic`. Leave out exact hits. Save every one, or a random share of them, over a week or two, not from one short burst. Keep the repeats.
-2. **Label.** For each pair, decide whether the stored answer also answers the new question. Label the whole random sample, also the easy ones. A pair that comes up again needs no second look, but it stays in the list each time.
+1. **Collect.** Run Observe mode with a low cache threshold, such as 0.80, and turn on [`CaptureReviewSamples`](../components/chat-middleware/README.md#review-samples). Each would-be hit by meaning then has both questions, both answers and the similarity. An observer saves them:
+
+   ```csharp
+   services.AddSemdisChat("faq", configure: chat => chat
+       .Configure(o =>
+       {
+           o.CaptureReviewSamples = true;
+           o.MaxCapturedChars = 4096; // an answer that is cut can mislead whoever checks it
+       })
+       .AddObserver(new ReviewObserver(samples.Writer)));
+
+   public class ReviewObserver(ChannelWriter<ChatReviewSample> samples) : ISemdisChatObserver
+   {
+       // Called during the request, so it only hands the sample over. A background service reads the channel and saves the samples.
+       public void OnOutcome(in ChatCacheOutcome outcome)
+       {
+           if (outcome.Review is { } sample)
+           {
+               samples.TryWrite(sample);
+           }
+       }
+   }
+   ```
+
+   Save every sample, or a random share of them (`Random.Shared.NextDouble() < 0.1`), over a week or two, not from one short burst. Keep the repeats. **The samples hold the words of your users, and a cached question and answer can be from another user than the new question.** Keep them as safe as the cache, show them only to people who may read both, and turn the option off when you have enough.
+2. **Label.** For each sample, decide whether `MatchedAnswer` also answers `Question`. The fresh `Answer` helps to see it: the two may use other words, but must not say different things. Label the whole random sample, also the easy ones. A pair that comes up again with the same cached answer needs no second look, but it stays in the list each time.
 3. **Calibrate.** Pass the labels, the threshold the cache had, and the highest wrong rate you accept:
 
    ```csharp
-   LabelledMatch[] labels = [.. checkedPairs.Select(pair => new LabelledMatch(pair.Similarity, pair.IsRight))];
+   LabelledMatch[] labels = [.. checkedSamples.Select(item => new LabelledMatch(item.Sample.Similarity, item.IsRight))];
    ThresholdCalibration result = new ThresholdCalibrator().Calibrate(labels, observedThreshold: 0.80f, maxWrongRate: 0.02);
    Console.WriteLine(result.Status switch
    {
@@ -190,6 +218,7 @@ These count the hits at or above the threshold that is returned, so you usually 
 **It is only as good as the labels.** The calibrator cannot check these points:
 
 - **The sample is random.** If you label only the pairs that look doubtful, or only the clear ones, the result means nothing.
+- **Some hits have no sample.** An answer that was cut off, or that the admission policy refuses for another reason, gives none. That is fair as long as it happens as often with right matches as with wrong ones.
 - **Repeats are kept.** The wrong rate counts every hit, and a popular wrong pair is wrong each time it is served. If it came up 100 times in the sample, pass it 100 times. Without the repeats, an unsafe threshold can look safe.
 - **The matches are independent.** Matches from one short burst often have one cause, such as an outage that everybody asks about. A random sample from a longer time avoids that.
 - **The labels are right.** A wrong label moves the result up or down.

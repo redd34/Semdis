@@ -14,6 +14,7 @@ namespace Semdis.Extensions.AI.Runtime;
 /// <remarks>
 /// It only adds the pre-provider step. The provider call, admission, stream capture and failure handling are inherited from <see cref="ObserveChatHandler"/>.
 /// The probe wait and the verifier share the one <c>TotalPreProviderBudget</c>, so a cache problem never delays the caller by more than that budget.
+/// With <c>MaxCandidates</c> above 1 the next best match is tried when the one before it is refused. Every match passes the same checks, and all of them share the time.
 /// </remarks>
 /// <param name="rt">The runtime.</param>
 public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
@@ -37,58 +38,107 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
             return null;
         }
 
-        float similarity = probe.Similarity ?? 0f;
-
-        // A stricter bar for serving than for finding: a semantic hit below it is a decision not to serve, so it is checked before the verifier.
-        // Written as "not at or above" so a NaN similarity from a broken store is never served.
-        if (match == CacheMatchKind.Semantic && prepared.Settings.Options.ServeSimilarityThreshold is { } floor && !(similarity >= floor))
+        SemdisChatOptions options = prepared.Settings.Options;
+        IChatHitVerifier? verifier = _rt.Dependencies.Verifier;
+        DateTimeOffset now = _rt.TimeProvider.GetUtcNow();
+        Refusal? first = null;
+        long? verifying = null;
+        foreach (Candidate candidate in Candidates(probe, entry, match, now))
         {
-            Reject(session, prepared, ChatConstants.Codes.Serve.BelowServeThreshold, null, null, TimeSpan.Zero);
-            return null;
+            Refusal? refusal = Unservable(candidate, options);
+            if (refusal is null && verifier is not null)
+            {
+                // One deadline for all of them, counted from the first check, so that more matches never make a caller wait longer.
+                TimeSpan share = options.Timeouts.Verifier - (verifying is { } since ? _rt.TimeProvider.GetElapsedTime(since) : TimeSpan.Zero);
+                TimeSpan remaining = session.RemainingPreProviderBudget();
+                TimeSpan timeout = remaining < share ? remaining : share;
+                if (timeout <= TimeSpan.Zero && first is not null)
+                {
+                    break; // no time to try another one: what was decided about the best match stands
+                }
+
+                verifying ??= _rt.TimeProvider.GetTimestamp();
+                refusal = await VerifyAsync(verifier, prepared, candidate, timeout, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (refusal is null)
+            {
+                if (!ReferenceEquals(candidate.Entry, entry))
+                {
+                    probe.UseMatch(CacheLookupResult.SemanticHit(candidate.Entry, candidate.Similarity), now); // the outcome reports what was served
+                }
+
+                session.MarkServed();
+                return new ChatServedAnswer(candidate.Entry.Response.Text, candidate.Match, candidate.Similarity) { Sources = candidate.Entry.Response.Sources };
+            }
+
+            first ??= refusal;
+            if (refusal.Value.FallbackReason is not null)
+            {
+                break; // a slow or broken verifier is not asked again
+            }
+        }
+
+        // Only now: the outcome counts a request with a rejection as rejected, even when another match was served.
+        if (first is { } rejected)
+        {
+            session.MarkHitRejected(rejected.Code, rejected.FallbackReason);
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<Candidate> Candidates(ChatProbe probe, CacheEntry best, CacheMatchKind match, DateTimeOffset now)
+    {
+        yield return new Candidate(best, match, probe.Similarity ?? 0f, probe.EntryAge);
+        foreach (CacheLookupResult next in probe.RunnersUp)
+        {
+            if (next.Entry is { } entry)
+            {
+                yield return new Candidate(entry, CacheMatchKind.Semantic, next.Similarity, ChatProbe.AgeOf(entry, now));
+            }
+        }
+    }
+
+    // The checks that need no verifier, or null when the match passes them all.
+    private static Refusal? Unservable(Candidate candidate, SemdisChatOptions options)
+    {
+        // A stricter bar for serving than for finding. Written as "not at or above" so a NaN similarity from a broken store is never served.
+        if (candidate.Match == CacheMatchKind.Semantic && options.ServeSimilarityThreshold is { } floor && !(candidate.Similarity >= floor))
+        {
+            return new Refusal(ChatConstants.Codes.Serve.BelowServeThreshold);
         }
 
         // An application can save a list of sources without an answer through the cache itself. It is never an answer to a chat.
-        if (!entry.Response.HasAnswer)
+        if (!candidate.Entry.Response.HasAnswer)
         {
-            Reject(session, prepared, ChatConstants.Codes.Serve.NoAnswer, null, null, TimeSpan.Zero);
-            return null;
+            return new Refusal(ChatConstants.Codes.Serve.NoAnswer);
         }
 
         // The cache saved sources when it stored this answer, and saves none now.
-        if (ChatProbe.LostSources(entry))
+        if (ChatProbe.LostSources(candidate.Entry))
         {
-            Reject(session, prepared, ChatConstants.Codes.Serve.SourcesMissing, null, null, TimeSpan.Zero);
-            return null;
+            return new Refusal(ChatConstants.Codes.Serve.SourcesMissing);
         }
 
-        if (!prepared.Settings.Options.ServesAge(probe.EntryAge))
+        if (!options.ServesAge(candidate.Age))
         {
-            Reject(session, prepared, probe.EntryAge is null ? ChatConstants.Codes.Serve.AgeUnknown : ChatConstants.Codes.Serve.TooOld, null, null, TimeSpan.Zero);
-            return null;
+            return new Refusal(candidate.Age is null ? ChatConstants.Codes.Serve.AgeUnknown : ChatConstants.Codes.Serve.TooOld);
         }
 
-        string text = entry.Response.Text;
-        IChatHitVerifier? verifier = _rt.Dependencies.Verifier;
-        if (verifier is not null && !await VerifyAsync(verifier, session, prepared, entry, match, similarity, cancellationToken).ConfigureAwait(false))
-        {
-            return null;
-        }
-
-        session.MarkServed();
-        return new ChatServedAnswer(text, match, similarity) { Sources = entry.Response.Sources };
+        return null;
     }
 
-    private async ValueTask<bool> VerifyAsync(IChatHitVerifier verifier, IObserveSession session, PreparedChatRequest prepared, CacheEntry entry, CacheMatchKind match, float similarity, CancellationToken cancellationToken)
+    // Null means accepted. A refusal with a fallback reason means that the verifier could not decide.
+    private async ValueTask<Refusal?> VerifyAsync(IChatHitVerifier verifier, PreparedChatRequest prepared, Candidate candidate, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        TimeSpan remaining = session.RemainingPreProviderBudget();
-        TimeSpan timeout = remaining < prepared.Settings.Options.Timeouts.Verifier ? remaining : prepared.Settings.Options.Timeouts.Verifier;
         if (timeout <= TimeSpan.Zero)
         {
-            Reject(session, prepared, ChatConstants.Codes.Serve.BudgetExhausted, ChatConstants.Reasons.Timeout, null, TimeSpan.Zero);
-            return false;
+            return Undecided(prepared, ChatConstants.Codes.Serve.BudgetExhausted, ChatConstants.Reasons.Timeout, null, TimeSpan.Zero);
         }
 
-        var candidate = new ChatHitCandidate(prepared.ResolverView ?? prepared.View, entry.Question, entry.Response.Text, match, similarity) { Sources = entry.Response.Sources };
+        CacheEntry entry = candidate.Entry;
+        var hit = new ChatHitCandidate(prepared.ResolverView ?? prepared.View, entry.Question, entry.Response.Text, candidate.Match, candidate.Similarity) { Sources = entry.Response.Sources };
         long started = _rt.TimeProvider.GetTimestamp();
         Deadline deadline = Deadline.Start(_rt.TimeProvider, timeout, cancellationToken);
         CancellationToken token = deadline.Token;
@@ -96,7 +146,7 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
 
         // The token is only cooperative: run the verifier off the caller's stack and race it against the clock, so a verifier that blocks or ignores its token cannot hold the caller up.
         // However the race ends, the verifier's token is cancelled and released only once the verifier itself ended (ReleaseAfter in the finally block).
-        Task<ChatHitVerdict> run = Task.Run(() => verifier.VerifyAsync(candidate, token).AsTask(), CancellationToken.None);
+        Task<ChatHitVerdict> run = Task.Run(() => verifier.VerifyAsync(hit, token).AsTask(), CancellationToken.None);
         try
         {
             // Counted from before the verifier started, so a wait that begins late still ends on time.
@@ -104,18 +154,16 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
             ChatHitVerdict verdict = await run.WaitAsync(left > TimeSpan.Zero ? left : TimeSpan.Zero, _rt.TimeProvider, cancellationToken).ConfigureAwait(false);
             if (verdict.Accepted)
             {
-                return true;
+                return null;
             }
 
             string code = string.IsNullOrWhiteSpace(verdict.Code) ? ChatConstants.Codes.Serve.VerifierRejected : verdict.Code;
-            Reject(session, prepared, code.Length > ChatConstants.Limits.MaxRejectionCodeChars ? code[..ChatConstants.Limits.MaxRejectionCodeChars] : code, null, null, timeout);
-            return false;
+            return new Refusal(code.Length > ChatConstants.Limits.MaxRejectionCodeChars ? code[..ChatConstants.Limits.MaxRejectionCodeChars] : code);
         }
         catch (TimeoutException)
         {
             announced.MarkPassed();
-            Reject(session, prepared, ChatConstants.Codes.Serve.VerifierTimeout, ChatConstants.Reasons.Timeout, null, timeout);
-            return false;
+            return Undecided(prepared, ChatConstants.Codes.Serve.VerifierTimeout, ChatConstants.Reasons.Timeout, null, timeout);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -123,13 +171,11 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
         }
         catch (OperationCanceledException ex)
         {
-            Reject(session, prepared, ChatConstants.Codes.Serve.VerifierTimeout, ChatConstants.Reasons.Timeout, ex, timeout);
-            return false;
+            return Undecided(prepared, ChatConstants.Codes.Serve.VerifierTimeout, ChatConstants.Reasons.Timeout, ex, timeout);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            Reject(session, prepared, ChatConstants.Codes.Serve.VerifierError, ChatConstants.Reasons.Error, ex, timeout);
-            return false;
+            return Undecided(prepared, ChatConstants.Codes.Serve.VerifierError, ChatConstants.Reasons.Error, ex, timeout);
         }
         finally
         {
@@ -137,12 +183,13 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
         }
     }
 
-    private void Reject(IObserveSession session, PreparedChatRequest prepared, string code, string? fallbackReason, Exception? exception, TimeSpan timeout)
+    private Refusal Undecided(PreparedChatRequest prepared, string code, string fallbackReason, Exception? exception, TimeSpan timeout)
     {
-        session.MarkHitRejected(code, fallbackReason);
-        if (fallbackReason is not null)
-        {
-            _rt.RecordFallback(prepared, ChatConstants.Stages.Verifier, fallbackReason, exception, timeout);
-        }
+        _rt.RecordFallback(prepared, ChatConstants.Stages.Verifier, fallbackReason, exception, timeout);
+        return new Refusal(code, fallbackReason);
     }
+
+    private readonly record struct Candidate(CacheEntry Entry, CacheMatchKind Match, float Similarity, TimeSpan? Age);
+
+    private readonly record struct Refusal(string Code, string? FallbackReason = null);
 }

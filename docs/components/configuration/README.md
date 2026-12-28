@@ -233,6 +233,8 @@ Config path: `Semdis:Defaults:Chat:<name>` (all caches) then `Semdis:Caches:{cac
 | `ObserveStreaming` | `bool` | `true` | Observe streaming calls (pass through, then admit on clean completion); in Serve mode it also governs serving: a hit is replayed as a stream. When false, streaming calls bypass in every mode. The name is kept so existing configuration keeps working. | |
 | `ReplayChunkChars` | `int` | `32` | In Serve mode, how many characters each update carries when a cached answer is replayed as a stream. An answer with citations is always one update. | 1 to 4096 |
 | `ServeSimilarityThreshold` | `float?` | none | In Serve mode, the lowest similarity at which a semantic hit is served. Below it the provider is called once and the outcome is `HitRejected` (`below_serve_threshold`). Exact hits are not affected. Live reloadable. When the middleware can read the cache's own similarity threshold, a lower value is refused; otherwise a lower value has no effect. | above 0, at most 1 |
+| `MaxCandidates` | `int` | `1` | In Serve mode, how many semantic matches one request may try. With more than 1, the next closest cached question is tried when the one before it is refused. All verifier calls of a request share `Timeouts:Verifier`. Live reloadable. See [more than one match](../chat-middleware/README.md#more-than-one-match). | 1 to 8 |
+| `NearMissFloor` | `float?` | none | How close a cached question must be for a miss to report it, in Observe and Serve mode. It is only reported (`NearMissSimilarity`), never served. Live reloadable. When the middleware can read the cache's own similarity threshold, a value at or above it is refused. See [near misses](../chat-middleware/README.md#near-misses). | above 0, below the cache's threshold |
 | `MaxServedAge` | `TimeSpan?` | none | In Serve mode, the oldest answer that is served, counted from when it was stored. For an older hit, exact or semantic, the provider is called once, its answer is stored, and the outcome is `HitRejected` (`too_old`, or `age_unknown` when the store does not say). Live reloadable. See [the age of a served answer](../chat-middleware/README.md#the-age-of-a-served-answer). | greater than 0 |
 | `MaxTemperature` | `float` | `0.2` | Highest request temperature that is still eligible. | 0 to 2 |
 | `UnsetTemperature` | `UnsetTemperaturePolicy` | `Bypass` | What to do with requests that set no temperature. `Allow` treats them as eligible (the fingerprint still separates "unset" from explicit values). | `Bypass`, `Allow` |
@@ -246,14 +248,15 @@ Config path: `Semdis:Defaults:Chat:<name>` (all caches) then `Semdis:Caches:{cac
 | `FingerprintSalt` | `string?` | `null` | Application salt (for example a prompt template version) mixed into the fingerprint. | |
 | `EntryTimeToLive` | `TimeSpan?` | `null` (use the cache default) | Lifetime of admitted entries. | positive, or infinite |
 | `TrustedAdditionalProperties` | `ISet<string>` | empty | `AdditionalProperties` keys that are safe to ignore for isolation; their values are mixed into the fingerprint. | no blank keys |
-| `CaptureText` | `bool` | `false` | May question text be captured into the outcome, an activity tag and a debug log. After a hit, the outcome also gets the matched cached question. | |
-| `MaxCapturedChars` | `int` | `256` | Longest captured question. | 1 to 4096 |
+| `CaptureText` | `bool` | `false` | May question text be captured into the outcome, an activity tag and a debug log. After a hit, the outcome also gets the matched cached question, and after a miss that of a near miss (`NearMissFloor`). | |
+| `CaptureReviewSamples` | `bool` | `false` | In Observe mode, may the outcome of a semantic would-hit carry both questions and both answers, to be checked by hand. The cached ones can be the words of another user in the same scope. Independent of `CaptureText`. See [review samples](../chat-middleware/README.md#review-samples). | |
+| `MaxCapturedChars` | `int` | `256` | Longest captured text: a question, or an answer in a review sample. | 1 to 4096 |
 | `CaptureFailureDetail` | `bool` | `false` | Write the full exception of a cache, scope-resolver or observer failure to a debug log (event 2012). Exception text can hold question text, tenant ids or credentials, so turn it on only while diagnosing. Independent of `CaptureText`. | |
 | `LogThrottle` | `TimeSpan` | 30 seconds | Minimum gap between repeated warning logs of the same kind. | not negative |
 | `Timeouts` | `SemdisChatTimeouts` | see below | Stage deadlines. | |
 | `Bypass` | `SemdisChatBypassToggles` | all `true` | Switches for the built-in bypass rules. | |
 
-Privacy note: `CaptureText` and `CaptureFailureDetail` are separate switches on purpose, and both default to off.
+Privacy note: `CaptureText`, `CaptureReviewSamples` and `CaptureFailureDetail` are separate switches on purpose, and all default to off.
 
 ### Timeouts (`SemdisChatTimeouts`)
 
@@ -278,7 +281,7 @@ Config path: `Chat:Timeouts:<name>`. Values are `TimeSpan` strings such as `00:0
 | `Admission` | 100 ms | Storing a response. | store stage |
 | `MaxPostProviderWait` | 100 ms | How long to wait for a concurrent probe after the provider returned. Used only when `ConcurrentProbe` is on. | |
 | `TotalPreProviderBudget` | 400 ms | Total time a sequential probe may take before the provider call. Used when `ConcurrentProbe` is off, and always in Serve mode, where it also covers the verifier. | |
-| `Verifier` | 100 ms | Deadline of the hit verifier in Serve mode. It runs inside `TotalPreProviderBudget`, so it gets the smaller of this value and the time left in the budget. | |
+| `Verifier` | 100 ms | Deadline of the hit verifier in Serve mode. It runs inside `TotalPreProviderBudget`, so it gets the smaller of this value and the time left in the budget. All matches that a request checks (`MaxCandidates`) share it. | |
 
 Valid range: every timeout must be greater than zero and at most 30 seconds (`ChatConstants.Limits.MaxTimeout`). In addition, `ScopeResolution`, `ExactLookup`, `Embedding` and `SemanticLookup` must each fit inside `TotalPreProviderBudget`. Validation messages state the enclosing budget. `ObserveEmbedding` and `Verifier` are only checked against the 30 second cap. For `Verifier` a small budget is still valid, and at run time the verifier is given no more than what is left of it.
 
@@ -297,9 +300,9 @@ Config path: `Chat:Bypass:<name>`. `true` means the rule is **active** (the requ
 | `UnknownAdditionalProperties` | it has additional properties that are not trusted |
 | `BackgroundResponses` | it uses background responses or continuation tokens |
 
-Serve mode is configured with `Mode = Serve` (live reloadable), `ServeSimilarityThreshold`, `MaxServedAge`, `Timeouts:Verifier` and `ReplayChunkChars`. The hit verifier itself is code, not configuration: register it with `UseHitVerifier` on the chat builder or as an `IChatHitVerifier` service. See the [chat middleware](../chat-middleware/README.md#serve-mode) page before you turn it on.
+Serve mode is configured with `Mode = Serve` (live reloadable), `ServeSimilarityThreshold`, `MaxCandidates`, `MaxServedAge`, `Timeouts:Verifier` and `ReplayChunkChars`. The hit verifier itself is code, not configuration: register it with `UseHitVerifier` on the chat builder or as an `IChatHitVerifier` service. See the [chat middleware](../chat-middleware/README.md#serve-mode) page before you turn it on.
 
-> **PLANNED - not built yet:** built-in verifiers. Only the verifier hook exists.
+Semdis has one verifier of its own, for [numbers and negation](../chat-middleware/README.md#numbers-and-negation). It is off until you register it.
 
 ## SemdisDashboardOptions
 
@@ -425,7 +428,7 @@ When the same value is set in several places, the later layer wins: config `Defa
 |---|---|---|
 | `SemdisCacheOptions` DataAnnotations | `SimilarityThreshold` outside 0 to 1 | `OptionsValidationException` at startup (or first resolve without a host) |
 | `SemdisCacheOptionsValidator` | missing threshold, undefined `ExactMatch`, bad TTL, non-positive limits, `MaxEntryBytes` above `MaxBytes`, a `MaxTenantShare` that cannot work, a bad `Sources` setting | all failures listed together, each naming the cache |
-| `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, `ReplayChunkChars` outside 1 to 4096, `ServeSimilarityThreshold` outside (0, 1] or below the cache's threshold (only when the middleware can read it), `MaxServedAge` of zero or less, negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
+| `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, `ReplayChunkChars` outside 1 to 4096, `MaxCandidates` outside 1 to 8, `ServeSimilarityThreshold` outside (0, 1] or below the cache's threshold (only when the middleware can read it), `NearMissFloor` outside (0, 1] or not below the cache's threshold (only when the middleware can read it), `MaxServedAge` of zero or less, negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
 | `SemdisSweeperOptions` DataAnnotations | `Interval` outside 1 second to 49 days | `OptionsValidationException` at startup (or first resolve without a host) |
 | `SemdisCircuitBreakerOptions` DataAnnotations | `FailureThreshold` below 1, `BreakDuration` outside 1 second to 1 day, or `MinCancelledCallDuration` outside 0 to 1 day | `OptionsValidationException` at startup (or first resolve without a host) |
 | `InMemoryStoreOptions` setters and `InMemoryStore` constructor | a bad value, `MaxEntryBytes` above `MaxBytes`, or a `MaxTenantShare` that cannot work | `ArgumentOutOfRangeException` / `ArgumentException` at construction |

@@ -23,7 +23,7 @@ Why start with Observe: you can find out how much a semantic cache would save, o
 - It does not retry, rewrite or reorder your messages or options.
 - It does not put token usage, model id or reasoning on a served answer. What the hit saved is [on the outcome](#how-many-tokens-a-hit-saved). A served answer is text, with its citations when the cache saves sources (see [what is rebuilt](#what-a-served-response-contains)).
 
-> **PLANNED - not built yet:** re-admitting a fresh answer after a verifier rejects a hit, and serving non-text or multi-message answers.
+> **PLANNED - not built yet:** serving non-text or multi-message answers.
 
 ## Modes: Bypass, Observe and Serve
 
@@ -295,8 +295,8 @@ A cache that does not implement the engine interface (`ISemdisCacheEngine`) runs
 *Admission* decides whether the fresh provider answer is stored. It happens only for an eligible would-miss whose probe finished.
 
 - A would-hit is never overwritten by the fresh response (`skipped_would_hit`).
-- In Serve mode a hit that was refused because it was too distant, too old or without its sources does not count as a would-hit: the fresh answer is stored.
-- An incomplete probe, a probe fault, or a mode that changed to Bypass mid-request skips admission. A hit that the [hit verifier](#the-hit-verifier) rejected is also not re-admitted (see [ADR 0012](../../decisions/0012-serve-mode.md)).
+- In Serve mode a *semantic* hit that was refused does not count as a would-hit, whoever refused it: the fresh answer is stored under the new question. An *exact* hit is replaced only when it was too old or without its sources. One that the [hit verifier](#the-hit-verifier) refused stays (see [ADR 0012](../../decisions/0012-serve-mode.md#amendment-of-2026-12-28-more-than-one-match-and-a-refused-semantic-hit)).
+- An incomplete probe, a probe fault, or a mode that changed to Bypass mid-request skips admission. So does a hit verifier that was too slow or failed for the closest match, because then nothing was decided about it.
 - `IChatAdmissionPolicy` then looks at facts about the response, never its text (`ChatAdmissionCandidate`: finish reason, non-text content, continuation token, background, text length, truncated, single assistant message). `DefaultChatAdmissionPolicy` rejects with a code: `finish_reason`, `finish_reason_missing` (when `RequireFinishReasonStop`, default true), `no_single_assistant_message`, `non_text` (including text with citations when the cache saves no sources, because a replay would lose them), `unsupported_citation` (the cache saves sources, but an annotation cannot be saved as one; see [citations and sources](#citations-and-sources)), `continuation_token`, `conversation_id` (the provider keeps the history under an id a cached answer cannot replace), `background`, `too_large` (over `MaxAdmitChars`, 16384, or truncated), `empty`.
 - Stored entries carry `ExpectedScopeVersion`, an optional `EntryTimeToLive`, and the tag `semdis:observe` (or `semdis:serve` when the entry was written in Serve mode). Consider a dedicated cache name for Observe traffic, since it writes real entries.
 - The base class is `ChatAdmissionPolicyBase` (fixed check order, each check overridable).
@@ -334,7 +334,7 @@ What happens for one request (`src/Semdis.Extensions.AI/Runtime/ServeChatHandler
 1. **Prepare and probe**, exactly as in Observe. The probe always runs *before* the provider in Serve (the setting `ConcurrentProbe` is ignored), because the answer is needed first.
 2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms default) counted from the start of the request. The probe runs on the thread pool, so this holds even when a store, embedder or scope resolver blocks its thread. If it times out (or finishes after the budget), fails or the request is ineligible, go to step 6.
 3. **Hit check.** If the probe found an exact or semantic hit, take the cached answer from the matched entry. A miss goes to step 6. A semantic hit below `ServeSimilarityThreshold` (when set) is not served: the outcome is `HitRejected` with code `below_serve_threshold`, the verifier is not called, and it goes to step 6. The fresh answer is then stored, so the same question is an exact hit next time. Exact hits are not affected. A hit older than `MaxServedAge` (when set) is refused in the same way: see [the age of a served answer](#the-age-of-a-served-answer).
-4. **Verify (optional).** If you registered a [hit verifier](#the-hit-verifier), it decides. Accept goes on. Reject, an exception or a timeout all mean "not served", go to step 6.
+4. **Verify (optional).** If you registered a [hit verifier](#the-hit-verifier), it decides. Accept goes on. Reject, an exception or a timeout all mean "not served", go to step 6. With [`MaxCandidates`](#more-than-one-match) above 1, a match that step 3 or the verifier refused is followed by the next best one, which goes through both steps. After an exception or a timeout no other match is tried.
 5. **Serve.** Build a response from the cached text and return it. The provider is not called. Outcome: `ServedExact` or `ServedSemantic`.
 6. **Fall through to Observe.** Call the provider exactly once with your data and token, return its response unchanged, and admit the answer like Observe does (tag `semdis:serve`). Outcome: `WouldMiss` (a real miss; the `semdis.mode=serve` tag tells it apart from Observe's hypothetical one), `CacheUnavailable`, `Bypassed` or `HitRejected`.
 
@@ -365,17 +365,51 @@ It fails closed:
 | What the verifier does | Result | Outcome and code |
 |---|---|---|
 | Accepts | Hit is served | `ServedExact` or `ServedSemantic` |
-| Rejects | Provider called | `HitRejected`, code from the verdict (default `verifier_rejected`, cut to 64 characters) |
+| Rejects | Provider called; the fresh answer is stored if the hit was semantic | `HitRejected`, code from the verdict (default `verifier_rejected`, cut to 64 characters) |
 | Throws | Provider called | `HitRejected`, `verifier_error`, fallback stage `verifier` |
 | Is slower than its deadline | Provider called | `HitRejected`, `verifier_timeout`, fallback stage `verifier` |
 | No budget is left when it would start | Verifier not called | `HitRejected`, `budget_exhausted` |
-| (The hit is semantic and below `ServeSimilarityThreshold`) | Verifier not called, provider called | `HitRejected`, `below_serve_threshold` |
-| (The entry is only a list of sources, which your code saved through the cache) | Verifier not called, provider called | `HitRejected`, `no_answer` |
+| (The hit is semantic and below `ServeSimilarityThreshold`) | Verifier not called, provider called; the fresh answer is stored | `HitRejected`, `below_serve_threshold` |
+| (The entry is only a list of sources, which your code saved through the cache) | Verifier not called, provider called; the fresh answer is stored if the hit was semantic | `HitRejected`, `no_answer` |
 | (The answer was saved with sources, and `Sources:Save` is `None` now) | Verifier not called, provider called; the fresh answer replaces the entry | `HitRejected`, `sources_missing` |
 | (The hit is older than `MaxServedAge`) | Verifier not called, provider called; the fresh answer is stored | `HitRejected`, `too_old` |
 | (`MaxServedAge` is set, and the entry does not say when it was stored) | Verifier not called, provider called; the fresh answer is stored | `HitRejected`, `age_unknown` |
 
-The verifier's deadline is the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. The call is raced against the clock, so a verifier that ignores its cancellation token still cannot hold the caller up. A hit the verifier rejected is **not** replaced by the fresh answer, so an entry that is always rejected costs one verifier call per request until it expires or you [remove it](#removing-a-cached-answer). Rejection codes can be unbounded, so they appear in `ChatCacheOutcome.RejectionCode` and logs, never as a metric tag.
+The verifier's deadline is the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. The call is raced against the clock, so a verifier that ignores its cancellation token still cannot hold the caller up. After a semantic hit was rejected, the fresh answer is stored, so the same question is an exact hit next time. An exact hit that the verifier rejected is **not** replaced, so it costs one verifier call per request until it expires or you [remove it](#removing-a-cached-answer). Rejection codes can be unbounded, so they appear in `ChatCacheOutcome.RejectionCode` and logs, never as a metric tag.
+
+### More than one match
+
+The closest cached question is not always the right one. With `MaxCandidates` above 1 (at most 8), Serve tries the next closest when it refuses a match, for whatever reason:
+
+```csharp
+services.AddSemdisChat("support", configure: chat => chat
+    .Configure(o =>
+    {
+        o.Mode = SemdisChatMode.Serve;
+        o.MaxCandidates = 3;
+    })
+    .UseHitVerifier(new NumberAndNegationVerifier()));
+```
+
+- **Every match passes the same checks**, its own age included. All of them are above the cache's threshold and come from the scope of the request.
+- **They share the time.** `Timeouts.Verifier` is one deadline for all checks of a request, so more matches never make a caller wait longer. A verifier that asks a model rarely does more than one check in 100 ms: raise the timeout, and `TotalPreProviderBudget` with it, or the setting does little.
+- **A verifier that fails or is too slow is not asked again** in the same request.
+- **The outcome names the match that was served.** When none is, it names the best one and says why that one was refused.
+- The default is 1, which makes the same store calls as before. A store of your own gives one match until it implements [`FindCandidatesAsync`](../abstractions/README.md#several-candidates), and so does a cache that hides its engine.
+
+### Numbers and negation
+
+An embedding model places "a plan for 5 users" and "a plan for 50 users" very close together, and "can I" next to "can I not". `NumberAndNegationVerifier` (`src/Semdis.Extensions.AI/Verification/`) refuses such semantic hits without a model call: with code `numbers_differ` when the numbers of the two questions are not the same in the same order, and with `negation_differs` when only one question has a negation. Set `Next` to a verifier of your own that decides about the rest:
+
+```csharp
+.UseHitVerifier(new NumberAndNegationVerifier { Next = myJudge })
+```
+
+`Next` is kept as long as this verifier, so it must not hold the user or a service of one request. It is off by default, and it knows little. **A hit that passes is not proven right:**
+
+- **English only for words.** Digits are compared in every language. The number words it knows are "two" to "twenty", the tens, "hundred", "thousand", "million" and "billion". It does not know "one". Negation in another language is not seen, so such a hit passes.
+- It does not see units ("5 mg" and "5 g"), "am" and "pm", names, or opposites ("enable" and "disable").
+- It can refuse a good hit ("1,000" and "1000", ".5" and "0.5", "one" and "1", "twenty five" and "25"). That costs one provider call, and then the question has its own entry.
 
 ### The age of a served answer
 
@@ -390,6 +424,7 @@ services.AddSemdisChat("faq", configure: chat => chat.Configure(o =>
 A hit that was stored more than six hours ago is not served. That request calls the provider once and its answer is stored, so the next one is served again. The request that meets the old answer waits for the provider: Semdis never refreshes in the background ([why](../../decisions/0012-serve-mode.md#amendment-of-2026-12-28-a-limit-on-the-age-of-a-served-answer)).
 
 - **It is not a time to live.** `EntryTimeToLive` is fixed when an answer is stored. `MaxServedAge` is checked when it is served, so it also applies to answers that are stored already, and you can change it while the application runs. It removes nothing.
+- **With [`MaxCandidates`](#more-than-one-match) above 1** a younger match that is a little less close is tried first.
 - **An old exact hit is replaced. An old semantic hit is not:** the fresh answer is stored under the new question, and the old entry stays until it expires.
 - **Choose it from real numbers.** `ChatCacheOutcome.MatchedEntryAge` is the age of the entry a request matched, in Observe mode too.
 - **Use minutes, not seconds.** The age is the clock of this process minus that of the store, so two servers whose clocks differ see it wrong by that difference.
@@ -416,6 +451,29 @@ To receive outcomes, implement `ISemdisChatObserver.OnOutcome(in ChatCacheOutcom
 The outcome intentionally has **no** tenant, scope, fingerprint or vector fields. The question is included only when `CaptureText` is on (see [telemetry](../telemetry/README.md)).
 
 With `CaptureText` on, a would-hit, served or rejected hit also carries `MatchedQuestion`: the cached question it matched, cut to `MaxCapturedChars`. Read it next to `Question` to judge whether the two ask the same thing before you turn Serve on. **It is the text of an earlier request from the same scope, so another user may have written it.** It is on the outcome only, never in metrics, traces or logs; if your observer writes it somewhere, protect that place like the cache itself.
+
+### Review samples
+
+In Observe mode a would-be hit has two answers: the cached one, and the fresh one that the caller got. With `CaptureReviewSamples` on, the outcome of a semantic would-hit carries both, with both questions and the similarity (`ChatCacheOutcome.Review`), so that a person or a model can decide whether the cached answer was right. The guide goes from there [to a threshold](../../guides/choosing-a-threshold.md#calibrate-with-your-own-traffic).
+
+- **It hands out the words of other users.** The cached question and answer come from an earlier request in the same scope, never from another scope. They are on the outcome only, never in metrics, traces or logs. But `ToString` prints them, so an observer that logs the whole outcome logs them too. Protect the place where you save samples like the cache itself.
+- **It is off by default and does not need `CaptureText`**, which also writes the question to a trace and a debug log.
+- **Each text is cut to `MaxCapturedChars`** (256 by default). Raise it to 4096, because an answer that is cut can mislead whoever checks it.
+- There is no sample for an exact hit, for an answer that the admission policy would not store (one that was cut off, for example), or in Serve mode.
+
+### Near misses
+
+`Similarity` tells how close a hit was. To see how close a *miss* was, set `NearMissFloor` below the threshold of the cache:
+
+```csharp
+services.AddSemdisChat("faq", configure: chat => chat.Configure(o => o.NearMissFloor = 0.6f));
+```
+
+A miss then has `NearMissSimilarity` when a cached question reached the floor, and the metric `semdis.chat.near_miss.similarity` collects these numbers. Many near misses just below the threshold mean that a lower threshold would find more. Whether those would be right is another question: see [choosing a threshold](../../guides/choosing-a-threshold.md#how-close-were-the-misses).
+
+- **It is still a miss.** The provider is called, the answer is stored, and nothing below the threshold is ever served.
+- **Which question it was** is in `NearMissQuestion`, only with `CaptureText` on. Like `MatchedQuestion` it may be another user's words, from the same scope. It is on the outcome only.
+- Off by default, and then the lookup is the same as before. With a database store, a lookup that finds only near misses can take longer. Without engine access to the cache none are reported.
 
 ### Removing a cached answer
 
@@ -551,7 +609,7 @@ Many reasoning models refuse a temperature, so for them only `UnsetTemperature =
 | Admission | `DefaultChatAdmissionPolicy`, `ChatAdmissionCandidate` | `src/Semdis.Extensions.AI/Admission/` |
 | Observation | `ChatCacheOutcome`, `ChatOutcomeKind`, `SemdisChatObserverBase`, `ChatEntryHandle` | `src/Semdis.Extensions.AI/Observation/` |
 | Sources | `IChatSourceProvider` (in `Interfaces/`), `ChatSourceContext` | `src/Semdis.Extensions.AI/Sources/` |
-| Verification | `IChatHitVerifier` (in `Interfaces/`), `ChatHitVerifierBase`, `ChatHitCandidate`, `ChatHitVerdict` | `src/Semdis.Extensions.AI/Verification/` |
+| Verification | `IChatHitVerifier` (in `Interfaces/`), `ChatHitVerifierBase`, `NumberAndNegationVerifier`, `ChatHitCandidate`, `ChatHitVerdict` | `src/Semdis.Extensions.AI/Verification/` |
 | Contracts | 25 interfaces | `src/Semdis.Extensions.AI/Interfaces/` |
 | Constants | `ChatConstants` (all defaults and names) | `src/Semdis.Extensions.AI/Constants/ChatConstants.cs` |
 

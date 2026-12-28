@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Semdis.Extensions.AI.Tests.Support;
 
 /// <summary>Wraps a real cache and counts every engine and embedder call. Exposes the stages like <c>SemdisCache</c> does.</summary>
@@ -66,6 +68,9 @@ internal sealed class SpyStore(ISemdisStore inner) : ISemdisStore
     /// <summary>Gets or sets a rewrite of every semantic lookup result, to play a store that returns odd similarities.</summary>
     public Func<CacheLookupResult, CacheLookupResult>? MapSimilar { get; set; }
 
+    /// <summary>Gets what each lookup of several candidates asked for.</summary>
+    public ConcurrentQueue<(int Count, float? Threshold)> CandidateCalls { get; } = [];
+
     public Action? OnTryStore { get; set; }
 
     /// <summary>
@@ -113,6 +118,12 @@ internal sealed class SpyStore(ISemdisStore inner) : ISemdisStore
     {
         Interlocked.Increment(ref _similar);
         return Through(StoreCall.Similar, () => SimilarAsync(scope, embedding, threshold, cancellationToken), cancellationToken);
+    }
+
+    public ValueTask<IReadOnlyList<CacheLookupResult>> FindCandidatesAsync(CacheScope scope, ReadOnlyMemory<float> embedding, int count, float? threshold = null, CancellationToken cancellationToken = default)
+    {
+        CandidateCalls.Enqueue((count, threshold));
+        return Through(StoreCall.Similar, () => inner.FindCandidatesAsync(scope, embedding, count, threshold, cancellationToken), cancellationToken);
     }
 
     public ValueTask<long> GetScopeVersionAsync(CacheScope scope, CancellationToken cancellationToken = default)

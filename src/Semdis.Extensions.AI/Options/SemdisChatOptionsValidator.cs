@@ -14,7 +14,7 @@ public class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
     }
 
     /// <summary>Initializes a new instance of the <see cref="SemdisChatOptionsValidator"/> class that also checks the options against their cache.</summary>
-    /// <param name="cacheSimilarityThreshold">The similarity threshold of the cache; <c>ServeSimilarityThreshold</c> cannot be below it.</param>
+    /// <param name="cacheSimilarityThreshold">The similarity threshold of the cache; <c>ServeSimilarityThreshold</c> cannot be below it, and <c>NearMissFloor</c> must be.</param>
     public SemdisChatOptionsValidator(float cacheSimilarityThreshold) => _cacheSimilarityThreshold = cacheSimilarityThreshold;
 
     /// <inheritdoc/>
@@ -58,6 +58,11 @@ public class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
             failures.Add($"{prefix}: ReplayChunkChars must be in [{ChatConstants.Limits.MinReplayChunkChars}, {ChatConstants.Limits.MaxReplayChunkChars}].");
         }
 
+        if (options.MaxCandidates is < ChatConstants.Limits.MinCandidates or > ChatConstants.Limits.MaxCandidates)
+        {
+            failures.Add($"{prefix}: MaxCandidates must be in [{ChatConstants.Limits.MinCandidates}, {ChatConstants.Limits.MaxCandidates}].");
+        }
+
         if (options.ServeSimilarityThreshold is { } serve)
         {
             if (serve is <= 0f or > 1f || float.IsNaN(serve))
@@ -68,6 +73,19 @@ public class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
             {
                 // The cache never returns a hit below its own threshold, so a lower value would silently do nothing.
                 failures.Add($"{prefix}: ServeSimilarityThreshold ({serve.ToString(System.Globalization.CultureInfo.InvariantCulture)}) cannot be below the cache's similarity threshold ({cache.ToString(System.Globalization.CultureInfo.InvariantCulture)}).");
+            }
+        }
+
+        if (options.NearMissFloor is { } nearMiss)
+        {
+            if (nearMiss is <= 0f or > 1f || float.IsNaN(nearMiss))
+            {
+                failures.Add($"{prefix}: NearMissFloor must be in (0, 1].");
+            }
+            else if (_cacheSimilarityThreshold is { } cache && nearMiss >= cache)
+            {
+                // Everything at or above the threshold is a hit, so nothing would ever be reported.
+                failures.Add($"{prefix}: NearMissFloor ({nearMiss.ToString(System.Globalization.CultureInfo.InvariantCulture)}) must be below the cache's similarity threshold ({cache.ToString(System.Globalization.CultureInfo.InvariantCulture)}).");
             }
         }
 

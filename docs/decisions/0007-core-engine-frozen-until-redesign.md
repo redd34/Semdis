@@ -11,7 +11,7 @@ The redesign was proposed as five small steps in [issue 42](https://github.com/r
 | Step | State |
 |---|---|
 | 1. Faster scan | Done as the opt-in two-step index ([ADR 0018](0018-two-step-index-is-opt-in-and-exact.md)). For very large scopes there is also the opt-in HNSW index ([ADR 0031](0031-hnsw-index-is-opt-in-and-keeps-its-graph-whole.md)) |
-| 2. Better match checks: several candidates, outside the lock, with the question text | The store can return several candidates (the fourth change below), so a caller can check them outside the lock with the question text. Nothing in Semdis does that yet |
+| 2. Better match checks: several candidates, outside the lock, with the question text | The store can return several candidates (the fourth change below), so a caller can check them outside the lock with the question text. The chat middleware does that in Serve mode with `MaxCandidates` ([ADR 0012](0012-serve-mode.md#amendment-of-2026-12-28-more-than-one-match-and-a-refused-semantic-hit)). `IMatchGuard` still runs under the lock |
 | 3. Scans that do not block writers | Open. Measure again first |
 | 4. Exact entry limits and capacity for each tenant | Capacity for each tenant is done, as an opt-in cap ([ADR 0030](0030-a-tenant-share-is-a-cap-not-a-reservation.md)). Limits that are exact under concurrent writes are open |
 | 5. Smaller contracts: in-memory bookkeeping out of `CacheEntry` | Open. It should land before 1.0 |

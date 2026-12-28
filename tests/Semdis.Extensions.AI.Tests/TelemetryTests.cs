@@ -40,6 +40,7 @@ public sealed class TelemetryTests
             ["semdis.chat.lookup.duration"] = "s",
             ["semdis.chat.embedding.duration"] = "s",
             ["semdis.chat.similarity"] = "1",
+            ["semdis.chat.near_miss.similarity"] = "1",
             ["semdis.chat.admissions"] = "{entry}",
             ["semdis.chat.fallbacks"] = "{event}",
             ["semdis.chat.provider.errors"] = "{error}",

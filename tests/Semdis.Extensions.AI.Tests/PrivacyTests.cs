@@ -92,6 +92,40 @@ public sealed class PrivacyTests
     }
 
     [Fact]
+    public async Task The_question_of_a_near_miss_reaches_observers_only_and_only_with_CaptureText()
+    {
+        using Rig rig = CreateRig(captureText: false);
+        await rig.SendAsync(CanaryQuestion + " asked"); // stored while nothing is captured
+        rig.Embedder.FixedVector = [0.9f, 0.27182f, 0.14142f, 0.17320f, 0.22360f, 0.26457f, 0.28284f, 0.30000f]; // a similarity of 0.88 to the sentinel, below the threshold of 0.9
+        rig.Options.Set(new SemdisChatOptions { NearMissFloor = 0.5f }, rig.Name);
+        await rig.SendAsync("another wording");
+        await rig.Store.RemoveAsync(rig.ScopeFor("another wording", tenant: CanaryTenant, authorization: CanaryAuth), rig.Observer.Outcomes[1].StoredEntry!.EntryId, TestContext.Current.CancellationToken);
+
+        rig.Options.Set(new SemdisChatOptions { NearMissFloor = 0.5f, CaptureText = true }, rig.Name);
+        await rig.SendAsync("another wording");
+
+        Assert.NotNull(rig.Observer.Outcomes[1].NearMissSimilarity);
+        Assert.Null(rig.Observer.Outcomes[1].NearMissQuestion);
+        Assert.Equal(CanaryQuestion + " asked", rig.Observer.Outcomes[2].NearMissQuestion);
+        Assert.DoesNotContain(Harvest(rig), text => text.Contains(CanaryQuestion, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_review_sample_reaches_observers_only_never_logs_traces_or_metrics()
+    {
+        using Rig rig = CreateRig(captureText: false);
+        rig.Inner.Respond = n => new ChatResponse(new ChatMessage(ChatRole.Assistant, "CANARY-ANSWER " + n)) { FinishReason = ChatFinishReason.Stop };
+        rig.Options.Set(new SemdisChatOptions { CaptureReviewSamples = true }, rig.Name);
+        await rig.SendAsync(CanaryQuestion + " asked");
+
+        await rig.SendAsync(CanaryQuestion + " asked again"); // the sentinel vector is identical, so this is a semantic would-hit
+
+        Assert.Equal(("CANARY-ANSWER 2", "CANARY-ANSWER 1"), (rig.Observer.Outcomes[1].Review?.Answer, rig.Observer.Outcomes[1].Review?.MatchedAnswer));
+        Assert.Null(rig.Observer.Outcomes[1].MatchedQuestion); // CaptureText is still off
+        Assert.DoesNotContain(Harvest(rig), text => text.Contains("CANARY", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Warning_logs_have_exception_type_not_message()
     {
         using Rig rig = CreateRig(captureText: false);

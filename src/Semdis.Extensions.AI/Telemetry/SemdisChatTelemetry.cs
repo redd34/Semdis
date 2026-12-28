@@ -43,6 +43,9 @@ public static class SemdisChatTelemetry
     internal static readonly Histogram<double> Similarity = Meter.CreateHistogram(
         ChatConstants.Telemetry.Metrics.Similarity, ChatConstants.Telemetry.Units.One, ChatConstants.Telemetry.Descriptions.Similarity, advice: Advice(ChatConstants.Telemetry.Buckets.Similarity));
 
+    internal static readonly Histogram<double> NearMissSimilarity = Meter.CreateHistogram(
+        ChatConstants.Telemetry.Metrics.NearMissSimilarity, ChatConstants.Telemetry.Units.One, ChatConstants.Telemetry.Descriptions.NearMissSimilarity, advice: Advice(ChatConstants.Telemetry.Buckets.NearMissSimilarity));
+
     internal static readonly Counter<long> Admissions = Meter.CreateCounter<long>(ChatConstants.Telemetry.Metrics.Admissions, ChatConstants.Telemetry.Units.Entry, ChatConstants.Telemetry.Descriptions.Admissions);
 
     internal static readonly Counter<long> Fallbacks = Meter.CreateCounter<long>(ChatConstants.Telemetry.Metrics.Fallbacks, ChatConstants.Telemetry.Units.Event, ChatConstants.Telemetry.Descriptions.Fallbacks);

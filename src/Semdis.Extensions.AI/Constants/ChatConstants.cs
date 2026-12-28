@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Semdis.Extensions.AI.Options;
 
 namespace Semdis.Extensions.AI.Constants;
@@ -32,6 +33,7 @@ internal static class ChatConstants
             internal const bool RequireFinishReasonStop = true;
             internal const int MaxCapturedChars = 256;
             internal const int ReplayChunkChars = 32;
+            internal const int MaxCandidates = 1;
             internal static readonly TimeSpan LogThrottle = TimeSpan.FromSeconds(30);
         }
 
@@ -72,6 +74,8 @@ internal static class ChatConstants
         internal const int MaxCapturedChars = 4096;
         internal const int MinReplayChunkChars = 1;
         internal const int MaxReplayChunkChars = 4096;
+        internal const int MinCandidates = 1;
+        internal const int MaxCandidates = 8;
         internal const int MaxRejectionCodeChars = 64;
 
         /// <summary>The most characters and places that the citations of one answer may take together while they are collected. A cache saves far less.</summary>
@@ -158,7 +162,94 @@ internal static class ChatConstants
 
             /// <summary>The option limits the age, and the entry does not say when it was stored.</summary>
             internal const string AgeUnknown = "age_unknown";
+
+            /// <summary>The two questions do not have the same numbers in the same order.</summary>
+            internal const string NumbersDiffer = "numbers_differ";
+
+            /// <summary>Only one of the two questions has a negation.</summary>
+            internal const string NegationDiffers = "negation_differs";
         }
+    }
+
+    /// <summary>What the check for numbers and negation reads in a question.</summary>
+    internal static class QuestionWords
+    {
+        /// <summary>
+        /// A number or a word. A sign counts only when no letter or digit is before it, so <c>gpt-4</c> and <c>2024-01-02</c> have none. A currency sign can
+        /// follow it (<c>-$5</c>). A point or comma in front (<c>.5</c>) counts under the same rule, but not after another one, so <c>...5</c> is 5.
+        /// </summary>
+        internal const string TokenPattern = @"(?:(?<![\p{L}\p{N}])[-\u2212]\p{Sc}?)?(?:(?<![\p{L}\p{N}.,])[.,])?\d+(?:[.,]\d+)*|\p{L}+(?:['\u2019]\p{L}+)*";
+        internal const int TokenTimeoutMilliseconds = 100;
+        internal const char Apostrophe = '\'';
+        internal const char CurlyApostrophe = '\u2019';
+        internal const char Minus = '-';
+        internal const char MinusSign = '\u2212';
+
+        /// <summary>The end of <c>isn't</c>, <c>can't</c> and the like.</summary>
+        internal const string NegationEnding = "n't";
+
+        /// <summary>
+        /// Number words and what they are compared as. "One" and "second" are left out, because they often are not numbers. The large ones stay words,
+        /// so that "5 million" is not "5 billion".
+        /// </summary>
+        internal static readonly FrozenDictionary<string, string> Numbers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["two"] = "2",
+            ["three"] = "3",
+            ["four"] = "4",
+            ["five"] = "5",
+            ["six"] = "6",
+            ["seven"] = "7",
+            ["eight"] = "8",
+            ["nine"] = "9",
+            ["ten"] = "10",
+            ["eleven"] = "11",
+            ["twelve"] = "12",
+            ["thirteen"] = "13",
+            ["fourteen"] = "14",
+            ["fifteen"] = "15",
+            ["sixteen"] = "16",
+            ["seventeen"] = "17",
+            ["eighteen"] = "18",
+            ["nineteen"] = "19",
+            ["twenty"] = "20",
+            ["thirty"] = "30",
+            ["forty"] = "40",
+            ["fifty"] = "50",
+            ["sixty"] = "60",
+            ["seventy"] = "70",
+            ["eighty"] = "80",
+            ["ninety"] = "90",
+            ["hundred"] = "hundred",
+            ["thousand"] = "thousand",
+            ["million"] = "million",
+            ["billion"] = "billion",
+        }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Words that negate a question. The second half is what people type without the apostrophe.</summary>
+        internal static readonly FrozenSet<string> Negations = new[]
+        {
+            "not",
+            "no",
+            "never",
+            "without",
+            "cannot",
+            "neither",
+            "nor",
+            "none",
+            "nothing",
+            "nobody",
+            "dont",
+            "cant",
+            "wont",
+            "isnt",
+            "arent",
+            "doesnt",
+            "didnt",
+            "shouldnt",
+            "couldnt",
+            "wouldnt",
+        }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>The additional properties that mark a served response.</summary>
@@ -324,6 +415,7 @@ internal static class ChatConstants
             internal const string LookupDuration = "semdis.chat.lookup.duration";
             internal const string EmbeddingDuration = "semdis.chat.embedding.duration";
             internal const string Similarity = "semdis.chat.similarity";
+            internal const string NearMissSimilarity = "semdis.chat.near_miss.similarity";
             internal const string Admissions = "semdis.chat.admissions";
             internal const string Fallbacks = "semdis.chat.fallbacks";
             internal const string ProviderErrors = "semdis.chat.provider.errors";
@@ -356,6 +448,7 @@ internal static class ChatConstants
             internal const string LookupDuration = "Cache lookup duration.";
             internal const string EmbeddingDuration = "Question embedding duration.";
             internal const string Similarity = "Similarity of semantic would-hits.";
+            internal const string NearMissSimilarity = "Similarity of the closest cached question below the threshold, on a miss.";
             internal const string Admissions = "Admission decisions.";
             internal const string Fallbacks = "Cache-side stages that fell back to the provider.";
             internal const string ProviderErrors = "Provider exceptions (propagated unchanged).";
@@ -429,6 +522,20 @@ internal static class ChatConstants
                 0.98,
                 0.99,
                 1.0,
+            ];
+
+            // Lower than those of the hits, because a near miss is below the threshold.
+            internal static readonly double[] NearMissSimilarity =
+            [
+                0.50,
+                0.60,
+                0.65,
+                0.70,
+                0.75,
+                0.80,
+                0.85,
+                0.90,
+                0.95,
             ];
         }
 

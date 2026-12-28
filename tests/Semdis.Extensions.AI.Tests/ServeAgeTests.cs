@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using Semdis.Abstractions.Stores;
+using Semdis.Extensions.AI.Verification;
 using Semdis.Stores;
 
 namespace Semdis.Extensions.AI.Tests;
@@ -66,6 +67,34 @@ public sealed class ServeAgeTests
         rig.Options.Set(new SemdisChatOptions { Mode = SemdisChatMode.Serve, MaxServedAge = s_max }, rig.Name);
         await rig.SendAsync(Paraphrase);
         Assert.Equal((ChatOutcomeKind.HitRejected, "age_unknown"), (rig.Observer.Outcomes[2].Kind, rig.Observer.Outcomes[2].RejectionCode));
+    }
+
+    // The best match being young says nothing about the next one.
+    [Fact]
+    public async Task A_runner_up_past_the_limit_is_not_served_when_the_young_best_match_is_refused()
+    {
+        var verifier = new ScriptedVerifier { Script = (hit, _) => new ValueTask<ChatHitVerdict>(hit.CachedQuestion == "young" ? ChatHitVerdict.Reject("not_this_one") : ChatHitVerdict.Accept) };
+        using Rig rig = Rig.Serve(
+            o =>
+            {
+                o.MaxServedAge = s_max;
+                o.MaxCandidates = 3;
+            },
+            deps: d => d.Verifier = verifier,
+            store: b => b.UseStore(new ClockedStoreFactory(_storeTime)));
+        rig.Embedder.FixedVector = [1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f];
+        await rig.Store.StoreAsync(rig.ScopeFor(Q), "old", new CachedResponse("old answer"), new float[] { 0.95f, 0.31f, 0f, 0f, 0f, 0f, 0f, 0f }, cancellationToken: TestContext.Current.CancellationToken);
+        Advance(rig, s_max);
+        await rig.Store.StoreAsync(rig.ScopeFor(Q), "young", new CachedResponse("young answer"), new float[] { 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f }, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal("old answer", (await rig.SendAsync(Q)).Text); // just young enough
+
+        Advance(rig, TimeSpan.FromSeconds(1));
+        Assert.Equal("answer 1", (await rig.SendAsync(Q)).Text);
+
+        ChatCacheOutcome refused = rig.Observer.Outcomes[1];
+        Assert.Equal((ChatOutcomeKind.HitRejected, "not_this_one", ChatAdmissionResult.Stored), (refused.Kind, refused.RejectionCode, refused.Admission));
+        Assert.Equal(TimeSpan.FromSeconds(1), refused.MatchedEntryAge); // still the best match
+        Assert.Equal(3, verifier.Calls); // the old one was not even checked the second time
     }
 
     [Fact]

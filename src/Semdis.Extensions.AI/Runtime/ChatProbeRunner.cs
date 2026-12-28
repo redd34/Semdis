@@ -179,22 +179,36 @@ public class ChatProbeRunner : IChatProbeRunner
 
         // P5: semantic lookup.
         probeToken.ThrowIfCancellationRequested();
-        (StageStatus similarStatus, CacheLookupResult similar, Exception? similarError) = await LookupAsync(
-            rt, p, ChatConstants.Stages.Semantic, timeouts.SemanticLookup, ct => store.FindSimilarAsync(cacheScope, vector, cancellationToken: ct), probeToken, callerToken).ConfigureAwait(false);
+        int count = p.Settings.Mode == SemdisChatMode.Serve ? options.MaxCandidates : 1; // only Serve can refuse a match and take the next
+        float? nearMissFloor = options.NearMissFloor is { } value && value < store.SimilarityThreshold ? value : null;
+        (StageStatus similarStatus, IReadOnlyList<CacheLookupResult> similar, Exception? similarError) = await LookupAsync(
+            rt, p, ChatConstants.Stages.Semantic, timeouts.SemanticLookup, ct => FindSimilarAsync(store, cacheScope, vector, count, nearMissFloor, ct), probeToken, callerToken).ConfigureAwait(false);
         if (similarStatus != StageStatus.Ok)
         {
             StageFailure(rt, p, probe, ChatConstants.Stages.Semantic, similarStatus, similarError, timeouts.SemanticLookup, reported: true);
             return;
         }
 
-        if (similar.IsHit && !TooLongForSemantic(options, question, similar))
+        CacheLookupResult[] found = [.. similar.Where(match => match.IsHit && !TooLongForSemantic(options, question, match))];
+        CacheLookupResult[] matches = nearMissFloor is null ? found : [.. found.Where(match => match.Similarity >= store.SimilarityThreshold)];
+        if (matches.Length > 0)
         {
-            SetHit(rt, probe, ChatOutcomeKind.WouldHitSemantic, similar);
+            SetHit(rt, probe, ChatOutcomeKind.WouldHitSemantic, matches[0]);
+            probe.RunnersUp = matches[1..];
             return;
         }
 
+        // What is left is below the threshold: it is reported and never served. Without a floor the comparison is always false.
+        probe.NearMiss = found.FirstOrDefault(match => match.Similarity >= nearMissFloor);
         probe.Kind = ChatOutcomeKind.WouldMiss;
     }
+
+    // One match above the threshold is the plain lookup, which every store has and which costs the least.
+    private static async ValueTask<IReadOnlyList<CacheLookupResult>> FindSimilarAsync(
+        ISemdisStore store, CacheScope scope, ReadOnlyMemory<float> vector, int count, float? nearMissFloor, CancellationToken cancellationToken) =>
+        count == 1 && nearMissFloor is null
+            ? [await store.FindSimilarAsync(scope, vector, cancellationToken: cancellationToken).ConfigureAwait(false)]
+            : await store.FindCandidatesAsync(scope, vector, count, nearMissFloor, cancellationToken).ConfigureAwait(false);
 
     // The degraded path for caches that do not expose their stages: one combined deadline, and admission embeds again.
     private static async Task DegradedAsync(IChatRuntime rt, PreparedChatRequest p, ChatProbe probe, SemdisScope scope, CancellationToken probeToken, CancellationToken callerToken)
@@ -248,14 +262,7 @@ public class ChatProbeRunner : IChatProbeRunner
     private static void SetHit(IChatRuntime rt, ChatProbe probe, ChatOutcomeKind kind, CacheLookupResult result)
     {
         probe.Kind = kind;
-        probe.MatchKind = result.MatchKind;
-        probe.Similarity = result.Similarity;
-        probe.EntryId = result.Entry?.Id;
-        probe.Entry = result.Entry;
-
-        // Read once, so that the probe and the handler cannot disagree. The clock of the store may be ahead of this one.
-        TimeSpan? age = rt.TimeProvider.GetUtcNow() - result.Entry?.CreatedAt;
-        probe.EntryAge = age < TimeSpan.Zero ? TimeSpan.Zero : age;
+        probe.UseMatch(result, rt.TimeProvider.GetUtcNow()); // the age is read once, so that the probe and the handler cannot disagree
     }
 
     // A stage under a deadline token. Raced, a call that goes asynchronous is also abandoned when the token is cancelled: the token is released only once

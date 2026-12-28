@@ -53,6 +53,7 @@ public class SemdisChatTimeouts
 
     /// <summary>
     /// Gets or sets the deadline for the hit verifier in <see cref="SemdisChatMode.Serve"/>. It runs inside <see cref="TotalPreProviderBudget"/>, so the verifier gets the smaller of this value and the time still left in that budget.
+    /// It is one deadline for all the matches of a request that are checked (<see cref="SemdisChatOptions.MaxCandidates"/>), not one for each.
     /// </summary>
     public TimeSpan Verifier { get; set; } = ChatConstants.Defaults.Timeouts.Verifier;
 }
