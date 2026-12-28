@@ -220,7 +220,7 @@ A store is always admitted, with two exceptions: the estimated size is above the
 Other details worth knowing:
 
 - The embedding is copied into a new unit-length array. The caller's array or span is never kept and never changed.
-- Entry ids come from `Guid.CreateVersion7()`.
+- Entry ids come from `Guid.CreateVersion7` with the time of the configured `TimeProvider`.
 - Tags are checked by `NormalizeTags`: each 1 to 128 chars with no leading or trailing white space, de-duplicated ordinally, at most 16 unique.
 - Time to live: the entry value wins, `null` uses the store default, `Infinite` means never. The expiry is stored as a timestamp of the configured `TimeProvider` (`long.MaxValue` is never). A lifetime too long for the clock range counts as never expiring.
 - Replacing an entry with the same key reuses the slot, so nothing is reshuffled.

@@ -499,8 +499,9 @@ public async ValueTask<StoreResult> TryStoreAsync(
     CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
 {
     float[] unit = EmbeddingValidator.CreateNormalizedCopy(embedding.Span, _dimensions, nameof(embedding));
+    DateTimeOffset now = _timeProvider.GetUtcNow();
     // ... insert the row, compare options?.ExpectedScopeVersion in the same transaction ...
-    var entry = new CacheEntry(Guid.CreateVersion7(), scope, question, response, options?.Tags, expiresAt);
+    var entry = new CacheEntry(Guid.CreateVersion7(now), scope, question, response, options?.Tags, expiresAt);
     return StoreResult.Stored(entry, estimatedBytes: 0);   // or Replaced, RejectedStaleScope(), RejectedTooLarge(bytes)
 }
 ```

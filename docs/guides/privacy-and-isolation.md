@@ -57,7 +57,7 @@ Details: [Serve mode](../components/chat-middleware/README.md#serve-mode).
 
 ### Erase a tenant
 
-`RemoveTenantAsync` removes every cached answer of a tenant from one cache, over all its scopes. It also reaches the answers that the chat middleware wrote. An answer that `GetOrCreateAsync` or the chat middleware is computing when you call it is not stored afterwards.
+`RemoveTenantAsync` removes every cached answer of a tenant from one cache, over all its scopes. It also reaches the answers that the chat middleware wrote. An answer that `GetOrCreateAsync` is computing when you call it is not stored afterwards.
 
 ```csharp
 int removed = 0;
@@ -70,6 +70,7 @@ foreach (string name in caches.Names)   // caches is the ISemdisCacheProvider
 - **Only the in-memory store supports it today.** With PostgreSQL, Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB or SQLite the call throws `NotSupportedException` and removes nothing. There, set a time to live, keep personal answers out of the cache, and know that dropping everything means clearing the tables of the cache while no process uses it.
 - **Call it in every process.** Each process has its own in-memory cache.
 - **Pass the id exactly as your scopes have it.** If you [key your tenant ids](#hide-tenant-ids-from-someone-who-reads-the-database), pass the keyed id. `0` means that nothing was found, and that is also the answer to a wrong id.
+- **A chat request that has only just begun can still be stored.** The chat middleware refuses a late answer once it has read the scope version, which it does right after your scope resolver. In Observe mode, the default, the model call starts at the same time as the resolver. To be sure, stop the traffic of the tenant first, or call it again when those requests have ended.
 - **Answers you compute yourself** and store with `SetAsync` after the call are stored, unless you pass the scope version you read before you computed them ([late-write protection](../components/abstractions/README.md#late-write-protection-in-practice)).
 - **If it throws, call it again.** A part of the answers can be gone and the rest can still be read.
 - It does not reach copies outside the cache, such as your logs or your provider's. The tenant id itself can stay in the memory of the process until it restarts.

@@ -17,9 +17,14 @@ public interface ISemdisCache
 
     /// <summary>
     /// Removes every cached answer of a tenant from this cache, over all its scopes, also those that the chat middleware wrote. An answer that
-    /// <c>GetOrCreateAsync</c> or the chat middleware is computing when the call begins is not stored afterwards.
+    /// <c>GetOrCreateAsync</c> is computing when the call begins is not stored afterwards.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// The same holds for the chat middleware once it has read the scope version, which it does right after the scope resolver. In Observe mode
+    /// the model call starts at the same time as the resolver, so the answer to a chat request that has only just begun can still be stored. To
+    /// be sure, stop the traffic of the tenant first, or call this again when those requests have ended.
+    /// </para>
     /// <para>
     /// An answer that you compute yourself and store with <see cref="ISemdisScopedCache.SetAsync"/> after the call is new to the cache and is
     /// stored, unless you pass the scope version you read before you computed it (<see cref="Caching.CacheEntryOptions.ExpectedScopeVersion"/>).

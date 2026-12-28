@@ -45,6 +45,7 @@ Rejected:
 ## Consequences
 
 - **Other tenants can lose a cache fill.** Raising the floor also changes the tokens of their scopes that hold no entries. An answer that is on its way to such a scope is not stored, once. No entry of theirs is touched.
+- **A chat request that has only just begun can still be stored.** In Observe mode the model call starts at the same time as the probe, and the probe reads the scope version only after the scope resolver. An erase between the two is not seen. An application that must be sure stops the traffic of the tenant first, or makes the call again when those requests have ended. In Serve mode the model call waits for the probe, so this cannot happen.
 - **Each cache and each process is separate.** The call covers one named cache. In-memory caches are one for each process, so every process has to make the call.
 - **`RemoveScope` clears a scope in one step**, so lookups of that scope wait until it is done.
 - The tenant id itself can stay in the memory of the process, in the names of empty scopes.
