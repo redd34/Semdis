@@ -53,7 +53,7 @@ services.AddChatClient(sp => innerClient)
 - `UseSemdis(ISemdisCache cache, Action<ISemdisChatBuilder> configure)` is the no-DI path. Options are fixed when the pipeline is built (no reload), and `configure` is required because it must supply a scope resolver.
 - `AddSemdisOutcomeObserver<T>()` registers an observer that applies to every Semdis chat client.
 
-Check the exact overloads in `src/Semdis.Extensions.AI/SemdisChatClientBuilderExtensions.cs`. The root `README.md` has a longer example. The sample project (`samples/Semdis.Sample`) does not use the chat middleware.
+Check the exact overloads in `src/Semdis.Extensions.AI/SemdisChatClientBuilderExtensions.cs`. The root `README.md` has a longer example. To see a cached chat answer without an API key, run `dotnet run --project samples/Semdis.Sample`: it asks a made-up model the same question twice, in other words, in Serve mode.
 
 ### Where it goes in the pipeline
 

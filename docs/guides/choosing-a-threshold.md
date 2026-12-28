@@ -150,14 +150,57 @@ Options, all optional:
 
 The first run downloads about 90 MB (all-MiniLM-L6-v2), 130 MB (bge-small-en-v1.5) or 600 MB (gte-modernbert-base), plus 42 MB of dataset. Later runs are offline.
 
-**Your own traffic is the best dataset.** Run Observe mode with `CaptureText` on for a while, collect the pairs that would have hit (`Question` and `MatchedQuestion` on the [outcome](../components/chat-middleware/README.md#observers-and-outcomes)), label a few hundred by hand (same question or not), and pass them with `--data`. These are real users' words: keep the file as safe as the cache, and turn `CaptureText` off again. The tables then describe your users, not Quora's.
+**Your own traffic is the best dataset.** Run Observe mode with `CaptureText` on for a while, collect the pairs that would have hit (`Question` and `MatchedQuestion` on the [outcome](../components/chat-middleware/README.md#observers-and-outcomes)), label a few hundred by hand (same question or not), and pass them with `--data`. These are real users' words: keep the file as safe as the cache, and turn `CaptureText` off again. The tables then describe your users, not Quora's. To get one threshold from the same labels, without running a model again, see the next section.
 
 **Another model.** For another BERT or ModernBERT ONNX model, add an `EmbeddingModel` entry (repository, revision, checksums, tokenizer, dimensions, token limit, pooling, and similarities its authors publish) in `eval/Semdis.Eval/EmbeddingModel.cs` and its constants. For a hosted model, such as an OpenAI or Azure OpenAI embedding model, replace the `OnnxEmbeddingGenerator` in `eval/Semdis.Eval/Program.cs` with that provider's `IEmbeddingGenerator<string, Embedding<float>>` from its Microsoft.Extensions.AI package. The experiments take any embedder. This was left out on purpose: it needs a key and costs money per run.
+
+## Calibrate with your own traffic
+
+`ThresholdCalibrator` (`src/Semdis/Calibration/`) reads would-be hits that you checked by hand, and returns the lowest threshold at which wrong hits are rare enough. Rare enough is a number you choose.
+
+1. **Collect.** Run Observe mode with `CaptureText` on and a low threshold, such as 0.80. In an [observer](../components/chat-middleware/README.md#observers-and-outcomes), save `Question`, `MatchedQuestion` and `Similarity` of outcomes with the kind `WouldHitSemantic`. Leave out exact hits. Save every one, or a random share of them, over a week or two, not from one short burst. Keep the repeats.
+2. **Label.** For each pair, decide whether the stored answer also answers the new question. Label the whole random sample, also the easy ones. A pair that comes up again needs no second look, but it stays in the list each time.
+3. **Calibrate.** Pass the labels, the threshold the cache had, and the highest wrong rate you accept:
+
+   ```csharp
+   LabelledMatch[] labels = [.. checkedPairs.Select(pair => new LabelledMatch(pair.Similarity, pair.IsRight))];
+   ThresholdCalibration result = new ThresholdCalibrator().Calibrate(labels, observedThreshold: 0.80f, maxWrongRate: 0.02);
+   Console.WriteLine(result.Status switch
+   {
+       ThresholdCalibrationStatus.Found => $"Serve from {result.Threshold}: at most {result.WrongRateUpperBound:P1} wrong, keeps {result.HitsKept:P0} of the hits",
+       ThresholdCalibrationStatus.NotEnoughData => $"Label at least {result.MatchesNeeded} would-be hits; you have {result.Matches}",
+       _ => "No threshold could be shown to be safe: too many hits were wrong, or more labels are needed",
+   });
+   ```
+
+4. **Use it.** Set the result as `ServeSimilarityThreshold`, and leave the cache's own `SimilarityThreshold` as it is. If you use the cache without the chat middleware, the result is your `SimilarityThreshold`.
+
+**What the result means.** The wrong rate is the number of wrong hits divided by all hits by meaning at or above the threshold. It is not a share of all requests. If your labels are a random sample, the chance that the true wrong rate at the returned threshold is above your limit is at most 5%. Pass `confidence` to change that.
+
+**How many labels you need** when none of them is wrong, at 95%:
+
+| Observed threshold | At most 1% wrong | 2% | 5% | 10% |
+|---|---:|---:|---:|---:|
+| 0.70 | 637 | 317 | 125 | 61 |
+| 0.80 | 597 | 297 | 117 | 57 |
+| 0.90 | 528 | 263 | 104 | 51 |
+
+These count the hits at or above the threshold that is returned, so you usually need more in total. Wrong hits also raise the number. For 0.80 and a limit of 2%, 500 hits may have 1 wrong one, 1,000 may have 8, and 2,000 may have 23. The calibrator is careful, because it tries many thresholds and corrects for that ([ADR 0033](../decisions/0033-the-calibrator-corrects-for-trying-many-thresholds.md)). With more labels it can return a lower threshold and keep more hits.
+
+**It is only as good as the labels.** The calibrator cannot check these points:
+
+- **The sample is random.** If you label only the pairs that look doubtful, or only the clear ones, the result means nothing.
+- **Repeats are kept.** The wrong rate counts every hit, and a popular wrong pair is wrong each time it is served. If it came up 100 times in the sample, pass it 100 times. Without the repeats, an unsafe threshold can look safe.
+- **The matches are independent.** Matches from one short burst often have one cause, such as an outage that everybody asks about. A random sample from a longer time avoids that.
+- **The labels are right.** A wrong label moves the result up or down.
+- **The future looks like the sample.** Calibrate again after a change of model, prompt, knowledge or traffic.
+- **Observe is not exactly Serve.** In Observe a would-be hit stores nothing, so a low threshold also changes what is in the cache. In Serve, with the higher threshold, more answers are stored and other matches appear. Treat the result as a good estimate, and keep checking a sample of what is served.
 
 ## Related
 
 - [Project README: choosing the match threshold](../../README.md#choosing-the-match-threshold)
 - [Chat middleware: Serve mode and the hit verifier](../components/chat-middleware/README.md)
 - [Plugging in your own embedder](../extending/embedders.md)
+- [ADR 0033: the calibrator corrects for trying many thresholds](../decisions/0033-the-calibrator-corrects-for-trying-many-thresholds.md)
 - [Benchmarks](../engineering/benchmarks.md)
 - [Guides](README.md)

@@ -2,7 +2,7 @@
 
 **What this is:** how the `Semdis` package plugs into a .NET application: `AddSemdis`, named caches, the two builders, how options are layered, how a cache is composed from its parts, how the embedder is chosen, which services you can replace, and what is checked at startup. Read it when you wire Semdis into `Program.cs`, when you want to swap a part (embedder, eviction policy, and so on), or before you add a new storage provider.
 
-All code is in `src/Semdis/`. The folders follow the namespaces: `DependencyInjection/`, `Composition/`, `Stores/`, `Embeddings/`, `Telemetry/`, `Sweeping/`, `Resilience/`, `Concurrency/`, `Interfaces/` and `Constants/`. (The separate `Semdis.Testing` kit has its own namespaces `Semdis.Testing.Conformance`, `Semdis.Testing.Constants` and `Semdis.Testing.Interfaces`.) The exceptions are `SemdisServiceCollectionExtensions.cs` (`AddSemdis`), `SemdisMetricsBuilderExtensions.cs` (`AddMetrics`), `SemdisSweeperBuilderExtensions.cs` (`AddSweeper`) and `SemdisCircuitBreakerBuilderExtensions.cs` (`AddCircuitBreaker`) in `src/Semdis/DependencyInjection/`, which use the namespace `Microsoft.Extensions.DependencyInjection` so that they show up in IntelliSense next to every other `AddX` method (a documented, suppressed IDE0130 warning).
+All code is in `src/Semdis/`. The folders follow the namespaces: `DependencyInjection/`, `Composition/`, `Stores/`, `Embeddings/`, `Telemetry/`, `Sweeping/`, `Resilience/`, `Concurrency/`, `Calibration/`, `Interfaces/` and `Constants/`. (The separate `Semdis.Testing` kit has its own namespaces `Semdis.Testing.Conformance`, `Semdis.Testing.Constants` and `Semdis.Testing.Interfaces`.) The exceptions are `SemdisServiceCollectionExtensions.cs` (`AddSemdis`), `SemdisMetricsBuilderExtensions.cs` (`AddMetrics`), `SemdisSweeperBuilderExtensions.cs` (`AddSweeper`) and `SemdisCircuitBreakerBuilderExtensions.cs` (`AddCircuitBreaker`) in `src/Semdis/DependencyInjection/`, which use the namespace `Microsoft.Extensions.DependencyInjection` so that they show up in IntelliSense next to every other `AddX` method (a documented, suppressed IDE0130 warning).
 
 ## Quick start
 
@@ -366,7 +366,8 @@ Mistakes should surface when the app starts, not on the first user request. Thre
 | `Sweeping/` | `Semdis.Sweeping` | `ExpirySweeper` |
 | `Resilience/` | `Semdis.Resilience` | `CircuitBreakerStore`, `CircuitBreakerEmbedder`, `CircuitBreakerDecorator`, `CircuitOpenException`, `CallDeadline` |
 | `Concurrency/` | `Semdis.Concurrency` | `SharedCalls` (internal): the running misses of a cache with `ShareConcurrentMisses` on |
-| `Interfaces/` | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ICacheComposer`, `IComponentRegistry`, `IStoreCapabilityValidator`, `IEmbedderResolver`, `ISemdisCacheFactory`, `ISemdisRegistrations`, `IRegisteredCacheBuilder`, `IExpirySweeper`, `IEmbedderDecorator` |
+| `Calibration/` | `Semdis.Calibration` | `ThresholdCalibrator`, `LabelledMatch`, `ThresholdCalibration`, `ThresholdCalibrationStatus`. Not registered: create it with `new` ([how to use it](../../guides/choosing-a-threshold.md#calibrate-with-your-own-traffic)) |
+| `Interfaces/` | `Semdis.Interfaces` | `ISemdisBuilder`, `ISemdisCacheBuilder`, `ICacheComposer`, `IComponentRegistry`, `IStoreCapabilityValidator`, `IEmbedderResolver`, `ISemdisCacheFactory`, `ISemdisRegistrations`, `IRegisteredCacheBuilder`, `IExpirySweeper`, `IEmbedderDecorator`, `IThresholdCalibrator` |
 | `Constants/` | `Semdis.Constants` | `SemdisConstants` (the one constants file) |
 | root | `Semdis` | `SemdisCache`, `SemdisScopedCache`, the options classes, `SemdisCacheOptionsValidator` |
 

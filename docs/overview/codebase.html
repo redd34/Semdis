@@ -109,7 +109,8 @@
             <tr><td><code>Sweeping/</code></td><td><code>ExpirySweeper</code>: the opt-in timer that removes expired entries</td></tr>
             <tr><td><code>Resilience/</code></td><td><code>CircuitBreakerStore</code>, <code>CircuitBreakerEmbedder</code>, <code>CircuitBreakerDecorator</code>, <code>CircuitOpenException</code>, <code>CallDeadline</code>: the opt-in circuit breakers</td></tr>
             <tr><td><code>Concurrency/</code></td><td><code>SharedCalls</code> (internal): the running misses that identical ones can share</td></tr>
-            <tr><td><code>Interfaces/</code></td><td>11 interfaces, for example <code>ISemdisBuilder</code>, <code>ISemdisCacheBuilder</code>, <code>ISemdisCacheFactory</code>, <code>ICacheComposer</code></td></tr>
+            <tr><td><code>Calibration/</code></td><td><code>ThresholdCalibrator</code>, <code>LabelledMatch</code>, <code>ThresholdCalibration</code>: finds a safe threshold from matches you checked by hand</td></tr>
+            <tr><td><code>Interfaces/</code></td><td>12 interfaces, for example <code>ISemdisBuilder</code>, <code>ISemdisCacheBuilder</code>, <code>ISemdisCacheFactory</code>, <code>ICacheComposer</code></td></tr>
             <tr><td><code>Constants/</code></td><td><code>SemdisConstants</code> (internal)</td></tr>
           </tbody>
         </table>
@@ -155,7 +156,7 @@
             <tr><td><code>tests/Semdis.Extensions.AI.Tests/</code></td><td>Middleware tests. Fakes only, no network.</td></tr>
             <tr><td><code>tests/Semdis.Dashboard.Tests/</code></td><td>Dashboard tests: who gets an answer, the feed, the series limit.</td></tr>
             <tr><td><code>tests/Semdis.Architecture.Tests/</code></td><td>Rules about dependencies, namespaces, interfaces, constants and sealed types.</td></tr>
-            <tr><td><code>samples/Semdis.Sample/</code></td><td>A small console program that registers two caches and runs lookups.</td></tr>
+            <tr><td><code>samples/Semdis.Sample/</code></td><td>A small console program that registers four caches, runs lookups, and answers a chat question from the cache. It needs no API key.</td></tr>
             <tr><td><code>samples/Semdis.DashboardSample/</code></td><td>A small web app with made-up traffic that shows the dashboard.</td></tr>
             <tr><td><code>eng/</code></td><td>Lint scripts (<code>lint.sh</code>, <code>lint.ps1</code>).</td></tr>
             <tr><td><code>.github/workflows/</code></td><td><code>ci.yml</code>, <code>codeql.yml</code>, <code>deep-quality.yml</code>.</td></tr>

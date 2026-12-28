@@ -90,7 +90,8 @@ with your own traffic:
 1. Run the chat middleware in **Observe** mode (the default). It never changes an answer, and records what the cache *would* have done.
 2. Collect the would-hit outcomes (`WouldHit*`, and the `semdis.chat.requests` metric) and read a sample of the matched pairs by hand.
 3. Count how many pairs are really the same question. If wrong matches appear, raise the threshold; if too few hits, lower it a little.
-4. Repeat with a new value until wrong matches are rare enough for your use, then keep that threshold.
+4. Repeat with a new value until wrong matches are rare enough for your use, then keep that threshold. With enough checked pairs (often several hundred
+   or more), `ThresholdCalibrator` can find the lowest safe value for you ([how](https://github.com/redd34/Semdis/blob/main/docs/guides/choosing-a-threshold.md#calibrate-with-your-own-traffic)).
 
 ## Known limits
 
@@ -584,7 +585,7 @@ tests/Semdis.Testing.Tests/    tests for the conformance kit
 tests/Semdis.NoInMemory.Tests/  an app without the in-memory engine
 tests/Semdis.Architecture.Tests/  rule checks for the repo (layout, docs links, public API)
 samples/Semdis.Quickstart/     offline quickstart (no API key)
-samples/Semdis.Sample/         runnable example with dependency injection
+samples/Semdis.Sample/         runnable example with dependency injection and a chat client that answers from the cache (no API key)
 samples/Semdis.DashboardSample/  web app with made-up traffic that shows the dashboard
 benchmarks/Semdis.Benchmarks/  BenchmarkDotNet lookups (not run in CI)
 docs/                          documentation (start at docs/README.md)
