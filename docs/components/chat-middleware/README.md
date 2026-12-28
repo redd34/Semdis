@@ -452,6 +452,20 @@ The outcome intentionally has **no** tenant, scope, fingerprint or vector fields
 
 With `CaptureText` on, a would-hit, served or rejected hit also carries `MatchedQuestion`: the cached question it matched, cut to `MaxCapturedChars`. Read it next to `Question` to judge whether the two ask the same thing before you turn Serve on. **It is the text of an earlier request from the same scope, so another user may have written it.** It is on the outcome only, never in metrics, traces or logs; if your observer writes it somewhere, protect that place like the cache itself.
 
+### Near misses
+
+`Similarity` tells how close a hit was. To see how close a *miss* was, set `NearMissFloor` below the threshold of the cache:
+
+```csharp
+services.AddSemdisChat("faq", configure: chat => chat.Configure(o => o.NearMissFloor = 0.6f));
+```
+
+A miss then has `NearMissSimilarity` when a cached question reached the floor, and the metric `semdis.chat.near_miss.similarity` collects these numbers. Many near misses just below the threshold mean that a lower threshold would find more. Whether those would be right is another question: see [choosing a threshold](../../guides/choosing-a-threshold.md#how-close-were-the-misses).
+
+- **It is still a miss.** The provider is called, the answer is stored, and nothing below the threshold is ever served.
+- **Which question it was** is in `NearMissQuestion`, only with `CaptureText` on. Like `MatchedQuestion` it may be another user's words, from the same scope. It is on the outcome only.
+- Off by default, and then the lookup is the same as before. With a database store, a lookup that finds only near misses can take longer. Without engine access to the cache none are reported.
+
 ### Removing a cached answer
 
 A user reports a wrong or personal answer. The outcome carries two handles (`IChatEntryHandle`, `src/Semdis.Extensions.AI/Interfaces/IChatEntryHandle.cs`), each with the `EntryId` and `RemoveAsync`:

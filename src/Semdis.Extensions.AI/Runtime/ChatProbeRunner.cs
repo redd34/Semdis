@@ -180,15 +180,17 @@ public class ChatProbeRunner : IChatProbeRunner
         // P5: semantic lookup.
         probeToken.ThrowIfCancellationRequested();
         int count = p.Settings.Mode == SemdisChatMode.Serve ? options.MaxCandidates : 1; // only Serve can refuse a match and take the next
+        float? nearMissFloor = options.NearMissFloor is { } value && value < store.SimilarityThreshold ? value : null;
         (StageStatus similarStatus, IReadOnlyList<CacheLookupResult> similar, Exception? similarError) = await LookupAsync(
-            rt, p, ChatConstants.Stages.Semantic, timeouts.SemanticLookup, ct => FindSimilarAsync(store, cacheScope, vector, count, ct), probeToken, callerToken).ConfigureAwait(false);
+            rt, p, ChatConstants.Stages.Semantic, timeouts.SemanticLookup, ct => FindSimilarAsync(store, cacheScope, vector, count, nearMissFloor, ct), probeToken, callerToken).ConfigureAwait(false);
         if (similarStatus != StageStatus.Ok)
         {
             StageFailure(rt, p, probe, ChatConstants.Stages.Semantic, similarStatus, similarError, timeouts.SemanticLookup, reported: true);
             return;
         }
 
-        CacheLookupResult[] matches = [.. similar.Where(match => match.IsHit && !TooLongForSemantic(options, question, match))];
+        CacheLookupResult[] found = [.. similar.Where(match => match.IsHit && !TooLongForSemantic(options, question, match))];
+        CacheLookupResult[] matches = nearMissFloor is null ? found : [.. found.Where(match => match.Similarity >= store.SimilarityThreshold)];
         if (matches.Length > 0)
         {
             SetHit(rt, probe, ChatOutcomeKind.WouldHitSemantic, matches[0]);
@@ -196,14 +198,17 @@ public class ChatProbeRunner : IChatProbeRunner
             return;
         }
 
+        // What is left is below the threshold: it is reported and never served. Without a floor the comparison is always false.
+        probe.NearMiss = found.FirstOrDefault(match => match.Similarity >= nearMissFloor);
         probe.Kind = ChatOutcomeKind.WouldMiss;
     }
 
-    // One match is the plain lookup, which every store has and which costs the least.
-    private static async ValueTask<IReadOnlyList<CacheLookupResult>> FindSimilarAsync(ISemdisStore store, CacheScope scope, ReadOnlyMemory<float> vector, int count, CancellationToken cancellationToken) =>
-        count == 1
+    // One match above the threshold is the plain lookup, which every store has and which costs the least.
+    private static async ValueTask<IReadOnlyList<CacheLookupResult>> FindSimilarAsync(
+        ISemdisStore store, CacheScope scope, ReadOnlyMemory<float> vector, int count, float? nearMissFloor, CancellationToken cancellationToken) =>
+        count == 1 && nearMissFloor is null
             ? [await store.FindSimilarAsync(scope, vector, cancellationToken: cancellationToken).ConfigureAwait(false)]
-            : await store.FindCandidatesAsync(scope, vector, count, cancellationToken: cancellationToken).ConfigureAwait(false);
+            : await store.FindCandidatesAsync(scope, vector, count, nearMissFloor, cancellationToken).ConfigureAwait(false);
 
     // The degraded path for caches that do not expose their stages: one combined deadline, and admission embeds again.
     private static async Task DegradedAsync(IChatRuntime rt, PreparedChatRequest p, ChatProbe probe, SemdisScope scope, CancellationToken probeToken, CancellationToken callerToken)

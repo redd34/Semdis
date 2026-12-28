@@ -144,6 +144,7 @@ The rest of this page is about the chat middleware. Eight of the instruments bel
 | `semdis.chat.lookup.duration` | Histogram | `s` | Cache lookup time per stage |
 | `semdis.chat.embedding.duration` | Histogram | `s` | Question embedding time |
 | `semdis.chat.similarity` | Histogram | `1` | Similarity of semantic would-hits |
+| `semdis.chat.near_miss.similarity` | Histogram | `1` | Similarity of the closest cached question below the threshold, on a miss. Only with [`NearMissFloor`](../chat-middleware/README.md#near-misses) set |
 | `semdis.chat.admissions` | Counter | `{entry}` | Admission decisions (not recorded when not applicable) |
 | `semdis.chat.fallbacks` | Counter | `{event}` | Cache-side stages that fell back to the provider |
 | `semdis.chat.provider.errors` | Counter | `{error}` | Provider exceptions (propagated unchanged) |
@@ -162,7 +163,7 @@ Source: `src/Semdis.Extensions.AI/Telemetry/SemdisChatTelemetry.cs`, publishing 
 | `provider.duration` | `semdis.outcome`, `semdis.streaming` |
 | `lookup.duration` | `semdis.stage` (`exact` or `semantic`), `semdis.status` |
 | `embedding.duration` | `semdis.status` |
-| `similarity` | none |
+| `similarity`, `near_miss.similarity` | none |
 | `admissions` | `semdis.admission.result` |
 | `tokens` | `gen_ai.token.type` (`input` or `output`), `semdis.outcome`, `gen_ai.request.model` |
 | `saved.tokens` | `gen_ai.token.type`, `semdis.match` (`exact` or `semantic`), `gen_ai.request.model` |
@@ -197,6 +198,7 @@ The histograms use bucket boundaries chosen for each metric (for example, overhe
 - **How much would a cache save?** Count `would_hit`, and sum `tokens` where `semdis.outcome=would_hit`.
 - **How much does Serve mode actually serve?** Count `requests` where `semdis.outcome=served` and `semdis.mode=serve`, split by `semdis.match`.
 - **How many tokens did it save?** Sum `saved.tokens`. It is a lower bound: see [how many tokens a hit saved](../chat-middleware/README.md#how-many-tokens-a-hit-saved).
+- **Would a lower threshold find more?** Look at `near_miss.similarity`. Many values just below the threshold mean yes. It does not say whether those matches are right.
 - **Are hits being rejected?** Count `semdis.outcome=hit_rejected`. The reason (the verifier's own code) is deliberately not a metric tag, because verifier codes are unbounded: read it from `ChatCacheOutcome.RejectionCode` in an observer. Verifier timeouts and errors also appear in `fallbacks` with `semdis.stage=verifier`.
 
 In Serve mode a real miss keeps the outcome `would_miss` (there is no `miss` value); the `semdis.mode=serve` tag tells it apart from Observe's hypothetical miss. A served request is counted once in `requests` and does not feed `provider.duration` or `tokens`, which are about real provider calls; semantic serves feed the `similarity` histogram.
@@ -265,7 +267,7 @@ Two options widen that, both **off** by default (`src/Semdis.Extensions.AI/Optio
 
 | Option | Adds | Where | Limits |
 |---|---|---|---|
-| `CaptureText` | The question, truncated | `ChatCacheOutcome.Question`, activity tag `semdis.question`, debug log 2013. After a hit, also the matched cached question (an earlier request from the same scope) in `ChatCacheOutcome.MatchedQuestion`, and nowhere else | `MaxCapturedChars`, default 256, allowed 1 to 4096 |
+| `CaptureText` | The question, truncated | `ChatCacheOutcome.Question`, activity tag `semdis.question`, debug log 2013. After a hit, also the matched cached question (an earlier request from the same scope) in `ChatCacheOutcome.MatchedQuestion`, and after a miss with `NearMissFloor` set that of the closest one in `NearMissQuestion`, and nowhere else | `MaxCapturedChars`, default 256, allowed 1 to 4096 |
 | `CaptureFailureDetail` | The full exception (message and stack) | Debug log 2012 | Independent of `CaptureText` |
 
 Why they are separate: a stack trace may contain connection strings or user data, so you can turn on question capture for debugging without also capturing exceptions, and the reverse.

@@ -594,6 +594,7 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
         TimeSpan overhead = total > _providerDuration ? total - _providerDuration : TimeSpan.Zero;
         bool matched = kind is ChatOutcomeKind.WouldHitExact or ChatOutcomeKind.WouldHitSemantic
             or ChatOutcomeKind.ServedExact or ChatOutcomeKind.ServedSemantic or ChatOutcomeKind.HitRejected;
+        CacheLookupResult nearMiss = kind == ChatOutcomeKind.WouldMiss && _probe is { } missed ? missed.NearMiss : CacheLookupResult.Miss;
 
         return new ChatCacheOutcome
         {
@@ -623,6 +624,8 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
             MatchedUsage = matched ? _probe?.Entry?.Response.Usage : null,
             MatchedEntryAge = matched ? _probe?.EntryAge : null,
             MatchedQuestion = matched ? Captured(_probe?.Entry?.Question, options) : null,
+            NearMissSimilarity = nearMiss.IsHit ? nearMiss.Similarity : null,
+            NearMissQuestion = Captured(nearMiss.Entry?.Question, options),
         };
     }
 

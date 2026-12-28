@@ -92,6 +92,25 @@ public sealed class PrivacyTests
     }
 
     [Fact]
+    public async Task The_question_of_a_near_miss_reaches_observers_only_and_only_with_CaptureText()
+    {
+        using Rig rig = CreateRig(captureText: false);
+        await rig.SendAsync(CanaryQuestion + " asked"); // stored while nothing is captured
+        rig.Embedder.FixedVector = [0.9f, 0.27182f, 0.14142f, 0.17320f, 0.22360f, 0.26457f, 0.28284f, 0.30000f]; // a similarity of 0.88 to the sentinel, below the threshold of 0.9
+        rig.Options.Set(new SemdisChatOptions { NearMissFloor = 0.5f }, rig.Name);
+        await rig.SendAsync("another wording");
+        await rig.Store.RemoveAsync(rig.ScopeFor("another wording", tenant: CanaryTenant, authorization: CanaryAuth), rig.Observer.Outcomes[1].StoredEntry!.EntryId, TestContext.Current.CancellationToken);
+
+        rig.Options.Set(new SemdisChatOptions { NearMissFloor = 0.5f, CaptureText = true }, rig.Name);
+        await rig.SendAsync("another wording");
+
+        Assert.NotNull(rig.Observer.Outcomes[1].NearMissSimilarity);
+        Assert.Null(rig.Observer.Outcomes[1].NearMissQuestion);
+        Assert.Equal(CanaryQuestion + " asked", rig.Observer.Outcomes[2].NearMissQuestion);
+        Assert.DoesNotContain(Harvest(rig), text => text.Contains(CanaryQuestion, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Warning_logs_have_exception_type_not_message()
     {
         using Rig rig = CreateRig(captureText: false);

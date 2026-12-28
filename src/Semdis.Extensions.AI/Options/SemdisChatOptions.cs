@@ -38,6 +38,14 @@ public class SemdisChatOptions
     public int MaxCandidates { get; set; } = ChatConstants.Defaults.Options.MaxCandidates;
 
     /// <summary>
+    /// Gets or sets how close a cached question must be for a miss to report it as a near miss, in (0, 1] and below the threshold of the cache.
+    /// The outcome then has <see cref="Observation.ChatCacheOutcome.NearMissSimilarity"/>, to see whether a lower threshold would find more. A near miss is never
+    /// served and never counts as a hit. <see langword="null"/> (the default) does not look for one. With a database store it can make the lookup of a miss slower.
+    /// A cache that exposes no engine reports none. Reloadable at run time: it applies to the next request.
+    /// </summary>
+    public float? NearMissFloor { get; set; }
+
+    /// <summary>
     /// Gets or sets the oldest answer that <see cref="SemdisChatMode.Serve"/> returns, counted from when it was stored. An older hit, exact or semantic,
     /// is not served: the provider is called once, its answer is stored, and the outcome is <c>HitRejected</c> with code <c>too_old</c>.
     /// Unlike <see cref="EntryTimeToLive"/> it also applies to answers that are stored already. <see langword="null"/> (the default) sets no limit.
@@ -97,7 +105,7 @@ public class SemdisChatOptions
     /// <summary>Gets the <c>AdditionalProperties</c> keys that are safe to ignore for isolation: their values are mixed into the fingerprint.</summary>
     public ISet<string> TrustedAdditionalProperties { get; } = new HashSet<string>(StringComparer.Ordinal);
 
-    /// <summary>Gets or sets a value indicating whether question text may be captured into the outcome, an activity tag and a debug log. The question a hit matched is added to the outcome only (<see cref="Observation.ChatCacheOutcome.MatchedQuestion"/>). Off by default. It does not enable exception detail logging (see <see cref="CaptureFailureDetail"/>).</summary>
+    /// <summary>Gets or sets a value indicating whether question text may be captured into the outcome, an activity tag and a debug log. The question a hit matched, or a near miss was close to, is added to the outcome only (<see cref="Observation.ChatCacheOutcome.MatchedQuestion"/>, <see cref="Observation.ChatCacheOutcome.NearMissQuestion"/>). Off by default. It does not enable exception detail logging (see <see cref="CaptureFailureDetail"/>).</summary>
     public bool CaptureText { get; set; }
 
     /// <summary>Gets or sets the longest captured question, in characters, in [1, 4096].</summary>
@@ -127,6 +135,7 @@ public class SemdisChatOptions
             ReplayChunkChars = ReplayChunkChars,
             ServeSimilarityThreshold = ServeSimilarityThreshold,
             MaxCandidates = MaxCandidates,
+            NearMissFloor = NearMissFloor,
             MaxServedAge = MaxServedAge,
             MaxTemperature = MaxTemperature,
             UnsetTemperature = UnsetTemperature,

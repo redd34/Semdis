@@ -267,6 +267,10 @@ Semdis.Extensions.AI.Observation.ChatCacheOutcome.Mode.get -> Semdis.Extensions.
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.Mode.init -> void
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.ModelId.get -> string?
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.ModelId.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.NearMissQuestion.get -> string?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.NearMissQuestion.init -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.NearMissSimilarity.get -> float?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.NearMissSimilarity.init -> void
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.OutputTokens.get -> long?
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.OutputTokens.init -> void
 Semdis.Extensions.AI.Observation.ChatCacheOutcome.OverheadDuration.get -> System.TimeSpan
@@ -355,6 +359,8 @@ Semdis.Extensions.AI.Options.SemdisChatOptions.MaxTemperature.get -> float
 Semdis.Extensions.AI.Options.SemdisChatOptions.MaxTemperature.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.Mode.get -> Semdis.Extensions.AI.Options.SemdisChatMode
 Semdis.Extensions.AI.Options.SemdisChatOptions.Mode.set -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.NearMissFloor.get -> float?
+Semdis.Extensions.AI.Options.SemdisChatOptions.NearMissFloor.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.ObserveStreaming.get -> bool
 Semdis.Extensions.AI.Options.SemdisChatOptions.ObserveStreaming.set -> void
 Semdis.Extensions.AI.Options.SemdisChatOptions.ProviderIdentityOverride.get -> string?
@@ -432,6 +438,8 @@ Semdis.Extensions.AI.Runtime.ChatProbe.Kind.get -> Semdis.Extensions.AI.Observat
 Semdis.Extensions.AI.Runtime.ChatProbe.Kind.set -> void
 Semdis.Extensions.AI.Runtime.ChatProbe.MatchKind.get -> Semdis.Abstractions.Results.CacheMatchKind?
 Semdis.Extensions.AI.Runtime.ChatProbe.MatchKind.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.NearMiss.get -> Semdis.Abstractions.Results.CacheLookupResult
+Semdis.Extensions.AI.Runtime.ChatProbe.NearMiss.set -> void
 Semdis.Extensions.AI.Runtime.ChatProbe.RunnersUp.get -> System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CacheLookupResult>!
 Semdis.Extensions.AI.Runtime.ChatProbe.RunnersUp.set -> void
 Semdis.Extensions.AI.Runtime.ChatProbe.Scoped.get -> Semdis.Abstractions.Interfaces.ISemdisScopedCache?

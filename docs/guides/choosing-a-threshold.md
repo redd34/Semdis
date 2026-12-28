@@ -154,6 +154,10 @@ The first run downloads about 90 MB (all-MiniLM-L6-v2), 130 MB (bge-small-en-v1.
 
 **Another model.** For another BERT or ModernBERT ONNX model, add an `EmbeddingModel` entry (repository, revision, checksums, tokenizer, dimensions, token limit, pooling, and similarities its authors publish) in `eval/Semdis.Eval/EmbeddingModel.cs` and its constants. For a hosted model, such as an OpenAI or Azure OpenAI embedding model, replace the `OnnxEmbeddingGenerator` in `eval/Semdis.Eval/Program.cs` with that provider's `IEmbeddingGenerator<string, Embedding<float>>` from its Microsoft.Extensions.AI package. The experiments take any embedder. This was left out on purpose: it needs a key and costs money per run.
 
+## How close were the misses
+
+A hit tells its similarity. To learn whether the threshold is too high, look at the misses: set `NearMissFloor` in the chat options, for example to 0.60 with a cache threshold of 0.80, and read the metric `semdis.chat.near_miss.similarity`. If most near misses are far below the threshold, a lower one finds little more. If many are just below it, lower the threshold **in Observe mode** and check those would-be hits as described next. The number says how many more would match, not whether they would be right. See [near misses](../components/chat-middleware/README.md#near-misses).
+
 ## Calibrate with your own traffic
 
 `ThresholdCalibrator` (`src/Semdis/Calibration/`) reads would-be hits that you checked by hand, and returns the lowest threshold at which wrong hits are rare enough. Rare enough is a number you choose.

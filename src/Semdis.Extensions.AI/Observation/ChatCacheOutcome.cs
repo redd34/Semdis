@@ -105,4 +105,16 @@ public readonly record struct ChatCacheOutcome
     /// It is the text of an earlier request from the same scope, so it may have been written by another user. It is never added to metrics, traces or logs.
     /// </summary>
     public string? MatchedQuestion { get; init; }
+
+    /// <summary>
+    /// Gets the similarity of the closest cached question when it was below the threshold of the cache, or <see langword="null"/>.
+    /// Only for a miss, and only when <see cref="SemdisChatOptions.NearMissFloor"/> is set and that question reached it.
+    /// </summary>
+    public float? NearMissSimilarity { get; init; }
+
+    /// <summary>
+    /// Gets that closest cached question, only when <see cref="SemdisChatOptions.CaptureText"/> is on as well; truncated to <see cref="SemdisChatOptions.MaxCapturedChars"/>.
+    /// Like <see cref="MatchedQuestion"/> it may have been written by another user in the same scope, and is never added to metrics, traces or logs.
+    /// </summary>
+    public string? NearMissQuestion { get; init; }
 }

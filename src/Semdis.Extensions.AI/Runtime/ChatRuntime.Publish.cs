@@ -89,6 +89,11 @@ public partial class ChatRuntime
             SemdisChatTelemetry.Similarity.Record(similarity, CacheTag);
         }
 
+        if (o.NearMissSimilarity is { } nearMiss)
+        {
+            SemdisChatTelemetry.NearMissSimilarity.Record(nearMiss, CacheTag);
+        }
+
         if (o.Admission != ChatAdmissionResult.NotApplicable)
         {
             SemdisChatTelemetry.Admissions.Add(1, CacheTag, new KeyValuePair<string, object?>(ChatTags.AdmissionResult, ChatTags.AdmissionName(o.Admission)));

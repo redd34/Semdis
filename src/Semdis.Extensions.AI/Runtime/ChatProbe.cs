@@ -40,6 +40,9 @@ public class ChatProbe
     /// <summary>Gets or sets the next best semantic matches, best first, which Serve mode may try when it refuses <see cref="Entry"/>. They are not checked yet, not even for their age.</summary>
     public IReadOnlyList<CacheLookupResult> RunnersUp { get; set; } = [];
 
+    /// <summary>Gets or sets the closest entry below the threshold of the cache, when the probe missed and was asked to look for it. It is never an answer.</summary>
+    public CacheLookupResult NearMiss { get; set; }
+
     /// <summary>Gets or sets the bound cache scope.</summary>
     public CacheScope? CacheScope { get; set; }
 

@@ -405,6 +405,7 @@ internal static class ChatConstants
             internal const string LookupDuration = "semdis.chat.lookup.duration";
             internal const string EmbeddingDuration = "semdis.chat.embedding.duration";
             internal const string Similarity = "semdis.chat.similarity";
+            internal const string NearMissSimilarity = "semdis.chat.near_miss.similarity";
             internal const string Admissions = "semdis.chat.admissions";
             internal const string Fallbacks = "semdis.chat.fallbacks";
             internal const string ProviderErrors = "semdis.chat.provider.errors";
@@ -437,6 +438,7 @@ internal static class ChatConstants
             internal const string LookupDuration = "Cache lookup duration.";
             internal const string EmbeddingDuration = "Question embedding duration.";
             internal const string Similarity = "Similarity of semantic would-hits.";
+            internal const string NearMissSimilarity = "Similarity of the closest cached question below the threshold, on a miss.";
             internal const string Admissions = "Admission decisions.";
             internal const string Fallbacks = "Cache-side stages that fell back to the provider.";
             internal const string ProviderErrors = "Provider exceptions (propagated unchanged).";
@@ -510,6 +512,20 @@ internal static class ChatConstants
                 0.98,
                 0.99,
                 1.0,
+            ];
+
+            // Lower than those of the hits, because a near miss is below the threshold.
+            internal static readonly double[] NearMissSimilarity =
+            [
+                0.50,
+                0.60,
+                0.65,
+                0.70,
+                0.75,
+                0.80,
+                0.85,
+                0.90,
+                0.95,
             ];
         }
 
