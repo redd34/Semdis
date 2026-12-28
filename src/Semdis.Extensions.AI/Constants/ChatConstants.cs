@@ -225,6 +225,7 @@ internal static class ChatConstants
             "ModelId",
             "PresencePenalty",
             "RawRepresentationFactory",
+            "Reasoning",
             "ResponseFormat",
             "Seed",
             "StopSequences",
@@ -490,6 +491,8 @@ internal static class ChatConstants
             internal const string ConversationId = "conversationId";
             internal const string Background = "background";
             internal const string Continuation = "continuation";
+            internal const string ReasoningEffort = "reasoning.effort";
+            internal const string ReasoningOutput = "reasoning.output";
             internal const string Salt = "salt";
             internal const string History = "history";
             internal const string HistoryMessages = "history.messages";
@@ -661,7 +664,7 @@ internal static class ChatConstants
         /// <summary>What to change when a setup never caches.</summary>
         internal static class Remedies
         {
-            internal const string TemperatureUnset = "Set ChatOptions.Temperature to 0, or set SemdisChatOptions.UnsetTemperature if the model's default is acceptable.";
+            internal const string TemperatureUnset = "Set ChatOptions.Temperature to 0, or set SemdisChatOptions.UnsetTemperature if the model's default is acceptable. A reasoning model that refuses a temperature needs the second.";
             internal const string ScopeUnresolved = "The scope resolver returned no tenant, authorization scope or knowledge revision; check what it reads.";
             internal const string UnknownFields = "The request carries fields Semdis does not understand, so they might change the answer; see the bypass rules in the documentation for how to trust them.";
             internal const string UnknownOptions = "{0} sets properties Semdis does not understand, so they might change the answer: {1}. If you know what they do, vouch for them with an IChatProviderAdapter; see the chat middleware documentation.";
