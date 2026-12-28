@@ -191,24 +191,65 @@ public sealed class ChatFingerprintTests
     }
 
     [Fact]
+    public void Each_reasoning_setting_has_its_own_fingerprint()
+    {
+        ReasoningOptions?[] settings =
+        [
+            null,
+            new ReasoningOptions(),
+            new ReasoningOptions { Effort = ReasoningEffort.Low },
+            new ReasoningOptions { Effort = ReasoningEffort.High },
+            new ReasoningOptions { Effort = ReasoningEffort.Low, Output = ReasoningOutput.Summary },
+        ];
+
+        string[] fingerprints = [.. settings.Select(reasoning =>
+        {
+            Context context = Baseline();
+            context.Options.Reasoning = reasoning;
+            return Compute(context);
+        })];
+
+        Assert.Equal(settings.Length, fingerprints.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
+    public void ReasoningOptions_has_only_the_properties_the_fingerprint_writes()
+    {
+        // A new property makes requests that set it bypass. Write it into the fingerprint, then list it here.
+        Assert.Equal(["Effort", "Output"], typeof(ReasoningOptions).GetProperties().Select(p => p.Name).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_request_with_reasoning_hits_only_an_answer_of_the_same_effort()
+    {
+        using var rig = Rig.Create();
+
+        foreach (ReasoningEffort effort in new[] { ReasoningEffort.High, ReasoningEffort.High, ReasoningEffort.Low })
+        {
+            await rig.SendAsync("how do i return an item", new ChatOptions { Temperature = 0f, Reasoning = new ReasoningOptions { Effort = effort } });
+        }
+
+        Assert.Equal([ChatOutcomeKind.WouldMiss, ChatOutcomeKind.WouldHitExact, ChatOutcomeKind.WouldMiss], rig.Observer.Outcomes.Select(o => o.Kind));
+    }
+
+    [Fact]
     public void ChatOptions_public_property_list_matches_known_list()
     {
         // A new ChatOptions property in a Microsoft.Extensions.AI bump must be a conscious fingerprint decision: hash it, or bypass on it, then list it here.
         string[] known =
         [
             "AdditionalProperties", "AllowBackgroundResponses", "AllowMultipleToolCalls", "ContinuationToken", "ConversationId", "FrequencyPenalty", "Instructions",
-            "MaxOutputTokens", "ModelId", "PresencePenalty", "RawRepresentationFactory", "ResponseFormat", "Seed", "StopSequences", "Temperature", "ToolMode", "Tools", "TopK", "TopP",
+            "MaxOutputTokens", "ModelId", "PresencePenalty", "RawRepresentationFactory", "Reasoning", "ResponseFormat", "Seed", "StopSequences", "Temperature", "ToolMode", "Tools", "TopK", "TopP",
         ];
-        string[] newerHandledByTheUnknownOptionsRule = ["Reasoning"];
         string[] actual = [.. typeof(ChatOptions).GetProperties().Select(p => p.Name).Order(StringComparer.Ordinal)];
-        Assert.Equal(known.Order(StringComparer.Ordinal), actual.Except(newerHandledByTheUnknownOptionsRule, StringComparer.Ordinal));
+        Assert.Equal(known.Order(StringComparer.Ordinal), actual);
         Assert.Equal(known.Order(StringComparer.Ordinal), ChatOptionsProperties.Default.Known.Order(StringComparer.Ordinal));
     }
 
     [Fact]
     public void Options_property_unknown_to_semdis_bypasses_when_set()
     {
-        var options = new ChatOptions { Temperature = 0f, Reasoning = new ReasoningOptions() };
+        var options = new ExtendedOptions { Temperature = 0f, Persona = "x" };
         var view = new ChatRequestView("c", [new ChatMessage(ChatRole.User, "q")], options, new ChatClientMetadata("p", null, "m"), false, new SemdisChatOptions());
         Assert.Equal(BypassReason.UnknownOptions, new DefaultChatEligibilityPolicy().Evaluate(view, view.Settings));
     }

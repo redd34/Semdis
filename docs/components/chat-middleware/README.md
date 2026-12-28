@@ -211,7 +211,7 @@ public sealed class SemanticKernelAdapter : IChatProviderAdapter
 services.AddChatClient(innerClient).UseSemdis("faq", chat => chat.AddProviderAdapter(new SemanticKernelAdapter()));
 ```
 
-What still bypasses with it: function calling, a set `ChatMessageContent`, setting values that are not plain, and any setting that Semantic Kernel passes on as an additional property (`unknown_properties`), which includes the extra members of a connector's own settings class. Options Semdis itself does not know, such as `Reasoning`, bypass too. Set a temperature in the execution settings, or the request bypasses as `temperature_unset`.
+What still bypasses with it: function calling, a set `ChatMessageContent`, setting values that are not plain, and any setting that Semantic Kernel passes on as an additional property (`unknown_properties`), which includes the extra members of a connector's own settings class. Options Semdis itself does not know bypass too. Set a temperature in the execution settings, or the request bypasses as `temperature_unset`.
 
 The adapter assumes that nothing between Semdis and the model reads the `Kernel` to change the request. If your own `IChatClient` middleware does (for example it adds tenant data from `Kernel.Data` to the messages), do not vouch for `Kernel`, or move that middleware above Semdis.
 
@@ -221,10 +221,10 @@ The cache key for a chat request has two parts: the **question text** (what the 
 
 - Format: `chatctx-v2:` followed by 64 lowercase hex characters (SHA-256). Type: `ChatFingerprint(int Version, string Value)` (`src/Semdis.Extensions.AI/Fingerprinting/ChatFingerprint.cs`).
 - The default is `Sha256ChatRequestFingerprinter`, which writes fields to a length-prefixed canonical byte stream (`CanonicalWriter`) so no field can "shift" into its neighbour.
-- Hashed, in order: a domain tag and version; provider (name or override); endpoint (normalised, no query, fragment or credentials); model id; instructions; system and developer messages (with their position when one comes after another message, so `[system, user]` and `[user, system]` differ); the user message author name; response format (including JSON schema, canonicalised); temperature, topP, topK, max output tokens, penalties, seed; stop sequences (sorted); tools; conversation state; `FingerprintSalt`; history (tools, conversation state and history are only reachable when the matching toggle is off); trusted additional properties; then contributors in name order.
+- Hashed, in order: a domain tag and version; provider (name or override); endpoint (normalised, no query, fragment or credentials); model id; instructions; system and developer messages (with their position when one comes after another message, so `[system, user]` and `[user, system]` differ); the user message author name; response format (including JSON schema, canonicalised); temperature, topP, topK, max output tokens, penalties, seed; stop sequences (sorted); tools; conversation state; reasoning effort and output, when `ChatOptions.Reasoning` is set; `FingerprintSalt`; history (tools, conversation state and history are only reachable when the matching toggle is off); trusted additional properties; then contributors in name order.
 - With a [question selector](#context-in-the-user-message-select-the-question), `:around:` and a second SHA-256 follow, over the text before and after the question and the place where each message part starts. When the question itself is split over parts, its exact text is in this hash too, so every such question has a scope of its own. The middleware adds it itself, so it also holds with your own fingerprinter.
 - **Not** hashed, on purpose: the question (it is the key itself, apart from the split question above); tenant, authorization scope and knowledge revision (they are separate scope fields); the embedding identity (already part of the bound cache scope).
-- If a value cannot be written in a stable way (an unknown content type, a hosted tool such as web search or an MCP server when `Bypass.Tools` is off, NaN, an unpaired surrogate), no fingerprint is produced and the request bypasses as `fingerprint_unavailable`. Safe by default.
+- If a value cannot be written in a stable way (an unknown content type, a hosted tool such as web search or an MCP server when `Bypass.Tools` is off, a reasoning setting this version does not know, NaN, an unpaired surrogate), no fingerprint is produced and the request bypasses as `fingerprint_unavailable`. Safe by default.
 - The fingerprint is opaque and is never logged or used as a metric tag by default.
 - Your application cannot rebuild the scope of a chat entry, because it does not know the fingerprint. So `RemoveByTagAsync` and `InvalidateScopeAsync` do not reach chat entries. See [removing a cached answer](#removing-a-cached-answer).
 
@@ -347,7 +347,7 @@ Observe stores only the answer text and, when the cache saves sources, its [cita
 - **no** usage, model id, response id or timestamp. They were not stored, and inventing them would mislead observability middleware above Semdis (it will report zero tokens for served calls);
 - two markers in `ChatResponse.AdditionalProperties`: `semdis.served = true` and `semdis.served.match = "exact"` or `"semantic"`. The similarity is not exposed to the caller; observers get it.
 
-Not kept by design: reasoning content, per-message author names and the raw provider representation. A custom admission policy that admits other shapes still serves only the text and its citations, so keep the default admission policy when you serve.
+Not kept by design: reasoning content, per-message author names and the raw provider representation. A request that asks for a reasoning summary or the full reasoning (`ReasoningOptions.Output`) is cached too, and its served answer has none. If your application must always show the reasoning, add a [bypass rule](../../extending/chat-policies.md#eligibility-bypass-rules-and-the-policy) for such requests. A custom admission policy that admits other shapes still serves only the text and its citations, so keep the default admission policy when you serve.
 
 `IChatReplayFactory` builds the response and the stream updates. Its default is `ChatReplayFactory`; register your own in dependency injection to change the shape (for example to add your own marker). If a factory throws or returns nothing, the hit is not served: the provider is called once instead, and the outcome is `HitRejected` with code `replay_error` and fallback stage `replay`. For streaming, every update is built before the first one is sent, so a factory that fails part way also falls back to the provider. A served stream is never cut short and nothing is sent twice.
 
@@ -495,6 +495,8 @@ The rule is simple: **the cache is never the reason a request fails.**
 `UnsetTemperature` defaults to `Bypass`. A pipeline that never sets `ChatOptions.Temperature` therefore shows about 100% bypass, with reason `temperature_unset`. This is a known surprise, and whether to keep this default is **not decided** (the owner will choose).
 
 Today you can: set a temperature in the pipeline (for example `ConfigureOptions(o => o.Temperature ??= 0.0f)` on the chat client builder), or opt in with `UnsetTemperature = Allow`. With `Allow` the fingerprint still separates an unset temperature from an explicit one. To diagnose, chart `semdis.chat.requests` by `semdis.bypass.reason`; if `temperature_unset` dominates, this is the cause.
+
+Many reasoning models refuse a temperature, so for them only `UnsetTemperature = Allow` works. Setting `ChatOptions.Reasoning` does not change this.
 
 ## Key types
 

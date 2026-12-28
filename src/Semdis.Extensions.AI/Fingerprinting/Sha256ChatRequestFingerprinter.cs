@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
@@ -21,6 +22,10 @@ namespace Semdis.Extensions.AI.Fingerprinting;
 public class Sha256ChatRequestFingerprinter : ChatRequestFingerprinterBase
 {
     private static readonly byte[] s_domain = Encoding.ASCII.GetBytes(ChatConstants.Fingerprint.DomainText);
+
+    // What a later Microsoft.Extensions.AI may add to the type.
+    private static readonly PropertyInfo[] s_newReasoningProperties =
+        [.. typeof(ReasoningOptions).GetProperties().Where(p => p.Name is not (nameof(ReasoningOptions.Effort) or nameof(ReasoningOptions.Output)))];
 
     private readonly IFingerprintContributor[] _contributors;
     private readonly IChatProviderAdapter[] _adapters;
@@ -73,6 +78,7 @@ public class Sha256ChatRequestFingerprinter : ChatRequestFingerprinterBase
         writer.WriteStringList(ChatConstants.Fingerprint.Tags.Stop, options?.StopSequences is { } stop ? stop.OrderBy(s => s, StringComparer.Ordinal).ToArray() : null);
         WriteTools(writer, options);
         WriteConversationState(writer, request);
+        WriteReasoning(writer, options?.Reasoning);
         writer.WriteString(ChatConstants.Fingerprint.Tags.Salt, settings.FingerprintSalt);
         WriteHistory(writer, request);
         WriteTrusted(writer, request);
@@ -209,6 +215,25 @@ public class Sha256ChatRequestFingerprinter : ChatRequestFingerprinterBase
         w.WriteString(ChatConstants.Fingerprint.Tags.ToolsMode, options.ToolMode?.GetType().Name);
         w.WriteString(ChatConstants.Fingerprint.Tags.ToolsRequired, (options.ToolMode as RequiredChatToolMode)?.RequiredFunctionName);
         w.WriteBool(ChatConstants.Fingerprint.Tags.ToolsMultiple, options.AllowMultipleToolCalls);
+    }
+
+    // Written only when it is set, so every other request keeps its fingerprint.
+    private static void WriteReasoning(ICanonicalWriter w, ReasoningOptions? reasoning)
+    {
+        if (reasoning is null)
+        {
+            return;
+        }
+
+        // A setting this version does not know may change the answer.
+        if (Array.Exists(s_newReasoningProperties, p => p.GetValue(reasoning) is not null))
+        {
+            w.MarkUnavailable();
+            return;
+        }
+
+        w.WriteInt64(ChatConstants.Fingerprint.Tags.ReasoningEffort, (long?)reasoning.Effort);
+        w.WriteInt64(ChatConstants.Fingerprint.Tags.ReasoningOutput, (long?)reasoning.Output);
     }
 
     // Only reachable when the multi-turn or non-text bypass toggles were disabled: everything except the question must still isolate entries.
