@@ -239,7 +239,7 @@ A client built from Microsoft's root provider takes a verifier from dependency i
 
 Rules your verifier lives by:
 
-- It fails closed. A rejection, an exception or a timeout all mean "do not serve": the provider is called once and the outcome is `HitRejected`.
+- It fails closed. A rejection, an exception or a timeout all mean "do not serve": the provider is called once and the outcome is `HitRejected`. Only after a rejection can the next best match be tried first (`MaxCandidates`).
 - It has a deadline: the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. With `MaxCandidates` above 1 it can be called several times for one request, one after the other, and all calls share that deadline. Honor the `CancellationToken`, but even a verifier that ignores it cannot hold the caller up. When the deadline passes or the caller cancels, the token is cancelled, so a verifier that honours it (an HTTP call to an LLM judge, say) stops instead of running on. The token stays valid until your verifier returns.
 - Do not use the codes Semdis gives itself (such as `too_old`): after some of them the fresh answer takes the place of an exact hit.
 - Keep codes short and from a small fixed set. They go to observers and logs (cut to 64 characters), never to metric tags.

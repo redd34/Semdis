@@ -174,8 +174,11 @@ internal static class ChatConstants
     /// <summary>What the check for numbers and negation reads in a question.</summary>
     internal static class QuestionWords
     {
-        /// <summary>A number or a word. A sign counts only when no letter or digit is before it, so <c>gpt-4</c> and <c>2024-01-02</c> have none.</summary>
-        internal const string TokenPattern = @"(?:(?<![\p{L}\p{N}])[-\u2212])?\d+(?:[.,]\d+)*|\p{L}+(?:['\u2019]\p{L}+)*";
+        /// <summary>
+        /// A number or a word. A sign counts only when no letter or digit is before it, so <c>gpt-4</c> and <c>2024-01-02</c> have none. A currency sign can
+        /// follow it (<c>-$5</c>). A point or comma in front (<c>.5</c>) counts under the same rule, but not after another one, so <c>...5</c> is 5.
+        /// </summary>
+        internal const string TokenPattern = @"(?:(?<![\p{L}\p{N}])[-\u2212]\p{Sc}?)?(?:(?<![\p{L}\p{N}.,])[.,])?\d+(?:[.,]\d+)*|\p{L}+(?:['\u2019]\p{L}+)*";
         internal const int TokenTimeoutMilliseconds = 100;
         internal const char Apostrophe = '\'';
         internal const char CurlyApostrophe = '\u2019';

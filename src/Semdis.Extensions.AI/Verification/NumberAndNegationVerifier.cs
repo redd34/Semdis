@@ -17,7 +17,7 @@ namespace Semdis.Extensions.AI.Verification;
 /// ("enable" and "disable").
 /// </para>
 /// <para>
-/// It can refuse a good hit: "1,000" is not "1000", and "one" is not "1". That costs one provider call, and the answer then
+/// It can refuse a good hit: "1,000" is not "1000", ".5" is not "0.5", and "one" is not "1". That costs one provider call, and the answer then
 /// has an entry of its own.
 /// </para>
 /// </remarks>

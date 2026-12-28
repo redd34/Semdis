@@ -334,7 +334,7 @@ What happens for one request (`src/Semdis.Extensions.AI/Runtime/ServeChatHandler
 1. **Prepare and probe**, exactly as in Observe. The probe always runs *before* the provider in Serve (the setting `ConcurrentProbe` is ignored), because the answer is needed first.
 2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms default) counted from the start of the request. The probe runs on the thread pool, so this holds even when a store, embedder or scope resolver blocks its thread. If it times out (or finishes after the budget), fails or the request is ineligible, go to step 6.
 3. **Hit check.** If the probe found an exact or semantic hit, take the cached answer from the matched entry. A miss goes to step 6. A semantic hit below `ServeSimilarityThreshold` (when set) is not served: the outcome is `HitRejected` with code `below_serve_threshold`, the verifier is not called, and it goes to step 6. The fresh answer is then stored, so the same question is an exact hit next time. Exact hits are not affected. A hit older than `MaxServedAge` (when set) is refused in the same way: see [the age of a served answer](#the-age-of-a-served-answer).
-4. **Verify (optional).** If you registered a [hit verifier](#the-hit-verifier), it decides. Accept goes on. Reject, an exception or a timeout all mean "not served", go to step 6. With [`MaxCandidates`](#more-than-one-match) above 1, steps 3 and 4 run again for the next best match first.
+4. **Verify (optional).** If you registered a [hit verifier](#the-hit-verifier), it decides. Accept goes on. Reject, an exception or a timeout all mean "not served", go to step 6. With [`MaxCandidates`](#more-than-one-match) above 1, a match that step 3 or the verifier refused is followed by the next best one, which goes through both steps. After an exception or a timeout no other match is tried.
 5. **Serve.** Build a response from the cached text and return it. The provider is not called. Outcome: `ServedExact` or `ServedSemantic`.
 6. **Fall through to Observe.** Call the provider exactly once with your data and token, return its response unchanged, and admit the answer like Observe does (tag `semdis:serve`). Outcome: `WouldMiss` (a real miss; the `semdis.mode=serve` tag tells it apart from Observe's hypothetical one), `CacheUnavailable`, `Bypassed` or `HitRejected`.
 
@@ -365,12 +365,12 @@ It fails closed:
 | What the verifier does | Result | Outcome and code |
 |---|---|---|
 | Accepts | Hit is served | `ServedExact` or `ServedSemantic` |
-| Rejects | Provider called | `HitRejected`, code from the verdict (default `verifier_rejected`, cut to 64 characters) |
+| Rejects | Provider called; the fresh answer is stored if the hit was semantic | `HitRejected`, code from the verdict (default `verifier_rejected`, cut to 64 characters) |
 | Throws | Provider called | `HitRejected`, `verifier_error`, fallback stage `verifier` |
 | Is slower than its deadline | Provider called | `HitRejected`, `verifier_timeout`, fallback stage `verifier` |
 | No budget is left when it would start | Verifier not called | `HitRejected`, `budget_exhausted` |
-| (The hit is semantic and below `ServeSimilarityThreshold`) | Verifier not called, provider called | `HitRejected`, `below_serve_threshold` |
-| (The entry is only a list of sources, which your code saved through the cache) | Verifier not called, provider called | `HitRejected`, `no_answer` |
+| (The hit is semantic and below `ServeSimilarityThreshold`) | Verifier not called, provider called; the fresh answer is stored | `HitRejected`, `below_serve_threshold` |
+| (The entry is only a list of sources, which your code saved through the cache) | Verifier not called, provider called; the fresh answer is stored if the hit was semantic | `HitRejected`, `no_answer` |
 | (The answer was saved with sources, and `Sources:Save` is `None` now) | Verifier not called, provider called; the fresh answer replaces the entry | `HitRejected`, `sources_missing` |
 | (The hit is older than `MaxServedAge`) | Verifier not called, provider called; the fresh answer is stored | `HitRejected`, `too_old` |
 | (`MaxServedAge` is set, and the entry does not say when it was stored) | Verifier not called, provider called; the fresh answer is stored | `HitRejected`, `age_unknown` |
@@ -409,7 +409,7 @@ An embedding model places "a plan for 5 users" and "a plan for 50 users" very cl
 
 - **English only for words.** Digits are compared in every language. The number words it knows are "two" to "twelve", the tens, "hundred", "thousand", "million" and "billion". It does not know "one" or "thirteen" to "nineteen". Negation in another language is not seen, so such a hit passes.
 - It does not see units ("5 mg" and "5 g"), "am" and "pm", names, or opposites ("enable" and "disable").
-- It can refuse a good hit ("1,000" and "1000", "one" and "1", "twenty five" and "25"). That costs one provider call, and then the question has its own entry.
+- It can refuse a good hit ("1,000" and "1000", ".5" and "0.5", "one" and "1", "twenty five" and "25"). That costs one provider call, and then the question has its own entry.
 
 ### The age of a served answer
 
