@@ -111,6 +111,21 @@ public sealed class PrivacyTests
     }
 
     [Fact]
+    public async Task A_review_sample_reaches_observers_only_never_logs_traces_or_metrics()
+    {
+        using Rig rig = CreateRig(captureText: false);
+        rig.Inner.Respond = n => new ChatResponse(new ChatMessage(ChatRole.Assistant, "CANARY-ANSWER " + n)) { FinishReason = ChatFinishReason.Stop };
+        rig.Options.Set(new SemdisChatOptions { CaptureReviewSamples = true }, rig.Name);
+        await rig.SendAsync(CanaryQuestion + " asked");
+
+        await rig.SendAsync(CanaryQuestion + " asked again"); // the sentinel vector is identical, so this is a semantic would-hit
+
+        Assert.Equal(("CANARY-ANSWER 2", "CANARY-ANSWER 1"), (rig.Observer.Outcomes[1].Review?.Answer, rig.Observer.Outcomes[1].Review?.MatchedAnswer));
+        Assert.Null(rig.Observer.Outcomes[1].MatchedQuestion); // CaptureText is still off
+        Assert.DoesNotContain(Harvest(rig), text => text.Contains("CANARY", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Warning_logs_have_exception_type_not_message()
     {
         using Rig rig = CreateRig(captureText: false);

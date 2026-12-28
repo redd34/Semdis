@@ -249,13 +249,14 @@ Config path: `Semdis:Defaults:Chat:<name>` (all caches) then `Semdis:Caches:{cac
 | `EntryTimeToLive` | `TimeSpan?` | `null` (use the cache default) | Lifetime of admitted entries. | positive, or infinite |
 | `TrustedAdditionalProperties` | `ISet<string>` | empty | `AdditionalProperties` keys that are safe to ignore for isolation; their values are mixed into the fingerprint. | no blank keys |
 | `CaptureText` | `bool` | `false` | May question text be captured into the outcome, an activity tag and a debug log. After a hit, the outcome also gets the matched cached question, and after a miss that of a near miss (`NearMissFloor`). | |
-| `MaxCapturedChars` | `int` | `256` | Longest captured question. | 1 to 4096 |
+| `CaptureReviewSamples` | `bool` | `false` | In Observe mode, may the outcome of a semantic would-hit carry both questions and both answers, to be checked by hand. The cached ones can be the words of another user in the same scope. Independent of `CaptureText`. See [review samples](../chat-middleware/README.md#review-samples). | |
+| `MaxCapturedChars` | `int` | `256` | Longest captured text: a question, or an answer in a review sample. | 1 to 4096 |
 | `CaptureFailureDetail` | `bool` | `false` | Write the full exception of a cache, scope-resolver or observer failure to a debug log (event 2012). Exception text can hold question text, tenant ids or credentials, so turn it on only while diagnosing. Independent of `CaptureText`. | |
 | `LogThrottle` | `TimeSpan` | 30 seconds | Minimum gap between repeated warning logs of the same kind. | not negative |
 | `Timeouts` | `SemdisChatTimeouts` | see below | Stage deadlines. | |
 | `Bypass` | `SemdisChatBypassToggles` | all `true` | Switches for the built-in bypass rules. | |
 
-Privacy note: `CaptureText` and `CaptureFailureDetail` are separate switches on purpose, and both default to off.
+Privacy note: `CaptureText`, `CaptureReviewSamples` and `CaptureFailureDetail` are separate switches on purpose, and all default to off.
 
 ### Timeouts (`SemdisChatTimeouts`)
 

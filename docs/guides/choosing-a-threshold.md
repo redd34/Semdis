@@ -162,12 +162,36 @@ A hit tells its similarity. To learn whether the threshold is too high, look at 
 
 `ThresholdCalibrator` (`src/Semdis/Calibration/`) reads would-be hits that you checked by hand, and returns the lowest threshold at which wrong hits are rare enough. Rare enough is a number you choose.
 
-1. **Collect.** Run Observe mode with `CaptureText` on and a low threshold, such as 0.80. In an [observer](../components/chat-middleware/README.md#observers-and-outcomes), save `Question`, `MatchedQuestion` and `Similarity` of outcomes with the kind `WouldHitSemantic`. Leave out exact hits. Save every one, or a random share of them, over a week or two, not from one short burst. Keep the repeats.
-2. **Label.** For each pair, decide whether the stored answer also answers the new question. Label the whole random sample, also the easy ones. A pair that comes up again needs no second look, but it stays in the list each time.
+1. **Collect.** Run Observe mode with a low cache threshold, such as 0.80, and turn on [`CaptureReviewSamples`](../components/chat-middleware/README.md#review-samples). Each would-be hit by meaning then has both questions, both answers and the similarity. An observer saves them:
+
+   ```csharp
+   services.AddSemdisChat("faq", configure: chat => chat
+       .Configure(o =>
+       {
+           o.CaptureReviewSamples = true;
+           o.MaxCapturedChars = 4096; // an answer that is cut can mislead whoever checks it
+       })
+       .AddObserver(new ReviewObserver(samples.Writer)));
+
+   public class ReviewObserver(ChannelWriter<ChatReviewSample> samples) : ISemdisChatObserver
+   {
+       // Called during the request, so it only hands the sample over. A background service reads the channel and saves the samples.
+       public void OnOutcome(in ChatCacheOutcome outcome)
+       {
+           if (outcome.Review is { } sample)
+           {
+               samples.TryWrite(sample);
+           }
+       }
+   }
+   ```
+
+   Save every sample, or a random share of them (`Random.Shared.NextDouble() < 0.1`), over a week or two, not from one short burst. Keep the repeats. **The samples hold the words of your users, and a cached question and answer can be from another user than the new question.** Keep them as safe as the cache, show them only to people who may read both, and turn the option off when you have enough.
+2. **Label.** For each sample, decide whether `MatchedAnswer` also answers `Question`. The fresh `Answer` helps to see it: the two may use other words, but must not say different things. Label the whole random sample, also the easy ones. A pair that comes up again with the same cached answer needs no second look, but it stays in the list each time.
 3. **Calibrate.** Pass the labels, the threshold the cache had, and the highest wrong rate you accept:
 
    ```csharp
-   LabelledMatch[] labels = [.. checkedPairs.Select(pair => new LabelledMatch(pair.Similarity, pair.IsRight))];
+   LabelledMatch[] labels = [.. checkedSamples.Select(item => new LabelledMatch(item.Sample.Similarity, item.IsRight))];
    ThresholdCalibration result = new ThresholdCalibrator().Calibrate(labels, observedThreshold: 0.80f, maxWrongRate: 0.02);
    Console.WriteLine(result.Status switch
    {
@@ -194,6 +218,7 @@ These count the hits at or above the threshold that is returned, so you usually 
 **It is only as good as the labels.** The calibrator cannot check these points:
 
 - **The sample is random.** If you label only the pairs that look doubtful, or only the clear ones, the result means nothing.
+- **Some hits have no sample.** An answer that was cut off, or that the admission policy refuses for another reason, gives none. That is fair as long as it happens as often with right matches as with wrong ones.
 - **Repeats are kept.** The wrong rate counts every hit, and a popular wrong pair is wrong each time it is served. If it came up 100 times in the sample, pass it 100 times. Without the repeats, an unsafe threshold can look safe.
 - **The matches are independent.** Matches from one short burst often have one cause, such as an outage that everybody asks about. A random sample from a longer time avoids that.
 - **The labels are right.** A wrong label moves the result up or down.

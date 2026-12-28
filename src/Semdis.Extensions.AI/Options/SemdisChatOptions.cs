@@ -108,7 +108,16 @@ public class SemdisChatOptions
     /// <summary>Gets or sets a value indicating whether question text may be captured into the outcome, an activity tag and a debug log. The question a hit matched, or a near miss was close to, is added to the outcome only (<see cref="Observation.ChatCacheOutcome.MatchedQuestion"/>, <see cref="Observation.ChatCacheOutcome.NearMissQuestion"/>). Off by default. It does not enable exception detail logging (see <see cref="CaptureFailureDetail"/>).</summary>
     public bool CaptureText { get; set; }
 
-    /// <summary>Gets or sets the longest captured question, in characters, in [1, 4096].</summary>
+    /// <summary>
+    /// Gets or sets a value indicating whether a would-be semantic hit in <see cref="SemdisChatMode.Observe"/> hands both questions and both answers to the observers
+    /// (<see cref="Observation.ChatCacheOutcome.Review"/>), to be checked for a threshold. Off by default.
+    /// <b>The cached question and answer can be the words of another user in the same scope.</b> They are on the outcome only, never in metrics, traces or logs,
+    /// but an observer that logs the whole outcome logs them too. It does not need <see cref="CaptureText"/>.
+    /// Raise <see cref="MaxCapturedChars"/> with it: an answer that is cut can mislead whoever checks it.
+    /// </summary>
+    public bool CaptureReviewSamples { get; set; }
+
+    /// <summary>Gets or sets the longest captured text, in characters, in [1, 4096]: a question, or an answer in a review sample.</summary>
     public int MaxCapturedChars { get; set; } = ChatConstants.Defaults.Options.MaxCapturedChars;
 
     /// <summary>Gets or sets the minimum interval between repeated warning logs of the same kind.</summary>
@@ -149,6 +158,7 @@ public class SemdisChatOptions
             FingerprintSalt = FingerprintSalt,
             EntryTimeToLive = EntryTimeToLive,
             CaptureText = CaptureText,
+            CaptureReviewSamples = CaptureReviewSamples,
             CaptureFailureDetail = CaptureFailureDetail,
             MaxCapturedChars = MaxCapturedChars,
             LogThrottle = LogThrottle,

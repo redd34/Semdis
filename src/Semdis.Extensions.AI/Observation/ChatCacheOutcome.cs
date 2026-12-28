@@ -117,4 +117,10 @@ public readonly record struct ChatCacheOutcome
     /// Like <see cref="MatchedQuestion"/> it may have been written by another user in the same scope, and is never added to metrics, traces or logs.
     /// </summary>
     public string? NearMissQuestion { get; init; }
+
+    /// <summary>
+    /// Gets both questions and both answers of a would-be semantic hit, only when <see cref="SemdisChatOptions.CaptureReviewSamples"/> is on, and only in Observe mode.
+    /// It can hold the words of another user in the same scope, and is never added to metrics, traces or logs. <c>ToString</c> of the outcome prints them.
+    /// </summary>
+    public ChatReviewSample? Review { get; init; }
 }

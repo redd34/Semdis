@@ -33,6 +33,7 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
     private string? _admissionCode;
     private string? _admissionFallback;
     private Guid? _storedEntryId;
+    private string? _reviewAnswer;
     private bool _emitted;
     private bool _served;
     private string? _rejectionCode;
@@ -245,6 +246,7 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
                 break;
             case ChatOutcomeKind.WouldHitExact:
             case ChatOutcomeKind.WouldHitSemantic:
+                KeepForReview(probe, candidate, answer);
                 _admission = ChatAdmissionResult.SkippedWouldHit;
                 return;
             case ChatOutcomeKind.WouldMiss:
@@ -291,6 +293,29 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
         }
 
         await StoreAsync(probe, response!, options).ConfigureAwait(false);
+    }
+
+    // The fresh answer of a would-be hit, when it is a complete one that could have been stored. Serve mode gives none: a served hit has no fresh answer,
+    // and the refused ones alone are not a fair sample. A failure here only means that there is no sample.
+    private void KeepForReview(ChatProbe probe, ChatAdmissionCandidate candidate, Func<CachedResponse> answer)
+    {
+        SemdisChatOptions options = prepared.Settings.Options;
+        if (!options.CaptureReviewSamples || prepared.Settings.Mode != SemdisChatMode.Observe || probe is not { Kind: ChatOutcomeKind.WouldHitSemantic, Entry.Response.HasAnswer: true })
+        {
+            return;
+        }
+
+        try
+        {
+            if (rt.Dependencies.Admission.Evaluate(candidate, options).Admit)
+            {
+                _reviewAnswer = answer().Text;
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            rt.RecordFallback(prepared, ChatConstants.Stages.Admission, ChatConstants.Reasons.Error, ex, TimeSpan.Zero);
+        }
     }
 
     /// <inheritdoc/>
@@ -626,6 +651,9 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
             MatchedQuestion = matched ? Captured(_probe?.Entry?.Question, options) : null,
             NearMissSimilarity = nearMiss.IsHit ? nearMiss.Similarity : null,
             NearMissQuestion = Captured(nearMiss.Entry?.Question, options),
+            Review = _reviewAnswer is { } fresh && _probe?.Entry is { } cached
+                ? new ChatReviewSample(Cut(prepared.Question, options), Cut(cached.Question, options), Cut(fresh, options), Cut(cached.Response.Text, options), similarity ?? 0f)
+                : null,
         };
     }
 
@@ -647,14 +675,8 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
             : null;
     }
 
-    // Question text leaves the middleware only with CaptureText, and never longer than the cap.
-    private static string? Captured(string? text, SemdisChatOptions options)
-    {
-        if (!options.CaptureText || text is null)
-        {
-            return null;
-        }
+    // Outside a review sample, question text leaves the middleware only with CaptureText.
+    private static string? Captured(string? text, SemdisChatOptions options) => options.CaptureText && text is not null ? Cut(text, options) : null;
 
-        return text.Length > options.MaxCapturedChars ? text[..options.MaxCapturedChars] : text;
-    }
+    private static string Cut(string text, SemdisChatOptions options) => text.Length > options.MaxCapturedChars ? text[..options.MaxCapturedChars] : text;
 }

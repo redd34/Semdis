@@ -157,7 +157,7 @@ public sealed class OptionsValidationTests
     [Fact]
     public void Clone_copies_everything()
     {
-        var options = new SemdisChatOptions { Mode = SemdisChatMode.Bypass, CaptureText = true, FingerprintSalt = "s", EntryTimeToLive = TimeSpan.FromHours(1), MaxServedAge = TimeSpan.FromHours(6), MaxCandidates = 3, NearMissFloor = 0.5f };
+        var options = new SemdisChatOptions { Mode = SemdisChatMode.Bypass, CaptureText = true, CaptureReviewSamples = true, FingerprintSalt = "s", EntryTimeToLive = TimeSpan.FromHours(1), MaxServedAge = TimeSpan.FromHours(6), MaxCandidates = 3, NearMissFloor = 0.5f };
         options.Timeouts.Embedding = TimeSpan.FromMilliseconds(123);
         options.Timeouts.ObserveEmbedding = TimeSpan.FromSeconds(7);
         options.Bypass.Tools = false;
@@ -167,6 +167,7 @@ public sealed class OptionsValidationTests
 
         Assert.Equal(SemdisChatMode.Bypass, copy.Mode);
         Assert.True(copy.CaptureText);
+        Assert.True(copy.CaptureReviewSamples);
         Assert.Equal("s", copy.FingerprintSalt);
         Assert.Equal(TimeSpan.FromHours(6), copy.MaxServedAge);
         Assert.Equal(3, copy.MaxCandidates);

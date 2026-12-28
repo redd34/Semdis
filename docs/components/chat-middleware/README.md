@@ -452,6 +452,15 @@ The outcome intentionally has **no** tenant, scope, fingerprint or vector fields
 
 With `CaptureText` on, a would-hit, served or rejected hit also carries `MatchedQuestion`: the cached question it matched, cut to `MaxCapturedChars`. Read it next to `Question` to judge whether the two ask the same thing before you turn Serve on. **It is the text of an earlier request from the same scope, so another user may have written it.** It is on the outcome only, never in metrics, traces or logs; if your observer writes it somewhere, protect that place like the cache itself.
 
+### Review samples
+
+In Observe mode a would-be hit has two answers: the cached one, and the fresh one that the caller got. With `CaptureReviewSamples` on, the outcome of a semantic would-hit carries both, with both questions and the similarity (`ChatCacheOutcome.Review`), so that a person or a model can decide whether the cached answer was right. The guide goes from there [to a threshold](../../guides/choosing-a-threshold.md#calibrate-with-your-own-traffic).
+
+- **It hands out the words of other users.** The cached question and answer come from an earlier request in the same scope, never from another scope. They are on the outcome only, never in metrics, traces or logs. But `ToString` prints them, so an observer that logs the whole outcome logs them too. Protect the place where you save samples like the cache itself.
+- **It is off by default and does not need `CaptureText`**, which also writes the question to a trace and a debug log.
+- **Each text is cut to `MaxCapturedChars`** (256 by default). Raise it to 4096, because an answer that is cut can mislead whoever checks it.
+- There is no sample for an exact hit, for an answer that the admission policy would not store (one that was cut off, for example), or in Serve mode.
+
 ### Near misses
 
 `Similarity` tells how close a hit was. To see how close a *miss* was, set `NearMissFloor` below the threshold of the cache:

@@ -263,11 +263,12 @@ The cache metrics hold only cache names, counts, times, sizes and exception type
 
 By default, none of these appear in any log, metric or activity tag: question text, response text, vectors, credentials, tenant ids, authorization scopes, fingerprint values. The outcome type has no fields for most of them at all. There is no network telemetry.
 
-Two options widen that, both **off** by default (`src/Semdis.Extensions.AI/Options/SemdisChatOptions.cs`):
+Three options widen that, all **off** by default (`src/Semdis.Extensions.AI/Options/SemdisChatOptions.cs`):
 
 | Option | Adds | Where | Limits |
 |---|---|---|---|
 | `CaptureText` | The question, truncated | `ChatCacheOutcome.Question`, activity tag `semdis.question`, debug log 2013. After a hit, also the matched cached question (an earlier request from the same scope) in `ChatCacheOutcome.MatchedQuestion`, and after a miss with `NearMissFloor` set that of the closest one in `NearMissQuestion`, and nowhere else | `MaxCapturedChars`, default 256, allowed 1 to 4096 |
+| `CaptureReviewSamples` | Both questions and both answers of a semantic would-hit in Observe mode. The cached ones are from an earlier request in the same scope | `ChatCacheOutcome.Review`, and nowhere else | `MaxCapturedChars`. Independent of `CaptureText` |
 | `CaptureFailureDetail` | The full exception (message and stack) | Debug log 2012 | Independent of `CaptureText` |
 
 Why they are separate: a stack trace may contain connection strings or user data, so you can turn on question capture for debugging without also capturing exceptions, and the reverse.
