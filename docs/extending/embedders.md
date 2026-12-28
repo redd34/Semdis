@@ -20,8 +20,13 @@ public interface IEmbedder
 {
     EmbedderIdentity Identity { get; }
     ValueTask<ReadOnlyMemory<float>> EmbedAsync(string text, CancellationToken cancellationToken = default);
+
+    // Has a default body that calls EmbedAsync for each text.
+    ValueTask<IReadOnlyList<ReadOnlyMemory<float>>> EmbedManyAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default);
 }
 ```
+
+`EmbedManyAsync` is used by `SetManyAsync`, which [loads many answers](../components/hosting-and-di/README.md#loading-known-answers). Override it if your model takes many texts in one call, and return one vector for each text, in the same order. **An embedder that wraps another one should pass it on**, or the inner embedder gets one call for each text. `MeaiEmbedder` and `CircuitBreakerEmbedder` do.
 
 `EmbedderIdentity` is `readonly record struct EmbedderIdentity(string ModelId, int Dimensions)` (`src/Semdis.Abstractions/Embeddings/EmbedderIdentity.cs`).
 
@@ -34,7 +39,7 @@ public interface IEmbedder
 | Be thread-safe | One cache is shared by many threads |
 | Respect the cancellation token | The chat middleware times the embedding stage (default 300 ms) |
 
-`GetAsync` and `GetOrCreateAsync` try the exact-key lookup first and call the embedder only after it misses, so an exact hit never embeds. A miss in `GetOrCreateAsync` embeds exactly once and reuses the vector for the store. `SetAsync` always embeds (`src/Semdis/SemdisScopedCache.cs`).
+`GetAsync` and `GetOrCreateAsync` try the exact-key lookup first and call the embedder only after it misses, so an exact hit never embeds. A miss in `GetOrCreateAsync` embeds exactly once and reuses the vector for the store. `SetAsync` and `SetManyAsync` always embed (`src/Semdis/SemdisScopedCache.cs`).
 
 ## How Semdis picks an embedder
 
@@ -101,7 +106,7 @@ Because the model id is part of the scope, switching from `model-a` to `model-b`
 
 ## Gaps and limits today
 
-- **No batching.** `EmbedAsync` takes one string. A vendor that is cheaper in batches gains nothing here.
+- **Batches only for `SetManyAsync`.** Lookups and `SetAsync` embed one question at a time. A vendor that is cheaper in batches gains nothing there.
 - **No embedding cache.** Repeated identical text after an exact miss is embedded again.
 - **No retry or timeout policy** inside Semdis, apart from caller cancellation and the chat middleware's embedding deadline (default 300 ms, `src/Semdis.Extensions.AI/Constants/ChatConstants.cs`).
 - **Dense text only.** No image or sparse embeddings. See [indexes and algorithms](indexes-and-algorithms.md) for the sparse plan.

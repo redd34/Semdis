@@ -69,6 +69,7 @@ The stores from 2 to 7 are built on `SemdisStoreBase` ([ADR 0021](decisions/0021
 | Background sweeper | `AddSweeper()` removes expired entries of every cache on a timer. See [hosting and DI](components/hosting-and-di/README.md#removing-expired-entries-on-a-timer) and [ADR 0022](decisions/0022-the-sweeper-lives-as-long-as-the-container.md). | DONE |
 | Circuit breaker | `AddCircuitBreaker()` stops calling a failing store or embedder for a while. See [hosting and DI](components/hosting-and-di/README.md#circuit-breakers) and [ADR 0023](decisions/0023-circuit-breakers-count-cancelled-calls.md). | DONE |
 | Embedding model evaluation guide | How to choose similarity thresholds with a real embedding model, with a way to measure them. See [choosing a threshold](guides/choosing-a-threshold.md) and `eval/Semdis.Eval`. | DONE |
+| An outage is a miss | When the store or the embedder fails, `GetOrCreateAsync` calls the factory. `ThrowOnCacheFailure` makes it throw instead, which answers the earlier question on `FailureMode.Throw`. See [hosting and DI](components/hosting-and-di/README.md#when-the-cache-fails) and [ADR 0034](decisions/0034-a-cache-failure-is-a-miss-in-getorcreateasync.md). | DONE |
 | Single-flight misses | `ShareConcurrentMisses` lets concurrent identical `GetOrCreateAsync` misses share one model call, within one process. The chat middleware is not covered. See [hosting and DI](components/hosting-and-di/README.md#sharing-concurrent-misses) and [ADR 0024](decisions/0024-shared-misses-belong-to-all-their-callers.md). | DONE |
 | Per-tenant eviction fairness | `Limits:MaxTenantShare` makes a tenant over its share of the in-memory store evict its own entries. It is a cap, not a reservation. See [the share of a tenant](components/cache-engine/README.md#the-share-of-a-tenant) and [ADR 0030](decisions/0030-a-tenant-share-is-a-cap-not-a-reservation.md). | DONE |
 | Erase a tenant | `RemoveTenantAsync` removes every cached answer of a tenant ([ADR 0032](decisions/0032-erasing-a-tenant-refuses-first-and-deletes-after.md)). Every store in this repository does it. See [erase a tenant](guides/privacy-and-isolation.md#erase-a-tenant). | DONE |
@@ -78,7 +79,6 @@ The stores from 2 to 7 are built on `SemdisStoreBase` ([ADR 0021](decisions/0021
 
 | Question | Why it matters | Status |
 |---|---|---|
-| `FailureMode.Throw` | Whether an option should let cache failures throw instead of being swallowed. Today the cache never causes a request to fail. | DECISION NEEDED |
 | `UnsetTemperature` default | Today a request with no temperature is bypassed. See [ADR 0009](decisions/0009-unset-temperature-defaults-to-bypass.md). | DECISION NEEDED |
 | Empty request context | Whether an empty `RequestContext` should be allowed or always be an error. | DECISION NEEDED |
 

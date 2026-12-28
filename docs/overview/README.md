@@ -85,6 +85,8 @@ This follows `GetOrCreateAsync` in `src/Semdis/SemdisScopedCache.cs`. The number
 4. **Similar lookup** (`ISemdisStore.FindSimilarAsync`). Best cosine score in the same scope; a hit needs the score to be at or above the threshold.
 5. **On a miss**, your factory function produces the answer, and Semdis stores it with the same vector (no second embedding). Once the factory returns, you always get its answer: a failed or cancelled write only means it is not cached.
 
+If the store or the embedder fails in steps 1 to 4, Semdis goes straight to your factory and stores nothing. See [when the cache fails](../components/hosting-and-di/README.md#when-the-cache-fails).
+
 `GetAsync` runs steps 2 to 4 only; `SetAsync` embeds and stores. The deeper walk-through lives in the [code flow section](../code-flow/README.md).
 
 ## Repository map
@@ -209,7 +211,7 @@ CacheLookupResult result = await cache.GetAsync("how do i return an item");
 // result.IsHit, result.MatchKind (None, Exact, Semantic), result.Similarity
 ```
 
-`ISemdisCache` is in `src/Semdis.Abstractions/Interfaces/ISemdisCache.cs`; the handle is `ISemdisScopedCache`. The handle also has `SetAsync`, `GetOrCreateAsync`, `RemoveAsync`, `RemoveByTagAsync` and `InvalidateScopeAsync`.
+`ISemdisCache` is in `src/Semdis.Abstractions/Interfaces/ISemdisCache.cs`; the handle is `ISemdisScopedCache`. The handle also has `SetAsync`, `SetManyAsync`, `GetOrCreateAsync`, `RemoveAsync`, `RemoveByTagAsync` and `InvalidateScopeAsync`.
 
 ### 3. Without dependency injection
 

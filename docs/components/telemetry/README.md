@@ -6,7 +6,7 @@ Two parts of Semdis produce telemetry:
 
 | Part | Emits | When | Source | Names live in |
 |---|---|---|---|---|
-| The cache, on any store | Metrics | Only after [`AddMetrics()`](#turn-cache-metrics-on) | `src/Semdis/Telemetry/` | `src/Semdis/Constants/SemdisConstants.cs` |
+| The cache, on any store | Metrics | Only after [`AddMetrics()`](#turn-cache-metrics-on), except [`semdis.cache.fallbacks`](#calls-that-went-on-without-the-cache) | `src/Semdis/Telemetry/` | `src/Semdis/Constants/SemdisConstants.cs` |
 | The chat middleware | Metrics, traces and logs | Always, once something listens | `src/Semdis.Extensions.AI/Telemetry/` | `src/Semdis.Extensions.AI/Constants/ChatConstants.cs` |
 
 To look at the metrics while you debug, without any other tool, add the [dashboard](../dashboard/README.md).
@@ -51,7 +51,7 @@ var cache = new SemdisCache("faq", metered, embedder);
 
 ### Instruments
 
-Four counters, two histograms and four observable gauges. Every one carries the tag `semdis.cache.name`.
+Five counters, two histograms and four observable gauges. All but `semdis.cache.fallbacks` need `AddMetrics()`. Every one carries the tag `semdis.cache.name`.
 
 | Instrument | Kind | Unit | Other tags | What it counts or measures |
 |---|---|---|---|---|
@@ -61,6 +61,7 @@ Four counters, two histograms and four observable gauges. Every one carries the 
 | `semdis.cache.write.duration` | Histogram | `s` | `semdis.result` | Time in the store |
 | `semdis.cache.removals` | Counter | `{entry}` | `semdis.reason` | Entries removed on request or by compaction |
 | `semdis.cache.errors` | Counter | `{error}` | `semdis.operation`, `error.type` | Store calls that threw |
+| `semdis.cache.fallbacks` | Counter | `{failure}` | `semdis.operation`, `error.type` | Failures that `GetOrCreateAsync` went on without |
 | `semdis.cache.entries` | ObservableGauge | `{entry}` | none | Entries held |
 | `semdis.cache.size` | ObservableGauge | `By` | none | Estimated bytes held |
 | `semdis.cache.entries.limit` | ObservableGauge | `{entry}` | none | The configured `MaxEntries` |
@@ -73,7 +74,8 @@ Four counters, two histograms and four observable gauges. Every one carries the 
 | `semdis.result` on writes | `stored`, `replaced`, `rejected_too_large`, `rejected_stale_scope`, `rejected_by_policy`, `cancelled`, `error` |
 | `semdis.reason` on writes | Only with `rejected_too_large`, when a limit on sources or a database store's entry limit refused: `source_count`, `passage_length`, `source_bytes`, `entry_bytes` |
 | `semdis.reason` on removals | `entry`, `tag`, `scope`, `tenant`, `expired` |
-| `semdis.operation` | `version`, `exact`, `semantic`, `write`, `remove`, `compact` |
+| `semdis.operation` on errors | `version`, `exact`, `semantic`, `write`, `remove`, `compact` |
+| `semdis.operation` on fallbacks | `version`, `exact`, `embedding`, `semantic`, `write` |
 | `error.type` | The exception type name, for example `TimeoutException`. Never the message |
 
 Both histograms suggest the same bucket limits: 1, 5, 10, 25, 50, 100, 250 and 500 microseconds; 1, 2.5, 5, 10, 25, 50, 100 and 250 milliseconds; and 1 second. They reach low because an in-memory exact hit takes well under a microsecond.
@@ -94,6 +96,15 @@ Exact lookups stand for requests, because the cache and the chat middleware both
 - **Errors have their own counter for a reason.** The first store call of a request is usually `GetScopeVersionAsync`, which is not a lookup. When a database is down, that call fails and no lookup ever runs, so the lookup counts alone look like no traffic. Alert on `semdis.cache.errors`. With [`AddCircuitBreaker()`](../hosting-and-di/README.md#circuit-breakers), whether refused calls count here depends on which of the two you add first.
 - A failed lookup or write counts twice on purpose: as `semdis.result=error` on its own instrument, and in `semdis.cache.errors`.
 - **`cancelled` is not an error.** It means the call's token was cancelled by anyone, including a stage deadline of the chat middleware. To tell deadlines apart, look at `semdis.chat.fallbacks` with `semdis.reason=timeout`.
+
+### Calls that went on without the cache
+
+When the store or the embedder fails, `GetOrCreateAsync` [calls your factory anyway](../hosting-and-di/README.md#when-the-cache-fails). No request fails, so `semdis.cache.fallbacks` is where you see it. Alert on it if you use `GetOrCreateAsync`.
+
+- **It works without `AddMetrics()`.** It costs nothing while the cache works.
+- **`embedding` is counted only here.** Errors of the embedder are in no other cache metric.
+- **With `AddMetrics()`, a failing store counts in both:** once in `semdis.cache.errors` for the store call, and once here for the request that went on.
+- With `ThrowOnCacheFailure`, only `write` is counted. The other failures reach your code.
 
 ### Writes
 

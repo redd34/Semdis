@@ -35,6 +35,7 @@ The public async API is `ISemdisCache` and `ISemdisScopedCache` (`src/Semdis.Abs
 | `ISemdisCache.RemoveTenantAsync(tenantId)` | Admin operation: delete everything of a tenant |
 | `ISemdisScopedCache.GetAsync(question)` | Lookup: exact, then semantic |
 | `ISemdisScopedCache.SetAsync(question, response, options)` | Store |
+| `ISemdisScopedCache.SetManyAsync(seeds)` | Store many. The server embeds them in batches |
 | `ISemdisScopedCache.GetOrCreateAsync(...)` | **Not expressible over the wire.** It takes a client-side delegate. The client library would compose it from get then set |
 | `ISemdisScopedCache.RemoveAsync(Guid)` | Delete one entry |
 | `ISemdisScopedCache.RemoveByTagAsync(tag)` | Delete by tag |
@@ -90,6 +91,8 @@ public class RemoteScopedCache(HttpClient http, SemdisScope scope) : ISemdisScop
         => throw new NotImplementedException(); // POST the question and scope, map the reply to CacheLookupResult
     public ValueTask<CacheEntry?> SetAsync(string question, CachedResponse response,
         CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
+        => throw new NotImplementedException();
+    public ValueTask<CacheSeedResult> SetManyAsync(IReadOnlyCollection<CacheSeed> seeds, CancellationToken cancellationToken = default)
         => throw new NotImplementedException();
     public async ValueTask<CachedResponse> GetOrCreateAsync<TState>(string question, TState state,
         Func<TState, CancellationToken, ValueTask<CachedResponse>> factory,

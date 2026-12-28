@@ -31,7 +31,7 @@ Rejected: a resilience library such as Polly (a new dependency for everyone, and
 
 - In an outage only the first `FailureThreshold` requests, those already running, and one request per `BreakDuration` wait for a timeout.
 - A direct caller with a timeout shorter than `MinCancelledCallDuration` gets no protection from calls that hang, until it lowers the option or sets `CallDeadline.Current`. A dependency that fails with an error is not affected.
-- Users who cancel can still open a circuit if each of them waited longer than `MinCancelledCallDuration` and no other call was answered in between. `GetOrCreateAsync` then throws for one break; a chat request never fails.
+- Users who cancel can still open a circuit if each of them waited longer than `MinCancelledCallDuration` and no other call was answered in between. For one break, `GetOrCreateAsync` then calls its factory without the cache ([ADR 0034](0034-a-cache-failure-is-a-miss-in-getorcreateasync.md)) and the other calls throw; a chat request never fails.
 - A chat request whose whole probe is stopped, because `TotalPreProviderBudget` ran out or the provider was done first, does not count unless the deadline of the running stage has passed too. If you raise a stage deadline above that budget, a dependency that hangs in that stage may not open its circuit.
 - Each chat stage allocates one small object and its execution context, with or without a circuit breaker.
 - A dependency that fails only some calls, or a store whose semantic search alone is broken, does not open its circuit.

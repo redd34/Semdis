@@ -205,6 +205,36 @@ builder.Services.AddOptions<SemdisSweeperOptions>().Configure<ILogger<Program>>(
 
 The timer uses the registered `TimeProvider`, so a test can advance it. To replace the sweeper, register your own transient `IExpirySweeper` before you call `AddSweeper()`. The settings are in the [configuration reference](../configuration/README.md#semdissweeperoptions), and [ADR 0022](../../decisions/0022-the-sweeper-lives-as-long-as-the-container.md) says why it is not an `IHostedService`.
 
+### When the cache fails
+
+When the store or the embedder fails, `GetOrCreateAsync` treats it as a miss: it calls your factory and returns the answer, without storing it. Your request does not fail because of the cache.
+
+```csharp
+builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
+    .AddCache("faq")
+    .AddCircuitBreaker();   // recommended: in an outage, calls stop waiting for the dependency
+
+// Recommended: log the failures. The handler runs inside the request, so it must return quickly.
+builder.Services.AddOptions<SemdisCacheOptions>("faq").Configure<ILogger<Program>>((o, logger) =>
+    o.OnCacheFailure = (cache, error) => logger.LogWarning(error, "Cache {Cache} failed.", cache));
+```
+
+| What fails | What `GetOrCreateAsync` does |
+|---|---|
+| Reading the scope version, the exact lookup, the embedding or the semantic lookup | Calls the factory and returns its answer. Nothing is stored. |
+| Storing the answer | Returns the answer, also with `ThrowOnCacheFailure`, because it is paid for. |
+| The factory | Throws what the factory threw. |
+| The caller has cancelled | Throws, and does not start the factory. A timeout inside the store or embedder is not this case: it is a failure like any other. |
+| The question is wrong, such as only white space | Throws the `ArgumentException` of the store. |
+
+- **You pay for every answer while the cache is down.** So watch the counter [`semdis.cache.fallbacks`](../telemetry/README.md#calls-that-went-on-without-the-cache), which works without `AddMetrics()`, or set `OnCacheFailure`. A mistake in the setup, such as a missing table or a vector of the wrong length, shows only there.
+- **A call waits for at most one failing operation.** After a failure it does no more cache work.
+- **While the store is down, [`ShareConcurrentMisses`](#sharing-concurrent-misses) does not limit the factory calls**, because calls are shared by scope version and that is unknown. With only the embedder down, callers still share.
+- **`ThrowOnCacheFailure = true`** makes the failures in the first row throw instead. You can set it per cache, also in configuration.
+- **The other calls still throw:** `GetAsync`, `SetAsync`, `GetScopeVersionAsync` and the removals.
+
+The reasons are in [ADR 0034](../../decisions/0034-a-cache-failure-is-a-miss-in-getorcreateasync.md).
+
 ### Circuit breakers
 
 When a database or an embedding service is down, each request still tries it and waits for a timeout. `AddCircuitBreaker()` stops that: after several failures in a row the dependency is not called for a while, and then tried again with one call.
@@ -227,7 +257,7 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
 | Half-open | One call is made as a probe. The others still throw. | An answer closes the circuit. Otherwise the next probe comes one `BreakDuration` after this one. |
 
 - **It is off by default**, and covers every cache of the container. Each cache has two circuits, one for its store and one for its embedder. With only the embedder down, exact hits go on.
-- **For your code, an open circuit is one more failure of the dependency.** The [chat middleware](../chat-middleware/README.md#the-probe-and-deadlines) calls the model without the cache. `GetAsync`, `SetAsync` and `GetOrCreateAsync` throw where they threw before, with `CircuitOpenException` instead of the original error.
+- **For your code, an open circuit is one more failure of the dependency.** The [chat middleware](../chat-middleware/README.md#the-probe-and-deadlines) calls the model without the cache, and `GetOrCreateAsync` calls your factory ([when the cache fails](#when-the-cache-fails)). `GetAsync` and `SetAsync` throw where they threw before, with `CircuitOpenException` instead of the original error.
 - **A cancelled call counts as a failure only if it was too slow.** The breaker sees a cancelled token, and that does not say whether a timeout or a user cancelled it.
   - **In the chat middleware** a call counts when the deadline of its stage has passed. A user who leaves does not count, and neither does a lookup that Observe mode stops because the model call has failed or was done first.
   - **When you call the cache yourself** a cancelled call counts if it had run for `MinCancelledCallDuration`, 1 second by default. **If your own timeout is shorter, set the option to that timeout**, or calls that hang never open the circuit. Zero counts every cancelled call.
@@ -256,7 +286,8 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
 - **Cancelling one caller does not cancel the others.** That caller gets its `OperationCanceledException` at once. The token of your factory is cancelled only when every caller has gone.
 - **After a caller has cancelled, nobody new joins that call.** A timeout is a cancellation too, so the call may be hanging, and the next caller starts a new one. Those already waiting keep the old one until their own deadline. The price is at most one more factory call for each caller that cancels. A [circuit breaker](#circuit-breakers) counts a hanging embedder or store once for each shared call, when its last caller gives up, if the call was too slow.
 - **So the factory can outlive the request that started it.** Do not use anything in it that ends with that request, such as a scoped `DbContext` or `HttpContext`. Create what it needs inside the factory.
-- **A failure reaches every caller that waits, and is not remembered.** The next call tries again.
+- **A failure of the factory reaches every caller that waits, and is not remembered.** The next call tries again.
+- **While the store is down, nothing is shared.** Every call runs its own factory. See [when the cache fails](#when-the-cache-fails).
 - **A factory must not ask the same cache the same question in the same scope.** It would wait for itself.
 - **It works within one cache instance.** Processes that share a database do not see each other's calls, so each of them can still call the model once for the same question. See [what that costs and what would change it](../../extending/storage-providers.md#several-processes-and-concurrent-misses).
 - **The [chat middleware](../chat-middleware/README.md) does not use it.** Neither do `GetAsync` and `SetAsync`.
@@ -265,6 +296,29 @@ builder.Services.AddSemdis(builder.Configuration.GetSection("Semdis"))
 - **A normalizer of your own must support `GetStorageKey`.** If it does not, creating the cache fails with `NotSupportedException`.
 
 The code is `src/Semdis/Concurrency/SharedCalls.cs`, and the reasons are in [ADR 0024](../../decisions/0024-shared-misses-belong-to-all-their-callers.md).
+
+### Loading known answers
+
+`SetManyAsync` stores many answers at once, for example the questions of a help page before the first user asks them.
+
+```csharp
+CacheSeedResult result = await cache.ForScope(scope).SetManyAsync(
+[
+    new CacheSeed(["How do I return an item?", "return policy"], new CachedResponse("Use the returns portal."))
+        { Options = new CacheEntryOptions { Tags = ["help-page"] } },
+    new CacheSeed("Do you ship abroad?", new CachedResponse("Yes, to 30 countries.")),
+]);
+Console.WriteLine($"{result.Stored} stored, {result.Rejected.Count} refused");
+```
+
+- **Several phrasings for one answer** make one entry each, and each counts against the limits. More phrasings find more questions by meaning. A shared tag removes them together.
+- **The questions are embedded in batches of 64**, with one call to the model for each batch. An embedder of your own does this only if it [overrides `EmbedManyAsync`](../../extending/embedders.md#the-contract). If your provider takes fewer texts or tokens in one call, the load fails: load through an embedder of your own that splits the batch.
+- **Everything is checked first.** A question that is empty, a missing answer or a wrong tag throws before anything is embedded or stored.
+- **A refused entry does not stop the load.** It is in `Rejected` with the status and reason of the store, for example `RejectedTooLarge`.
+- **A failure of the store or the embedder is thrown**, and so is a cancellation. What was stored stays. Run the same load again: a question that is there already is replaced.
+- **An invalidation during the load refuses the rest** (`RejectedStaleScope`), because the scope version is read once, before the first embedding.
+- **`Stored` counts what the store accepted.** If you load more than `MaxEntries`, the first entries are evicted again.
+- **It cannot load answers for the [chat middleware](../chat-middleware/README.md).** Those live in scopes that hold a fingerprint of the whole request.
 
 ### Leave out the in-memory engine
 

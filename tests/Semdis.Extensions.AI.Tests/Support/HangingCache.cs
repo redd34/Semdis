@@ -39,6 +39,8 @@ internal sealed class HangingScoped(ISemdisScopedCache inner, HangingCache owner
         return new ValueTask<CacheEntry?>(owner.SetResult); // ignores the token; by default never completes
     }
 
+    public ValueTask<CacheSeedResult> SetManyAsync(IReadOnlyCollection<CacheSeed> seeds, CancellationToken cancellationToken = default) => inner.SetManyAsync(seeds, cancellationToken);
+
     public ValueTask<CachedResponse> GetOrCreateAsync<TState>(string question, TState state, Func<TState, CancellationToken, ValueTask<CachedResponse>> factory, CacheEntryOptions? options = null, CancellationToken cancellationToken = default) =>
         inner.GetOrCreateAsync(question, state, factory, options, cancellationToken);
 
