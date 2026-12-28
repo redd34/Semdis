@@ -4,7 +4,7 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
-Fixes for defects found by trying Semdis the way a new user would, and for two ways Serve mode could return a wrong answer. Some changes can affect an upgrade: exact matching of text on several lines, a stricter store conformance kit, the lifetime of a hit verifier, a new member of `ISemdisChatBuilder`, and build failures with some service providers of your own (one that gives no keyed services, or one that wraps the root provider). Also new: `SemdisStoreBase`, and database stores for Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite.
+Fixes for defects found by trying Semdis the way a new user would, and for two ways Serve mode could return a wrong answer. Some changes can affect an upgrade: exact matching of text on several lines, a stricter store conformance kit, the lifetime of a hit verifier, a new member of `ISemdisChatBuilder`, a chat fingerprinter of your own (it must now write `ChatOptions.Reasoning`), and build failures with some service providers of your own (one that gives no keyed services, or one that wraps the root provider). Also new: `SemdisStoreBase`, and database stores for Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite.
 
 ### Security
 
