@@ -392,3 +392,51 @@ Semdis.SemdisCache.RemoveTenantAsync(string! tenantId, System.Threading.Cancella
 Semdis.Stores.SourceGuardStore.RemoveTenantAsync(string! tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 Semdis.Resilience.CircuitBreakerStore.RemoveTenantAsync(string! tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 Semdis.Telemetry.MeteredStore.RemoveTenantAsync(string! tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Calibration.LabelledMatch
+Semdis.Calibration.LabelledMatch.Deconstruct(out float Similarity, out bool IsRight) -> void
+Semdis.Calibration.LabelledMatch.Equals(Semdis.Calibration.LabelledMatch other) -> bool
+Semdis.Calibration.LabelledMatch.IsRight.get -> bool
+Semdis.Calibration.LabelledMatch.IsRight.init -> void
+Semdis.Calibration.LabelledMatch.LabelledMatch() -> void
+Semdis.Calibration.LabelledMatch.LabelledMatch(float Similarity, bool IsRight) -> void
+Semdis.Calibration.LabelledMatch.Similarity.get -> float
+Semdis.Calibration.LabelledMatch.Similarity.init -> void
+Semdis.Calibration.ThresholdCalibration
+Semdis.Calibration.ThresholdCalibration.<Clone>$() -> Semdis.Calibration.ThresholdCalibration!
+Semdis.Calibration.ThresholdCalibration.Equals(Semdis.Calibration.ThresholdCalibration? other) -> bool
+Semdis.Calibration.ThresholdCalibration.Hits.get -> int
+Semdis.Calibration.ThresholdCalibration.Hits.init -> void
+Semdis.Calibration.ThresholdCalibration.HitsKept.get -> double
+Semdis.Calibration.ThresholdCalibration.HitsKept.init -> void
+Semdis.Calibration.ThresholdCalibration.Matches.get -> int
+Semdis.Calibration.ThresholdCalibration.Matches.init -> void
+Semdis.Calibration.ThresholdCalibration.MatchesNeeded.get -> int
+Semdis.Calibration.ThresholdCalibration.MatchesNeeded.init -> void
+Semdis.Calibration.ThresholdCalibration.Status.get -> Semdis.Calibration.ThresholdCalibrationStatus
+Semdis.Calibration.ThresholdCalibration.Status.init -> void
+Semdis.Calibration.ThresholdCalibration.Threshold.get -> float?
+Semdis.Calibration.ThresholdCalibration.Threshold.init -> void
+Semdis.Calibration.ThresholdCalibration.ThresholdCalibration() -> void
+Semdis.Calibration.ThresholdCalibration.WrongHits.get -> int
+Semdis.Calibration.ThresholdCalibration.WrongHits.init -> void
+Semdis.Calibration.ThresholdCalibration.WrongRateUpperBound.get -> double?
+Semdis.Calibration.ThresholdCalibration.WrongRateUpperBound.init -> void
+Semdis.Calibration.ThresholdCalibrationStatus
+Semdis.Calibration.ThresholdCalibrationStatus.Found = 2 -> Semdis.Calibration.ThresholdCalibrationStatus
+Semdis.Calibration.ThresholdCalibrationStatus.NoSafeThreshold = 1 -> Semdis.Calibration.ThresholdCalibrationStatus
+Semdis.Calibration.ThresholdCalibrationStatus.NotEnoughData = 0 -> Semdis.Calibration.ThresholdCalibrationStatus
+Semdis.Calibration.ThresholdCalibrator
+Semdis.Calibration.ThresholdCalibrator.ThresholdCalibrator() -> void
+Semdis.Interfaces.IThresholdCalibrator
+Semdis.Interfaces.IThresholdCalibrator.Calibrate(System.Collections.Generic.IReadOnlyCollection<Semdis.Calibration.LabelledMatch>! matches, float observedThreshold, double maxWrongRate, double confidence = 0.95) -> Semdis.Calibration.ThresholdCalibration!
+override Semdis.Calibration.LabelledMatch.GetHashCode() -> int
+override Semdis.Calibration.ThresholdCalibration.Equals(object? obj) -> bool
+override Semdis.Calibration.ThresholdCalibration.GetHashCode() -> int
+override Semdis.Calibration.ThresholdCalibration.ToString() -> string!
+static Semdis.Calibration.LabelledMatch.operator !=(Semdis.Calibration.LabelledMatch left, Semdis.Calibration.LabelledMatch right) -> bool
+static Semdis.Calibration.LabelledMatch.operator ==(Semdis.Calibration.LabelledMatch left, Semdis.Calibration.LabelledMatch right) -> bool
+static Semdis.Calibration.ThresholdCalibration.operator !=(Semdis.Calibration.ThresholdCalibration? left, Semdis.Calibration.ThresholdCalibration? right) -> bool
+static Semdis.Calibration.ThresholdCalibration.operator ==(Semdis.Calibration.ThresholdCalibration? left, Semdis.Calibration.ThresholdCalibration? right) -> bool
+virtual Semdis.Calibration.ThresholdCalibrator.Calibrate(System.Collections.Generic.IReadOnlyCollection<Semdis.Calibration.LabelledMatch>! matches, float observedThreshold, double maxWrongRate, double confidence = 0.95) -> Semdis.Calibration.ThresholdCalibration!
+~override Semdis.Calibration.LabelledMatch.Equals(object obj) -> bool
+~override Semdis.Calibration.LabelledMatch.ToString() -> string

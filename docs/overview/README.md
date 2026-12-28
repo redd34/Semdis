@@ -118,7 +118,7 @@ tests/
   Semdis.Testing.Tests/         tests of the conformance kit
   Semdis.NoInMemory.Tests/      an app without the in-memory engine
   Semdis.Architecture.Tests/    rules about structure and dependencies
-samples/Semdis.Sample/          runnable example
+samples/Semdis.Sample/          runnable example, with a chat client that answers from the cache (no API key)
 samples/Semdis.DashboardSample/  web app with made-up traffic that shows the dashboard
 docs/                           this documentation
 site/                           the project page

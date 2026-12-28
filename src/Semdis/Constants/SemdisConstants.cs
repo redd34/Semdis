@@ -96,6 +96,19 @@ internal static class SemdisConstants
 
         /// <summary>Whether entries can be removed by the id of a source.</summary>
         internal const bool AllowRemovalBySource = true;
+
+        /// <summary>How sure a calibrated threshold must be.</summary>
+        internal const double CalibrationConfidence = 0.95;
+    }
+
+    /// <summary>Steps of the threshold calibrator.</summary>
+    internal static class Calibration
+    {
+        /// <summary>The calibrator tries every threshold that is a multiple of 1 divided by this.</summary>
+        internal const int StepsPerUnit = 100;
+
+        /// <summary>How often the search for the upper bound of the wrong rate halves its range. 60 times is as exact as a double.</summary>
+        internal const int BoundSteps = 60;
     }
 
     /// <summary>Configuration section names.</summary>
@@ -350,6 +363,15 @@ internal static class SemdisConstants
 
         /// <summary>Composite format for an answer kept out of the cache: the code of the reason.</summary>
         internal static readonly CompositeFormat EntryRefused = CompositeFormat.Parse("The answer was not cached: {0}.");
+
+        /// <summary>Thrown when a calibration gets a threshold that a cache cannot have.</summary>
+        internal const string ObservedThresholdOutOfRange = "The observed threshold must be greater than 0 and at most 1.";
+
+        /// <summary>Thrown when a wrong rate or confidence is out of range.</summary>
+        internal const string ShareOutOfRange = "The value must be greater than 0 and less than 1. For example, write 2% as 0.02.";
+
+        /// <summary>Thrown when a match given to a calibration could not have been a hit.</summary>
+        internal const string MatchBelowObservedThreshold = "Every match needs a similarity at or above the observed threshold. Pass the threshold that the cache had while the matches were collected, and leave out misses.";
 
         /// <summary>Reported when the startup check cannot find the cache provider.</summary>
         internal const string ProviderNotRegistered = "ISemdisCacheProvider is not registered.";
