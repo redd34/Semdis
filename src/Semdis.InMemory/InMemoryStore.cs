@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Semdis.Abstractions.Caching;
 using Semdis.Abstractions.Embeddings;
@@ -544,6 +545,7 @@ public partial class InMemoryStore : ISemdisStore
     /// changes the scope's version even when none match, because a late store may carry the tag.
     /// Never touches other scopes.
     /// </summary>
+    /// <remarks>Lookups run in between when there is much to remove, and can still find entries that are not removed yet. On return, every entry that had the tag when the call began is gone.</remarks>
     /// <param name="scope">The scope to search.</param>
     /// <param name="tag">The tag to match.</param>
     /// <returns>The number of entries removed.</returns>
@@ -560,6 +562,7 @@ public partial class InMemoryStore : ISemdisStore
                 return 0;
             }
 
+            CacheEntry[] tagged;
             partition.Lock.EnterWriteLock();
             try
             {
@@ -568,20 +571,16 @@ public partial class InMemoryStore : ISemdisStore
                     continue;
                 }
 
-                // Newest first: those are mostly in the last slots, where a removal moves no other entry.
-                CacheEntry[] tagged = partition.EntriesWithTag(tag);
-                for (int i = tagged.Length - 1; i >= 0; i--)
-                {
-                    UnlinkAt(partition, partition.IndexByKey[tagged[i].CanonicalKey]);
-                }
-
+                // Before the first removal, so a store that read its token earlier is rejected however long the removal takes.
                 BumpVersion(partition);
-                return tagged.Length;
+                tagged = partition.EntriesWithTag(tag);
             }
             finally
             {
                 partition.Lock.ExitWriteLock();
             }
+
+            return UnlinkInBatches(partition, tagged);
         }
     }
 
@@ -976,6 +975,46 @@ public partial class InMemoryStore : ISemdisStore
 
         UnlinkAt(partition, slot);
         return true;
+    }
+
+    /// <summary>
+    /// Unlinks the entries that are still linked, and gives up the write lock now and then, so lookups of the scope can run in between. Each time
+    /// it holds the lock it changes the version. Holds no lock on entry.
+    /// </summary>
+    private int UnlinkInBatches(Partition partition, CacheEntry[] entries)
+    {
+        int removed = 0;
+
+        // Newest first: those are mostly in the last slots, where a removal moves no other entry.
+        int next = entries.Length - 1;
+        while (next >= 0)
+        {
+            partition.Lock.EnterWriteLock();
+            try
+            {
+                if (partition.Dead)
+                {
+                    return removed; // only an empty partition is dropped, so the rest are gone already
+                }
+
+                long start = Stopwatch.GetTimestamp();
+                do
+                {
+                    removed += UnlinkInstance(partition, entries[next--]) ? 1 : 0;
+                }
+                while (next >= 0 && Stopwatch.GetElapsedTime(start) < InMemoryConstants.Store.MaxRemovalHold);
+
+                BumpVersion(partition);
+            }
+            finally
+            {
+                partition.Lock.ExitWriteLock();
+            }
+
+            partition.LetWaitingReadersIn();
+        }
+
+        return removed;
     }
 
     /// <summary>Removes the entry at <paramref name="slot"/> with a swap-remove. Caller holds the write lock.</summary>

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Semdis.Abstractions.Interfaces;
 using Semdis.Abstractions.Results;
 using Semdis.InMemory.Constants;
@@ -89,6 +90,20 @@ internal sealed class Partition
         }
 
         Entries.RemoveAt(last);
+    }
+
+    /// <summary>
+    /// Waits until the lookups that queued behind the write lock have it. A thread that takes the lock again at once gets it before they wake up,
+    /// so without this a run of short writes blocks them as long as one long write. Caller has just released the write lock.
+    /// </summary>
+    public void LetWaitingReadersIn()
+    {
+        long start = Stopwatch.GetTimestamp();
+        var wait = default(SpinWait);
+        while (Lock.WaitingReadCount > 0 && Stopwatch.GetElapsedTime(start) < InMemoryConstants.PartitionStorage.MaxReaderHandover)
+        {
+            wait.SpinOnce();
+        }
     }
 
     /// <summary>Gets a copy of the list of entries that have <paramref name="tag"/> (ordinal). Caller holds the write lock.</summary>

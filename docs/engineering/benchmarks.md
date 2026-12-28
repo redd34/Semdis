@@ -143,12 +143,19 @@ The made-up vectors are 500 topics, with groups of three similar questions aroun
 | 29,000 real, bge-small-en-v1.5 | 1.0 us (3.6) | 0.2 us (4.0) | 369 us (725) | 135 us (395) |
 | 99,800 made up | 1.0 us (1.1) | 0.2 us (0.4) | 402 us (994) | 138 us (469) |
 
-**Removing many entries at once.** `RemoveByTag` of half the entries of a scope, one run each. The longest lookup on another thread took as long, because it had to wait:
+**Removing many entries at once.** `RemoveByTag` of half the entries of a scope, one run each. At that time (before 2026-12-28) the longest lookup on another thread took as long, because it had to wait:
 
 | Entries | Flat scan | Two-step | HNSW |
 |---|---:|---:|---:|
 | 28,000 real, all-MiniLM-L6-v2 | 18 ms | 15 ms | 2,036 ms |
 | 100,000 made up | 51 ms | 54 ms | 7,951 ms |
+
+Since then a removal lets lookups run in between. The same removal of 50,000 of 100,000 made-up entries, on the same machine, one run each, with one thread that looks up all the time:
+
+| Index | Removal, before | Removal, now | Longest lookup, before | Longest lookup, now |
+|---|---:|---:|---:|---:|
+| Two-step | 77 ms | 98 ms | 76 ms | 14 ms |
+| HNSW | 5,721 ms | 6,757 ms | 5,722 ms | 113 ms |
 
 **Expired entries that are still in the scope.** 28,000 real questions (all-MiniLM-L6-v2), 300 queries at 0.80, median with the 99th percentile in brackets. The answers were the same in every row. When nearly everything has expired, the HNSW index gives up on its graph and scans:
 
