@@ -131,6 +131,7 @@ public sealed class ServeCandidatesTests
     [Theory]
     [InlineData("a plan for 5 users", "a plan for 50 users", "numbers_differ")]
     [InlineData("a plan for two users", "a plan for 2 users", null)]
+    [InlineData("a plan for thirteen users", "a plan for fourteen users", "numbers_differ")]
     [InlineData("a loan of 5 million", "a loan of 5 billion", "numbers_differ")]
     [InlineData("from 5 to 10", "from 10 to 5", "numbers_differ")]
     [InlineData("is it -5 outside", "is it 5 outside", "numbers_differ")]

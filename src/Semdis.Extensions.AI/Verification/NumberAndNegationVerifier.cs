@@ -13,7 +13,7 @@ namespace Semdis.Extensions.AI.Verification;
 /// <para>It is not on by default. Register it with <c>UseHitVerifier</c>. An exact hit passes, because it is the same question.</para>
 /// <para>
 /// It knows little, so passing it does not make a hit right. Digits are compared in every language, but number words and negation are read in English only, and
-/// not every number word is known ("one" and "thirteen" are not). It does not see units ("5 mg" and "5 g"), names, dates in words, or opposites
+/// "one" is not read as a number. It does not see units ("5 mg" and "5 g"), names, dates in words, or opposites
 /// ("enable" and "disable").
 /// </para>
 /// <para>

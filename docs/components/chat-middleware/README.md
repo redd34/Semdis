@@ -407,7 +407,7 @@ An embedding model places "a plan for 5 users" and "a plan for 50 users" very cl
 
 `Next` is kept as long as this verifier, so it must not hold the user or a service of one request. It is off by default, and it knows little. **A hit that passes is not proven right:**
 
-- **English only for words.** Digits are compared in every language. The number words it knows are "two" to "twelve", the tens, "hundred", "thousand", "million" and "billion". It does not know "one" or "thirteen" to "nineteen". Negation in another language is not seen, so such a hit passes.
+- **English only for words.** Digits are compared in every language. The number words it knows are "two" to "twenty", the tens, "hundred", "thousand", "million" and "billion". It does not know "one". Negation in another language is not seen, so such a hit passes.
 - It does not see units ("5 mg" and "5 g"), "am" and "pm", names, or opposites ("enable" and "disable").
 - It can refuse a good hit ("1,000" and "1000", ".5" and "0.5", "one" and "1", "twenty five" and "25"). That costs one provider call, and then the question has its own entry.
 
