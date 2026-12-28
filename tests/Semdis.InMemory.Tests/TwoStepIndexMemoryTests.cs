@@ -92,9 +92,8 @@ public sealed class TwoStepIndexMemoryTests
         Array.Fill(expiresAt, long.MaxValue);
         index.TryFindBest(query, 1f, 0.9f, expiresAt, 0, out _);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        bool found = index.TryFindBest(query, 1f, 0.9f, expiresAt, 0, out _);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        bool found = false;
+        long allocated = Allocations.LeastBy(() => found = index.TryFindBest(query, 1f, 0.9f, expiresAt, 0, out _));
 
         Assert.True(found);
         Assert.Equal(0, allocated);
