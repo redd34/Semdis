@@ -20,7 +20,7 @@ Lookup order for a semantic hit: normalizer (exact key, no embedding) then, on a
 |---|---|---|
 | up to a few hundred | the default flat scan | exact, and it takes only microseconds |
 | up to about 100,000 | `UseTwoStepIndex()` | exact, and writes stay cheap |
-| more | `UseHnswIndex()` | faster lookups, but they can miss a match, an insert takes about half a millisecond, and [removing many entries at once](#the-hnsw-index) blocks lookups |
+| more | `UseHnswIndex()` | faster lookups, but they can miss a match, an insert takes about half a millisecond, and [removing many entries at once](#the-hnsw-index) takes seconds |
 
 With 29,000 real questions both take about the same time, 0.2 to 0.4 ms. With 100,000 real questions on x64 servers the HNSW index took about 0.3 ms and the two-step index 0.6 to 1.7 ms. We would still take the exact answers at that size. We have not timed any index in a larger scope, so measure your own data before you choose it. The times are for 384 dimensions, those for 29,000 on an Apple M1 Pro ([all numbers](../engineering/benchmarks.md#hnsw-index)). Count the entries of **one scope**, not of the cache: each tenant and context has an index of its own. A cache has one kind of index, so the last `Use...Index()` call wins.
 
@@ -93,7 +93,7 @@ What you should know:
 
 - **Scopes under `MinEntries` (10,000) are scanned** and stay exact. When a scope reaches it, each write links four entries, and lookups scan until all are linked.
 - **Writes are slower**: about 0.4 to 0.5 ms for an insert and 0.15 ms for a removal, while lookups of that scope wait. If a scope is written to hundreds of times a second, prefer the two-step index.
-- **Removing a large tag blocks the scope.** `RemoveByTagAsync` and `RemoveBySourceAsync` remove all their entries in one step, and no lookup of that scope runs meanwhile. Removing 14,000 of 28,000 real questions took 2 seconds, and 50,000 of 100,000 made-up entries took 8 seconds, against 15 and 54 ms with the two-step index. If you remove thousands of entries at once, prefer the two-step index, or give them a scope of their own: `InvalidateScopeAsync` drops the whole graph and stays fast.
+- **Removing a large tag takes long.** `RemoveByTagAsync` and `RemoveBySourceAsync` repair the graph for each entry: 50,000 of 100,000 made-up entries took 7 seconds, against 0.1 seconds with the two-step index. Lookups of the scope run in between, and can find entries that are not removed yet. One waited 0.1 seconds at most in our measurements. Writes to the scope run in between too, but [an answer whose computation began before the removal ended is not saved](../components/cache-engine/README.md#invalidation-and-late-writes). To drop everything, use `InvalidateScopeAsync`: it drops the whole graph and stays fast.
 - **Removed entries leave the graph at once.** Their neighbours are linked to each other, so the graph does not get worse with time and is never rebuilt.
 - **Expired entries slow lookups down until they are removed**, because a lookup walks past them without counting them. When it has met too many it scans the scope instead, which is exact. So with nearly everything expired a lookup takes about 1.5 times as long as the flat scan, not longer ([numbers](../engineering/benchmarks.md#hnsw-index)). Use the [sweeper](../components/hosting-and-di/README.md#removing-expired-entries-on-a-timer) if a cache has many expiring entries and few writes.
 

@@ -18,6 +18,9 @@ internal static class InMemoryConstants
         /// <summary>Expired entries a single write removes before returning.</summary>
         internal const int DrainPerWrite = 64;
 
+        /// <summary>How long a removal by tag keeps lookups of the scope waiting before it lets them run. Its last entry can take a little longer.</summary>
+        internal static readonly TimeSpan MaxRemovalHold = TimeSpan.FromMilliseconds(5);
+
         /// <summary>Empty partitions tolerated beyond the entry count before a write sweeps them.</summary>
         internal const int EmptyPartitionSlack = 1024;
 
@@ -246,6 +249,9 @@ internal static class InMemoryConstants
     {
         /// <summary>The initial number of expiry timestamp slots.</summary>
         internal const int InitialExpiryCapacity = 4;
+
+        /// <summary>The longest a run of short writes waits for queued lookups to start. New ones can keep coming, so the wait needs an end.</summary>
+        internal static readonly TimeSpan MaxReaderHandover = TimeSpan.FromMilliseconds(1);
     }
 
     /// <summary>Values of the expiry heap.</summary>

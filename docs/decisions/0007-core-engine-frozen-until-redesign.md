@@ -62,6 +62,8 @@ These are a separate run on the same busy machine: one removal from each freshly
 | 16 tags of its own | 2,854 | 3,763 | 2,840 | 4,120 |
 | 16 tags, each shared by two entries | 2,846 | 4,692 | 2,831 | 4,111 |
 
+Third change (2026-12-28): **a removal by tag lets lookups run in between.** `RemoveByTag` held the write lock of the scope until the last entry was gone, which took seconds with an HNSW index. It now gives the lock up about every 5 ms and lets the waiting lookups in before it goes on. The limit is a time, not a number of entries: a removal costs 0.2 µs with one index and 0.15 ms with another. Giving up the lock is not enough, because the same thread got it again before the waiting ones woke up. The version changes before the first removal and each time the lock is held, so an answer whose computation began before the removal ended is still not saved. Lookups can now see a removal half done. The code for lookups and other writes is unchanged. See the [numbers](../engineering/benchmarks.md#hnsw-index).
+
 ## Context
 
 The engine is the part of Semdis with the strictest promises: thread-safe (one reader-writer lock per scope), allocation-free lookups, strict isolation, never returning an expired or wrong answer even if a component fails. It was built carefully in phases 0 and 1 (`8db3e85`, `7569e69`) and has the densest test suite. The owner plans to redesign it so it can sit behind many stores and index algorithms. Small unplanned edits now would be wasted, and could break guarantees that tests only partly cover.
