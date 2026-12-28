@@ -77,7 +77,7 @@ internal static class SqliteConstants
         /// </summary>
         internal const string CreateRecords =
             "CREATE TABLE IF NOT EXISTS {0} (scope TEXT NOT NULL, key TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL, tags TEXT NOT NULL, "
-            + "expires INTEGER NOT NULL, question TEXT NOT NULL, response TEXT NOT NULL, embedding BLOB NOT NULL, sources TEXT, PRIMARY KEY (scope, key))";
+            + "expires INTEGER NOT NULL, tenant TEXT, details TEXT, question TEXT NOT NULL, response TEXT NOT NULL, embedding BLOB NOT NULL, sources TEXT, PRIMARY KEY (scope, key))";
 
         /// <summary>Creates a cache's scope states table. Its rows are never deleted.</summary>
         internal const string CreateStates = "CREATE TABLE IF NOT EXISTS {0} (scope TEXT NOT NULL PRIMARY KEY, version INTEGER NOT NULL, data TEXT NOT NULL)";
@@ -92,7 +92,7 @@ internal static class SqliteConstants
         internal const string UpdateState = "UPDATE {0} SET version = $version, data = $data WHERE scope = $scope AND version = $version - 1";
 
         /// <summary>The columns every record read returns.</summary>
-        private const string Columns = "SELECT scope, key, id, version, tags, expires";
+        private const string Columns = "SELECT scope, key, id, version, tags, expires, tenant, details";
 
         /// <summary>The content columns, after the others.</summary>
         private const string ContentColumns = ", question, response, embedding, sources";
@@ -123,10 +123,11 @@ internal static class SqliteConstants
 
         /// <summary>Upserts a record. It changes no row when the stored one has a greater version.</summary>
         internal const string Upsert =
-            "INSERT INTO {0} (scope, key, id, version, question, response, tags, embedding, expires, sources) "
-            + "VALUES ($scope, $key, $id, $version, $question, $response, $tags, $embedding, $expires, $sources) "
+            "INSERT INTO {0} (scope, key, id, version, question, response, tags, embedding, expires, sources, tenant, details) "
+            + "VALUES ($scope, $key, $id, $version, $question, $response, $tags, $embedding, $expires, $sources, $tenant, $details) "
             + "ON CONFLICT (scope, key) DO UPDATE SET id = excluded.id, version = excluded.version, question = excluded.question, "
-            + "response = excluded.response, tags = excluded.tags, embedding = excluded.embedding, expires = excluded.expires, sources = excluded.sources "
+            + "response = excluded.response, tags = excluded.tags, embedding = excluded.embedding, expires = excluded.expires, sources = excluded.sources, "
+            + "tenant = excluded.tenant, details = excluded.details "
             + "WHERE excluded.version >= version";
 
         /// <summary>Deletes a record only while it has the given id.</summary>
@@ -168,6 +169,12 @@ internal static class SqliteConstants
 
         /// <summary>The <c>$sources</c> parameter.</summary>
         internal const string Sources = "$sources";
+
+        /// <summary>The <c>$tenant</c> parameter.</summary>
+        internal const string Tenant = "$tenant";
+
+        /// <summary>The <c>$details</c> parameter.</summary>
+        internal const string Details = "$details";
 
         /// <summary>The <c>$tags</c> parameter.</summary>
         internal const string Tags = "$tags";

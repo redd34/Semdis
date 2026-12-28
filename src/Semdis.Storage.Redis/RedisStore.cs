@@ -85,6 +85,9 @@ public class RedisStore : SemdisStoreBase
     }
 
     /// <inheritdoc/>
+    protected override bool KeepsTenants => true;
+
+    /// <inheritdoc/>
     protected override async ValueTask InitializeAsync(CancellationToken cancellationToken)
     {
         IServer[] primaries = [.. _connection.GetServers().Where(server => !server.IsReplica)];
@@ -148,7 +151,11 @@ public class RedisStore : SemdisStoreBase
                 record.Question,
                 record.Response,
                 BytesOf(record.Embedding.Span),
-                record.Sources ?? string.Empty, // always written, so a replaced record does not keep the sources of the old one
+
+                // Always written, so a replaced record keeps nothing of the old one.
+                record.Sources ?? string.Empty,
+                record.Tenant ?? string.Empty,
+                record.Details ?? string.Empty,
             ],
             cancellationToken).ConfigureAwait(false);
         return (StoreWriteOutcome)(int)outcome;
@@ -349,15 +356,20 @@ public class RedisStore : SemdisStoreBase
             key,
             new Guid(((ReadOnlyMemory<byte>)values[0]).Span),
             (long)values[1],
-            content ? values[4].ToString() : string.Empty,
-            content ? values[5].ToString() : string.Empty,
+            content ? values[6].ToString() : string.Empty,
+            content ? values[7].ToString() : string.Empty,
             ReadTags(values[3]),
-            content ? VectorOf(((ReadOnlyMemory<byte>)values[6]).Span) : default(ReadOnlyMemory<float>),
+            content ? VectorOf(((ReadOnlyMemory<byte>)values[8]).Span) : default(ReadOnlyMemory<float>),
             (long)values[2])
         {
-            Sources = content && !values[7].IsNullOrEmpty ? values[7].ToString() : null,
+            Sources = content ? TextOf(values[9]) : null,
+            Tenant = TextOf(values[4]),
+            Details = TextOf(values[5]),
         };
     }
+
+    // A text that a record does not have is stored empty.
+    private static string? TextOf(RedisValue value) => value.IsNullOrEmpty ? null : value.ToString();
 
     private string Tag(string scope) => RedisConstants.Keys.TagStart + _cache + RedisConstants.Keys.Separator + scope + RedisConstants.Keys.TagEnd;
 

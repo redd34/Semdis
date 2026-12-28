@@ -168,7 +168,7 @@ TokenUsage? saved = result.Entry?.Response.Usage;
 DateTimeOffset? storedAt = result.Entry?.CreatedAt;
 ```
 
-- **`Usage` is kept by the in-memory store only, for now.** The database stores do not write it, so a hit from them has `null`. The chat middleware does not set it yet.
+- **`Usage` is kept by every store in this repository.** It is `null` when the answer was stored without it, also when that answer replaced one that had it: a hit never tells the cost of another answer. The chat middleware does not set it yet.
 - **`CreatedAt` works with every store in this repository**, also for entries that are in a database already. It is read from the entry id, a version 7 UUID that starts with the time, to the millisecond and by the clock of the store. It is `null` when a store of your own gives other ids.
 
 ### What each store status means
@@ -230,7 +230,7 @@ The five text fields reject null, empty and white-space values, and text with an
 
 The length prefix keeps `("ab","c")` different from `("a","bc")`. It is computed lazily and cached. The constants are in `AbstractionsConstants.Fingerprint`.
 
-`CacheScope.FingerprintOfTenant(tenantId)` does the same for a tenant alone: `t1:` followed by the SHA-256 of `Semdis.Tenant\0v1\0` and the UTF-8 bytes of the id. It is for a database store that has to find the entries of a tenant. No store uses it yet ([ADR 0032](../../decisions/0032-erasing-a-tenant-refuses-first-and-deletes-after.md)).
+`CacheScope.FingerprintOfTenant(tenantId)` does the same for a tenant alone: `t1:` followed by the SHA-256 of `Semdis.Tenant\0v1\0` and the UTF-8 bytes of the id. A database store keeps it with each entry, to find the entries of a tenant ([ADR 0032](../../decisions/0032-erasing-a-tenant-refuses-first-and-deletes-after.md)).
 
 Why it matters: object ids and version tokens only mean something inside one process. The fingerprint is the only thing that identifies a scope across processes. A future networked store or server would use it as the scope key.
 

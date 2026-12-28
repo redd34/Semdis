@@ -4,6 +4,7 @@
 [SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 [SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.ListRecordsAsync(string? scope, bool withContent, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Semdis.Abstractions.Stores.StoreRecord!>!
 [SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.ReadRecordAsync(string! scope, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreRecord?>
+[SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.KeepsTenants.get -> bool
 [SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.ReadStateAsync(string! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreScopeState?>
 [SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.TryWriteStateAsync(string! scope, Semdis.Abstractions.Stores.StoreScopeState! state, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 [SEMDIS001]override Semdis.Storage.MongoDb.MongoDbStore.WriteRecordAsync(Semdis.Abstractions.Stores.StoreRecord! record, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreWriteOutcome>

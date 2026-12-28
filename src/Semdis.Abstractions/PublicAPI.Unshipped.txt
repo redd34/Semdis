@@ -450,6 +450,10 @@ static Semdis.Abstractions.Results.StoreStats.operator ==(Semdis.Abstractions.Re
 [SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.ScopeVersion.init -> void
 [SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Sources.get -> string?
 [SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Sources.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Tenant.get -> string?
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Tenant.init -> void
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Details.get -> string?
+[SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Details.init -> void
 [SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Tags.get -> System.Collections.Generic.IReadOnlyList<string!>!
 [SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Response.init -> void
 [SEMDIS001]Semdis.Abstractions.Stores.StoreRecord.Question.init -> void
@@ -483,6 +487,8 @@ static Semdis.Abstractions.Results.StoreStats.operator ==(Semdis.Abstractions.Re
 [SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.RemoveAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Guid entryId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
 [SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.RemoveScopeAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 [SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.RemoveByTagAsync(Semdis.Abstractions.Scoping.CacheScope! scope, string! tag, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+[SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.RemoveTenantAsync(string! tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+[SEMDIS001]virtual Semdis.Abstractions.Stores.SemdisStoreBase.KeepsTenants.get -> bool
 [SEMDIS001]Semdis.Abstractions.Stores.SemdisStoreBase.CompactAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 [SEMDIS001]virtual Semdis.Abstractions.Stores.SemdisStoreBase.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 [SEMDIS001]abstract Semdis.Abstractions.Stores.SemdisStoreBase.ReadStateAsync(string! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreScopeState?>

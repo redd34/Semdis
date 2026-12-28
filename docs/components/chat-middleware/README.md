@@ -456,7 +456,7 @@ Limits:
 - **It removes one entry.** The same wrong answer may also be cached under another wording, model or system prompt, so the next request can still hit a close entry; remove that one through its own `MatchedEntry`. When the next request does call the provider, the provider can give the same answer again.
 - `RemoveAsync` returns `false` when the store no longer holds the entry (removed, replaced or evicted). An expired entry is never served, but until the store cleans it up it can still be removed, with `true`. A store failure is thrown.
 - `StoredEntry` is `null` when a write was given up at its deadline, although the write may still reach the store.
-- **To remove every chat answer of a tenant**, call `RemoveTenantAsync` on the cache with the tenant id that your scope resolver returns. Only the in-memory store supports it today. See [erase a tenant](../../guides/privacy-and-isolation.md#erase-a-tenant).
+- **To remove every chat answer of a tenant**, call `RemoveTenantAsync` on the cache with the tenant id that your scope resolver returns. See [erase a tenant](../../guides/privacy-and-isolation.md#erase-a-tenant).
 
 The handle shows nothing about the scope: printing or serialising it gives the entry id only.
 

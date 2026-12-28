@@ -196,8 +196,7 @@ ISemdisCache cache = SemdisCache.Create("faq", b => b
 
 The scope handle also has `GetAsync`, `SetAsync`, `RemoveAsync`, `RemoveByTagAsync` and
 `InvalidateScopeAsync`. `RemoveTenantAsync` on the cache removes every answer of a tenant, over all its
-scopes; only the in-memory store supports it today. There is no default tenant and no default threshold:
-both are always explicit.
+scopes. There is no default tenant and no default threshold: both are always explicit.
 
 Once the factory of `GetOrCreateAsync` returns, its answer is always returned. Storing it ignores the
 caller's cancellation, and a failed cache write only means the answer is not cached. `SetAsync` still

@@ -188,11 +188,9 @@ public sealed class BrokenStoreDetectionTests
         Assert.Equal(
             [
                 nameof(SemdisStoreConformanceTests.EntryLimitEvictsOlderEntries),
-                nameof(SemdisStoreConformanceTests.LateWriteIsRejectedAfterTenantRemoval),
-                nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentTenantRemoval),
                 nameof(SemdisStoreConformanceTests.OversizedEntryIsRejected),
-                nameof(SemdisStoreConformanceTests.RemoveTenantRemovesEveryScopeOfThatTenantOnly),
                 nameof(SemdisStoreConformanceTests.StoreWithoutTagsRefusesTags),
+                nameof(SemdisStoreConformanceTests.StoreWithoutTenantRemovalRefusesIt),
                 nameof(SemdisStoreConformanceTests.StoreWithoutTimeToLiveRefusesTimeToLive),
             ],
             (await ConformanceRunner.SkippedTests(() => new SampleStoreFactory(), sharesData: true)).Order(StringComparer.Ordinal));
@@ -203,7 +201,7 @@ public sealed class BrokenStoreDetectionTests
     [InlineData(Flaw.UnguardedRecordWrite, nameof(SemdisStoreConformanceTests.RecordWritesNeverReplaceANewerVersion))]
     [InlineData(Flaw.CheckThenWriteState, nameof(SemdisStoreConformanceTests.ConcurrentRemovalsByTagEachRaiseTheScopeVersion), nameof(SemdisStoreConformanceTests.ConcurrentRemovalsOfOneEntryReportItOnce))]
     [InlineData(Flaw.DeleteIgnoresEntryId, nameof(SemdisStoreConformanceTests.DeletesNeedTheSameEntryId))]
-    [InlineData(Flaw.DeleteKeepsOtherScopes, nameof(SemdisStoreConformanceTests.DeletesNeedTheSameEntryId))]
+    [InlineData(Flaw.DeleteKeepsOtherScopes, nameof(SemdisStoreConformanceTests.DeletesNeedTheSameEntryId), nameof(SemdisStoreConformanceTests.RemoveTenantRemovesEveryScopeOfThatTenantOnly))]
     [InlineData(Flaw.SearchReturnsOne, nameof(SemdisStoreConformanceTests.SearchReturnsTheNearestQualifyingRecords))]
     [InlineData(Flaw.SharedByEveryCache, nameof(SemdisStoreConformanceTests.CachesDoNotShareEntries))]
     public async Task StoreBaseProviderThatBreaksARuleFailsItsTests(Flaw flaw, params string[] expected)

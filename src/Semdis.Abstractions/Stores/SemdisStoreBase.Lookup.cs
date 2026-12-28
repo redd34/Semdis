@@ -22,9 +22,9 @@ public abstract partial class SemdisStoreBase
             return CacheLookupResult.Miss;
         }
 
-        // The state is read after the record, so it knows of every invalidation that returned before this call began.
-        Ledger ledger = Ledger.Read(await ReadStateAsync(scope.Fingerprint, cancellationToken).ConfigureAwait(false));
-        return ledger.Shows(record) && TryRestore(record, out CachedResponse? response)
+        // The states are read after the record, so they know of every invalidation that returned before this call began.
+        (StoreScopeState? ofScope, StoreScopeState? ofTenant) = await ReadStatesAsync(scope, cancellationToken).ConfigureAwait(false);
+        return Ledger.Read(ofScope).Shows(record) && ShowsTenant(Ledger.Read(ofTenant), record) && TryRestore(record, out CachedResponse? response)
             ? CacheLookupResult.ExactHit(EntryOf(scope, record, response))
             : CacheLookupResult.Miss;
     }
@@ -64,13 +64,15 @@ public abstract partial class SemdisStoreBase
 
             if (matches.Count > 0)
             {
-                // The state is read after the records, as in an exact lookup: a record that was written late, after an invalidation of
+                // The states are read after the records, as in an exact lookup: a record that was written late, after an invalidation of
                 // it, is never judged by a state from before that invalidation.
-                Ledger ledger = Ledger.Read(await ReadStateAsync(scope.Fingerprint, cancellationToken).ConfigureAwait(false));
+                (StoreScopeState? ofScope, StoreScopeState? ofTenant) = await ReadStatesAsync(scope, cancellationToken).ConfigureAwait(false);
+                Ledger ledger = Ledger.Read(ofScope);
+                Ledger tenant = Ledger.Read(ofTenant);
                 floor = ledger.Floor;
                 foreach ((StoreRecord record, float score) in matches.OrderByDescending(match => match.Score))
                 {
-                    if (ledger.Shows(record) && TryRestore(record, out CachedResponse? response))
+                    if (ledger.Shows(record) && ShowsTenant(tenant, record) && TryRestore(record, out CachedResponse? response))
                     {
                         return CacheLookupResult.SemanticHit(EntryOf(scope, record, response), Similarity(score));
                     }

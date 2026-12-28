@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Semdis.Abstractions.Stores;
 using Semdis.Testing.SampleProvider;
 
 namespace Semdis.Tests;
@@ -59,11 +60,23 @@ public sealed class TenantRemovalTests
     [Fact]
     public async Task Store_That_Cannot_Do_It_Says_So_Through_Every_Layer()
     {
-        await using ServiceProvider services = Build(c => c.UseStore(new SampleStoreFactory()));
+        await using ServiceProvider services = Build(c => c.UseStore(new WithoutTenantsFactory()));
         ISemdisCache cache = services.GetRequiredService<ISemdisCacheProvider>().GetCache("faq");
 
         NotSupportedException error = await Assert.ThrowsAsync<NotSupportedException>(async () => await cache.RemoveTenantAsync("contoso", Ct));
 
-        Assert.Contains(nameof(SampleStore), error.Message, StringComparison.Ordinal);
+        Assert.Contains(nameof(WithoutTenants), error.Message, StringComparison.Ordinal);
+    }
+
+    private sealed class WithoutTenantsFactory : SampleStoreFactory
+    {
+        public override StoreCapabilities Capabilities => base.Capabilities & ~StoreCapabilities.TenantRemoval;
+
+        protected override ISemdisStore CreateStore(StoreCreationContext context) => new WithoutTenants(context);
+    }
+
+    private sealed class WithoutTenants(StoreCreationContext context) : SampleStore(new SampleDatabase(), context)
+    {
+        protected override bool KeepsTenants => false;
     }
 }

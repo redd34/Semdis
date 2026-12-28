@@ -10,7 +10,7 @@ The fingerprint is an unkeyed hash over all six scope fields ([ADR 0005](0005-ca
 
 Where the scope can be seen today:
 
-- **The database stores hold only the fingerprint.** `PgVectorStore` writes `CacheScope.Fingerprint`, and `SemdisStoreBase` gives the other six stores nothing else, so none of the text fields of a scope is written. In DynamoDB the partition key also holds a hash of the cache name. The fingerprint is in two places: on each entry, and on the version or state record of the scope, which a store never deletes ([ADR 0021](0021-store-base-and-scope-ledger.md)).
+- **The database stores hold only the fingerprint.** `PgVectorStore` writes `CacheScope.Fingerprint`, and `SemdisStoreBase` gives the other six stores nothing else, so none of the text fields of a scope is written. In DynamoDB the partition key also holds a hash of the cache name. The fingerprint is in two places: on each entry, and on the version or state record of the scope, which a store never deletes ([ADR 0021](0021-store-base-and-scope-ledger.md)). *Since [ADR 0032](0032-erasing-a-tenant-refuses-first-and-deletes-after.md), the database stores also hold a hash of the tenant id alone on each entry, and on the version or state record of a tenant that was removed. It has no key either, and is easier to guess.*
 - **The in-memory store holds the fields** as plain strings, in the memory of the process. It does not use the fingerprint.
 - **Semdis's logs, metrics and traces hold neither by default** (`PrivacyTests` checks the chat middleware). With `CaptureFailureDetail` on, an exception is logged with its own text, which can hold anything.
 
@@ -23,7 +23,7 @@ A key in Semdis would mean that Semdis reads it, protects it, and has a plan for
 - **No key, and no option for one, in Semdis.** The fingerprint stays as it is.
 - **The application keys the fields.** They are opaque strings that Semdis only compares and hashes, so an HMAC of the tenant id works as `TenantId`, and the same goes for any other field that is easy to guess. `HMACSHA256.HashData` is in the .NET library, and the application can use the place where it already keeps its secrets. The [privacy guide](../guides/privacy-and-isolation.md#hide-tenant-ids-from-someone-who-reads-the-database) has the code.
 
-What this protects: someone who reads the database without the key can no longer test guesses. The fingerprint covers all fields together, so one field with a value they do not know is enough.
+What this protects: someone who reads the database without the key can no longer test guesses. The fingerprint covers all fields together, so one field with a value they do not know is enough. *For the hash of the tenant id, that field has to be the tenant id.*
 
 What it does not protect:
 

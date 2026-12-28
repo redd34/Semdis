@@ -14,6 +14,7 @@
 [SEMDIS001]override Semdis.Storage.Redis.RedisStore.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 [SEMDIS001]override Semdis.Storage.Redis.RedisStore.ListRecordsAsync(string? scope, bool withContent, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Semdis.Abstractions.Stores.StoreRecord!>!
 [SEMDIS001]override Semdis.Storage.Redis.RedisStore.ReadRecordAsync(string! scope, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreRecord?>
+[SEMDIS001]override Semdis.Storage.Redis.RedisStore.KeepsTenants.get -> bool
 [SEMDIS001]override Semdis.Storage.Redis.RedisStore.ReadStateAsync(string! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Stores.StoreScopeState?>
 [SEMDIS001]override Semdis.Storage.Redis.RedisStore.SearchRecordsAsync(string! scope, System.ReadOnlyMemory<float> embedding, long minScopeVersion, long now, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>!>
 [SEMDIS001]override Semdis.Storage.Redis.RedisStore.TryWriteStateAsync(string! scope, Semdis.Abstractions.Stores.StoreScopeState! state, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>

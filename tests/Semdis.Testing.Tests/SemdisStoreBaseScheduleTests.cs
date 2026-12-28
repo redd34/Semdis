@@ -48,6 +48,7 @@ public sealed class SemdisStoreBaseScheduleTests
         Scope,
         Tag,
         Entry,
+        Tenant,
     }
 
     private sealed class Run
@@ -188,7 +189,7 @@ public sealed class SemdisStoreBaseScheduleTests
 
         private async Task RemoveAsync()
         {
-            Kind kind = (Kind)_random.Next(3);
+            Kind kind = (Kind)_random.Next(4);
             string tag = _random.Next(2) == 0 ? "a" : "b";
             Guid[] ids = [.. _writes.Values.Where(write => write.EntryId is not null).Select(write => write.EntryId!.Value)];
             Guid id = Pick(ids);
@@ -200,6 +201,9 @@ public sealed class SemdisStoreBaseScheduleTests
                     break;
                 case Kind.Tag:
                     await _store.RemoveByTagAsync(s_scope, tag);
+                    break;
+                case Kind.Tenant:
+                    await _store.RemoveTenantAsync(s_scope.TenantId);
                     break;
                 default:
                     if (!await _store.RemoveAsync(s_scope, id))
@@ -236,7 +240,7 @@ public sealed class SemdisStoreBaseScheduleTests
                     && (write.CompletedAt < removal.Started || write.TokenReadAt < removal.Started)
                     && removal.Kind switch
                     {
-                        Kind.Scope => true,
+                        Kind.Scope or Kind.Tenant => true,
                         Kind.Tag => write.Tags.Contains(removal.Tag, StringComparer.Ordinal),
                         _ => write.EntryId == removal.EntryId,
                     });

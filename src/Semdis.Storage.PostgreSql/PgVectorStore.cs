@@ -17,16 +17,17 @@ namespace Semdis.Storage.PostgreSql;
 
 /// <summary>
 /// An <see cref="ISemdisStore"/> on PostgreSQL with pgvector. Each named cache has two tables in the configured schema:
-/// <c>semdis_&lt;cache&gt;</c> holds the entries and <c>semdis_&lt;cache&gt;_versions</c> holds one never-deleted version counter per scope.
-/// Every operation is one round trip (one statement, or one batch in an implicit transaction) on a connection borrowed from the
-/// data source for that call only.
+/// <c>semdis_&lt;cache&gt;</c> holds the entries and <c>semdis_&lt;cache&gt;$versions</c> holds one never-deleted version counter per scope,
+/// and one per tenant that was removed.
+/// Every operation but compaction and the removal of a tenant is one round trip (one statement, or one batch in an implicit transaction)
+/// on a connection borrowed from the data source for that call only.
 /// </summary>
 /// <remarks>
 /// Embeddings are stored at unit length and compared by inner product, which is their cosine similarity. Expiry is decided with
 /// the clock from <see cref="StoreCreationContext.TimeProvider"/>, sent as a parameter, never with SQL <c>now()</c>. Errors from
 /// the database (a lost connection, a missing privilege) surface as the exceptions Npgsql throws.
 /// </remarks>
-public class PgVectorStore : ISemdisStore
+public partial class PgVectorStore : ISemdisStore
 {
     private readonly NpgsqlDataSource _dataSource;
     private readonly StoreSettings _settings;
@@ -67,21 +68,8 @@ public class PgVectorStore : ISemdisStore
         _entriesTable = schema + PostgreSqlConstants.Names.Dot + Quote(table);
         _versionsTable = schema + PostgreSqlConstants.Names.Dot + Quote(table + PostgreSqlConstants.Names.VersionsSuffix);
 
-        _names =
-        [
-            schema,
-            _entriesTable,
-            _versionsTable,
-            table,
-            _dimensions,
-
-            // Changed once the table is known to have the column for sources.
-            string.Empty,
-            string.Empty,
-            string.Empty,
-            Sql.VersionValue,
-            Sql.LateSources,
-        ];
+        // Changed once the table is known to have the columns that were added later.
+        _names = [schema, _entriesTable, _versionsTable, table, _dimensions, string.Empty, string.Empty, string.Empty, Sql.LateSources + Sql.NoUsage];
         _indexes =
         [
             .. new[]
@@ -135,12 +123,11 @@ public class PgVectorStore : ISemdisStore
         DateTimeOffset now = Microseconds(_time.GetUtcNow());
         DateTimeOffset? expiresAt = ExpiresAt(now, options?.TimeToLive ?? _settings.TimeToLive);
         var entry = new CacheEntry(Guid.CreateVersion7(now), scope, question, response, options?.Tags, expiresAt); // the constructor drops duplicate tags
-        long? expected = options?.ExpectedScopeVersion;
+        string tenant = CacheScope.FingerprintOfTenant(scope.TenantId);
         await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
 
-        // Read once, so the statement and its parameters agree. A table that has the column gets a value also from a cache that keeps no
-        // sources: null, so the sources of the answer it replaces do not stay in the database.
-        object[] names = _names;
+        // Always all of them; the statement uses those that the table has a column for. Sources and usage are null when there are none, so
+        // those of the answer it replaces do not stay in the database.
         NpgsqlParameter[] parameters =
         [
             Parameter(entry.Id),
@@ -150,15 +137,18 @@ public class PgVectorStore : ISemdisStore
             Parameter(response.Text),
             Parameter(vector),
             Parameter(entry.Tags.ToArray()),
-            new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = expiresAt is { } at ? at : DBNull.Value },
+            Optional(NpgsqlDbType.TimestampTz, expiresAt),
             Parameter(now),
-            .. WritesSources(names) ? [new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)SourcesOf(entry) ?? DBNull.Value }] : Array.Empty<NpgsqlParameter>(),
-            .. expected is { } version ? [Parameter(version)] : Array.Empty<NpgsqlParameter>(),
+            Optional(NpgsqlDbType.Text, WithOwner(entry.Id, entry.Response.SerializeSources())),
+            Parameter(tenant),
+            Optional(NpgsqlDbType.Text, WithOwner(entry.Id, entry.Response.Usage?.Serialize())),
         ];
 
         // The statement returns whether the row is new; no row means the version check failed and nothing was written.
         return await QueryAsync(
-            [(Format(expected is null ? Sql.Store : Sql.StoreIfVersion, names), parameters)],
+            options?.ExpectedScopeVersion is { } version
+                ? [(Sql.ShareTenant, [Parameter(LockKeyOf(tenant))]), (Format(Sql.StoreIfVersion), [.. parameters, Parameter(version)])]
+                : [(Format(Sql.Store), parameters)],
             row => row.GetBoolean(0) ? StoreResult.Stored(entry) : StoreResult.Replaced(entry),
             StoreResult.RejectedStaleScope(),
             cancellationToken).ConfigureAwait(false);
@@ -211,13 +201,16 @@ public class PgVectorStore : ISemdisStore
     }
 
     /// <inheritdoc/>
-    /// <remarks>A scope that was never invalidated has no version row, and its version is 0. The first invalidation makes it 1.</remarks>
+    /// <remarks>
+    /// A scope that was never invalidated has no version row, and its version is 0. The first invalidation makes it 1. The number of times its
+    /// tenant was removed is added to it.
+    /// </remarks>
     public async ValueTask<long> GetScopeVersionAsync(CacheScope scope, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(scope);
         await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
-        return await QueryAsync([(Format(Sql.ReadVersion), [Parameter(scope.Fingerprint)])], row => row.GetInt64(0), 0L, cancellationToken).ConfigureAwait(false);
+        return await QueryAsync([(Format(Sql.ReadVersion), [Parameter(scope.Fingerprint), Parameter(CacheScope.FingerprintOfTenant(scope.TenantId))])], row => row.GetInt64(0), 0L, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -271,13 +264,11 @@ public class PgVectorStore : ISemdisStore
     }
 
     // Puts the validated, quoted names and the vector length into a SQL template.
-    private string Format(string sql) => Format(sql, _names);
-
-    private static string Format(string sql, object[] names) => string.Format(CultureInfo.InvariantCulture, sql, names);
-
-    private static bool WritesSources(object[] names) => names.Contains(Sql.SourcesValue);
+    private string Format(string sql) => string.Format(CultureInfo.InvariantCulture, sql, _names);
 
     private static NpgsqlParameter<T> Parameter<T>(T value) => new() { TypedValue = value };
+
+    private static NpgsqlParameter Optional(NpgsqlDbType type, object? value) => new() { NpgsqlDbType = type, Value = value ?? DBNull.Value };
 
     private static string Quote(string identifier) => PostgreSqlConstants.Names.Quote + identifier + PostgreSqlConstants.Names.Quote;
 
@@ -304,14 +295,15 @@ public class PgVectorStore : ISemdisStore
             : throw new ArgumentException(string.Format(CultureInfo.InvariantCulture, PostgreSqlConstants.Messages.InvalidIdentifier, subject, name, maxLength), nameof(name));
     }
 
-    // Null when the entry cannot be returned: its sources cannot be read, or it is only a list of sources and the cache keeps none any more.
+    // The usage is the column after the sources. Null when the entry cannot be returned: its sources cannot be read, or it is only a list of
+    // sources and the cache keeps none any more.
     private CacheEntry? ReadEntry(NpgsqlDataReader row, CacheScope scope, int sourcesAt)
     {
         Guid id = row.GetGuid(0);
         string text = row.GetString(2);
         DateTimeOffset? expiresAt = row.IsDBNull(4) ? null : row.GetFieldValue<DateTimeOffset>(4);
         string? sources = null;
-        if (!row.IsDBNull(sourcesAt) && !TryReadSources(id, row.GetString(sourcesAt), out sources))
+        if (!row.IsDBNull(sourcesAt) && !TryReadOwned(id, row.GetString(sourcesAt), out sources))
         {
             return null;
         }
@@ -326,21 +318,25 @@ public class PgVectorStore : ISemdisStore
             response = text.Length > 0 ? new CachedResponse(text) : null;
         }
 
+        // An answer is still good when nobody can say what it cost.
+        string? usage = null;
+        _ = !row.IsDBNull(sourcesAt + 1) && TryReadOwned(id, row.GetString(sourcesAt + 1), out usage);
+        response = response?.WithUsage(TokenUsage.Deserialize(usage));
         return response is null ? null : new CacheEntry(id, scope, row.GetString(1), response, row.GetFieldValue<string[]>(3), expiresAt);
     }
 
-    // The sources are kept with the id of their entry. A writer that does not know the column, an older version of the
-    // application, replaces the answer and its id but leaves the column, and the old sources must not go with the new answer.
-    private static string? SourcesOf(CacheEntry entry) => entry.Response.SerializeSources() is { } sources
-        ? entry.Id.ToString(PostgreSqlConstants.Names.SourcesIdFormat) + PostgreSqlConstants.Names.SourcesIdSeparator + sources
-        : null;
+    // The sources and the usage are kept with the id of their entry. A writer that does not know their column, such as an older version of
+    // the application, replaces the answer and its id but leaves the column, and the old text must not go with the new answer.
+    private static string? WithOwner(Guid entryId, string? text) => text is null
+        ? null
+        : entryId.ToString(PostgreSqlConstants.Names.OwnerIdFormat) + PostgreSqlConstants.Names.OwnerIdSeparator + text;
 
-    // False when the text is not one this store wrote. The sources of another entry are read, and are none of this one's.
-    private static bool TryReadSources(Guid entryId, string stored, out string? sources)
+    // False when the text is not one this store wrote. The text of another entry is read, and is none of this one's.
+    private static bool TryReadOwned(Guid entryId, string stored, out string? text)
     {
-        int separator = stored.IndexOf(PostgreSqlConstants.Names.SourcesIdSeparator, StringComparison.Ordinal);
-        bool valid = Guid.TryParseExact(stored.AsSpan(0, Math.Max(separator, 0)), PostgreSqlConstants.Names.SourcesIdFormat, out Guid owner);
-        sources = valid && owner == entryId ? stored[(separator + 1)..] : null;
+        int separator = stored.IndexOf(PostgreSqlConstants.Names.OwnerIdSeparator, StringComparison.Ordinal);
+        bool valid = Guid.TryParseExact(stored.AsSpan(0, Math.Max(separator, 0)), PostgreSqlConstants.Names.OwnerIdFormat, out Guid owner);
+        text = valid && owner == entryId ? stored[(separator + 1)..] : null;
         return valid;
     }
 
@@ -423,6 +419,11 @@ public class PgVectorStore : ISemdisStore
     {
         if (_schemaReady)
         {
+            if (!_hasTenants)
+            {
+                _ = AddTenantsAsync(now: false);
+            }
+
             return;
         }
 
@@ -479,17 +480,31 @@ public class PgVectorStore : ISemdisStore
             throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, PostgreSqlConstants.Messages.DimensionMismatch, _entriesTable, state.Dimensions, _dimensions));
         }
 
-        if (state.HasSources)
-        {
-            _names = [.. _names[..5], Sql.SourcesColumn, Sql.SourcesValue, Sql.SourcesUpdate, Sql.VersionValueAfterSources, Sql.SourcesColumn];
-        }
-
+        UseColumns(state);
         _schemaReady = true;
+        if (!state.HasTenants)
+        {
+            _ = AddTenantsAsync(now: true);
+        }
+    }
+
+    // From the next statement on, reads and writes the columns that the table has.
+    private void UseColumns(SchemaState state)
+    {
+        _names =
+        [
+            .. _names[..5],
+            (state.HasSources ? Sql.SourcesColumn : string.Empty) + (state.HasTenants ? Sql.TenantColumns : string.Empty),
+            (state.HasSources ? Sql.SourcesValue : string.Empty) + (state.HasTenants ? Sql.TenantValues : string.Empty),
+            (state.HasSources ? Sql.SourcesUpdate : string.Empty) + (state.HasTenants ? Sql.TenantUpdate : string.Empty),
+            (state.HasSources ? Sql.SourcesColumn : Sql.LateSources) + (state.HasTenants ? Sql.UsageColumn : Sql.NoUsage),
+        ];
+        _hasTenants = state.HasTenants;
     }
 
     private ValueTask<SchemaState> ReadSchemaAsync(CancellationToken cancellationToken) => QueryAsync(
         [(Sql.ReadSchema, [Parameter(_entriesTable), Parameter(_versionsTable), Parameter(_indexes)])],
-        row => new SchemaState(row.IsDBNull(0) ? null : row.GetInt32(0), row.GetBoolean(1), row.GetInt64(2), row.IsDBNull(3) ? null : row.GetString(3), row.GetBoolean(4)),
+        row => new SchemaState(row.IsDBNull(0) ? null : row.GetInt32(0), row.GetBoolean(1), row.GetInt64(2), row.IsDBNull(3) ? null : row.GetString(3), row.GetBoolean(4), row.GetBoolean(5)),
         default,
         cancellationToken);
 
@@ -506,6 +521,7 @@ public class PgVectorStore : ISemdisStore
 
     // What the catalog says about the cache's schema: the entries table's vector length (null unless it is a table), whether the versions
     // table exists, how many of the expected indexes are valid, the pgvector version (null when the extension is missing),
-    // and whether the entries table has the column for sources.
-    private readonly record struct SchemaState(int? Dimensions, bool HasVersions, long ValidIndexes, string? PgVector, bool HasSources);
+    // and whether the entries table has the column for sources and those for tenants. The store works without the last ones, except for the
+    // removal of a tenant.
+    private readonly record struct SchemaState(int? Dimensions, bool HasVersions, long ValidIndexes, string? PgVector, bool HasSources, bool HasTenants);
 }

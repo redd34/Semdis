@@ -33,6 +33,11 @@ public interface ISemdisCache
     /// It covers this one cache. An application with several calls it for each name of <see cref="ISemdisCacheProvider.Names"/>. An in-memory
     /// cache is one per process, so every process has to make the call.
     /// </para>
+    /// <para>
+    /// <b>After an upgrade from a version without this method, the first call on a database deletes the answers of every tenant that were stored
+    /// before the upgrade</b>, because nobody can tell whose they are. An application instance of such a version can still store an answer of the
+    /// tenant afterwards: upgrade every instance first, and call this again when the last old one has stopped.
+    /// </para>
     /// <para>When it throws, a part of the answers can be gone and the rest can still be read: call it again.</para>
     /// </remarks>
     /// <param name="tenantId">
@@ -42,6 +47,7 @@ public interface ISemdisCache
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The number removed, expired answers included. <c>0</c> is also the answer for a tenant id that nobody used, so it can mean a wrong id.</returns>
     /// <exception cref="NotSupportedException">The store of this cache does not support it. Nothing was removed.</exception>
+    /// <exception cref="InvalidOperationException">The table of the store was made by an earlier version and could not be upgraded. Nothing was removed.</exception>
     ValueTask<int> RemoveTenantAsync(string tenantId, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException(string.Format(CultureInfo.InvariantCulture, AbstractionsConstants.Messages.TenantRemovalNotSupported, GetType().Name));
 

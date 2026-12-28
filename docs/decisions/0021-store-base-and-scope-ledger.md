@@ -21,6 +21,7 @@ Rejected:
 `SemdisStoreBase` (`src/Semdis.Abstractions/Stores/`) implements the whole of `ISemdisStore`. A provider implements six abstract members and may override three virtual ones ([how](../extending/storage-providers.md#write-a-provider-on-semdisstorebase)).
 
 - **One state for each scope**, changed only by compare-and-swap and never deleted. It holds a version, a *floor* (records written under an older version are invalid), a *mark* for each removed tag or key (the same, for those records only), and the ids of the last 16 state writes. A state of an unknown format is refused.
+- **A tenant that was removed has a state of its own** of the same kind, when the provider keeps the tenant of each record ([ADR 0032](0032-erasing-a-tenant-refuses-first-and-deletes-after.md)). A version token is then the sum of the two versions.
 - **One record for each scope and exact-match key**, stamped with the scope version its writer read.
 - **Visibility is decided on read.** A record is shown when its version is at least the floor and every mark that applies to it. So an invalidation is one write of the state: atomic, and complete even if the process dies before anything is deleted.
 - **The record write is guarded:** it never replaces a record with a greater version. A stale writer cannot destroy a newer answer.

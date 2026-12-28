@@ -76,6 +76,9 @@ public partial class QdrantStore : SemdisStoreBase
     }
 
     /// <inheritdoc/>
+    protected override bool KeepsTenants => true;
+
+    /// <inheritdoc/>
     protected override async ValueTask<StoreScopeState?> ReadStateAsync(string scope, CancellationToken cancellationToken)
         => await RetrieveAsync(_states, StateId(scope), withPayload: true, withVectors: false, cancellationToken).ConfigureAwait(false) is { } point
             ? new StoreScopeState(point.Payload[QdrantConstants.Names.StateVersion].IntegerValue, point.Payload[QdrantConstants.Names.StateData].StringValue)
@@ -146,6 +149,16 @@ public partial class QdrantStore : SemdisStoreBase
         if (record.Sources is not null)
         {
             point.Payload[QdrantConstants.Names.Sources] = record.Sources;
+        }
+
+        if (record.Tenant is not null)
+        {
+            point.Payload[QdrantConstants.Names.Tenant] = record.Tenant;
+        }
+
+        if (record.Details is not null)
+        {
+            point.Payload[QdrantConstants.Names.Details] = record.Details;
         }
 
         // Replaces the stored record unless it was written under a greater scope version.
@@ -287,6 +300,8 @@ public partial class QdrantStore : SemdisStoreBase
         payload[QdrantConstants.Names.ExpiresAt].IntegerValue)
     {
         Sources = payload.TryGetValue(QdrantConstants.Names.Sources, out Value? sources) ? sources.StringValue : null,
+        Tenant = payload.TryGetValue(QdrantConstants.Names.Tenant, out Value? tenant) ? tenant.StringValue : null,
+        Details = payload.TryGetValue(QdrantConstants.Names.Details, out Value? details) ? details.StringValue : null,
     };
 
     private static Guid EntryIdOf(MapField<string, Value> payload) => Guid.Parse(payload[QdrantConstants.Names.EntryId].StringValue, CultureInfo.InvariantCulture);

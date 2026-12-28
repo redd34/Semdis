@@ -52,6 +52,7 @@ public sealed class SemdisStoreBaseTests
         Scope,
         Tag,
         Entry,
+        Tenant,
     }
 
     public enum CallerText
@@ -68,6 +69,7 @@ public sealed class SemdisStoreBaseTests
     [InlineData(Invalidation.Scope)]
     [InlineData(Invalidation.Tag)]
     [InlineData(Invalidation.Entry)]
+    [InlineData(Invalidation.Tenant)]
     public async Task ALateUpsertAfterAnInvalidationIsHidden(Invalidation kind)
     {
         CacheEntry old = await Put(Question, "old", tag: Tag);
@@ -146,6 +148,8 @@ public sealed class SemdisStoreBaseTests
     [Theory]
     [InlineData(Invalidation.Scope, SampleOperation.ListRecords, 0, 0)]
     [InlineData(Invalidation.Scope, SampleOperation.DeleteRecords, 1, 0)]
+    [InlineData(Invalidation.Tenant, SampleOperation.ListRecords, 0, 0)]
+    [InlineData(Invalidation.Tenant, SampleOperation.DeleteRecords, 1, 0)]
     [InlineData(Invalidation.Tag, SampleOperation.ListRecords, 0, 1)]
     [InlineData(Invalidation.Tag, SampleOperation.DeleteRecords, 1, 1)]
     public async Task ACrashAfterTheCommitLeavesNothingTargetedReadable(Invalidation kind, SampleOperation failing, int skip, int survivors)
@@ -305,6 +309,7 @@ public sealed class SemdisStoreBaseTests
     [InlineData(Invalidation.Scope, false)]
     [InlineData(Invalidation.Tag, false)]
     [InlineData(Invalidation.Entry, false)]
+    [InlineData(Invalidation.Tenant, false)]
     [InlineData(Invalidation.Scope, true)]
     [InlineData(Invalidation.Tag, true)]
     [InlineData(Invalidation.Entry, true)]
@@ -389,6 +394,7 @@ public sealed class SemdisStoreBaseTests
     [Theory]
     [InlineData(Invalidation.Scope)]
     [InlineData(Invalidation.Tag)]
+    [InlineData(Invalidation.Tenant)]
     public async Task ASemanticLookupJudgesALateWriteByTheStateAfterIt(Invalidation kind)
     {
         CacheEntry nearest = await Put(Question, "nearest", tag: Tag);
@@ -461,6 +467,28 @@ public sealed class SemdisStoreBaseTests
         Assert.Equal(1, _database.CallsOf(SampleOperation.Initialize));
     }
 
+    [Fact]
+    public async Task RemovingATenantAlsoDeletesARecordWithoutAnOwner()
+    {
+        var other = new CacheScope
+        {
+            TenantId = "other",
+            AuthorizationScope = s_scope.AuthorizationScope,
+            KnowledgeRevision = s_scope.KnowledgeRevision,
+            RequestContext = s_scope.RequestContext,
+            EmbeddingModel = s_scope.EmbeddingModel,
+            EmbeddingDimensions = s_scope.EmbeddingDimensions,
+        };
+        await new OwnerlessStore(_database, s_context).StoreAsync(other, Question, new CachedResponse("whose"), Axis(), cancellationToken: Ct);
+        await _store.StoreAsync(other, Other, new CachedResponse("theirs"), Axis(), cancellationToken: Ct);
+        Assert.Equal("whose", (await _store.FindExactAsync(other, Question, Ct)).Entry?.Response.Text);
+
+        Assert.Equal(1, await _store.RemoveTenantAsync(s_scope.TenantId, Ct));
+
+        Assert.False((await _store.FindExactAsync(other, Question, Ct)).IsHit);
+        Assert.True((await _store.FindExactAsync(other, Other, Ct)).IsHit);
+    }
+
     private static float[] Axis() => [1f, 0f, 0f, 0f];
 
     private async Task<CacheLookupResult> Find(CancellationToken cancellationToken) => await _store.FindExactAsync(s_scope, Question, cancellationToken);
@@ -481,6 +509,7 @@ public sealed class SemdisStoreBaseTests
     {
         Invalidation.Scope => await _store.RemoveScopeAsync(s_scope, Ct),
         Invalidation.Tag => await _store.RemoveByTagAsync(s_scope, Tag, Ct),
+        Invalidation.Tenant => await _store.RemoveTenantAsync(s_scope.TenantId, Ct),
         _ => await _store.RemoveAsync(s_scope, entryId, Ct) ? 1 : 0,
     };
 
@@ -490,6 +519,12 @@ public sealed class SemdisStoreBaseTests
     {
         Assert.Null(await ExactAnswer(question));
         Assert.False((await _store.FindSimilarAsync(s_scope, Axis(), cancellationToken: Ct)).IsHit);
+    }
+
+    // Writes records as a version of the provider did that kept no tenant.
+    private sealed class OwnerlessStore(SampleDatabase database, StoreCreationContext context) : SampleStore(database, context)
+    {
+        protected override bool KeepsTenants => false;
     }
 
     // Applies the first write, lets the test act, and then reports that a newer record was there.

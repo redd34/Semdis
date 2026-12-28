@@ -86,6 +86,9 @@ public class MongoDbStore : SemdisStoreBase
     }
 
     /// <inheritdoc/>
+    protected override bool KeepsTenants => true;
+
+    /// <inheritdoc/>
     protected override async ValueTask InitializeAsync(CancellationToken cancellationToken)
     {
         if (string.Equals(_database.DatabaseNamespace.DatabaseName, MongoDbConstants.Names.LocalDatabase, StringComparison.Ordinal))
@@ -331,6 +334,8 @@ public class MongoDbStore : SemdisStoreBase
         { Fields.Embedding, new BsonBinaryData(BytesOf(record.Embedding.Span)) },
         { Fields.ExpiresAt, record.ExpiresAt },
         { Fields.Sources, record.Sources, record.Sources is not null },
+        { Fields.Tenant, record.Tenant, record.Tenant is not null },
+        { Fields.Details, record.Details, record.Details is not null },
     };
 
     private static byte[] BytesOf(ReadOnlySpan<float> vector)
@@ -367,5 +372,7 @@ public class MongoDbStore : SemdisStoreBase
         document[Fields.ExpiresAt].AsInt64)
     {
         Sources = document.TryGetValue(Fields.Sources, out BsonValue sources) ? sources.AsString : null,
+        Tenant = document.TryGetValue(Fields.Tenant, out BsonValue tenant) ? tenant.AsString : null,
+        Details = document.TryGetValue(Fields.Details, out BsonValue details) ? details.AsString : null,
     };
 }

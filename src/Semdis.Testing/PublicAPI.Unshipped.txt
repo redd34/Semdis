@@ -100,3 +100,4 @@ Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveTenantRemovesEveryS
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWriteIsRejectedAfterTenantRemoval() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentTenantRemoval() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoreWithoutTenantRemovalRefusesIt() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.HitNeverTellsTheUsageOfAnotherAnswer() -> System.Threading.Tasks.Task!

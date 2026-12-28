@@ -15,6 +15,9 @@ public class SampleStore(SampleDatabase database, StoreCreationContext context) 
     private readonly string _cache = context.CacheName;
 
     /// <inheritdoc/>
+    protected override bool KeepsTenants => true;
+
+    /// <inheritdoc/>
     protected override ValueTask InitializeAsync(CancellationToken cancellationToken) => database.InitializeAsync(cancellationToken);
 
     /// <inheritdoc/>
