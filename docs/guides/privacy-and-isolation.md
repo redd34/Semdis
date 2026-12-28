@@ -91,7 +91,7 @@ How you remove an entry depends on who wrote it.
 **Entries the chat middleware wrote:** those three calls do not reach them, because you cannot rebuild their scope. You can:
 
 1. **Remove one entry** with the handle on the outcome: `MatchedEntry` (the entry a hit matched) or `StoredEntry` (the entry this request stored), then `RemoveAsync`. See [removing a cached answer](../components/chat-middleware/README.md#removing-a-cached-answer) for how to keep the handle.
-2. **Stop serving old answers** by changing `KnowledgeRevision`. Nothing is deleted: the old entries stay until they are evicted or expire.
+2. **Stop serving old answers** by changing `KnowledgeRevision`, or those over an age with [`MaxServedAge`](../components/chat-middleware/README.md#the-age-of-a-served-answer). Nothing is deleted: the old entries stay until they are evicted or expire.
 3. **Limit how long entries live** with `EntryTimeToLive`.
 
 The limits, plainly:

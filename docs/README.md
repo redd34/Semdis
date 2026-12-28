@@ -58,7 +58,7 @@ There is also a visual landing page: open [`index.html`](index.html) in a browse
 3. [Cache engine](components/cache-engine/README.md): see how the in-memory implementation does it today.
 4. [Decisions](decisions/README.md): check why things are shaped this way before changing them.
 
-> **PLANNED - not built yet:** (see the [roadmap](roadmap.md) for the order and status) a SQL Server store; an IVF vector index; hybrid lexical and sparse matching; a standalone dockerized Semdis server; a staleness policy and token-savings metrics for served chat hits. Today there are the in-memory store and database stores for PostgreSQL, Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite ([storage providers](extending/storage-providers.md)); the facade picks each cache's store through an `ISemdisStoreFactory` (`UseStore` on the builder, `src/Semdis/Composition/CacheComposer.cs`), which is the seam every store plugs into.
+> **PLANNED - not built yet:** (see the [roadmap](roadmap.md) for the order and status) a SQL Server store; an IVF vector index; hybrid lexical and sparse matching; a standalone dockerized Semdis server. Today there are the in-memory store and database stores for PostgreSQL, Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite ([storage providers](extending/storage-providers.md)); the facade picks each cache's store through an `ISemdisStoreFactory` (`UseStore` on the builder, `src/Semdis/Composition/CacheComposer.cs`), which is the seam every store plugs into.
 
 ## All pages
 

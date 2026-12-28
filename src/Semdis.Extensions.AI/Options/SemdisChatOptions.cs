@@ -28,6 +28,15 @@ public class SemdisChatOptions
     /// </summary>
     public float? ServeSimilarityThreshold { get; set; }
 
+    /// <summary>
+    /// Gets or sets the oldest answer that <see cref="SemdisChatMode.Serve"/> returns, counted from when it was stored. An older hit, exact or semantic,
+    /// is not served: the provider is called once, its answer is stored, and the outcome is <c>HitRejected</c> with code <c>too_old</c>.
+    /// Unlike <see cref="EntryTimeToLive"/> it also applies to answers that are stored already. <see langword="null"/> (the default) sets no limit.
+    /// An answer of unknown age is not served either (<c>age_unknown</c>), so with a store of your own whose entry ids do not say when they were made nothing is served.
+    /// Use minutes rather than seconds: the clocks of two servers can differ. Reloadable at run time: it applies to the next request.
+    /// </summary>
+    public TimeSpan? MaxServedAge { get; set; }
+
     /// <summary>Gets or sets the highest temperature that is still eligible, in [0, 2].</summary>
     public float MaxTemperature { get; set; } = ChatConstants.Defaults.Options.MaxTemperature;
 
@@ -91,6 +100,14 @@ public class SemdisChatOptions
     /// <summary>Gets or sets a binding failure recorded by the configuration layer; it makes the options invalid without throwing inside the options monitor.</summary>
     internal string? ConfigurationError { get; set; }
 
+    // The probe of a concurrent Observe request runs beside the provider call. Every other probe holds the caller up, so it keeps the short deadline.
+    internal TimeSpan EmbeddingLimit => Mode == SemdisChatMode.Observe && ConcurrentProbe && Timeouts.ObserveEmbedding > Timeouts.Embedding
+        ? Timeouts.ObserveEmbedding
+        : Timeouts.Embedding;
+
+    // An unknown age is not young enough: comparing null gives false.
+    internal bool ServesAge(TimeSpan? age) => MaxServedAge is not { } max || age <= max;
+
     internal SemdisChatOptions Clone()
     {
         var copy = new SemdisChatOptions
@@ -100,6 +117,7 @@ public class SemdisChatOptions
             ObserveStreaming = ObserveStreaming,
             ReplayChunkChars = ReplayChunkChars,
             ServeSimilarityThreshold = ServeSimilarityThreshold,
+            MaxServedAge = MaxServedAge,
             MaxTemperature = MaxTemperature,
             UnsetTemperature = UnsetTemperature,
             MaxQuestionChars = MaxQuestionChars,
@@ -132,6 +150,7 @@ public class SemdisChatOptions
         to.ScopeResolution = from.ScopeResolution;
         to.ExactLookup = from.ExactLookup;
         to.Embedding = from.Embedding;
+        to.ObserveEmbedding = from.ObserveEmbedding;
         to.SemanticLookup = from.SemanticLookup;
         to.Admission = from.Admission;
         to.MaxPostProviderWait = from.MaxPostProviderWait;

@@ -73,7 +73,8 @@ The stores from 2 to 7 are built on `SemdisStoreBase` ([ADR 0021](decisions/0021
 | Single-flight misses | `ShareConcurrentMisses` lets concurrent identical `GetOrCreateAsync` misses share one model call, within one process. The chat middleware is not covered. See [hosting and DI](components/hosting-and-di/README.md#sharing-concurrent-misses) and [ADR 0024](decisions/0024-shared-misses-belong-to-all-their-callers.md). | DONE |
 | Per-tenant eviction fairness | `Limits:MaxTenantShare` makes a tenant over its share of the in-memory store evict its own entries. It is a cap, not a reservation. See [the share of a tenant](components/cache-engine/README.md#the-share-of-a-tenant) and [ADR 0030](decisions/0030-a-tenant-share-is-a-cap-not-a-reservation.md). | DONE |
 | Erase a tenant | `RemoveTenantAsync` removes every cached answer of a tenant ([ADR 0032](decisions/0032-erasing-a-tenant-refuses-first-and-deletes-after.md)). Every store in this repository does it. See [erase a tenant](guides/privacy-and-isolation.md#erase-a-tenant). | DONE |
-| Serve mode follow-ups | A staleness policy for served hits and token-savings metrics for served chat hits ([ADR 0012](decisions/0012-serve-mode.md)). | PLANNED |
+| Age limit for served answers | `MaxServedAge` refuses a hit that is too old and stores the fresh answer. See [the age of a served answer](components/chat-middleware/README.md#the-age-of-a-served-answer) and [ADR 0012](decisions/0012-serve-mode.md). | DONE |
+| Tokens saved | Chat answers are saved with the tokens they cost, so a hit says what it saved. See [how many tokens a hit saved](components/chat-middleware/README.md#how-many-tokens-a-hit-saved). | DONE |
 
 ## Open decisions
 

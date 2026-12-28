@@ -266,7 +266,7 @@ services.AddChatClient(sp => openAiChatClient)
 | Match quality | Exact plus cosine similarity; an optional `IMatchGuard` veto exists but no default guard ships | Hybrid lexical guard and sparse matching |
 | Seeing what happens | Metrics for every cache with `AddMetrics()`, chat metrics, traces and logs, and a [local dashboard](../components/dashboard/README.md) | A count of evicted entries |
 | Deployment | A library inside your app | A standalone, dockerized Semdis server that exposes the cache over the network |
-| Chat middleware | `Bypass`, `Observe` and `Serve` modes (Serve includes streaming replay and an optional hit verifier) | A per-hit staleness policy and token-savings metrics for served hits |
+| Chat middleware | `Bypass`, `Observe` and `Serve` modes (Serve includes streaming replay, an age limit and an optional hit verifier) | Serving non-text or multi-message answers |
 
 > **PLANNED - not built yet:** everything in the right-hand column. There is no SQL Server store, no other vector index, no server and no Dockerfile in the repository. `ISemdisStore` and `IVectorIndexFactory` are the seams these will plug into. See the [extending section](../extending/README.md).
 

@@ -8,7 +8,8 @@ namespace Semdis.Extensions.AI.Runtime;
 /// <summary>
 /// The default replay factory. The rebuilt response is one assistant message with the cached text and finish reason <c>Stop</c>.
 /// Each saved source is a <see cref="CitationAnnotation"/> on the text, with the <see cref="CachedSource"/> itself as its raw representation.
-/// It has no usage, model id, response id or timestamp, because inventing them would mislead the observability middleware above this one.
+/// It has no usage, model id, response id or timestamp, because they would mislead the observability middleware above this one: it would count the tokens as spent again.
+/// What the hit saved is in <see cref="Observation.ChatCacheOutcome.MatchedUsage"/>.
 /// It carries <c>semdis.served</c> and <c>semdis.served.match</c> in its additional properties so callers can tell it was served from the cache.
 /// </summary>
 public class ChatReplayFactory : IChatReplayFactory

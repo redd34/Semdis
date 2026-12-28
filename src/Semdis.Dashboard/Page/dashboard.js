@@ -42,6 +42,7 @@ const OPERATION = 'semdis.operation';
 const ERROR_TYPE = 'error.type';
 const OUTCOME = 'semdis.outcome';
 const BYPASS = 'semdis.bypass.reason';
+const TOKEN_TYPE = 'gen_ai.token.type';
 
 const LOOKUPS = 'semdis.cache.lookups';
 const LOOKUP_TIME = 'semdis.cache.lookup.duration';
@@ -54,6 +55,7 @@ const SIZE = 'semdis.cache.size';
 const SIZE_LIMIT = 'semdis.cache.size.limit';
 const CHAT_REQUESTS = 'semdis.chat.requests';
 const CHAT_FALLBACKS = 'semdis.chat.fallbacks';
+const CHAT_SAVED = 'semdis.chat.saved.tokens';
 const CHAT_PREFIX = 'semdis.chat.';
 
 // The feed keeps process memory outside "metrics". The page stores it as two more gauges so that charts and the explorer treat it alike.
@@ -629,6 +631,15 @@ const PANELS = [
         extra: plural(currentGauge(q, ENTRIES), 'entry', 'entries') + some,
         meter: Number.isFinite(limit) && limit > 0 ? size / limit : undefined,
       };
+    },
+  },
+  {
+    id: 'tokens-saved', kind: 'tile', title: 'Tokens saved',
+    when: (q) => q.ever(q.pick(CHAT_SAVED)) > 0,
+    read: (q) => {
+      const saved = (type) => q.ever(q.pick(CHAT_SAVED, { [TOKEN_TYPE]: type }));
+      const [input, output] = [saved('input'), saved('output')];
+      return { value: count(input + output), note: `Since start. Input ${count(input)}`, extra: `Output ${count(output)}` };
     },
   },
   {

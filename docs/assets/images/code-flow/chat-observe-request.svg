@@ -59,7 +59,7 @@
   <rect class="support" x="465" y="466" width="320" height="66" rx="10"/>
   <circle cx="487" cy="488" r="14" fill="#F7444E"/><text class="num" x="487" y="494" text-anchor="middle">6</text>
   <text class="sub" x="643" y="492" text-anchor="middle">FindExactAsync (25 ms); only on a</text>
-  <text class="sub" x="643" y="512" text-anchor="middle">miss: EmbedAsync (300 ms)</text>
+  <text class="sub" x="643" y="512" text-anchor="middle">miss: EmbedAsync (up to 5 s)</text>
   <rect class="support" x="465" y="554" width="320" height="66" rx="10"/>
   <circle cx="487" cy="576" r="14" fill="#F7444E"/><text class="num" x="487" y="582" text-anchor="middle">7</text>
   <text class="sub" x="643" y="580" text-anchor="middle">FindSimilarAsync (50 ms): the result</text>

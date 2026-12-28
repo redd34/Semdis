@@ -41,6 +41,7 @@ internal static class ChatConstants
             internal static readonly TimeSpan ScopeResolution = TimeSpan.FromMilliseconds(50);
             internal static readonly TimeSpan ExactLookup = TimeSpan.FromMilliseconds(25);
             internal static readonly TimeSpan Embedding = TimeSpan.FromMilliseconds(300);
+            internal static readonly TimeSpan ObserveEmbedding = TimeSpan.FromSeconds(5);
             internal static readonly TimeSpan SemanticLookup = TimeSpan.FromMilliseconds(50);
             internal static readonly TimeSpan Admission = TimeSpan.FromMilliseconds(100);
             internal static readonly TimeSpan MaxPostProviderWait = TimeSpan.FromMilliseconds(100);
@@ -151,6 +152,12 @@ internal static class ChatConstants
 
             /// <summary>The answer had sources, and the cache does not return them any more.</summary>
             internal const string SourcesMissing = "sources_missing";
+
+            /// <summary>The answer is older than the option allows.</summary>
+            internal const string TooOld = "too_old";
+
+            /// <summary>The option limits the age, and the entry does not say when it was stored.</summary>
+            internal const string AgeUnknown = "age_unknown";
         }
     }
 
@@ -311,6 +318,7 @@ internal static class ChatConstants
         {
             internal const string Requests = "semdis.chat.requests";
             internal const string Tokens = "semdis.chat.tokens";
+            internal const string SavedTokens = "semdis.chat.saved.tokens";
             internal const string ProviderDuration = "semdis.chat.provider.duration";
             internal const string OverheadDuration = "semdis.chat.overhead.duration";
             internal const string LookupDuration = "semdis.chat.lookup.duration";
@@ -342,6 +350,7 @@ internal static class ChatConstants
         {
             internal const string Requests = "Chat requests handled by the Semdis middleware.";
             internal const string Tokens = "Tokens of fresh provider responses, by would-be cache outcome.";
+            internal const string SavedTokens = "Tokens that served answers cost when the provider wrote them.";
             internal const string ProviderDuration = "Provider call duration.";
             internal const string OverheadDuration = "Latency the middleware added to the caller.";
             internal const string LookupDuration = "Cache lookup duration.";

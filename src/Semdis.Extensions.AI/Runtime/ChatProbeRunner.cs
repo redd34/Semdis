@@ -129,14 +129,14 @@ public class ChatProbeRunner : IChatProbeRunner
         }
 
         probe.Version = exact.Version;
-        bool lostSources = false;
+        bool mustReplace = false;
         if (exact.Result.IsHit)
         {
-            SetHit(probe, ChatOutcomeKind.WouldHitExact, exact.Result);
+            SetHit(rt, probe, ChatOutcomeKind.WouldHitExact, exact.Result);
 
-            // An answer that lost its sources is never served. The question is embedded all the same, so that the provider's answer can take its place.
-            lostSources = p.Settings.Mode == SemdisChatMode.Serve && ChatProbe.LostSources(exact.Result.Entry);
-            if (!lostSources)
+            // An answer that lost its sources or is too old is not served. The question is embedded all the same, so that the provider's answer can take its place.
+            mustReplace = p.Settings.Mode == SemdisChatMode.Serve && (ChatProbe.LostSources(exact.Result.Entry) || !options.ServesAge(probe.EntryAge));
+            if (!mustReplace)
             {
                 return;
             }
@@ -145,7 +145,7 @@ public class ChatProbeRunner : IChatProbeRunner
         // P4: embed only after an exact miss.
         IEmbedder embedder = rt.Engine.Embedder;
         (StageStatus embedStatus, ReadOnlyMemory<float> vector, Exception? embedError) = await StageAsync(
-            rt, p, ChatConstants.Stages.Embedding, timeouts.Embedding, ChatConstants.Telemetry.Activities.Embed,
+            rt, p, ChatConstants.Stages.Embedding, options.EmbeddingLimit, ChatConstants.Telemetry.Activities.Embed,
             async ct => await embedder.EmbedAsync(question, ct).ConfigureAwait(false), probeToken, callerToken).ConfigureAwait(false);
         if (embedStatus == StageStatus.Ok && vector.Length != embedder.Identity.Dimensions)
         {
@@ -155,9 +155,9 @@ public class ChatProbeRunner : IChatProbeRunner
 
         if (embedStatus != StageStatus.Ok)
         {
-            if (!lostSources)
+            if (!mustReplace)
             {
-                StageFailure(rt, p, probe, ChatConstants.Stages.Embedding, embedStatus, embedError, timeouts.Embedding);
+                StageFailure(rt, p, probe, ChatConstants.Stages.Embedding, embedStatus, embedError, options.EmbeddingLimit);
             }
 
             return;
@@ -166,7 +166,7 @@ public class ChatProbeRunner : IChatProbeRunner
         // Kept for a semantic hit too: the fresh answer is stored when the hit turns out to be too distant to serve.
         probe.Vector = vector;
         probe.HasVector = true;
-        if (lostSources)
+        if (mustReplace)
         {
             return;
         }
@@ -189,7 +189,7 @@ public class ChatProbeRunner : IChatProbeRunner
 
         if (similar.IsHit && !TooLongForSemantic(options, question, similar))
         {
-            SetHit(probe, ChatOutcomeKind.WouldHitSemantic, similar);
+            SetHit(rt, probe, ChatOutcomeKind.WouldHitSemantic, similar);
             return;
         }
 
@@ -234,7 +234,7 @@ public class ChatProbeRunner : IChatProbeRunner
         CacheLookupResult result = read.Result;
         if (result.IsHit && !TooLongForSemantic(p.Settings.Options, question, result))
         {
-            SetHit(probe, result.MatchKind == CacheMatchKind.Exact ? ChatOutcomeKind.WouldHitExact : ChatOutcomeKind.WouldHitSemantic, result);
+            SetHit(rt, probe, result.MatchKind == CacheMatchKind.Exact ? ChatOutcomeKind.WouldHitExact : ChatOutcomeKind.WouldHitSemantic, result);
             return;
         }
 
@@ -245,13 +245,17 @@ public class ChatProbeRunner : IChatProbeRunner
     private static bool TooLongForSemantic(SemdisChatOptions options, string question, CacheLookupResult result) =>
         result.MatchKind != CacheMatchKind.Exact && Math.Max(question.Length, result.Entry?.Question.Length ?? 0) > options.MaxSemanticQuestionChars;
 
-    private static void SetHit(ChatProbe probe, ChatOutcomeKind kind, CacheLookupResult result)
+    private static void SetHit(IChatRuntime rt, ChatProbe probe, ChatOutcomeKind kind, CacheLookupResult result)
     {
         probe.Kind = kind;
         probe.MatchKind = result.MatchKind;
         probe.Similarity = result.Similarity;
         probe.EntryId = result.Entry?.Id;
         probe.Entry = result.Entry;
+
+        // Read once, so that the probe and the handler cannot disagree. The clock of the store may be ahead of this one.
+        TimeSpan? age = rt.TimeProvider.GetUtcNow() - result.Entry?.CreatedAt;
+        probe.EntryAge = age < TimeSpan.Zero ? TimeSpan.Zero : age;
     }
 
     // A stage under a deadline token. Raced, a call that goes asynchronous is also abandoned when the token is cancelled: the token is released only once

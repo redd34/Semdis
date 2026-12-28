@@ -101,7 +101,7 @@ with your own traffic:
 - **Concurrent identical misses each call the model by default.** `ShareConcurrentMisses` lets the `GetOrCreateAsync` calls of one process share a call. It does not work across processes, and the chat middleware does not use it.
 - **Scope hashes are not keyed.** The scope fingerprint is a plain SHA-256, so low-entropy ids can be guessed by anyone who can read the database. If that matters, pass an HMAC of the id as the tenant id: see the [privacy guide](https://github.com/redd34/Semdis/blob/main/docs/guides/privacy-and-isolation.md).
 - **Entries stay after a model change.** They are in a separate partition and never match, but they still use memory until evicted or removed.
-- **Served answers are text, with citations if you save sources** (`Sources:Save`, [guide](https://github.com/redd34/Semdis/blob/main/docs/guides/source-caching.md)). By default an answer with citations is not cached. A served answer has no token usage, model id or response id, and there is no staleness policy or token-savings metric for served hits yet (use `EntryTimeToLive` or a hit verifier).
+- **Served answers are text, with citations if you save sources** (`Sources:Save`, [guide](https://github.com/redd34/Semdis/blob/main/docs/guides/source-caching.md)). By default an answer with citations is not cached. A served answer has no token usage, model id or response id. What it saved is on the outcome (`MatchedUsage`) and in `semdis.chat.saved.tokens`, for now only with the in-memory store.
 
 ## Packages
 
@@ -352,7 +352,7 @@ resolved (null, error, timeout, blank part) bypasses. Single-tenant apps opt in 
 across restarts) covers provider and endpoint (no credentials), model, instructions, system and developer messages, response format and schema, sampling options,
 stop sequences and trusted additional properties; the embedder identity is part of the scope.
 
-**Failure behaviour.** The cache is never the reason a request fails. Every stage has a deadline (`Timeouts`: scope 50 ms, exact 25 ms, embedding 300 ms,
+**Failure behaviour.** The cache is never the reason a request fails. Every stage has a deadline (`Timeouts`: scope 50 ms, exact 25 ms, embedding 300 ms or, in Observe while the provider runs, 5 s,
 semantic 50 ms, admission 100 ms, post-provider wait 100 ms). Any cache or embedding failure or timeout proceeds to the provider with no cache work and is counted
 (`semdis.chat.fallbacks`). Each store call gets a token that is cancelled at its stage deadline, and the middleware stops waiting at the deadline even if the
 store ignores the token. The exact stage reads the scope version and then looks up the question, so with a database store `ExactLookup` covers two round
@@ -373,7 +373,7 @@ fingerprinter, rules, observers) are read once, so changing them needs a restart
 **Telemetry and privacy.** Meter and `ActivitySource` named `Semdis` (`AddMeter("Semdis")`, `AddSource("Semdis")`), `Semdis.Chat` log category (event ids 2001-2099).
 No question text, vectors, credentials, tenant ids or fingerprint values appear in default logs, metrics or activity tags, and there is no network telemetry.
 `CaptureText = true` adds the (truncated) question to the outcome, an activity tag and a debug log, and nowhere else. After a hit the outcome also carries the matched cached question. Estimate savings from the
-`WouldHit*` outcomes plus `semdis.chat.tokens{outcome=would_hit}`.
+`WouldHit*` outcomes plus `semdis.chat.tokens{outcome=would_hit}`; once you serve, `semdis.chat.saved.tokens` counts them.
 
 **Pipeline order.** `UseOpenTelemetry`, then `UseSemdis`, then logging, then the provider. Put it after middleware that changes messages or options and before function
 invocation (tool calls bypass). Do not stack it with `UseDistributedCache`. In durable or agent frameworks, keep it inside an activity or LLM-call step, never in
@@ -403,6 +403,8 @@ in Observe are served after you switch.
 - **Stricter bar for semantic hits.** `ServeSimilarityThreshold` (off by default) serves a semantic hit only at or above that similarity.
   Below it the provider is called once and the outcome is `HitRejected` (`below_serve_threshold`). Exact hits are not affected. It cannot be set below
   the cache's own threshold when the middleware can read that threshold (a cache with engine access).
+- **Limit on the age.** `MaxServedAge` (off by default) refuses a hit stored longer ago than that. The provider is called once, its answer is stored, and the
+  outcome is `HitRejected` (`too_old`).
 - **Optional hit verifier.** `UseHitVerifier(...)` registers an `IChatHitVerifier` (or derive from `ChatHitVerifierBase`) that checks every hit before it
   is served, within `Timeouts.Verifier` (100 ms) and the same budget. Reject, exception and timeout all fail closed: the provider is called and the outcome
   is `HitRejected`.

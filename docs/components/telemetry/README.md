@@ -131,12 +131,13 @@ With nobody listening, a lookup goes straight to the real store after one check.
 
 ## Chat metrics
 
-The rest of this page is about the chat middleware. Seven of the instruments below are counters, five are histograms and one is an observable gauge. Every instrument carries the tag `semdis.cache.name` so several caches stay separate.
+The rest of this page is about the chat middleware. Eight of the instruments below are counters, five are histograms and one is an observable gauge. Every instrument carries the tag `semdis.cache.name` so several caches stay separate.
 
 | Instrument | Kind | Unit | What it counts or measures |
 |---|---|---|---|
 | `semdis.chat.requests` | Counter | `{request}` | Every request the middleware handled |
 | `semdis.chat.tokens` | Counter | `{token}` | Tokens of **fresh provider responses**, split by would-be cache outcome |
+| `semdis.chat.saved.tokens` | Counter | `{token}` | Tokens that **served answers** cost when the provider wrote them |
 | `semdis.chat.provider.duration` | Histogram | `s` | Provider call time (only when the provider was called) |
 | `semdis.chat.overhead.duration` | Histogram | `s` | Latency the middleware added for the caller |
 | `semdis.chat.lookup.duration` | Histogram | `s` | Cache lookup time per stage |
@@ -163,6 +164,7 @@ Source: `src/Semdis.Extensions.AI/Telemetry/SemdisChatTelemetry.cs`, publishing 
 | `similarity` | none |
 | `admissions` | `semdis.admission.result` |
 | `tokens` | `gen_ai.token.type` (`input` or `output`), `semdis.outcome`, `gen_ai.request.model` |
+| `saved.tokens` | `gen_ai.token.type`, `semdis.match` (`exact` or `semantic`), `gen_ai.request.model` |
 | `provider.errors` | `error.type` (exception type name) |
 | `fallbacks` | `semdis.stage`, `semdis.reason` |
 
@@ -192,10 +194,11 @@ The histograms use bucket boundaries chosen for each metric (for example, overhe
 - **What share of traffic is eligible?** `requests` grouped by `semdis.outcome`.
 - **Why is it bypassed?** `requests` where the outcome is `bypassed`, grouped by `semdis.bypass.reason`. If `temperature_unset` dominates, see the [open decision](../chat-middleware/README.md#open-decision-unset-temperature).
 - **How much would a cache save?** Count `would_hit`, and sum `tokens` where `semdis.outcome=would_hit`.
-- **How much does Serve mode actually serve?** Count `requests` where `semdis.outcome=served` and `semdis.mode=serve`, split by `semdis.match`. A served request has no provider duration and no token counts, so the token saving is an estimate from your Observe data.
+- **How much does Serve mode actually serve?** Count `requests` where `semdis.outcome=served` and `semdis.mode=serve`, split by `semdis.match`.
+- **How many tokens did it save?** Sum `saved.tokens`. It is a lower bound: see [how many tokens a hit saved](../chat-middleware/README.md#how-many-tokens-a-hit-saved).
 - **Are hits being rejected?** Count `semdis.outcome=hit_rejected`. The reason (the verifier's own code) is deliberately not a metric tag, because verifier codes are unbounded: read it from `ChatCacheOutcome.RejectionCode` in an observer. Verifier timeouts and errors also appear in `fallbacks` with `semdis.stage=verifier`.
 
-In Serve mode a real miss keeps the outcome `would_miss` (there is no `miss` value); the `semdis.mode=serve` tag tells it apart from Observe's hypothetical miss. A served request is counted once in `requests` and does not feed `provider.duration` or `tokens`; semantic serves feed the `similarity` histogram.
+In Serve mode a real miss keeps the outcome `would_miss` (there is no `miss` value); the `semdis.mode=serve` tag tells it apart from Observe's hypothetical miss. A served request is counted once in `requests` and does not feed `provider.duration` or `tokens`, which are about real provider calls; semantic serves feed the `similarity` histogram.
 - **Is the middleware slow?** Look at `overhead.duration` percentiles. The probe runs beside the provider call, so this should stay small.
 - **Is the cache side healthy?** `fallbacks` by `semdis.stage` and `semdis.reason`, plus `observer.errors`.
 
@@ -275,7 +278,7 @@ Metric tags must stay low-cardinality. `semdis.question` is never a metric tag. 
 - A new tag must not carry user data.
 - An instrument on the `Semdis` meter appears in the [dashboard](../dashboard/README.md#add-a-panel) by itself.
 
-> **PLANNED - not built yet:** telemetry for a standalone Semdis server. Outcome and admission values are open sets (Serve mode already added `served` and `hit_rejected`), so build dashboards to tolerate `other`. Per-hit staleness and token-savings metrics for served hits are also planned.
+> **PLANNED - not built yet:** telemetry for a standalone Semdis server. Outcome and admission values are open sets (Serve mode already added `served` and `hit_rejected`), so build dashboards to tolerate `other`.
 
 ## Related
 

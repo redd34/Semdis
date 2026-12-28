@@ -75,7 +75,7 @@ public partial class ObserveSession
         List<CachedSource> merged = Merge(own, response.Sources);
         return merged.Exists(source => source.Citations.Any(span => span.End > response.Text.Length))
             ? throw new InvalidOperationException(ChatConstants.Messages.SourceOutsideAnswer)
-            : new CachedResponse(response.Text, merged);
+            : new CachedResponse(response.Text, merged).WithUsage(response.Usage);
     }
 
     // The application knows its documents better than the model does, so its values win. The model knows which passage it cited where, so a citation is

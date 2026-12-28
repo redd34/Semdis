@@ -95,6 +95,50 @@ public sealed class FailureIsolationTests
         Assert.Equal(0, rig.Store.StoreCalls);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // ObserveEmbedding no longer than Embedding: the short deadline, as in every other mode
+    public async Task Observe_waits_for_a_slow_embedder_only_while_the_provider_is_running(bool longer)
+    {
+        using var rig = Rig.Create(o =>
+        {
+            if (!longer)
+            {
+                o.Timeouts.ObserveEmbedding = o.Timeouts.Embedding;
+            }
+        });
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var embedded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Embedder.Before = async (_, ct) =>
+        {
+            Task slow = Task.Delay(TimeSpan.FromMilliseconds(800), rig.Time, ct);
+            entered.TrySetResult();
+            try
+            {
+                await slow;
+            }
+            finally
+            {
+                embedded.TrySetResult();
+            }
+        };
+        rig.Inner.BeforeResponse = (_, _) => answer.Task;
+
+        Task<ChatResponse> request = rig.SendAsync(Q);
+        await entered.Task;
+        rig.Time.Advance(TimeSpan.FromMilliseconds(800));
+        await embedded.Task;
+        answer.SetResult();
+        await request;
+
+        ChatCacheOutcome outcome = rig.Observer.Single;
+        Assert.Equal(longer ? ChatOutcomeKind.WouldMiss : ChatOutcomeKind.CacheUnavailable, outcome.Kind);
+        Assert.Equal(longer ? ChatAdmissionResult.Stored : ChatAdmissionResult.NotApplicable, outcome.Admission);
+        Assert.Equal(longer ? null : "embedding", outcome.FallbackStage);
+        Assert.Equal(1, rig.Inner.Calls);
+    }
+
     [Fact]
     public async Task Sequential_total_budget_caps_the_probe_before_the_provider_call()
     {

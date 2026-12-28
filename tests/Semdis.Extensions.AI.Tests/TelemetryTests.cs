@@ -34,6 +34,7 @@ public sealed class TelemetryTests
         {
             ["semdis.chat.requests"] = "{request}",
             ["semdis.chat.tokens"] = "{token}",
+            ["semdis.chat.saved.tokens"] = "{token}",
             ["semdis.chat.provider.duration"] = "s",
             ["semdis.chat.overhead.duration"] = "s",
             ["semdis.chat.lookup.duration"] = "s",

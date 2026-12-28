@@ -233,6 +233,7 @@ Config path: `Semdis:Defaults:Chat:<name>` (all caches) then `Semdis:Caches:{cac
 | `ObserveStreaming` | `bool` | `true` | Observe streaming calls (pass through, then admit on clean completion); in Serve mode it also governs serving: a hit is replayed as a stream. When false, streaming calls bypass in every mode. The name is kept so existing configuration keeps working. | |
 | `ReplayChunkChars` | `int` | `32` | In Serve mode, how many characters each update carries when a cached answer is replayed as a stream. An answer with citations is always one update. | 1 to 4096 |
 | `ServeSimilarityThreshold` | `float?` | none | In Serve mode, the lowest similarity at which a semantic hit is served. Below it the provider is called once and the outcome is `HitRejected` (`below_serve_threshold`). Exact hits are not affected. Live reloadable. When the middleware can read the cache's own similarity threshold, a lower value is refused; otherwise a lower value has no effect. | above 0, at most 1 |
+| `MaxServedAge` | `TimeSpan?` | none | In Serve mode, the oldest answer that is served, counted from when it was stored. For an older hit, exact or semantic, the provider is called once, its answer is stored, and the outcome is `HitRejected` (`too_old`, or `age_unknown` when the store does not say). Live reloadable. See [the age of a served answer](../chat-middleware/README.md#the-age-of-a-served-answer). | greater than 0 |
 | `MaxTemperature` | `float` | `0.2` | Highest request temperature that is still eligible. | 0 to 2 |
 | `UnsetTemperature` | `UnsetTemperaturePolicy` | `Bypass` | What to do with requests that set no temperature. `Allow` treats them as eligible (the fingerprint still separates "unset" from explicit values). | `Bypass`, `Allow` |
 | `MaxQuestionChars` | `int` | `4096` | Longest eligible question, in characters. | greater than 0 |
@@ -271,14 +272,15 @@ Config path: `Chat:Timeouts:<name>`. Values are `TimeSpan` strings such as `00:0
 |---|---|---|---|
 | `ScopeResolution` | 50 ms | Resolving the tenant scope. | |
 | `ExactLookup` | 25 ms | Scope version read, then exact lookup. | store stage |
-| `Embedding` | 300 ms | Embedding the question. | |
+| `Embedding` | 300 ms | Embedding the question. Observe mode with `ConcurrentProbe` on uses `ObserveEmbedding` instead, if that is longer. | |
+| `ObserveEmbedding` | 5 s | Embedding the question in Observe mode while `ConcurrentProbe` is on: the provider is running then, so nobody waits. After the provider has answered, `MaxPostProviderWait` ends it. A value of `Embedding` or lower turns it off. Not used by a cache with no engine. | |
 | `SemanticLookup` | 50 ms | Semantic lookup. | store stage |
 | `Admission` | 100 ms | Storing a response. | store stage |
 | `MaxPostProviderWait` | 100 ms | How long to wait for a concurrent probe after the provider returned. Used only when `ConcurrentProbe` is on. | |
 | `TotalPreProviderBudget` | 400 ms | Total time a sequential probe may take before the provider call. Used when `ConcurrentProbe` is off, and always in Serve mode, where it also covers the verifier. | |
 | `Verifier` | 100 ms | Deadline of the hit verifier in Serve mode. It runs inside `TotalPreProviderBudget`, so it gets the smaller of this value and the time left in the budget. | |
 
-Valid range: every timeout must be greater than zero and at most 30 seconds (`ChatConstants.Limits.MaxTimeout`). In addition, `ScopeResolution`, `ExactLookup`, `Embedding` and `SemanticLookup` must each fit inside `TotalPreProviderBudget`. Validation messages state the enclosing budget. `Verifier` is only checked against the 30 second cap: a small budget is still valid, and at run time the verifier is given no more than what is left of it.
+Valid range: every timeout must be greater than zero and at most 30 seconds (`ChatConstants.Limits.MaxTimeout`). In addition, `ScopeResolution`, `ExactLookup`, `Embedding` and `SemanticLookup` must each fit inside `TotalPreProviderBudget`. Validation messages state the enclosing budget. `ObserveEmbedding` and `Verifier` are only checked against the 30 second cap. For `Verifier` a small budget is still valid, and at run time the verifier is given no more than what is left of it.
 
 ### Bypass toggles (`SemdisChatBypassToggles`)
 
@@ -295,9 +297,9 @@ Config path: `Chat:Bypass:<name>`. `true` means the rule is **active** (the requ
 | `UnknownAdditionalProperties` | it has additional properties that are not trusted |
 | `BackgroundResponses` | it uses background responses or continuation tokens |
 
-Serve mode is configured with `Mode = Serve` (live reloadable), `ServeSimilarityThreshold`, `Timeouts:Verifier` and `ReplayChunkChars`. The hit verifier itself is code, not configuration: register it with `UseHitVerifier` on the chat builder or as an `IChatHitVerifier` service. See the [chat middleware](../chat-middleware/README.md#serve-mode) page before you turn it on.
+Serve mode is configured with `Mode = Serve` (live reloadable), `ServeSimilarityThreshold`, `MaxServedAge`, `Timeouts:Verifier` and `ReplayChunkChars`. The hit verifier itself is code, not configuration: register it with `UseHitVerifier` on the chat builder or as an `IChatHitVerifier` service. See the [chat middleware](../chat-middleware/README.md#serve-mode) page before you turn it on.
 
-> **PLANNED - not built yet:** a configurable staleness policy for served hits and built-in verifiers. Only the verifier hook exists.
+> **PLANNED - not built yet:** built-in verifiers. Only the verifier hook exists.
 
 ## SemdisDashboardOptions
 
@@ -350,6 +352,7 @@ Pass `builder.Configuration.GetSection("Semdis")` to `AddSemdis` (and to `AddSem
           "Mode": "Serve",
           "ReplayChunkChars": 32,
           "ServeSimilarityThreshold": 0.95,
+          "MaxServedAge": "06:00:00",
           "FingerprintSalt": "faq-prompt-v3",
           "Timeouts": {
             "Embedding": "00:00:00.500",
@@ -404,7 +407,7 @@ services.AddSemdisChat("faq", configure: b =>
     b.Configure(o =>
     {
         o.Mode = SemdisChatMode.Observe;
-        o.Timeouts.Embedding = TimeSpan.FromMilliseconds(500);
+        o.Timeouts.ObserveEmbedding = TimeSpan.FromSeconds(10);
     });
     b.UseSingleTenantScope("public", "kb-1");   // a scope resolver is required
 });
@@ -422,7 +425,7 @@ When the same value is set in several places, the later layer wins: config `Defa
 |---|---|---|
 | `SemdisCacheOptions` DataAnnotations | `SimilarityThreshold` outside 0 to 1 | `OptionsValidationException` at startup (or first resolve without a host) |
 | `SemdisCacheOptionsValidator` | missing threshold, undefined `ExactMatch`, bad TTL, non-positive limits, `MaxEntryBytes` above `MaxBytes`, a `MaxTenantShare` that cannot work, a bad `Sources` setting | all failures listed together, each naming the cache |
-| `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, `ReplayChunkChars` outside 1 to 4096, `ServeSimilarityThreshold` outside (0, 1] or below the cache's threshold (only when the middleware can read it), negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
+| `SemdisChatOptionsValidator` (`src/Semdis.Extensions.AI/Options/`) | undefined `Mode`, `MaxTemperature` outside 0 to 2, non-positive char limits, `MaxCapturedChars` outside 1 to 4096, `ReplayChunkChars` outside 1 to 4096, `ServeSimilarityThreshold` outside (0, 1] or below the cache's threshold (only when the middleware can read it), `MaxServedAge` of zero or less, negative `LogThrottle`, bad TTL, bad timeouts, blank trusted keys, or a configuration binding error | all failures listed together |
 | `SemdisSweeperOptions` DataAnnotations | `Interval` outside 1 second to 49 days | `OptionsValidationException` at startup (or first resolve without a host) |
 | `SemdisCircuitBreakerOptions` DataAnnotations | `FailureThreshold` below 1, `BreakDuration` outside 1 second to 1 day, or `MinCancelledCallDuration` outside 0 to 1 day | `OptionsValidationException` at startup (or first resolve without a host) |
 | `InMemoryStoreOptions` setters and `InMemoryStore` constructor | a bad value, `MaxEntryBytes` above `MaxBytes`, or a `MaxTenantShare` that cannot work | `ArgumentOutOfRangeException` / `ArgumentException` at construction |

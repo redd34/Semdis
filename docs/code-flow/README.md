@@ -4,7 +4,7 @@
 
 Paths below are relative to the repository root. Flows 2 to 7 describe the engine in `src/Semdis.InMemory` as it is today; it changes in small steps ([ADR 0007](../decisions/0007-core-engine-frozen-until-redesign.md)). Anything that does not exist yet is marked PLANNED.
 
-> **PLANNED - not built yet:** a SQL Server store (the plug-in seam exists, and the other database stores use it, see [storage providers](../extending/storage-providers.md)), more vector index algorithms (IVF, quantization), a hybrid lexical guard, a standalone dockerized server, and richer serving policies for the chat middleware (a staleness policy and token-savings metrics). The flows below only describe what exists today.
+> **PLANNED - not built yet:** a SQL Server store (the plug-in seam exists, and the other database stores use it, see [storage providers](../extending/storage-providers.md)), more vector index algorithms (IVF, quantization), a hybrid lexical guard and a standalone dockerized server. The flows below only describe what exists today.
 
 ## The big picture
 
@@ -92,11 +92,11 @@ Serve mode is Observe plus one step, and you opt in with `Mode = Serve`. The num
 
 1. **Prepare and start the probe**, as in flow 8. In Serve the provider waits for the probe, because the answer is needed first. The probe runs on the thread pool, as in every mode. Source: `ObserveChatHandler.cs`, `ObserveSession.StartProbe`.
 2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms) counted from the start of the request; a probe that finishes later is not used. A timeout or fault falls through to step 6. Source: `ServeChatHandler.TryServeAsync`, `ObserveSession.AwaitProbeAsync`.
-3. **Hit check.** The probe must report an exact or semantic hit and carry the matched entry (`ChatProbe.Entry`). A miss, an ineligible request or a failed probe goes to step 6.
+3. **Hit check.** The probe must report an exact or semantic hit and carry the matched entry (`ChatProbe.Entry`). A miss, an ineligible request or a failed probe goes to step 6. So does a hit that is too distant (`ServeSimilarityThreshold`), too old (`MaxServedAge`) or without its sources: outcome `HitRejected`.
 4. **Verify (optional).** A registered `IChatHitVerifier` runs under the smaller of `Timeouts.Verifier` (100 ms) and the budget that is left. Reject, exception or timeout means not served: outcome `HitRejected`, then step 6.
 5. **Serve.** `IChatReplayFactory` rebuilds the response (one assistant message with the cached text and its saved citations, finish reason Stop, `semdis.served` markers) or, for a stream, the chunked updates. The provider is not called. Outcome `ServedExact` or `ServedSemantic`.
 6. **Call the provider once**, with the caller's own data and token (the unchanged Observe path).
-7. **Admit the answer** with the tag `semdis:serve`, after a clean end for streams. A rejected hit is not re-admitted.
+7. **Admit the answer** with the tag `semdis:serve`, after a clean end for streams. A hit that the verifier rejected is not re-admitted.
 8. **Emit one outcome**, then 9. **return** the response.
 
 Why: Serve inherits the provider call, admission and failure handling from Observe, so the "exactly once" tests guard both. The probe wait and the verifier share one budget, so the worst extra delay is that budget. Source: `src/Semdis.Extensions.AI/Runtime/ServeChatHandler.cs`, `ChatReplayFactory.cs`, `ObserveSession.cs`. Details: [chat middleware](../components/chat-middleware/README.md#serve-mode) and [ADR 0012](../decisions/0012-serve-mode.md).

@@ -44,7 +44,7 @@
   <text class="grp" x="34" y="264">Probe (never throws; every stage has its own deadline)</text>
   <rect class="box" x="40" y="285" width="160" height="80" rx="10"/><text class="label" x="120" y="321" text-anchor="middle">Scope</text><text class="sub" x="120" y="344" text-anchor="middle">50 ms</text>
   <rect class="box" x="240" y="285" width="160" height="80" rx="10"/><text class="label" x="320" y="321" text-anchor="middle">Exact</text><text class="sub" x="320" y="344" text-anchor="middle">25 ms</text>
-  <rect class="box" x="440" y="285" width="160" height="80" rx="10"/><text class="label" x="520" y="321" text-anchor="middle">Embed</text><text class="sub" x="520" y="344" text-anchor="middle">300 ms, only on miss</text>
+  <rect class="box" x="440" y="285" width="160" height="80" rx="10"/><text class="label" x="520" y="321" text-anchor="middle">Embed</text><text class="sub" x="520" y="344" text-anchor="middle">5 s, only on miss</text>
   <rect class="box" x="620" y="285" width="140" height="80" rx="10"/><text class="label" x="690" y="321" text-anchor="middle">Semantic</text><text class="sub" x="690" y="344" text-anchor="middle">50 ms</text>
   <path class="arrow" d="M200,325 H236"/><path class="arrow" d="M400,325 H436"/><path class="arrow" d="M600,325 H616"/>
   <text class="sub" x="500" y="430" text-anchor="middle">Any bypass, timeout or cache fault: the provider is still called once with your data, and an outcome is still published.</text>

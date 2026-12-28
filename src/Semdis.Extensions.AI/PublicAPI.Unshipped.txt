@@ -887,3 +887,13 @@ Semdis.Extensions.AI.Sources.ChatSourceContext.Answer.init -> void
 Semdis.Extensions.AI.Sources.ChatSourceContext.Request.get -> Semdis.Extensions.AI.Eligibility.ChatRequestView!
 Semdis.Extensions.AI.Sources.ChatSourceContext.Request.init -> void
 static Semdis.Extensions.AI.Eligibility.BypassReason.QuestionNotSelected.get -> Semdis.Extensions.AI.Eligibility.BypassReason
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedEntryAge.get -> System.TimeSpan?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedEntryAge.init -> void
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxServedAge.get -> System.TimeSpan?
+Semdis.Extensions.AI.Options.SemdisChatOptions.MaxServedAge.set -> void
+Semdis.Extensions.AI.Runtime.ChatProbe.EntryAge.get -> System.TimeSpan?
+Semdis.Extensions.AI.Runtime.ChatProbe.EntryAge.set -> void
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedUsage.get -> Semdis.Abstractions.Results.TokenUsage?
+Semdis.Extensions.AI.Observation.ChatCacheOutcome.MatchedUsage.init -> void
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.ObserveEmbedding.get -> System.TimeSpan
+Semdis.Extensions.AI.Options.SemdisChatTimeouts.ObserveEmbedding.set -> void
