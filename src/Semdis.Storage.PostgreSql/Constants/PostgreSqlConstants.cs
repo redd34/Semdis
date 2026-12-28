@@ -231,6 +231,12 @@ internal static class PostgreSqlConstants
         /// <summary>Like <see cref="FindSimilar"/>, but in the form that lets the planner use the HNSW index, which can miss the entry.</summary>
         internal const string FindSimilarHnsw = SelectSimilar + "ORDER BY embedding <#> $2::vector LIMIT 1";
 
+        /// <summary>Like <see cref="FindSimilar"/>, for the first $4 entries.</summary>
+        internal const string FindCandidates = SelectSimilar + "ORDER BY -(embedding <#> $2::vector) DESC LIMIT $4";
+
+        /// <summary>Like <see cref="FindSimilarHnsw"/>, for the first $4 entries.</summary>
+        internal const string FindCandidatesHnsw = SelectSimilar + "ORDER BY embedding <#> $2::vector LIMIT $4";
+
         /// <summary>Replaces the row with the same scope and key; returns whether the row is new (xmax is 0 only for a fresh insert).</summary>
         private const string Upsert =
             " ON CONFLICT (scope, key_hash) DO UPDATE SET id = excluded.id, question = excluded.question, response = excluded.response, "

@@ -9,6 +9,8 @@ namespace Semdis.Testing.Tests;
 /// <summary>Runs the conformance kit against a measured store: metrics must not change how a store behaves.</summary>
 public sealed class MeteredStoreConformanceTests : SemdisStoreConformanceTests
 {
+    protected override bool FindsSeveralCandidates => true;
+
     public override ISemdisStoreFactory CreateFactory() => new MeteredFactory();
 
     private sealed class MeteredFactory : SemdisStoreFactoryBase

@@ -11,6 +11,8 @@ public sealed class QdrantConformanceTests(QdrantFixture server) : SemdisStoreCo
 {
     protected override bool SharesDataBetweenStores => true;
 
+    protected override bool FindsSeveralCandidates => true;
+
     public override ISemdisStoreFactory CreateFactory()
     {
         server.RequireServer();

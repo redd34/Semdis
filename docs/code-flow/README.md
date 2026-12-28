@@ -37,7 +37,7 @@ Source: `src/Semdis.InMemory/InMemoryStore.cs` (`FindExact`).
 
 ![Seven numbered boxes: embed, validate, partition, scan index, threshold, match guard, result.](../assets/images/code-flow/read-semantic.svg)
 
-After an exact miss the question is embedded and `FindSimilarAsync` (`FindSimilar` in the engine) scans the partition with a SIMD dot product. The best live score must reach the threshold (inclusive); the store re-checks it, and an optional `IMatchGuard` can veto it. Only the top candidate is considered.
+After an exact miss the question is embedded and `FindSimilarAsync` (`FindSimilar` in the engine) scans the partition with a SIMD dot product. The best live score must reach the threshold (inclusive); the store re-checks it, and an optional `IMatchGuard` can veto it. Only the top candidate is considered; `FindCandidatesAsync` returns several.
 Source: `src/Semdis.InMemory/Indexing/FlatVectorIndex.cs`, `src/Semdis.InMemory/InMemoryStore.cs` (`FindSimilarCore`).
 
 ## 5. GetOrCreate

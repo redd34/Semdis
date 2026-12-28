@@ -9,6 +9,8 @@ public sealed class SampleStoreConformanceTests : SemdisStoreConformanceTests
 {
     protected override bool SharesDataBetweenStores => true;
 
+    protected override bool FindsSeveralCandidates => true;
+
     // One database for the test's factory, so two stores of one cache share it.
     public override ISemdisStoreFactory CreateFactory() => new SampleStoreFactory();
 }

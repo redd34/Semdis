@@ -64,6 +64,11 @@ public class MeteredStore : ISemdisStore
         SemdisCacheTelemetry.LookupsObserved ? MeasureSimilarAsync(scope, embedding, threshold, cancellationToken) : Inner.FindSimilarAsync(scope, embedding, threshold, cancellationToken);
 
     /// <inheritdoc/>
+    /// <remarks>Recorded as one semantic lookup, whatever the number of candidates. It is a hit when the best one reaches <see cref="SimilarityThreshold"/>.</remarks>
+    public ValueTask<IReadOnlyList<CacheLookupResult>> FindCandidatesAsync(CacheScope scope, ReadOnlyMemory<float> embedding, int count, float? threshold = null, CancellationToken cancellationToken = default) =>
+        SemdisCacheTelemetry.LookupsObserved ? MeasureCandidatesAsync(scope, embedding, count, threshold, cancellationToken) : Inner.FindCandidatesAsync(scope, embedding, count, threshold, cancellationToken);
+
+    /// <inheritdoc/>
     public async ValueTask<CacheEntry> StoreAsync(CacheScope scope, string question, CachedResponse response, ReadOnlyMemory<float> embedding, CacheEntryOptions? options = null, CancellationToken cancellationToken = default)
     {
         long start = Stopwatch.GetTimestamp();
@@ -247,6 +252,26 @@ public class MeteredStore : ISemdisStore
 
         SemdisCacheTelemetry.RecordLookup(_cacheName, SemdisConstants.Telemetry.Values.Semantic, LookupResult(result), start);
         return result;
+    }
+
+    private async ValueTask<IReadOnlyList<CacheLookupResult>> MeasureCandidatesAsync(CacheScope scope, ReadOnlyMemory<float> embedding, int count, float? threshold, CancellationToken cancellationToken)
+    {
+        long start = Stopwatch.GetTimestamp();
+        IReadOnlyList<CacheLookupResult> found;
+        try
+        {
+            found = await Inner.FindCandidatesAsync(scope, embedding, count, threshold, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            RecordFailedLookup(SemdisConstants.Telemetry.Values.Semantic, start, ex);
+            throw;
+        }
+
+        // A near miss is not an answer, so it must not raise the hit rate.
+        CacheLookupResult best = found.Count > 0 && found[0].Similarity >= SimilarityThreshold ? found[0] : CacheLookupResult.Miss;
+        SemdisCacheTelemetry.RecordLookup(_cacheName, SemdisConstants.Telemetry.Values.Semantic, LookupResult(best), start);
+        return found;
     }
 
     private async ValueTask<int> MeasureRemovalAsync<TState>(Func<ISemdisStore, TState, CancellationToken, ValueTask<int>> remove, TState state, string reason, string operation, CancellationToken cancellationToken)

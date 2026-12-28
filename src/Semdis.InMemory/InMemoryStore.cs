@@ -85,7 +85,7 @@ public partial class InMemoryStore : ISemdisStore
     //   never goes back. RemoveTenant raises the floor too, because it cannot know every scope of the tenant that a caller holds
     //   a token for. Lock-free readers read the record before the floor, then check for a partition again.
     // * User code under locks: IVectorIndex (all members), IMatchGuard.Accept and IEvictionPolicy.OnAdded run under the
-    //   partition lock (write lock for mutators and OnAdded, read lock for TryFindBest and Accept), and
+    //   partition lock (write lock for mutators and OnAdded, read lock for TryFindBest, FindBest and Accept), and
     //   IEvictionPolicy.OnAccessed under the read lock. Such code must not call back into the store (the lock is
     //   non-recursive and a re-entrant call throws or deadlocks), and any lock it takes must be a leaf lock that is
     //   never held while calling the store. IEvictionPolicy.TryTakeVictim and Compact run with no partition lock held.
@@ -421,6 +421,90 @@ public partial class InMemoryStore : ISemdisStore
         }
 
         return FindSimilarCore(scope, embedding, threshold);
+    }
+
+    /// <summary>
+    /// Finds the most similar live entries whose similarity is at least <paramref name="threshold"/>, best first.
+    /// </summary>
+    /// <remarks>
+    /// An entry that the match guard refuses is left out, so fewer can be returned than there are. A result below
+    /// <see cref="SimilarityThreshold"/> is a near miss and not an answer; finding it does not count as a use of the entry.
+    /// Unlike <see cref="FindSimilar(CacheScope, ReadOnlySpan{float}, float)"/> this allocates the list and its buffers.
+    /// </remarks>
+    /// <param name="scope">The partition to search.</param>
+    /// <param name="embedding">The query embedding.</param>
+    /// <param name="count">
+    /// The most entries to return, at least <c>1</c>. Ask for a few: with an index other than the flat scan each one costs a search, and
+    /// writes to the scope wait meanwhile. There is no upper limit: 1,000 of them from a scope with 6,000 entries can take a second or more.
+    /// </param>
+    /// <param name="threshold">The inclusive minimum similarity, greater than <c>0</c> and at most <c>1</c>.</param>
+    /// <returns>The semantic hits, or an empty list.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="scope"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="embedding"/> is invalid for the scope.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is below 1, or <paramref name="threshold"/> is outside (0, 1].</exception>
+    public IReadOnlyList<CacheLookupResult> FindCandidates(CacheScope scope, ReadOnlySpan<float> embedding, int count, float threshold)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        if (!(threshold > 0f && threshold <= 1f))
+        {
+            throw new ArgumentOutOfRangeException(nameof(threshold), threshold, InMemoryConstants.Messages.SimilarityThreshold);
+        }
+
+        float norm = EmbeddingValidator.GetValidatedNorm(embedding, scope.EmbeddingDimensions, nameof(embedding));
+        if (!_partitions.TryGetValue(scope, out Partition? partition))
+        {
+            return [];
+        }
+
+        long now = _time.GetTimestamp();
+        partition.Lock.EnterReadLock();
+        try
+        {
+            if (partition.Dead)
+            {
+                return [];
+            }
+
+            var results = new List<CacheLookupResult>();
+            var best = new VectorMatch[Math.Min(count, partition.Entries.Count)];
+            int found = partition.Index.FindBest(embedding, norm, threshold, partition.ExpiresAt, now, best);
+            foreach (VectorMatch match in best.AsSpan(0, Math.Clamp(found, 0, best.Length)))
+            {
+                // The same distrust of the index as in FindSimilarCore, and it must not return an entry twice.
+                if ((uint)match.Slot >= (uint)partition.Entries.Count || !(match.Score >= threshold) || partition.ExpiresAt[match.Slot] <= now)
+                {
+                    continue;
+                }
+
+                CacheEntry entry = partition.Entries[match.Slot];
+                if (results.Exists(result => ReferenceEquals(result.Entry, entry))
+                    || (_matchGuard is not null && !_matchGuard.Accept(new MatchCandidate(embedding, entry, match.Score))))
+                {
+                    continue;
+                }
+
+                if (match.Score >= SimilarityThreshold)
+                {
+                    RecordHit(entry);
+                }
+
+                // An approximate index can find a better one second. Equal ones keep their order.
+                int at = results.Count;
+                while (at > 0 && results[at - 1].Similarity < match.Score)
+                {
+                    at--;
+                }
+
+                results.Insert(at, CacheLookupResult.SemanticHit(entry, match.Score));
+            }
+
+            return results;
+        }
+        finally
+        {
+            partition.Lock.ExitReadLock();
+        }
     }
 
     // ------------------------------------------------------------------------------------------

@@ -82,11 +82,36 @@ Once the factory of `GetOrCreateAsync` returns, its answer is always returned: t
 - Stats: `GetStatsAsync(ct)` returns a `StoreStats` (`EntryCount`, `EstimatedBytes`). It replaces the old `Count` and `EstimatedBytes` properties.
 - Write: `StoreAsync(...)` (throws when the entry is too large), `TryStoreAsync(...)` (returns a `StoreResult` instead).
 - Read: `FindExactAsync(scope, question)` and `FindSimilarAsync(scope, embedding, threshold = null)`. A `null` threshold means `SimilarityThreshold`.
+- Read several: `FindCandidatesAsync(scope, embedding, count, threshold = null)`. See [several candidates](#several-candidates).
 - Invalidate: `GetScopeVersionAsync`, `RemoveAsync(scope, entryId)` (the only remove: it removes the entry only if it belongs to `scope`), `RemoveScopeAsync`, `RemoveByTagAsync`, `RemoveTenantAsync(tenantId)` (every scope of a tenant; the default implementation throws `NotSupportedException`), and `CompactAsync` (no scope).
 
 `InMemoryStore` implements this contract and also keeps its own synchronous, span-based methods (`Store`, `FindExact`, `Remove(Guid)` and so on) for callers that hold the concrete type. See the [cache engine page](../cache-engine/README.md).
 
 Use `EmbeddingValidator` (below) and `QuestionNormalizerFactory` so every store rejects the same vectors and matches the same questions.
+
+### Several candidates
+
+`FindCandidatesAsync` returns up to `count` semantic hits, best first. Use it when something after the lookup can refuse a match and the next one may do, or to see how close a miss was.
+
+```csharp
+foreach (CacheLookupResult match in await store.FindCandidatesAsync(scope, vector, count: 3, threshold: 0.5f, ct))
+{
+    if (match.Similarity < store.SimilarityThreshold)
+    {
+        break; // a near miss: it tells how close the cache came, and is not an answer
+    }
+
+    if (await IsSameQuestionAsync(question, match.Entry!.Question))
+    {
+        return match.Entry.Response.Text;
+    }
+}
+```
+
+- **Every result passed the checks of a single match:** same scope, not expired, not removed, and only the sources the cache saves.
+- **A result below the threshold still has `IsHit` set.** You only get one when you ask for a lower threshold, and then you must compare the scores yourself.
+- **Ask for a few.** The flat scan, PostgreSQL and the stores that rank in the database find them in one search. Qdrant then reads the content of each one with its own request. With the two-step and HNSW indexes each one costs a search, and writes to the scope wait meanwhile. Nothing limits the number: 1,000 candidates from a scope with 6,000 entries can take a second or more there.
+- **You can get fewer than there are.** The default implementation returns the result of `FindSimilarAsync` alone. A store of your own, or a decorator that does not pass the call on, therefore gives one, and its own checks are never skipped.
 
 ### Store factory types (`Stores/`)
 
@@ -108,15 +133,15 @@ These are the replaceable parts inside the in-memory engine. They are marked `[E
 |---|---|---|
 | `IQuestionNormalizer` | Turns a question into its canonical key, for exact matching | `KeyComparer`, `IsCanonical(span)`, `Canonicalize(string)`, `CanonicalizeInto(span, destination)` |
 | `IQuestionNormalizerFactory` | Creates the normalizer for an `ExactMatchMode` | `Create(mode)` |
-| `IVectorIndex` | Stores unit vectors by slot and finds the best match | `Dimensions`, `Count`, `Add`, `Replace`, `RemoveAt`, `Clear`, `TryFindBest` |
+| `IVectorIndex` | Stores unit vectors by slot and finds the best matches | `Dimensions`, `Count`, `Add`, `Replace`, `RemoveAt`, `Clear`, `TryFindBest`, `FindBest` (has a default) |
 | `IVectorIndexFactory` | Creates one index per scope | `Create(dimensions)` |
-| `IMatchGuard` | Last check on the single best candidate | `Accept(in MatchCandidate)` |
+| `IMatchGuard` | Last check on the best candidate, or on each one when several are asked for | `Accept(in MatchCandidate)` |
 | `IEvictionPolicy` | Decides which entry to drop when the cache is full | `ObservesAccess`, `Length`, `OnAdded`, `OnAccessed`, `TryTakeVictim`, `Compact` |
 | `ISizeEstimator` | Estimates an entry's bytes for the size limit | `Estimate(question, canonicalKey, response, dimensions, tags, hasExpiry)` |
 
 Why a vector index takes `expiresAtTimestamps` and `now` in `TryFindBest`: the index skips expired entries while it scans, so an expired entry can never win. See [the cache engine page](../cache-engine/README.md#flat-index-and-scorer).
 
-The engine does not trust plug-in answers. It re-checks the slot range, the score and the expiry on whatever `TryFindBest` returns (`src/Semdis.InMemory/InMemoryStore.cs`, `FindSimilarCore`).
+The engine does not trust plug-in answers. It re-checks the slot range, the score and the expiry on whatever `TryFindBest` and `FindBest` return (`src/Semdis.InMemory/InMemoryStore.cs`, `FindSimilarCore` and `FindCandidates`).
 
 ## Base classes (template pattern)
 

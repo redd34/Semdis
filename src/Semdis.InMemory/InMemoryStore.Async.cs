@@ -50,6 +50,14 @@ public partial class InMemoryStore
     }
 
     /// <inheritdoc/>
+    /// <remarks>Completes synchronously; see <see cref="FindCandidates"/>.</remarks>
+    public ValueTask<IReadOnlyList<CacheLookupResult>> FindCandidatesAsync(CacheScope scope, ReadOnlyMemory<float> embedding, int count, float? threshold = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return new(FindCandidates(scope, embedding.Span, count, threshold ?? SimilarityThreshold));
+    }
+
+    /// <inheritdoc/>
     /// <remarks>Completes synchronously; see <see cref="GetScopeVersion"/>.</remarks>
     public ValueTask<long> GetScopeVersionAsync(CacheScope scope, CancellationToken cancellationToken = default)
     {

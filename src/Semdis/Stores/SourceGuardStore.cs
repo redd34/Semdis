@@ -68,6 +68,13 @@ public class SourceGuardStore(string cacheName, ISemdisStore inner, SemdisSource
         ReadAsync(inner.FindSimilarAsync(scope, embedding, threshold, cancellationToken));
 
     /// <inheritdoc/>
+    public async ValueTask<IReadOnlyList<CacheLookupResult>> FindCandidatesAsync(CacheScope scope, ReadOnlyMemory<float> embedding, int count, float? threshold = null, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<CacheLookupResult> found = await inner.FindCandidatesAsync(scope, embedding, count, threshold, cancellationToken).ConfigureAwait(false);
+        return [.. found.Select(Read).Where(result => result.IsHit)];
+    }
+
+    /// <inheritdoc/>
     public ValueTask<long> GetScopeVersionAsync(CacheScope scope, CancellationToken cancellationToken = default) => inner.GetScopeVersionAsync(scope, cancellationToken);
 
     /// <inheritdoc/>

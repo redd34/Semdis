@@ -88,7 +88,8 @@ Source: `src/Semdis/Telemetry/SemdisCacheTelemetry.cs` and `src/Semdis/Telemetry
 
 Exact lookups stand for requests, because the cache and the chat middleware both try the exact lookup first on every request. Do not divide by all lookups: a request that goes on to the semantic stage would count twice.
 
-- **Code that calls `FindSimilarAsync` on the store directly breaks this**, because it adds hits without an exact lookup. Then read each stage on its own.
+- **Code that calls `FindSimilarAsync` or `FindCandidatesAsync` on the store directly breaks this**, because it adds hits without an exact lookup. Then read each stage on its own.
+- **`FindCandidatesAsync` counts as one semantic lookup**, whatever the number of candidates. It is a `hit` only when the best one reaches the threshold of the cache, so near misses do not raise the hit rate.
 - **A hit means "found", not "served".** In Observe mode the chat middleware looks answers up without using them. Answers that were really served are `semdis.chat.requests` with `semdis.outcome=served`.
 
 ### Errors and cancelled calls

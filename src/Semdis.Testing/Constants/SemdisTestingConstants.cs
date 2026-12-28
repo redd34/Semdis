@@ -183,6 +183,9 @@ internal static class SemdisTestingConstants
         /// <summary>A very long time that moves past every time to live.</summary>
         internal static readonly TimeSpan Forever = TimeSpan.FromDays(3650);
 
+        /// <summary>The candidates a test asks for: more than it stores.</summary>
+        internal const int Candidates = 5;
+
         /// <summary>The input tokens of the usage test: more than 32 bits hold.</summary>
         internal const long InputTokens = 5_000_000_000;
 
@@ -345,6 +348,9 @@ internal static class SemdisTestingConstants
 
         /// <summary>The suite does not say that two stores of one cache share data.</summary>
         internal const string NoSharedData = "The suite does not set SharesDataBetweenStores.";
+
+        /// <summary>The suite does not say that the store finds several candidates.</summary>
+        internal const string OneCandidate = "The suite does not set FindsSeveralCandidates.";
     }
 
     /// <summary>Assertion messages.</summary>

@@ -16,7 +16,7 @@
 | **Exact match** | A lookup by canonical question text, with no embedding. `FindExactAsync` on the store. | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
 | **Exact match mode** | How strict "same text" is (`ExactMatchMode`): `Normalized` (default: Unicode NFC, trim and collapse whitespace on one line, keep line breaks and indentation on several, case-sensitive), `NormalizedIgnoreCase`, `Ordinal`. | `src/Semdis.Abstractions/Matching/ExactMatchMode.cs` |
 | **Canonical key** | The cleaned-up form of a question produced by `IQuestionNormalizer.Canonicalize`; the dictionary key for exact matches. | `src/Semdis.Abstractions/Interfaces/IQuestionNormalizer.cs`, `src/Semdis.Abstractions/Matching/QuestionKey.cs` |
-| **Semantic match** | The entry with the highest cosine score in the scope, if that score reaches the threshold. `FindSimilarAsync` on the store. An optional match guard can veto the winner. | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
+| **Semantic match** | The entry with the highest cosine score in the scope, if that score reaches the threshold. `FindSimilarAsync` on the store, or `FindCandidatesAsync` for the best few. An optional match guard can veto each. | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
 | **Match guard** (`IMatchGuard`) | A last check on the winning semantic candidate, for example a lexical check. None is installed by default. Planned hybrid matching would use this seam. | `src/Semdis.Abstractions/Interfaces/IMatchGuard.cs` |
 
 ## Scope and isolation

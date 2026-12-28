@@ -47,6 +47,7 @@ public sealed class BrokenStoreDetectionTests
 
         Assert.Equal(
             [
+                nameof(SemdisStoreConformanceTests.CandidatesObeyTheRulesOfASemanticLookup),
                 nameof(SemdisStoreConformanceTests.EveryScopeFieldIsolatesEntries),
                 nameof(SemdisStoreConformanceTests.ExactLookupNeverCrossesScopes),
                 nameof(SemdisStoreConformanceTests.HitReturnsEntryAsStored),
@@ -184,7 +185,7 @@ public sealed class BrokenStoreDetectionTests
     [Fact]
     public async Task SampleProviderPassesEveryKitTestAndSkipsOnlyWhatItLacks()
     {
-        Assert.Empty(await ConformanceRunner.FailedTests(() => new SampleStoreFactory(), sharesData: true));
+        Assert.Empty(await ConformanceRunner.FailedTests(() => new SampleStoreFactory(), sharesData: true, severalCandidates: true));
         Assert.Equal(
             [
                 nameof(SemdisStoreConformanceTests.EntryLimitEvictsOlderEntries),
@@ -193,7 +194,7 @@ public sealed class BrokenStoreDetectionTests
                 nameof(SemdisStoreConformanceTests.StoreWithoutTenantRemovalRefusesIt),
                 nameof(SemdisStoreConformanceTests.StoreWithoutTimeToLiveRefusesTimeToLive),
             ],
-            (await ConformanceRunner.SkippedTests(() => new SampleStoreFactory(), sharesData: true)).Order(StringComparer.Ordinal));
+            (await ConformanceRunner.SkippedTests(() => new SampleStoreFactory(), sharesData: true, severalCandidates: true)).Order(StringComparer.Ordinal));
     }
 
     // The same, for the rules of a provider built on SemdisStoreBase and for keeping caches apart.

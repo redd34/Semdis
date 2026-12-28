@@ -282,6 +282,14 @@ public sealed class TwoStepIndexEquivalenceTests
             Assert.Equal(_flat.Count, _twoStep.Count);
             Assert.Equal((expectedFound, expected), (found, actual));
             Assert.True(found || !mustHit, "The test data must produce a hit.");
+
+            // The flat index finds several in one pass, the two-step index with one search each.
+            var several = new VectorMatch[4];
+            var expectedSeveral = new VectorMatch[4];
+            int count = _flat.FindBest(query, norm, threshold, expiresAt, Now, expectedSeveral);
+            Assert.Equal(count, ((IVectorIndex)_twoStep).FindBest(query, norm, threshold, expiresAt, Now, several));
+            Assert.Equal(expectedSeveral[..count], several[..count]);
+            Assert.Equal((found, actual), (count > 0, expectedSeveral[..count].FirstOrDefault()));
             return actual;
         }
     }

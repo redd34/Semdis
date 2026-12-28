@@ -11,6 +11,8 @@ public sealed class MongoDbConformanceTests(MongoDbFixture server) : SemdisStore
 {
     protected override bool SharesDataBetweenStores => true;
 
+    protected override bool FindsSeveralCandidates => true;
+
     public override ISemdisStoreFactory CreateFactory() => new MongoDbStoreFactory(server.NewDatabase());
 }
 
@@ -18,6 +20,8 @@ public sealed class MongoDbConformanceTests(MongoDbFixture server) : SemdisStore
 public sealed class MongoDbReplicaSetConformanceTests(MongoDbReplicaSetFixture server) : SemdisStoreConformanceTests
 {
     protected override bool SharesDataBetweenStores => true;
+
+    protected override bool FindsSeveralCandidates => true;
 
     public override ISemdisStoreFactory CreateFactory() => new MongoDbStoreFactory(server.NewDatabase());
 }

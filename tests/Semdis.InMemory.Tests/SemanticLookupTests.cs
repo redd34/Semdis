@@ -172,4 +172,37 @@ public sealed class SemanticLookupTests
 
         ExactLookupTests.AssertMiss(cache.FindSimilar(scope, TestData.Axis));
     }
+
+    [Fact]
+    public void FindCandidates_EntryRefusedByTheGuard_LeavesTheNextOne()
+    {
+        InMemoryStore cache = TestData.Cache(components: new InMemoryStoreComponents { MatchGuard = new RefuseBestGuard() });
+        CacheScope scope = TestData.Scope();
+        cache.Store(scope, "best", TestData.ReturnAnswer, TestData.AtCosine(0.99f));
+        cache.Store(scope, "second", TestData.ReturnAnswer, TestData.AtCosine(0.95f));
+
+        ExactLookupTests.AssertMiss(cache.FindSimilar(scope, TestData.Axis));
+        Assert.Equal("second", Assert.Single(cache.FindCandidates(scope, TestData.Axis, 2, TestData.Threshold)).Entry?.Question);
+    }
+
+    [Theory]
+    [InlineData(0.95f, true)]
+    [InlineData(0.85f, false)]
+    public void FindCandidates_OnlyAMatchCountsAsAUse_NotANearMiss(float similarity, bool staysWhenFull)
+    {
+        InMemoryStore cache = new(new InMemoryStoreOptions { SimilarityThreshold = TestData.Threshold, MaxEntries = 2 });
+        CacheScope scope = TestData.Scope();
+        cache.Store(scope, "oldest", TestData.ReturnAnswer, TestData.AtCosine(similarity));
+        cache.Store(scope, "newer", TestData.ReturnAnswer, TestData.UnrelatedVector);
+        Assert.Single(cache.FindCandidates(scope, TestData.Axis, 3, 0.5f));
+
+        cache.Store(scope, "newest", TestData.ReturnAnswer, TestData.UnrelatedVector);
+
+        Assert.Equal(staysWhenFull, cache.FindExact(scope, "oldest").IsHit);
+    }
+
+    private sealed class RefuseBestGuard : IMatchGuard
+    {
+        public bool Accept(in MatchCandidate candidate) => candidate.Entry.Question != "best";
+    }
 }

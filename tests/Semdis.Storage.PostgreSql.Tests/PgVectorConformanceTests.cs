@@ -9,6 +9,8 @@ namespace Semdis.Storage.PostgreSql.Tests;
 /// </summary>
 public sealed class PgVectorConformanceTests(PostgresFixture database) : SemdisStoreConformanceTests
 {
+    protected override bool FindsSeveralCandidates => true;
+
     public override ISemdisStoreFactory CreateFactory()
     {
         database.RequireDatabase();

@@ -240,6 +240,7 @@ public sealed class EngineHardeningTests
 
         factory.Mode = mode;
         Assert.False(cache.FindSimilar(scope, TestData.Axis).IsHit);
+        Assert.Empty(cache.FindCandidates(scope, TestData.Axis, 3, TestData.Threshold));
         cache.ValidateInvariants();
     }
 
@@ -249,11 +250,14 @@ public sealed class EngineHardeningTests
         (InMemoryStore cache, FaultyFactory factory, FakeTimeProvider time) = Make(Mode.None, TimeSpan.FromMinutes(1));
         CacheScope scope = TestData.Scope();
         Put(cache, scope, "a");
+        Put(cache, scope, "b");
         factory.Mode = Mode.IgnoreExpiry;
         Assert.True(cache.FindSimilar(scope, TestData.Axis).IsHit);
+        Assert.Single(cache.FindCandidates(scope, TestData.Axis, 2, TestData.Threshold)); // the index returns the first slot every time
 
         time.Advance(TimeSpan.FromMinutes(2));
         Assert.False(cache.FindSimilar(scope, TestData.Axis).IsHit);
+        Assert.Empty(cache.FindCandidates(scope, TestData.Axis, 2, TestData.Threshold));
     }
 
     private sealed class NeverYieldingPolicy : IEvictionPolicy
