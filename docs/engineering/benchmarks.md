@@ -180,7 +180,19 @@ The made-up rows come from the same comparison code, started by a small program 
 
 The comparison was run twice on the real questions and once on the made-up vectors. The tables show the second run. The medians of the HNSW index in the first run were within 10% of it.
 
-> **Not measured on x64**, not with 100,000 real questions, and not in larger scopes.
+**On x64, with 100,000 real questions** (all-MiniLM-L6-v2), on 28 December 2026 on the virtual machines of GitHub Actions. The range covers all thresholds and runs: four on two machines with the EPYC 7763, and two on one machine for each other row. All three indexes gave the same answers in every row, and without a threshold the HNSW index found the nearest entry for 198 of 200 queries.
+
+| Entries | Processor | Flat scan | Two-step | HNSW | HNSW, insert | HNSW, removal |
+|---|---|---:|---:|---:|---:|---:|
+| 29,000 | AMD EPYC 7763 | 2,734 to 2,792 us | 194 to 205 us | 226 to 259 us | 362 to 363 us | 134 to 135 us |
+| 99,800 | AMD EPYC 7763 | 9,972 to 11,637 us | 696 to 1,678 us | 273 to 370 us | 453 to 530 us | 119 to 135 us |
+| 99,800 | AMD EPYC 9V74 | 5,699 to 5,763 us | 629 to 801 us | 303 to 354 us | 492 to 504 us | 114 to 117 us |
+
+```sh
+dotnet run -c Release --project eval/Semdis.Eval -- --search 100000 --split train
+```
+
+> **Not measured in larger scopes.**
 
 ### Normalization overhead (exact lookups)
 
