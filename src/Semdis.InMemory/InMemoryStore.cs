@@ -261,6 +261,7 @@ public partial class InMemoryStore : ISemdisStore
         TimeSpan? timeToLive = ResolveTimeToLive(options?.TimeToLive, nameof(options));
 
         long now = _time.GetTimestamp();
+        DateTimeOffset utcNow = _time.GetUtcNow();
         long expiresAtTimestamp = long.MaxValue;
         DateTimeOffset? expiresAt = null;
         if (timeToLive is { } ttl)
@@ -269,7 +270,6 @@ public partial class InMemoryStore : ISemdisStore
             if (now <= long.MaxValue - delta - 1)
             {
                 expiresAtTimestamp = now + delta;
-                DateTimeOffset utcNow = _time.GetUtcNow();
                 expiresAt = ttl < DateTimeOffset.MaxValue - utcNow ? utcNow + ttl : DateTimeOffset.MaxValue;
             }
 
@@ -277,14 +277,14 @@ public partial class InMemoryStore : ISemdisStore
         }
 
         long bytes = _sizeEstimator.Estimate(question, canonicalKey, response.Text, vector.Length, tags, expiresAtTimestamp != long.MaxValue);
-        long sourceBytes = DefaultSizeEstimator.EstimateSourceBytes(response.Sources);
-        bytes = bytes > long.MaxValue - sourceBytes ? long.MaxValue : bytes + sourceBytes; // never a negative size, which would pass the limits
+        long extraBytes = DefaultSizeEstimator.EstimateSourceBytes(response.Sources) + (response.Usage is null ? 0 : InMemoryConstants.SizeEstimator.UsageBytes);
+        bytes = bytes > long.MaxValue - extraBytes ? long.MaxValue : bytes + extraBytes; // never a negative size, which would pass the limits
         if (_maxEntryBytes is long cap && bytes > cap)
         {
             return new StoreResult(StoreStatus.RejectedTooLarge, null, bytes);
         }
 
-        var entry = new CacheEntry(Guid.CreateVersion7(), scope, question, canonicalKey, response, vector, tags, expiresAtTimestamp, expiresAt, bytes);
+        var entry = new CacheEntry(Guid.CreateVersion7(utcNow), scope, question, canonicalKey, response, vector, tags, expiresAtTimestamp, expiresAt, bytes);
 
         bool replaced;
         while (true)

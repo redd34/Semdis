@@ -76,6 +76,13 @@ internal static class AbstractionsConstants
         internal const string MetadataProperty = "meta";
     }
 
+    /// <summary>The stored form of the token usage of an entry.</summary>
+    internal static class Usage
+    {
+        /// <summary>Between two numbers.</summary>
+        internal const char Separator = ',';
+    }
+
     /// <summary>The protocol of the store base class.</summary>
     internal static class Store
     {
@@ -141,6 +148,19 @@ internal static class AbstractionsConstants
 
         /// <summary>The state property for the latest write ids.</summary>
         internal const string WritesProperty = "writes";
+    }
+
+    /// <summary>The parts of an entry id that hold the time it was created.</summary>
+    internal static class EntryId
+    {
+        /// <summary>The UUID version that starts with a time.</summary>
+        internal const int TimeOrderedVersion = 7;
+
+        /// <summary>The number of bytes in an id.</summary>
+        internal const int ByteCount = 16;
+
+        /// <summary>The number of bits that follow the time in the first 64 bits of the id. The time takes 48, as milliseconds since 1970.</summary>
+        internal const int BitsAfterTime = 16;
     }
 
     /// <summary>Values used to fingerprint a cache scope.</summary>

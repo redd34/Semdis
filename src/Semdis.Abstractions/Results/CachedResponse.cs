@@ -60,16 +60,35 @@ public sealed class CachedResponse
         }
     }
 
+    // Shares the list of sources, which cannot change.
+    private CachedResponse(string text, IReadOnlyList<CachedSource> sources, TokenUsage? usage)
+    {
+        Text = text;
+        Sources = sources;
+        Usage = usage;
+    }
+
     /// <summary>Gets the answer text; empty when this is only a list of sources.</summary>
     public string Text { get; }
 
     /// <summary>Gets the sources, in the order they were given; empty when there are none.</summary>
     public IReadOnlyList<CachedSource> Sources { get; }
 
+    /// <summary>
+    /// Gets what the provider call that made this answer cost, or <see langword="null"/> when nobody said. On a hit it is what the hit can save.
+    /// Not every store keeps it: from one that does not, a hit has <see langword="null"/>.
+    /// </summary>
+    public TokenUsage? Usage { get; }
+
     /// <summary>Gets a value indicating whether there is an answer, and not only a list of sources.</summary>
     public bool HasAnswer => Text.Length > 0;
 
-    /// <summary>Gets the answer alone, for a store or cache that keeps no sources.</summary>
+    /// <summary>Gets this response with another <see cref="Usage"/>. The text and the sources stay.</summary>
+    /// <param name="usage">The tokens of the provider call, or <see langword="null"/> for none.</param>
+    /// <returns>This response when it has that usage already, otherwise a new one.</returns>
+    public CachedResponse WithUsage(TokenUsage? usage) => Equals(Usage, usage) ? this : new CachedResponse(Text, Sources, usage);
+
+    /// <summary>Gets the answer with its <see cref="Usage"/> but without the sources, for a store or cache that keeps no sources.</summary>
     /// <returns>This response when it has no sources, otherwise a new one.</returns>
     /// <exception cref="CacheEntryRefusedException">There is no answer, only a list of sources.</exception>
     public CachedResponse WithoutSources()
@@ -79,7 +98,7 @@ public sealed class CachedResponse
             return this;
         }
 
-        return HasAnswer ? new CachedResponse(Text) : throw new CacheEntryRefusedException(AbstractionsConstants.Messages.SourcesNotKept);
+        return HasAnswer ? new CachedResponse(Text).WithUsage(Usage) : throw new CacheEntryRefusedException(AbstractionsConstants.Messages.SourcesNotKept);
     }
 
     /// <summary>

@@ -275,7 +275,8 @@ To test time, inject a fake `TimeProvider` (the tests use `FakeTimeProvider`, se
 - a fixed overhead of 232 bytes (entry object, response object, dictionary entry, list slot, id index node, eviction slot, rounding), plus
 - the question string, the canonical key (only if it is a different string), the response string, and the float array, each rounded up to 8 bytes (`22 + 2 * length` for a string, `24 + 4 * dimensions` for the vectors), plus
 - 48 bytes for a tag array and per tag the string size plus 8 for its slot and 80 for its place in the tag index, if there are tags, plus
-- 24 bytes if the entry expires.
+- 24 bytes if the entry expires, plus
+- 56 bytes if the answer has a `Usage` (the store adds these, whatever the estimator).
 
 It assumes a 64-bit runtime. It is an **estimate**, not a measurement from the garbage collector. It does not count the shared `CacheScope`, partition objects, the box that the eviction queue and expiry heap hold for each entry (about 32 bytes), queue slots of removed entries, or the accounting of `MaxTenantShare`. The place of a tag in the tag index costs [less or more than 80 bytes](../../decisions/0007-core-engine-frozen-until-redesign.md#amendment-of-2026-12-24), depending on how many entries share the tag. The estimate is stored in `CacheEntry.EstimatedBytes` and tests pin its values. The estimator is called with no lock held. Numbers are in `InMemoryConstants.SizeEstimator`.
 

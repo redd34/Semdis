@@ -138,9 +138,10 @@ Folder: `src/Semdis.Abstractions/Results/`.
 
 | Type | Kind | Meaning |
 |---|---|---|
-| `CacheEntry` | sealed class | One cached item. Public: `Id`, `Scope`, `Question` (exactly as supplied), `Response`, `Embedding` (a span over the stored unit-length copy; empty for an entry a provider built), `Tags`, `ExpiresAt` (`DateTimeOffset?`, for display), and the in-memory-only members `EstimatedBytes`, `IsReferenced`, `IsRemoved`, `MarkReferenced()`, `TryClearReferenced()`. A provider builds one with the public constructor `CacheEntry(id, scope, question, response, tags, expiresAt)`. |
-| `CachedResponse` | sealed class | The answer `Text` and its `Sources`. Without an answer (`HasAnswer` is `false`) it is only a list of sources. `SerializeSources` and `TryRestore` are for stores. |
+| `CacheEntry` | sealed class | One cached item. Public: `Id`, `Scope`, `Question` (exactly as supplied), `Response`, `Embedding` (a span over the stored unit-length copy; empty for an entry a provider built), `Tags`, `ExpiresAt` (`DateTimeOffset?`, for display), `CreatedAt` (`DateTimeOffset?`, see [below](#what-an-answer-cost-and-when-it-was-stored)), and the in-memory-only members `EstimatedBytes`, `IsReferenced`, `IsRemoved`, `MarkReferenced()`, `TryClearReferenced()`. A provider builds one with the public constructor `CacheEntry(id, scope, question, response, tags, expiresAt)`. |
+| `CachedResponse` | sealed class | The answer `Text` and its `Sources`. Without an answer (`HasAnswer` is `false`) it is only a list of sources. `Usage` is what the answer cost, and `WithUsage` sets it. `SerializeSources` and `TryRestore` are for stores. |
 | `CachedSource` | sealed record | A document an answer came from: `Id`, and optionally `Uri`, `Title`, `Version`, `Passage`, `Citations` and `Metadata`. A cache saves the parts its [settings](../configuration/README.md#semdissourceoptions-sources) allow. `RemovalTag` is the tag an entry carries for it. |
+| `TokenUsage` | sealed record | The tokens of the provider call that made an answer: `InputTokens` and `OutputTokens`, each `null` when the provider did not say. `Serialize` and `Deserialize` are for stores. |
 | `CacheLookupResult` | readonly struct | `Entry`, `MatchKind`, `Similarity`, `IsHit`. `CacheLookupResult.Miss` is `default`. Built with `ExactHit(entry)` (similarity 1) or `SemanticHit(entry, similarity)`. |
 | `CacheMatchKind` | enum | `None = 0`, `Exact = 1`, `Semantic = 2`. |
 | `StoreResult` | readonly struct | `Status`, `Entry`, `EstimatedBytes`, `IsStored` (true when `Entry` is not null). A store builds it with the factories `Stored(entry, bytes)`, `Replaced(entry, bytes)`, `RejectedTooLarge(bytes)` and `RejectedStaleScope(bytes)`. `default(StoreResult)` has status `None` and is not a success. |
@@ -154,6 +155,21 @@ Why these are `sealed` or structs: they are plain data. Nothing should subclass 
 Some members of `CacheEntry` are `internal` on purpose: the engine constructor with the canonical key and normalized vector, `CanonicalKey`, `ExpiresAtTimestamp`, `Vector`, `TagArray`, `IsExpired(now)` and the `Removed` flag. They are engine bookkeeping, and only `Semdis.InMemory` can see them.
 
 `EmbeddingValidator` (`Embeddings/`, static) is shared by every store: `GetValidatedNorm(embedding, dimensions, paramName)` rejects a wrong length, NaN, infinity and a zero or subnormal norm, and `CreateNormalizedCopy(...)` returns the unit-length copy the in-memory store keeps.
+
+### What an answer cost, and when it was stored
+
+Give an answer its usage when you store it, and every hit can say what it saves:
+
+```csharp
+await scoped.SetAsync(question, new CachedResponse(text).WithUsage(new TokenUsage { InputTokens = 812, OutputTokens = 96 }));
+
+CacheLookupResult result = await scoped.GetAsync(question);
+TokenUsage? saved = result.Entry?.Response.Usage;
+DateTimeOffset? storedAt = result.Entry?.CreatedAt;
+```
+
+- **`Usage` is kept by the in-memory store only, for now.** The database stores do not write it, so a hit from them has `null`. The chat middleware does not set it yet.
+- **`CreatedAt` works with every store in this repository**, also for entries that are in a database already. It is read from the entry id, a version 7 UUID that starts with the time, to the millisecond and by the clock of the store. It is `null` when a store of your own gives other ids.
 
 ### What each store status means
 

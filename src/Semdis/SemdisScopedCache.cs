@@ -140,7 +140,7 @@ public class SemdisScopedCache(SemdisCache owner, CacheScope scope) : ISemdisSco
             return response;
         }
 
-        return response.HasAnswer ? new CachedResponse(response.Text) : null;
+        return response.HasAnswer ? response.WithoutSources() : null;
     }
 
     private async ValueTask<CacheLookupResult> GetAfterExactAsync(ValueTask<CacheLookupResult> pending, string question, CancellationToken cancellationToken)

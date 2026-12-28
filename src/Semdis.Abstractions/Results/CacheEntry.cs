@@ -1,6 +1,8 @@
+using System.Buffers.Binary;
 using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using Semdis.Abstractions.Caching;
+using Semdis.Abstractions.Constants;
 using Semdis.Abstractions.Scoping;
 
 namespace Semdis.Abstractions.Results;
@@ -132,6 +134,26 @@ public sealed class CacheEntry
 
     /// <summary>Gets the unique identifier assigned to this entry when it was stored.</summary>
     public Guid Id { get; }
+
+    /// <summary>
+    /// Gets when the entry was stored, to the millisecond and by the clock of the store, or <see langword="null"/> when its <see cref="Id"/> does
+    /// not say. It is read from the id: the stores of Semdis give every entry a version 7 UUID, which starts with the time.
+    /// </summary>
+    public DateTimeOffset? CreatedAt
+    {
+        get
+        {
+            if (Id.Version != AbstractionsConstants.EntryId.TimeOrderedVersion)
+            {
+                return null;
+            }
+
+            Span<byte> bytes = stackalloc byte[AbstractionsConstants.EntryId.ByteCount];
+            _ = Id.TryWriteBytes(bytes, bigEndian: true, out _);
+            long milliseconds = (long)(BinaryPrimitives.ReadUInt64BigEndian(bytes) >> AbstractionsConstants.EntryId.BitsAfterTime);
+            return milliseconds <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds() ? DateTimeOffset.FromUnixTimeMilliseconds(milliseconds) : null;
+        }
+    }
 
     /// <summary>Gets the scope that the entry belongs to.</summary>
     public CacheScope Scope { get; }

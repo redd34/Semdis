@@ -53,11 +53,13 @@ public sealed class SourceFacadeTests
         SemdisCache cache = Create(_ => { });
         ISemdisScopedCache handle = cache.ForScope(CoverageHelpers.Scope);
 
-        CacheEntry? entry = await handle.SetAsync(Question, new CachedResponse("answer", [new("a")]), cancellationToken: Ct);
+        var usage = new TokenUsage { InputTokens = 812, OutputTokens = 96 };
+        CacheEntry? entry = await handle.SetAsync(Question, new CachedResponse("answer", [new("a")]).WithUsage(usage), cancellationToken: Ct);
         CachedResponse list = await handle.GetOrCreateAsync("Which documents?", 0, (_, _) => new ValueTask<CachedResponse>(new CachedResponse([new CachedSource("a")])), cancellationToken: Ct);
 
         Assert.IsType<InMemoryStore>(cache.Store);
         Assert.Empty(entry!.Response.Sources);
+        Assert.Equal(usage, entry.Response.Usage);
         CacheEntry direct = await cache.Store.StoreAsync(CoverageHelpers.Scope.Bind(cache.Embedder.Identity), "direct", new CachedResponse("answer", [new("a")]), new float[] { 1, 0, 0, 0, 0, 0, 0, 0 }, cancellationToken: Ct);
         Assert.Empty(direct.Response.Sources); // also past the handle
         Assert.Single(list.Sources);
