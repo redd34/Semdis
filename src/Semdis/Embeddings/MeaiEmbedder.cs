@@ -18,9 +18,18 @@ public class MeaiEmbedder(IEmbeddingGenerator<string, Embedding<float>> generato
     public async ValueTask<ReadOnlyMemory<float>> EmbedAsync(string text, CancellationToken cancellationToken = default)
     {
         ReadOnlyMemory<float> vector = await _generator.GenerateVectorAsync(text, cancellationToken: cancellationToken).ConfigureAwait(false);
-        return vector.Length == Identity.Dimensions
-            ? vector
-            : throw new InvalidOperationException(
-                $"The embedding generator returned {vector.Length} dimensions but model '{Identity.ModelId}' is configured for {Identity.Dimensions}. Fix Embedding:Dimensions or the generator.");
+        return Checked(vector);
     }
+
+    /// <inheritdoc/>
+    public async ValueTask<IReadOnlyList<ReadOnlyMemory<float>>> EmbedManyAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default)
+    {
+        GeneratedEmbeddings<Embedding<float>> embeddings = await _generator.GenerateAsync(texts, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return [.. embeddings.Select(embedding => Checked(embedding.Vector))];
+    }
+
+    private ReadOnlyMemory<float> Checked(ReadOnlyMemory<float> vector) => vector.Length == Identity.Dimensions
+        ? vector
+        : throw new InvalidOperationException(
+            $"The embedding generator returned {vector.Length} dimensions but model '{Identity.ModelId}' is configured for {Identity.Dimensions}. Fix Embedding:Dimensions or the generator.");
 }

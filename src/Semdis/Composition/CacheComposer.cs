@@ -75,6 +75,8 @@ public class CacheComposer(
         {
             KeepsSources = settings.KeepSources,
             RemovesBySource = settings.KeepSources && options.Sources.AllowRemovalBySource,
+            ThrowOnCacheFailure = options.ThrowOnCacheFailure,
+            OnCacheFailure = options.OnCacheFailure,
             SharedCalls = options.ShareConcurrentMisses ? CreateSharedCalls(component, storeFactory.Capabilities) : null,
         };
     }

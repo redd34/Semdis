@@ -521,3 +521,52 @@ Semdis.Abstractions.Interfaces.ISemdisCache.RemoveTenantAsync(string! tenantId, 
 Semdis.Abstractions.Interfaces.ISemdisStore.RemoveTenantAsync(string! tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
 [SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.TenantRemoval = 256 -> Semdis.Abstractions.Stores.StoreCapabilities
 static Semdis.Abstractions.Scoping.CacheScope.FingerprintOfTenant(string! tenantId) -> string!
+~override Semdis.Abstractions.Results.CacheSeedRejection.Equals(object obj) -> bool
+~override Semdis.Abstractions.Results.CacheSeedRejection.ToString() -> string
+override Semdis.Abstractions.Caching.CacheSeed.Equals(object? obj) -> bool
+override Semdis.Abstractions.Caching.CacheSeed.GetHashCode() -> int
+override Semdis.Abstractions.Caching.CacheSeed.ToString() -> string!
+override Semdis.Abstractions.Results.CacheSeedRejection.GetHashCode() -> int
+override Semdis.Abstractions.Results.CacheSeedResult.Equals(object? obj) -> bool
+override Semdis.Abstractions.Results.CacheSeedResult.GetHashCode() -> int
+override Semdis.Abstractions.Results.CacheSeedResult.ToString() -> string!
+Semdis.Abstractions.Caching.CacheSeed
+Semdis.Abstractions.Caching.CacheSeed.<Clone>$() -> Semdis.Abstractions.Caching.CacheSeed!
+Semdis.Abstractions.Caching.CacheSeed.CacheSeed(string! question, Semdis.Abstractions.Results.CachedResponse! response) -> void
+Semdis.Abstractions.Caching.CacheSeed.CacheSeed(System.Collections.Generic.IReadOnlyList<string!>! Questions, Semdis.Abstractions.Results.CachedResponse! Response) -> void
+Semdis.Abstractions.Caching.CacheSeed.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Questions, out Semdis.Abstractions.Results.CachedResponse! Response) -> void
+Semdis.Abstractions.Caching.CacheSeed.Equals(Semdis.Abstractions.Caching.CacheSeed? other) -> bool
+Semdis.Abstractions.Caching.CacheSeed.Options.get -> Semdis.Abstractions.Caching.CacheEntryOptions?
+Semdis.Abstractions.Caching.CacheSeed.Options.init -> void
+Semdis.Abstractions.Caching.CacheSeed.Questions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Semdis.Abstractions.Caching.CacheSeed.Questions.init -> void
+Semdis.Abstractions.Caching.CacheSeed.Response.get -> Semdis.Abstractions.Results.CachedResponse!
+Semdis.Abstractions.Caching.CacheSeed.Response.init -> void
+Semdis.Abstractions.Interfaces.IEmbedder.EmbedManyAsync(System.Collections.Generic.IReadOnlyList<string!>! texts, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>!>
+Semdis.Abstractions.Interfaces.ISemdisScopedCache.SetManyAsync(System.Collections.Generic.IReadOnlyCollection<Semdis.Abstractions.Caching.CacheSeed!>! seeds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Semdis.Abstractions.Results.CacheSeedResult!>
+Semdis.Abstractions.Results.CacheSeedRejection
+Semdis.Abstractions.Results.CacheSeedRejection.CacheSeedRejection() -> void
+Semdis.Abstractions.Results.CacheSeedRejection.CacheSeedRejection(string! Question, Semdis.Abstractions.Results.StoreStatus Status, string? Reason) -> void
+Semdis.Abstractions.Results.CacheSeedRejection.Deconstruct(out string! Question, out Semdis.Abstractions.Results.StoreStatus Status, out string? Reason) -> void
+Semdis.Abstractions.Results.CacheSeedRejection.Equals(Semdis.Abstractions.Results.CacheSeedRejection other) -> bool
+Semdis.Abstractions.Results.CacheSeedRejection.Question.get -> string!
+Semdis.Abstractions.Results.CacheSeedRejection.Question.init -> void
+Semdis.Abstractions.Results.CacheSeedRejection.Reason.get -> string?
+Semdis.Abstractions.Results.CacheSeedRejection.Reason.init -> void
+Semdis.Abstractions.Results.CacheSeedRejection.Status.get -> Semdis.Abstractions.Results.StoreStatus
+Semdis.Abstractions.Results.CacheSeedRejection.Status.init -> void
+Semdis.Abstractions.Results.CacheSeedResult
+Semdis.Abstractions.Results.CacheSeedResult.<Clone>$() -> Semdis.Abstractions.Results.CacheSeedResult!
+Semdis.Abstractions.Results.CacheSeedResult.CacheSeedResult(int Stored, System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CacheSeedRejection>! Rejected) -> void
+Semdis.Abstractions.Results.CacheSeedResult.Deconstruct(out int Stored, out System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CacheSeedRejection>! Rejected) -> void
+Semdis.Abstractions.Results.CacheSeedResult.Equals(Semdis.Abstractions.Results.CacheSeedResult? other) -> bool
+Semdis.Abstractions.Results.CacheSeedResult.Rejected.get -> System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CacheSeedRejection>!
+Semdis.Abstractions.Results.CacheSeedResult.Rejected.init -> void
+Semdis.Abstractions.Results.CacheSeedResult.Stored.get -> int
+Semdis.Abstractions.Results.CacheSeedResult.Stored.init -> void
+static Semdis.Abstractions.Caching.CacheSeed.operator !=(Semdis.Abstractions.Caching.CacheSeed? left, Semdis.Abstractions.Caching.CacheSeed? right) -> bool
+static Semdis.Abstractions.Caching.CacheSeed.operator ==(Semdis.Abstractions.Caching.CacheSeed? left, Semdis.Abstractions.Caching.CacheSeed? right) -> bool
+static Semdis.Abstractions.Results.CacheSeedRejection.operator !=(Semdis.Abstractions.Results.CacheSeedRejection left, Semdis.Abstractions.Results.CacheSeedRejection right) -> bool
+static Semdis.Abstractions.Results.CacheSeedRejection.operator ==(Semdis.Abstractions.Results.CacheSeedRejection left, Semdis.Abstractions.Results.CacheSeedRejection right) -> bool
+static Semdis.Abstractions.Results.CacheSeedResult.operator !=(Semdis.Abstractions.Results.CacheSeedResult? left, Semdis.Abstractions.Results.CacheSeedResult? right) -> bool
+static Semdis.Abstractions.Results.CacheSeedResult.operator ==(Semdis.Abstractions.Results.CacheSeedResult? left, Semdis.Abstractions.Results.CacheSeedResult? right) -> bool

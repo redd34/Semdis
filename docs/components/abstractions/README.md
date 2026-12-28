@@ -23,12 +23,12 @@ Each namespace follows its folder. Public types sit behind interfaces, and all i
 | Folder (under `src/Semdis.Abstractions/`) | Namespace | Holds |
 |---|---|---|
 | `Interfaces/` | `Semdis.Abstractions.Interfaces` | All 17 interfaces |
-| `Caching/` | `Semdis.Abstractions.Caching` | `CacheEntryOptions`, `SemdisScopedCacheExtensions` |
+| `Caching/` | `Semdis.Abstractions.Caching` | `CacheEntryOptions`, `CacheSeed`, `SemdisScopedCacheExtensions` |
 | `Embeddings/` | `Semdis.Abstractions.Embeddings` | `EmbedderIdentity`, `EmbeddingValidator` |
 | `Eviction/` | `Semdis.Abstractions.Eviction` | `EvictionPolicyBase` |
 | `Indexing/` | `Semdis.Abstractions.Indexing` | `VectorMatch` |
 | `Matching/` | `Semdis.Abstractions.Matching` | `ExactMatchMode`, `MatchCandidate`, `QuestionNormalizerBase`, `UnicodeQuestionNormalizer`, `OrdinalQuestionNormalizer`, `QuestionNormalizerFactory` (and the internal `QuestionKey`) |
-| `Results/` | `Semdis.Abstractions.Results` | `CacheEntry`, `CachedResponse`, `CachedSource`, `CachedSourceSpan`, `CacheLookupResult`, `CacheMatchKind`, `StoreResult`, `StoreStatus`, `StoreStats`, `CacheEntryTooLargeException`, `CacheEntryRefusedException` |
+| `Results/` | `Semdis.Abstractions.Results` | `CacheEntry`, `CachedResponse`, `CachedSource`, `CachedSourceSpan`, `CacheLookupResult`, `CacheMatchKind`, `StoreResult`, `StoreStatus`, `StoreStats`, `CacheSeedResult`, `CacheSeedRejection`, `CacheEntryTooLargeException`, `CacheEntryRefusedException` |
 | `Scoping/` | `Semdis.Abstractions.Scoping` | `CacheScope`, `SemdisScope` |
 | `Sources/` | `Semdis.Abstractions.Sources` | `SourcePolicyContext`, `SourceDecision`: what an `ISourcePolicy` gets and returns. `CachedSourceMapperExtensions`: `MapAll` for several documents |
 | `Stores/` | `Semdis.Abstractions.Stores` | `StoreCapabilities`, `StoreSettings`, `StoreCreationContext`, `SemdisStoreFactoryBase` |
@@ -60,11 +60,11 @@ The interfaces fall into five groups: what the app calls, the engine parts (the 
 |---|---|
 | `ISemdisCacheProvider` | Finds a cache by name: `Names`, `GetCache(name)`, `TryGetCache(name, out cache)`. |
 | `ISemdisCache` | One named cache: `Name`, `ForScope(SemdisScope)`, `CompactAsync` and `RemoveTenantAsync(tenantId)`, which removes every answer of a tenant over all its scopes, if the store supports it ([which do](../../guides/privacy-and-isolation.md#erase-a-tenant)). |
-| `ISemdisScopedCache` | The cache bound to one scope. `GetAsync`, `SetAsync`, `GetOrCreateAsync<TState>`, `RemoveAsync(entryId)` (removes the entry only if it belongs to the handle's scope; another scope's id returns `false` and changes nothing), `RemoveByTagAsync`, `InvalidateScopeAsync`, and `GetScopeVersionAsync`. Every method takes a `CancellationToken`. |
+| `ISemdisScopedCache` | The cache bound to one scope. `GetAsync`, `SetAsync`, `SetManyAsync` ([loads many answers](../hosting-and-di/README.md#loading-known-answers)), `GetOrCreateAsync<TState>`, `RemoveAsync(entryId)` (removes the entry only if it belongs to the handle's scope; another scope's id returns `false` and changes nothing), `RemoveByTagAsync`, `InvalidateScopeAsync`, and `GetScopeVersionAsync`. Every method takes a `CancellationToken`. |
 
 `SemdisScopedCacheExtensions.GetOrCreateAsync` (in `Caching/`) is a small overload for factories that need no state. It forwards to the stateful method with a static lambda so it does not allocate a closure.
 
-Once the factory of `GetOrCreateAsync` returns, its answer is always returned: the write ignores the caller's cancellation, and a store failure only means the answer is not cached. `SetAsync` still throws when the store fails, because storing is what its caller asked for. Both read the scope version before other store work, unless `CacheEntryOptions.ExpectedScopeVersion` is supplied; a supplied version is used as it is and not read again (`src/Semdis/SemdisScopedCache.cs`). A cache can let concurrent identical misses [share one factory call](../hosting-and-di/README.md#sharing-concurrent-misses).
+Once the factory of `GetOrCreateAsync` returns, its answer is always returned: the write ignores the caller's cancellation, and a store failure only means the answer is not cached. A store or embedder that fails before that is a miss: the factory runs, and its answer is not stored ([when the cache fails](../hosting-and-di/README.md#when-the-cache-fails)). `SetAsync` still throws when the store fails, because storing is what its caller asked for. Both read the scope version before other store work, unless `CacheEntryOptions.ExpectedScopeVersion` is supplied; a supplied version is used as it is and not read again (`src/Semdis/SemdisScopedCache.cs`). A cache can let concurrent identical misses [share one factory call](../hosting-and-di/README.md#sharing-concurrent-misses).
 
 ### Engine parts
 

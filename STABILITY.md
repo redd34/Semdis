@@ -15,7 +15,7 @@ These are the promises the design is built on. If one must change, it is announc
 - **The scope model.** Entries are partitioned by tenant, authorization scope, knowledge revision, request context and embedding model. A lookup never crosses scopes.
 - **The lookup guarantees.** Exact match first, then semantic match above the threshold; expired entries are never returned.
 - **Observe is the default chat mode.** In Observe the provider is called exactly once, and its answer is never replaced. Serving cached answers happens only when you switch a cache to Serve mode, and whenever Serve calls the provider, it calls it exactly once.
-- **The cache never makes a request fail** in the chat middleware.
+- **The cache never makes a request fail** in the chat middleware, nor in `GetOrCreateAsync` unless you set `ThrowOnCacheFailure`. Wrong input still throws.
 
 ## Experimental APIs
 

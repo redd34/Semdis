@@ -19,7 +19,7 @@ Defaults on this page come from the constants files, so they are the real values
 | `SemdisChatOptions` | `Semdis.Extensions.AI` | The chat middleware of one cache, with `Timeouts` and `Bypass` inside | `src/Semdis.Extensions.AI/Options/SemdisChatOptions.cs` |
 | `SemdisDashboardOptions` | `Semdis.Dashboard` | Who may open the dashboard | `src/Semdis.Dashboard/SemdisDashboardOptions.cs` |
 
-Cache metrics have no options: they are on when you call `AddMetrics()` and off when you do not. See [telemetry](../telemetry/README.md#turn-cache-metrics-on).
+Cache metrics have no options: they are on when you call `AddMetrics()` and off when you do not. Only `semdis.cache.fallbacks` is always on. See [telemetry](../telemetry/README.md#turn-cache-metrics-on).
 
 ## SemdisCacheOptions
 
@@ -31,6 +31,8 @@ Config path: `Semdis:Defaults:<name>` (all caches) or `Semdis:Caches:{cacheName}
 | `ExactMatch` | `ExactMatchMode` | `Normalized` (`SemdisConstants.Defaults.ExactMatch`) | How the exact lookup compares question text. | `Normalized`, `NormalizedIgnoreCase`, `Ordinal` |
 | `TimeToLive` | `TimeSpan?` | `null` (no expiry) | How long entries live. A single entry can override it. | positive, or `Timeout.InfiniteTimeSpan` |
 | `ShareConcurrentMisses` | `bool` | `false` | Concurrent `GetOrCreateAsync` calls that miss with the same question in the same scope share one embedding and one factory call. Read once, when the cache is created. See [sharing concurrent misses](../hosting-and-di/README.md#sharing-concurrent-misses). | |
+| `ThrowOnCacheFailure` | `bool` | `false` | `GetOrCreateAsync` throws when the store or the embedder fails, instead of calling the factory without the cache. Read once, when the cache is created. See [when the cache fails](../hosting-and-di/README.md#when-the-cache-fails). | |
+| `OnCacheFailure` | `Action<string, Exception>?` | `null` | Called with the cache name and the exception when `GetOrCreateAsync` goes on without the cache. In code only. It runs inside the request, so it must return quickly; what it throws is ignored. Read once, when the cache is created. | |
 | `Limits` | `SemdisLimitsOptions` | all unlimited | See next table. | |
 | `Embedding` | `SemdisEmbeddingOptions` | all from the generator | See the table after next. | |
 

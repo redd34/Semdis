@@ -8,7 +8,8 @@ using Semdis.Constants;
 namespace Semdis.Telemetry;
 
 /// <summary>
-/// The metrics every cache emits once <c>AddMetrics()</c> is on. Subscribe with <c>AddMeter("Semdis")</c>, the same name the chat middleware uses.
+/// The metrics every cache emits once <c>AddMetrics()</c> is on, and <c>semdis.cache.fallbacks</c>, which needs no <c>AddMetrics()</c>.
+/// Subscribe with <c>AddMeter("Semdis")</c>, the same name the chat middleware uses.
 /// There are no exporters and no network calls, and no question, answer, vector, tenant or scope value appears in any tag.
 /// </summary>
 public static class SemdisCacheTelemetry
@@ -29,6 +30,8 @@ public static class SemdisCacheTelemetry
     private static readonly Counter<long> s_removals = Meter.CreateCounter<long>(SemdisConstants.Telemetry.Metrics.Removals, SemdisConstants.Telemetry.Units.Entry, SemdisConstants.Telemetry.Descriptions.Removals);
 
     private static readonly Counter<long> s_errors = Meter.CreateCounter<long>(SemdisConstants.Telemetry.Metrics.Errors, SemdisConstants.Telemetry.Units.Error, SemdisConstants.Telemetry.Descriptions.Errors);
+
+    private static readonly Counter<long> s_fallbacks = Meter.CreateCounter<long>(SemdisConstants.Telemetry.Metrics.Fallbacks, SemdisConstants.Telemetry.Units.Failure, SemdisConstants.Telemetry.Descriptions.Fallbacks);
 
     // Weak keys: the meter lives as long as the process, and must not keep a dropped cache alive.
     private static readonly ConditionalWeakTable<MeteredStore, object> s_stores = [];
@@ -77,7 +80,12 @@ public static class SemdisCacheTelemetry
         }
     }
 
-    internal static void RecordError(string cacheName, string operation, Exception exception) => s_errors.Add(
+    internal static void RecordError(string cacheName, string operation, Exception exception) => RecordFailure(s_errors, cacheName, operation, exception);
+
+    // Not part of AddMetrics(): it costs nothing while the cache works, and an outage that nobody is told about would only show on the bill.
+    internal static void RecordFallback(string cacheName, string operation, Exception exception) => RecordFailure(s_fallbacks, cacheName, operation, exception);
+
+    private static void RecordFailure(Counter<long> counter, string cacheName, string operation, Exception exception) => counter.Add(
         1,
         CacheTag(cacheName),
         new KeyValuePair<string, object?>(SemdisConstants.Telemetry.Tags.Operation, operation),

@@ -29,9 +29,30 @@ public class SemdisCacheOptions
     /// every caller has cancelled, so it can outlive the first caller: it must not use anything that ends with that caller's request. It must
     /// not ask this cache the same question either, because it would wait for itself. After a caller has cancelled, new callers no longer join
     /// that call, so one that hangs does not hold them up. Calls are shared within one cache instance, not between processes. The chat
-    /// middleware does not use this setting.
+    /// middleware does not use this setting. While the store is down nothing is shared, because the scope version is unknown, so every caller
+    /// runs its own factory.
     /// </remarks>
     public bool ShareConcurrentMisses { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether <c>GetOrCreateAsync</c> throws when the scope version, a lookup or the embedding fails. Off by default: the factory
+    /// answers instead, and its answer is not stored. Structural: read once.
+    /// </summary>
+    /// <remarks>
+    /// A failure to store an answer that the factory has returned is never thrown. Neither setting affects the other calls of the cache, which
+    /// always throw, or the chat middleware, which never does.
+    /// </remarks>
+    public bool ThrowOnCacheFailure { get; set; }
+
+    /// <summary>
+    /// Gets or sets what to call when <c>GetOrCreateAsync</c> goes on although the store or the embedder failed, with the cache name and the
+    /// exception, for example to log it. Structural: read once.
+    /// </summary>
+    /// <remarks>
+    /// It runs inside the request, for many requests at once, so it must return quickly. What it throws is ignored. Without it, only the metric
+    /// <c>semdis.cache.fallbacks</c> shows that every answer is paid for.
+    /// </remarks>
+    public Action<string, Exception>? OnCacheFailure { get; set; }
 
     /// <summary>Gets the size limits.</summary>
     public SemdisLimitsOptions Limits { get; } = new();

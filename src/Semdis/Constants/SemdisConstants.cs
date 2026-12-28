@@ -27,6 +27,9 @@ internal static class SemdisConstants
         /// <summary>The most scoped-cache handles a cache memoizes. Past it a cheap handle is allocated per call.</summary>
         internal const int MaxMemoizedHandles = 1024;
 
+        /// <summary>The most questions that one call to the embedder gets when many answers are loaded. Small enough for the usual limits of providers.</summary>
+        internal const int SeedBatchSize = 64;
+
         /// <summary>Decimals kept of a tenant's share of the entries, as the in-memory store does, so the error of a double does not make one entry less than one.</summary>
         internal const int TenantShareDecimals = 6;
 
@@ -229,6 +232,7 @@ internal static class SemdisConstants
             internal const string WriteDuration = "semdis.cache.write.duration";
             internal const string Removals = "semdis.cache.removals";
             internal const string Errors = "semdis.cache.errors";
+            internal const string Fallbacks = "semdis.cache.fallbacks";
             internal const string Entries = "semdis.cache.entries";
             internal const string Size = "semdis.cache.size";
             internal const string EntriesLimit = "semdis.cache.entries.limit";
@@ -242,6 +246,7 @@ internal static class SemdisConstants
             internal const string Write = "{write}";
             internal const string Entry = "{entry}";
             internal const string Error = "{error}";
+            internal const string Failure = "{failure}";
             internal const string Seconds = "s";
             internal const string Bytes = "By";
         }
@@ -255,6 +260,7 @@ internal static class SemdisConstants
             internal const string WriteDuration = "Store write duration.";
             internal const string Removals = "Entries removed on request or by compaction. Evictions are not counted.";
             internal const string Errors = "Store calls that threw, by operation. Cancelled calls are not errors.";
+            internal const string Fallbacks = "Cache failures that GetOrCreateAsync went on without, by operation.";
             internal const string Entries = "Entries held, for stores that track their size.";
             internal const string Size = "Estimated bytes held, for stores that track their size.";
             internal const string EntriesLimit = "The configured entry limit.";
@@ -292,6 +298,7 @@ internal static class SemdisConstants
             internal const string ReasonTenant = "tenant";
             internal const string ReasonExpired = "expired";
             internal const string OperationVersion = "version";
+            internal const string OperationEmbedding = "embedding";
             internal const string OperationWrite = "write";
             internal const string OperationRemove = "remove";
             internal const string OperationCompact = "compact";
@@ -354,6 +361,12 @@ internal static class SemdisConstants
 
         /// <summary>Composite format for a list of sources given to a cache that saves none of them: cache name.</summary>
         internal static readonly CompositeFormat SourcesNotSaved = CompositeFormat.Parse("Cache '{0}': a response without an answer has only sources, and this cache saves none. Set Sources:Save.");
+
+        /// <summary>Thrown when a seed of a bulk load cannot be an entry.</summary>
+        internal const string SeedIncomplete = "Every seed needs an answer and at least one question, and no question may be empty or only white space.";
+
+        /// <summary>Composite format for an embedder that did not return one vector for each text: cache name, vectors, texts.</summary>
+        internal static readonly CompositeFormat EmbeddingCountMismatch = CompositeFormat.Parse("Cache '{0}': the embedder returned {1} vectors for {2} texts, so it is unknown which vector belongs to which text.");
 
         /// <summary>Composite format for a removal by source that cannot find anything: cache name.</summary>
         internal static readonly CompositeFormat RemovalBySourceOff = CompositeFormat.Parse("Cache '{0}': entries cannot be removed by source. Set Sources:Save, and leave Sources:AllowRemovalBySource on.");

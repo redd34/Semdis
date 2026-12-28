@@ -194,13 +194,16 @@ ISemdisCache cache = SemdisCache.Create("faq", b => b
     .UseEmbeddingGenerator(myEmbeddingGenerator));
 ```
 
-The scope handle also has `GetAsync`, `SetAsync`, `RemoveAsync`, `RemoveByTagAsync` and
-`InvalidateScopeAsync`. `RemoveTenantAsync` on the cache removes every answer of a tenant, over all its
-scopes. There is no default tenant and no default threshold: both are always explicit.
+The scope handle also has `GetAsync`, `SetAsync`, `SetManyAsync` (loads many known answers at once),
+`RemoveAsync`, `RemoveByTagAsync` and `InvalidateScopeAsync`. `RemoveTenantAsync` on the cache removes
+every answer of a tenant, over all its scopes. There is no default tenant and no default threshold: both
+are always explicit.
 
 Once the factory of `GetOrCreateAsync` returns, its answer is always returned. Storing it ignores the
-caller's cancellation, and a failed cache write only means the answer is not cached. `SetAsync` still
-throws when the store fails. Both read the scope version before other store work, unless you supply
+caller's cancellation, and a failed cache write only means the answer is not cached. If the store or the
+embedder fails before that, the factory runs anyway and its answer is not stored: set `OnCacheFailure` to
+hear about it, or `ThrowOnCacheFailure` to get the exception. `SetAsync` still throws when the store
+fails. Both read the scope version before other store work, unless you supply
 `CacheEntryOptions.ExpectedScopeVersion`: a supplied version is used as it is and not read again.
 
 ## Namespaces

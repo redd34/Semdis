@@ -25,11 +25,27 @@ public interface ISemdisScopedCache
     /// <returns>The entry, or <see langword="null"/> when rejected.</returns>
     ValueTask<CacheEntry?> SetAsync(string question, CachedResponse response, CacheEntryOptions? options = null, CancellationToken cancellationToken = default);
 
+    /// <summary>Stores many answers, for example known questions before the first user asks. The questions are embedded in batches.</summary>
+    /// <remarks>
+    /// Everything is checked before the first embedding, so invalid input stores nothing. A refused entry is reported and the others go on. A
+    /// failure of the store or the embedder is thrown, and what was stored before it stays: run the same load again, because a question that is
+    /// there already is replaced. The scope version is read once, at the start, so an invalidation during the load refuses the rest. Entries that
+    /// the chat middleware reads live in scopes of its own, so this cannot load them.
+    /// </remarks>
+    /// <param name="seeds">The answers with their questions.</param>
+    /// <param name="cancellationToken">A cancellation token. What was stored before the cancellation stays.</param>
+    /// <returns>How many entries were stored, and which were refused.</returns>
+    /// <exception cref="ArgumentException">A seed has no answer or no question, a question is empty or only white space, or its options are invalid.</exception>
+    ValueTask<CacheSeedResult> SetManyAsync(IReadOnlyCollection<CacheSeed> seeds, CancellationToken cancellationToken = default);
+
     /// <summary>Returns the cached answer or computes and stores it. A miss embeds exactly once.</summary>
     /// <remarks>
     /// Once <paramref name="factory"/> has returned, its answer is always returned: storing it does not observe
     /// <paramref name="cancellationToken"/>, and a store failure (other than a fatal one such as <see cref="OutOfMemoryException"/>)
-    /// is ignored, so the answer is simply not cached. Cancellation and failures before the factory returns are thrown as usual.
+    /// is not thrown, so the answer is simply not cached. A cache failure before that is a miss: when the scope version, a lookup or the embedding
+    /// fails, the factory runs, its answer is returned, and nothing is stored. A setting of the cache can make it throw instead. Always thrown are
+    /// cancellation by the caller, what the factory throws, and an <see cref="ArgumentException"/> of the exact lookup, such as for a question of
+    /// only white space.
     /// The scope version is read before any other store call, unless <see cref="CacheEntryOptions.ExpectedScopeVersion"/> is supplied.
     /// </remarks>
     /// <typeparam name="TState">The factory state, passed to avoid a closure.</typeparam>

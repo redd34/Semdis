@@ -40,6 +40,12 @@ public partial class SemdisCache : ISemdisCache, ISemdisCacheEngine
     /// <summary>Gets a value indicating whether entries can be removed by the id of a source.</summary>
     public bool RemovesBySource { get; init; }
 
+    /// <summary>Gets a value indicating whether <c>GetOrCreateAsync</c> throws when a lookup or the embedder fails. See <see cref="SemdisCacheOptions.ThrowOnCacheFailure"/>.</summary>
+    public bool ThrowOnCacheFailure { get; init; }
+
+    /// <summary>Gets what to call when <c>GetOrCreateAsync</c> goes on without the cache. See <see cref="SemdisCacheOptions.OnCacheFailure"/>.</summary>
+    public Action<string, Exception>? OnCacheFailure { get; init; }
+
     /// <inheritdoc/>
     public ISemdisScopedCache ForScope(SemdisScope scope)
     {

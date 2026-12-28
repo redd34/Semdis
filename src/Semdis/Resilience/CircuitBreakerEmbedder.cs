@@ -34,4 +34,10 @@ public class CircuitBreakerEmbedder : IEmbedder
     /// <exception cref="CircuitOpenException">The embedder failed several times in a row and is not called for now.</exception>
     public ValueTask<ReadOnlyMemory<float>> EmbedAsync(string text, CancellationToken cancellationToken = default) =>
         _breaker.CallAsync(static (call, token) => call.Inner.EmbedAsync(call.text, token), (Inner, text), cancellationToken);
+
+    /// <inheritdoc/>
+    /// <remarks>The whole batch counts as one call.</remarks>
+    /// <exception cref="CircuitOpenException">The embedder failed several times in a row and is not called for now.</exception>
+    public ValueTask<IReadOnlyList<ReadOnlyMemory<float>>> EmbedManyAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default) =>
+        _breaker.CallAsync(static (call, token) => call.Inner.EmbedManyAsync(call.texts, token), (Inner, texts), cancellationToken);
 }
