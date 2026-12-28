@@ -127,6 +127,18 @@ public sealed class CacheScope : IEquatable<CacheScope>
         }
     }
 
+    /// <summary>
+    /// Gets a stable identifier for a tenant, for a store that has to find the entries of one tenant: <c>"t1:"</c> followed by 64 lowercase
+    /// hexadecimal characters of a SHA-256 hash of the id. It never equals the <see cref="Fingerprint"/> of a scope.
+    /// </summary>
+    /// <remarks>It is not a secret: anyone who can read it can test guesses of the tenant id, more easily than with the fingerprint of a scope.</remarks>
+    /// <param name="tenantId">The tenant, as in <see cref="TenantId"/>.</param>
+    /// <returns>The identifier.</returns>
+    /// <exception cref="ArgumentException"><paramref name="tenantId"/> is not a valid <see cref="TenantId"/>.</exception>
+    public static string FingerprintOfTenant(string tenantId) =>
+        AbstractionsConstants.Fingerprint.TenantPrefix
+        + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(AbstractionsConstants.Fingerprint.TenantDomain + RequireText(tenantId, nameof(tenantId)))));
+
     /// <inheritdoc />
     public bool Equals(CacheScope? other)
     {
@@ -200,7 +212,12 @@ public sealed class CacheScope : IEquatable<CacheScope>
         return AbstractionsConstants.Fingerprint.Prefix + Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
-    private static string RequireText(string value, [CallerMemberName] string? paramName = null)
+    /// <summary>Checks one text field of a scope.</summary>
+    /// <param name="value">The value.</param>
+    /// <param name="paramName">The name in the exception.</param>
+    /// <returns><paramref name="value"/>.</returns>
+    /// <exception cref="ArgumentException">The value is <see langword="null"/>, empty or white space, or has an unpaired surrogate.</exception>
+    internal static string RequireText(string value, [CallerMemberName] string? paramName = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value, paramName);
         if (!IsWellFormedUtf16(value))

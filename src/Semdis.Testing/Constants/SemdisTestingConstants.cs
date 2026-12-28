@@ -316,6 +316,12 @@ internal static class SemdisTestingConstants
         /// <summary>The store does not report sources.</summary>
         internal const string NoSources = "The store does not report StoreCapabilities.Sources.";
 
+        /// <summary>The store does not report the removal of a tenant.</summary>
+        internal const string NoTenantRemoval = "The store does not report StoreCapabilities.TenantRemoval.";
+
+        /// <summary>The store reports the removal of a tenant, so the refusal test does not apply.</summary>
+        internal const string HasTenantRemoval = "The store reports StoreCapabilities.TenantRemoval, so it need not refuse to remove a tenant.";
+
         /// <summary>The store does not report time to live.</summary>
         internal const string NoTimeToLive = "The store does not report StoreCapabilities.TimeToLive.";
 

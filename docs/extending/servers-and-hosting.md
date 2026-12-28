@@ -32,6 +32,7 @@ The public async API is `ISemdisCache` and `ISemdisScopedCache` (`src/Semdis.Abs
 |---|---|
 | `ISemdisCache.ForScope(SemdisScope)` | Not a call. The scope travels with each request |
 | `ISemdisCache.CompactAsync()` | Admin operation |
+| `ISemdisCache.RemoveTenantAsync(tenantId)` | Admin operation: delete everything of a tenant |
 | `ISemdisScopedCache.GetAsync(question)` | Lookup: exact, then semantic |
 | `ISemdisScopedCache.SetAsync(question, response, options)` | Store |
 | `ISemdisScopedCache.GetOrCreateAsync(...)` | **Not expressible over the wire.** It takes a client-side delegate. The client library would compose it from get then set |

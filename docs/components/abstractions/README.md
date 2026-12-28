@@ -59,7 +59,7 @@ The interfaces fall into five groups: what the app calls, the engine parts (the 
 | Interface | What it is for |
 |---|---|
 | `ISemdisCacheProvider` | Finds a cache by name: `Names`, `GetCache(name)`, `TryGetCache(name, out cache)`. |
-| `ISemdisCache` | One named cache: `Name`, `ForScope(SemdisScope)` and `CompactAsync`. |
+| `ISemdisCache` | One named cache: `Name`, `ForScope(SemdisScope)`, `CompactAsync` and `RemoveTenantAsync(tenantId)`, which removes every answer of a tenant over all its scopes, if the store supports it ([which do](../../guides/privacy-and-isolation.md#erase-a-tenant)). |
 | `ISemdisScopedCache` | The cache bound to one scope. `GetAsync`, `SetAsync`, `GetOrCreateAsync<TState>`, `RemoveAsync(entryId)` (removes the entry only if it belongs to the handle's scope; another scope's id returns `false` and changes nothing), `RemoveByTagAsync`, `InvalidateScopeAsync`, and `GetScopeVersionAsync`. Every method takes a `CancellationToken`. |
 
 `SemdisScopedCacheExtensions.GetOrCreateAsync` (in `Caching/`) is a small overload for factories that need no state. It forwards to the stateful method with a static lambda so it does not allocate a closure.
@@ -82,7 +82,7 @@ Once the factory of `GetOrCreateAsync` returns, its answer is always returned: t
 - Stats: `GetStatsAsync(ct)` returns a `StoreStats` (`EntryCount`, `EstimatedBytes`). It replaces the old `Count` and `EstimatedBytes` properties.
 - Write: `StoreAsync(...)` (throws when the entry is too large), `TryStoreAsync(...)` (returns a `StoreResult` instead).
 - Read: `FindExactAsync(scope, question)` and `FindSimilarAsync(scope, embedding, threshold = null)`. A `null` threshold means `SimilarityThreshold`.
-- Invalidate: `GetScopeVersionAsync`, `RemoveAsync(scope, entryId)` (the only remove: it removes the entry only if it belongs to `scope`), `RemoveScopeAsync`, `RemoveByTagAsync`, and `CompactAsync` (no scope).
+- Invalidate: `GetScopeVersionAsync`, `RemoveAsync(scope, entryId)` (the only remove: it removes the entry only if it belongs to `scope`), `RemoveScopeAsync`, `RemoveByTagAsync`, `RemoveTenantAsync(tenantId)` (every scope of a tenant; the default implementation throws `NotSupportedException`), and `CompactAsync` (no scope).
 
 `InMemoryStore` implements this contract and also keeps its own synchronous, span-based methods (`Store`, `FindExact`, `Remove(Guid)` and so on) for callers that hold the concrete type. See the [cache engine page](../cache-engine/README.md).
 
@@ -93,7 +93,7 @@ Use `EmbeddingValidator` (below) and `QuestionNormalizerFactory` so every store 
 | Type | What it is |
 |---|---|
 | `ISemdisStoreFactory` | `Capabilities` and `Create(StoreCreationContext)`. One factory can build the store of many caches. |
-| `StoreCapabilities` | A `[Flags]` enum: `SemanticSearch`, `ExactMatch`, `Tags`, `TimeToLive`, `ScopeVersions`, `SizeLimits`, `ComponentOverrides`, `Sources`, and `Baseline` (`SemanticSearch`, `ExactMatch` and `ScopeVersions` together, which every store must report). |
+| `StoreCapabilities` | A `[Flags]` enum: `SemanticSearch`, `ExactMatch`, `Tags`, `TimeToLive`, `ScopeVersions`, `SizeLimits`, `ComponentOverrides`, `Sources`, `TenantRemoval`, and `Baseline` (`SemanticSearch`, `ExactMatch` and `ScopeVersions` together, which every store must report). |
 | `StoreSettings` | A sealed record with the cache settings a store needs: `SimilarityThreshold`, `ExactMatch`, `TimeToLive`, `MaxEntries`, `MaxBytes`, `MaxEntryBytes`, `MaxTenantShare`, and `KeepSources`. It exists so a provider needs only this package, not `Semdis`. |
 | `StoreCreationContext` | A record: `CacheName`, `Settings`, `Embedder` (model id and vector length), `Services` (null without DI) and `TimeProvider`. It is not sealed: the `Semdis` package derives `ComposedStoreCreationContext` from it to pass in-memory component overrides. |
 | `SemdisStoreFactoryBase` | The template class (see below). |
@@ -229,6 +229,8 @@ The five text fields reject null, empty and white-space values, and text with an
 3. The dimensions as a little-endian 4-byte integer.
 
 The length prefix keeps `("ab","c")` different from `("a","bc")`. It is computed lazily and cached. The constants are in `AbstractionsConstants.Fingerprint`.
+
+`CacheScope.FingerprintOfTenant(tenantId)` does the same for a tenant alone: `t1:` followed by the SHA-256 of `Semdis.Tenant\0v1\0` and the UTF-8 bytes of the id. It is for a database store that has to find the entries of a tenant. No store uses it yet ([ADR 0032](../../decisions/0032-erasing-a-tenant-refuses-first-and-deletes-after.md)).
 
 Why it matters: object ids and version tokens only mean something inside one process. The fingerprint is the only thing that identifies a scope across processes. A future networked store or server would use it as the scope key.
 

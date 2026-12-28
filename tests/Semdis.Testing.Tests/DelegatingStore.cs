@@ -31,6 +31,8 @@ public class DelegatingStore(ISemdisStore inner) : ISemdisStore
 
     public virtual ValueTask<int> RemoveScopeAsync(CacheScope scope, CancellationToken cancellationToken = default) => Inner.RemoveScopeAsync(scope, cancellationToken);
 
+    public virtual ValueTask<int> RemoveTenantAsync(string tenantId, CancellationToken cancellationToken = default) => Inner.RemoveTenantAsync(tenantId, cancellationToken);
+
     public virtual ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default) => Inner.RemoveByTagAsync(scope, tag, cancellationToken);
 
     public virtual ValueTask<int> CompactAsync(CancellationToken cancellationToken = default) => Inner.CompactAsync(cancellationToken);

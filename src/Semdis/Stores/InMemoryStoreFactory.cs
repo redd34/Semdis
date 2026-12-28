@@ -26,7 +26,8 @@ public class InMemoryStoreFactory(IQuestionNormalizerFactory? normalizerFactory 
         | StoreCapabilities.TimeToLive
         | StoreCapabilities.SizeLimits
         | StoreCapabilities.ComponentOverrides
-        | StoreCapabilities.Sources;
+        | StoreCapabilities.Sources
+        | StoreCapabilities.TenantRemoval;
 
     /// <inheritdoc/>
     protected override ISemdisStore CreateStore(StoreCreationContext context)

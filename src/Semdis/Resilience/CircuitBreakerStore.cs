@@ -73,6 +73,9 @@ public class CircuitBreakerStore : ISemdisStore
     public ValueTask<int> RemoveScopeAsync(CacheScope scope, CancellationToken cancellationToken = default) => Inner.RemoveScopeAsync(scope, cancellationToken);
 
     /// <inheritdoc/>
+    public ValueTask<int> RemoveTenantAsync(string tenantId, CancellationToken cancellationToken = default) => Inner.RemoveTenantAsync(tenantId, cancellationToken);
+
+    /// <inheritdoc/>
     public ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default) => Inner.RemoveByTagAsync(scope, tag, cancellationToken);
 
     /// <inheritdoc/>

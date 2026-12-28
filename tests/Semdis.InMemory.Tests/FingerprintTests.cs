@@ -46,6 +46,18 @@ public sealed class FingerprintTests
         Assert.Equal(KnownFingerprint, scope.Fingerprint);
     }
 
+    // A store keeps this value in its database, so it must never change.
+    [Fact]
+    public void Fingerprint_Of_A_Tenant_Is_Stable_And_Refuses_What_A_Scope_Refuses()
+    {
+        Assert.Equal(
+            "t1:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("Semdis.Tenant\0v1\0Größe"))).ToLowerInvariant(),
+            CacheScope.FingerprintOfTenant("Größe"));
+        Assert.NotEqual(CacheScope.FingerprintOfTenant("contoso"), CacheScope.FingerprintOfTenant("Contoso"));
+        Assert.Throws<ArgumentException>("tenantId", () => CacheScope.FingerprintOfTenant(" "));
+        Assert.Throws<ArgumentException>("tenantId", () => CacheScope.FingerprintOfTenant("\ud800"));
+    }
+
     [Fact]
     public void Fingerprint_Matches_Independent_Computation_For_NonAscii_Text()
     {

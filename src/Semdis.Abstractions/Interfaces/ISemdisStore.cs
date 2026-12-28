@@ -1,4 +1,6 @@
+using System.Globalization;
 using Semdis.Abstractions.Caching;
+using Semdis.Abstractions.Constants;
 using Semdis.Abstractions.Results;
 using Semdis.Abstractions.Scoping;
 
@@ -85,6 +87,27 @@ public interface ISemdisStore
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The number removed.</returns>
     ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes every entry of a tenant, over all its scopes, and changes the version of each of these scopes, also of one that holds no
+    /// entries. So an answer that was being computed when the call began is refused, if its write carries the version it read.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// When this returns, no entry that was stored before the call can be read. Lookups that run during the call can still find some. When it
+    /// throws, a part of the entries can be gone and the rest can still be read: call it again.
+    /// </para>
+    /// <para>
+    /// The default implementation throws <see cref="NotSupportedException"/>, so a store that cannot do this, or a decorator that does not
+    /// pass the call on, never looks like one that found nothing.
+    /// </para>
+    /// </remarks>
+    /// <param name="tenantId">The tenant, exactly as it was given in <see cref="CacheScope.TenantId"/>.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The number removed, expired entries included. <c>0</c> is also the answer for a tenant id that nobody used, so it can mean a wrong id.</returns>
+    /// <exception cref="NotSupportedException">The store does not support it: its factory does not report <c>StoreCapabilities.TenantRemoval</c>.</exception>
+    ValueTask<int> RemoveTenantAsync(string tenantId, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException(string.Format(CultureInfo.InvariantCulture, AbstractionsConstants.Messages.TenantRemovalNotSupported, GetType().Name));
 
     /// <summary>Removes expired entries and compacts internal structures.</summary>
     /// <param name="cancellationToken">A cancellation token.</param>

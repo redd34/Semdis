@@ -72,7 +72,7 @@ Four counters, two histograms and four observable gauges. Every one carries the 
 | `semdis.result` on lookups | `hit`, `miss`, `cancelled`, `error` |
 | `semdis.result` on writes | `stored`, `replaced`, `rejected_too_large`, `rejected_stale_scope`, `rejected_by_policy`, `cancelled`, `error` |
 | `semdis.reason` on writes | Only with `rejected_too_large`, when a limit on sources or a database store's entry limit refused: `source_count`, `passage_length`, `source_bytes`, `entry_bytes` |
-| `semdis.reason` on removals | `entry`, `tag`, `scope`, `expired` |
+| `semdis.reason` on removals | `entry`, `tag`, `scope`, `tenant`, `expired` |
 | `semdis.operation` | `version`, `exact`, `semantic`, `write`, `remove`, `compact` |
 | `error.type` | The exception type name, for example `TimeoutException`. Never the message |
 

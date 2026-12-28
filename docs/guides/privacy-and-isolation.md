@@ -55,6 +55,30 @@ Details: [Serve mode](../components/chat-middleware/README.md#serve-mode).
 
 ## Removing cached answers
 
+### Erase a tenant
+
+`RemoveTenantAsync` removes every cached answer of a tenant from one cache, over all its scopes. It also reaches the answers that the chat middleware wrote. An answer that `GetOrCreateAsync` or the chat middleware is computing when you call it is not stored afterwards.
+
+```csharp
+int removed = 0;
+foreach (string name in caches.Names)   // caches is the ISemdisCacheProvider
+{
+    removed += await caches.GetCache(name).RemoveTenantAsync("contoso", cancellationToken);
+}
+```
+
+- **Only the in-memory store supports it today.** With PostgreSQL, Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB or SQLite the call throws `NotSupportedException` and removes nothing. There, set a time to live, keep personal answers out of the cache, and know that dropping everything means clearing the tables of the cache while no process uses it.
+- **Call it in every process.** Each process has its own in-memory cache.
+- **Pass the id exactly as your scopes have it.** If you [key your tenant ids](#hide-tenant-ids-from-someone-who-reads-the-database), pass the keyed id. `0` means that nothing was found, and that is also the answer to a wrong id.
+- **Answers you compute yourself** and store with `SetAsync` after the call are stored, unless you pass the scope version you read before you computed them ([late-write protection](../components/abstractions/README.md#late-write-protection-in-practice)).
+- **If it throws, call it again.** A part of the answers can be gone and the rest can still be read.
+- It does not reach copies outside the cache, such as your logs or your provider's. The tenant id itself can stay in the memory of the process until it restarts.
+- There is no such call for one user. Give personal answers a scope of their own, or do not cache them.
+
+The reasons are in [ADR 0032](../decisions/0032-erasing-a-tenant-refuses-first-and-deletes-after.md).
+
+### Remove single answers or a scope
+
 How you remove an entry depends on who wrote it.
 
 **Entries you wrote through the cache API** (`ForScope(scope)`): you know the scope, so use `RemoveAsync(entryId)`, `RemoveByTagAsync(tag)` or `InvalidateScopeAsync()` on that handle. Each works inside that one scope.
@@ -69,7 +93,7 @@ The limits, plainly:
 
 - A handle lives in the process that created it. It cannot be saved for later, and after a restart it is gone, while entries in PostgreSQL remain.
 - It removes one entry. Other entries can hold the same text.
-- **There is no tenant-wide erase.** Semdis cannot list or delete every entry of a tenant or a user. If you must be able to erase on request, set a time to live, keep personal answers out of the cache, and know that dropping everything means clearing the whole store (for the in-memory one, restart every process that has one; for PostgreSQL, empty its entries table).
+- To remove everything of a tenant, use [`RemoveTenantAsync`](#erase-a-tenant).
 
 ## What is stored, and how
 
@@ -119,6 +143,7 @@ In the chat middleware, do the same in your scope resolver, with the values you 
 
 - **It protects** the scope fields from someone who can read the database or a backup but does not have the key. The fingerprint covers all fields together, so for the database one keyed field is enough. Key the others too if they are easy to guess and you do not want them as plain text in the memory of the process.
 - **It does not protect** questions, answers, tags, sources or vectors, which may name the tenant. It also does not hide which entries belong together, or anything from someone who has the key.
+- **Remove a tenant by its keyed id.** `RemoveTenantAsync(Keyed(tenantId))` finds its answers. The plain id finds nothing and returns `0`.
 - **Use the same key in every process** that shares the store. Processes with different keys do not see each other's entries, and an invalidation in one does not reach the entries of the other.
 
 > **Warning:** a new key means a cold cache. Every scope gets a new fingerprint, so no old entry matches again, and Semdis cannot tell you. The same is true when you start to use a key.

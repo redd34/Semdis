@@ -394,10 +394,11 @@ public sealed class CircuitBreakerTests
 
         await store.RemoveAsync(s_scope, Guid.NewGuid(), Ct);
         await store.RemoveScopeAsync(s_scope, Ct);
+        await store.RemoveTenantAsync("contoso", Ct);
         await store.RemoveByTagAsync(s_scope, "tag", Ct);
         await store.CompactAsync(Ct);
         await store.GetStatsAsync(Ct);
-        Assert.Equal(5, _calls);
+        Assert.Equal(6, _calls);
         Assert.Equal(_inner.SimilarityThreshold, store.SimilarityThreshold);
         await Assert.ThrowsAsync<CircuitOpenException>(async () => await store.GetScopeVersionAsync(s_scope, Ct));
     }

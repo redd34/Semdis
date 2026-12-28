@@ -34,7 +34,7 @@ Rejected:
 - Sources are stored in plain text, like the answer. Metadata fields are chosen by their top-level name, and everything nested in a named field is saved. A list of documents tells everyone who shares the scope that the documents exist.
 - Removal by document finds only entries that were written with `AllowRemovalBySource` on.
 - Every instance of an application must run a version that knows sources before one of them saves any: an earlier version refuses to read an entry with more than 16 tags, and takes a list without an answer for an empty answer.
-- Removal by document works within one scope. There is still no removal across scopes.
+- Removal by document works within one scope. The only removal across scopes is that of a whole tenant ([ADR 0032](0032-erasing-a-tenant-refuses-first-and-deletes-after.md)).
 - One question has one entry. An application that caches both the answer to a question and the list of documents for it needs two caches.
 - An in-memory cache that saves no sources costs what it did before. The in-memory engine changed in three places: the size of the sources is added to the estimate, the tags of sources are counted apart, and sources are dropped when `KeepSources` is off.
 - A third-party store must keep `StoreRecord.Sources`, or `CachedResponse.Sources` when it implements `ISemdisStore` itself, before it may report the capability.

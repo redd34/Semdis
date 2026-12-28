@@ -56,5 +56,8 @@ public partial class SemdisCache : ISemdisCache, ISemdisCacheEngine
     }
 
     /// <inheritdoc/>
+    public ValueTask<int> RemoveTenantAsync(string tenantId, CancellationToken cancellationToken = default) => Store.RemoveTenantAsync(tenantId, cancellationToken);
+
+    /// <inheritdoc/>
     public ValueTask<int> CompactAsync(CancellationToken cancellationToken = default) => Store.CompactAsync(cancellationToken);
 }

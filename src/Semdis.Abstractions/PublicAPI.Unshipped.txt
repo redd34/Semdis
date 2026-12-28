@@ -511,3 +511,7 @@ override Semdis.Abstractions.Results.TokenUsage.ToString() -> string!
 static Semdis.Abstractions.Results.TokenUsage.Deserialize(string? text) -> Semdis.Abstractions.Results.TokenUsage?
 static Semdis.Abstractions.Results.TokenUsage.operator !=(Semdis.Abstractions.Results.TokenUsage? left, Semdis.Abstractions.Results.TokenUsage? right) -> bool
 static Semdis.Abstractions.Results.TokenUsage.operator ==(Semdis.Abstractions.Results.TokenUsage? left, Semdis.Abstractions.Results.TokenUsage? right) -> bool
+Semdis.Abstractions.Interfaces.ISemdisCache.RemoveTenantAsync(string! tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Abstractions.Interfaces.ISemdisStore.RemoveTenantAsync(string! tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.TenantRemoval = 256 -> Semdis.Abstractions.Stores.StoreCapabilities
+static Semdis.Abstractions.Scoping.CacheScope.FingerprintOfTenant(string! tenantId) -> string!

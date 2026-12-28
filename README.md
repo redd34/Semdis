@@ -194,7 +194,9 @@ ISemdisCache cache = SemdisCache.Create("faq", b => b
 ```
 
 The scope handle also has `GetAsync`, `SetAsync`, `RemoveAsync`, `RemoveByTagAsync` and
-`InvalidateScopeAsync`. There is no default tenant and no default threshold: both are always explicit.
+`InvalidateScopeAsync`. `RemoveTenantAsync` on the cache removes every answer of a tenant, over all its
+scopes; only the in-memory store supports it today. There is no default tenant and no default threshold:
+both are always explicit.
 
 Once the factory of `GetOrCreateAsync` returns, its answer is always returned. Storing it ignores the
 caller's cancellation, and a failed cache write only means the answer is not cached. `SetAsync` still
@@ -460,11 +462,11 @@ a vector index returns, so a faulty index causes a miss, not a wrong or expired 
 over the same engine:
 
 - **Its own synchronous, span-based methods** (`Store`, `TryStore`, `FindExact`, `FindSimilar`,
-  `GetScopeVersion`, `Remove`, `RemoveScope`, `RemoveByTag`, `Compact`, plus the `Count` and
+  `GetScopeVersion`, `Remove`, `RemoveScope`, `RemoveTenant`, `RemoveByTag`, `Compact`, plus the `Count` and
   `EstimatedBytes` properties). They allocate nothing on the hot paths.
 - **The asynchronous `ISemdisStore` contract** (`StoreAsync`, `TryStoreAsync`, `FindExactAsync`,
-  `FindSimilarAsync`, `GetScopeVersionAsync`, `RemoveAsync`, `RemoveScopeAsync`, `RemoveByTagAsync`,
-  `CompactAsync`, `GetStatsAsync`). It takes a `ReadOnlyMemory<float>` and a `CancellationToken`, and for
+  `FindSimilarAsync`, `GetScopeVersionAsync`, `RemoveAsync`, `RemoveScopeAsync`, `RemoveTenantAsync`,
+  `RemoveByTagAsync`, `CompactAsync`, `GetStatsAsync`). It takes a `ReadOnlyMemory<float>` and a `CancellationToken`, and for
   this store each call completes synchronously. Use it when your code works against `ISemdisStore`, for
   example to swap in a database store later.
 

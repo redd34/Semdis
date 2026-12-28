@@ -42,6 +42,8 @@ internal sealed class StubStore : ISemdisStore
 
     public ValueTask<int> RemoveScopeAsync(CacheScope scope, CancellationToken cancellationToken = default) => After(Removed);
 
+    public ValueTask<int> RemoveTenantAsync(string tenantId, CancellationToken cancellationToken = default) => After(Removed);
+
     public ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default) => After(Removed);
 
     public ValueTask<int> CompactAsync(CancellationToken cancellationToken = default) => After(Removed);

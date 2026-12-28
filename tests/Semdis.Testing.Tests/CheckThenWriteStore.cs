@@ -37,6 +37,9 @@ public class CheckThenWriteStore(ISemdisStore inner, Func<ISemdisStore, CacheSco
     public override async ValueTask<int> RemoveScopeAsync(CacheScope scope, CancellationToken cancellationToken = default)
         => Release(await base.RemoveScopeAsync(scope, cancellationToken));
 
+    public override async ValueTask<int> RemoveTenantAsync(string tenantId, CancellationToken cancellationToken = default)
+        => Release(await base.RemoveTenantAsync(tenantId, cancellationToken));
+
     public override async ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default)
         => Release(await base.RemoveByTagAsync(scope, tag, cancellationToken));
 

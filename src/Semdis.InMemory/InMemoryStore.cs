@@ -82,7 +82,8 @@ public partial class InMemoryStore : ISemdisStore
     //   scope, or dropping its empty partition, records a version for that scope alone (under _partitionGate), so other
     //   scopes' tokens stay valid. Creating the partition takes that version and then forgets the record. When the record
     //   is full, the floor is raised past every recorded version first and the record is cleared, so a scope's version
-    //   never goes back. Lock-free readers read the record before the floor, then check for a partition again.
+    //   never goes back. RemoveTenant raises the floor too, because it cannot know every scope of the tenant that a caller holds
+    //   a token for. Lock-free readers read the record before the floor, then check for a partition again.
     // * User code under locks: IVectorIndex (all members), IMatchGuard.Accept and IEvictionPolicy.OnAdded run under the
     //   partition lock (write lock for mutators and OnAdded, read lock for TryFindBest and Accept), and
     //   IEvictionPolicy.OnAccessed under the read lock. Such code must not call back into the store (the lock is
@@ -428,7 +429,7 @@ public partial class InMemoryStore : ISemdisStore
 
     /// <summary>
     /// Gets a token that changes whenever <paramref name="scope"/> is invalidated by
-    /// <see cref="RemoveScope"/>, <see cref="RemoveByTag"/> or a successful <see cref="Remove(Guid)"/>.
+    /// <see cref="RemoveScope"/>, <see cref="RemoveTenant"/>, <see cref="RemoveByTag"/> or a successful <see cref="Remove(Guid)"/>.
     /// Read it before computing an answer outside the cache and pass it as
     /// <see cref="CacheEntryOptions.ExpectedScopeVersion"/>, so a late answer cannot bring back data
     /// that was invalidated meanwhile.
@@ -538,6 +539,40 @@ public partial class InMemoryStore : ISemdisStore
                 partition.Lock.ExitWriteLock();
             }
         }
+    }
+
+    /// <summary>
+    /// Removes every entry of a tenant, over all its scopes, and changes the versions of these scopes, so late stores carrying an older token
+    /// are rejected, also in a scope that holds no entries.
+    /// </summary>
+    /// <remarks>
+    /// The scopes are cleared one after the other, so lookups can still find entries of a scope that is not cleared yet. The tokens of scopes
+    /// of other tenants that hold no entries can change too, which costs their late stores, never an entry.
+    /// </remarks>
+    /// <param name="tenantId">The tenant (<see cref="CacheScope.TenantId"/>), compared ordinally.</param>
+    /// <returns>The number of entries removed.</returns>
+    /// <exception cref="ArgumentException"><paramref name="tenantId"/> is not a valid <see cref="CacheScope.TenantId"/>.</exception>
+    public int RemoveTenant(string tenantId)
+    {
+        CacheScope.RequireText(tenantId, nameof(tenantId));
+
+        // The floor first. A partition that is published before this is found below, where its version changes under its own lock. One that is
+        // published after it starts at the new floor or above, so it refuses every older token.
+        lock (_partitionGate)
+        {
+            RaiseFloor(Interlocked.Increment(ref _versionCounter));
+        }
+
+        int removed = 0;
+        foreach ((CacheScope scope, _) in _partitions)
+        {
+            if (string.Equals(scope.TenantId, tenantId, StringComparison.Ordinal))
+            {
+                removed += RemoveScope(scope);
+            }
+        }
+
+        return removed;
     }
 
     /// <summary>

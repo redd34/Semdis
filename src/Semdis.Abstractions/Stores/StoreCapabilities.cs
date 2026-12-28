@@ -35,6 +35,9 @@ public enum StoreCapabilities
     /// <summary>The store keeps the sources of an answer (<see cref="Results.CachedResponse.Sources"/>).</summary>
     Sources = 128,
 
+    /// <summary>The store can remove every entry of a tenant (<see cref="Interfaces.ISemdisStore.RemoveTenantAsync"/>).</summary>
+    TenantRemoval = 256,
+
     /// <summary>What the cache facade always needs: exact lookup, semantic lookup and scope versions. Every store must report it.</summary>
     Baseline = SemanticSearch | ExactMatch | ScopeVersions,
 }
