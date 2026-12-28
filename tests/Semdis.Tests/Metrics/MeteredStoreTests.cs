@@ -137,6 +137,7 @@ public sealed class MeteredStoreTests : IDisposable
                 "semdis.cache.removals semdis.reason=expired; 4",
                 "semdis.cache.removals semdis.reason=scope; 4",
                 "semdis.cache.removals semdis.reason=tag; 4",
+                "semdis.cache.removals semdis.reason=tenant; 4",
             ],
             _metrics.SeriesOf(Name));
 
@@ -144,6 +145,7 @@ public sealed class MeteredStoreTests : IDisposable
         {
             await store.RemoveAsync(s_scope, Guid.NewGuid(), Ct);
             await store.RemoveScopeAsync(s_scope, Ct);
+            await store.RemoveTenantAsync("contoso", Ct);
             await store.RemoveByTagAsync(s_scope, "t", Ct);
             await store.CompactAsync(Ct);
         }
@@ -160,6 +162,7 @@ public sealed class MeteredStoreTests : IDisposable
         Assert.Same(thrown, await Record.ExceptionAsync(async () => await Store.GetScopeVersionAsync(s_scope, Ct)));
         Assert.Same(thrown, await Record.ExceptionAsync(async () => await Store.RemoveAsync(s_scope, Guid.NewGuid(), Ct)));
         Assert.Same(thrown, await Record.ExceptionAsync(async () => await Store.RemoveScopeAsync(s_scope, Ct)));
+        Assert.Same(thrown, await Record.ExceptionAsync(async () => await Store.RemoveTenantAsync("contoso", Ct)));
         Assert.Same(thrown, await Record.ExceptionAsync(async () => await Store.RemoveByTagAsync(s_scope, "t", Ct)));
         Assert.Same(thrown, await Record.ExceptionAsync(async () => await Store.CompactAsync(Ct)));
 
@@ -167,7 +170,7 @@ public sealed class MeteredStoreTests : IDisposable
             ?
             [
                 "semdis.cache.errors semdis.operation=compact;error.type=TimeoutException; 1",
-                "semdis.cache.errors semdis.operation=remove;error.type=TimeoutException; 3",
+                "semdis.cache.errors semdis.operation=remove;error.type=TimeoutException; 4",
                 "semdis.cache.errors semdis.operation=version;error.type=TimeoutException; 1",
             ]
             : [];

@@ -96,3 +96,7 @@ Semdis.Testing.Conformance.SemdisStoreConformanceTests.RecordWritesNeverReplaceA
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.StateWritesNeedTheNextVersion() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.DeletesNeedTheSameEntryId() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.SearchReturnsTheNearestQualifyingRecords() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.RemoveTenantRemovesEveryScopeOfThatTenantOnly() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWriteIsRejectedAfterTenantRemoval() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentTenantRemoval() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoreWithoutTenantRemovalRefusesIt() -> System.Threading.Tasks.Task!

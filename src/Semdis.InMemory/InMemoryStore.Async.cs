@@ -74,6 +74,14 @@ public partial class InMemoryStore
     }
 
     /// <inheritdoc/>
+    /// <remarks>Completes synchronously; see <see cref="RemoveTenant"/>.</remarks>
+    public ValueTask<int> RemoveTenantAsync(string tenantId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return new(RemoveTenant(tenantId));
+    }
+
+    /// <inheritdoc/>
     /// <remarks>Completes synchronously; see <see cref="RemoveByTag"/>.</remarks>
     public ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default)
     {

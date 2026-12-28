@@ -37,6 +37,7 @@ What it does not protect:
 - **A new key means a cold cache.** The same happens once when an application starts to use a key.
 - **The old fingerprints stay in the database.** An old entry is deleted only by an invalidation, or by `CompactAsync` after it has expired. The version or state record of its scope stays even then, and an invalidation writes one if there is none. So an application that starts to use a key leaves fingerprints that can be guessed until it clears the whole cache, entries and versions or states, while no process uses it. The guide says how.
 - Every process that shares a store must use the same key.
+- An application that keys its tenant ids passes the keyed id to `RemoveTenantAsync` ([ADR 0032](0032-erasing-a-tenant-refuses-first-and-deletes-after.md)). For the plain id it finds nothing and returns `0`.
 - We would look at this again if a user cannot key the fields in the application, or must have a key that can change without losing the entries. The second needs more than a keyed hash: a way to move entries to a new fingerprint, in every store.
 
 ## Related

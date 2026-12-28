@@ -276,6 +276,7 @@ internal static class SemdisConstants
             internal const string ReasonEntry = "entry";
             internal const string ReasonTag = "tag";
             internal const string ReasonScope = "scope";
+            internal const string ReasonTenant = "tenant";
             internal const string ReasonExpired = "expired";
             internal const string OperationVersion = "version";
             internal const string OperationWrite = "write";

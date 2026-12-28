@@ -77,6 +77,9 @@ public class SourceGuardStore(string cacheName, ISemdisStore inner, SemdisSource
     public ValueTask<int> RemoveScopeAsync(CacheScope scope, CancellationToken cancellationToken = default) => inner.RemoveScopeAsync(scope, cancellationToken);
 
     /// <inheritdoc/>
+    public ValueTask<int> RemoveTenantAsync(string tenantId, CancellationToken cancellationToken = default) => inner.RemoveTenantAsync(tenantId, cancellationToken);
+
+    /// <inheritdoc/>
     public ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default) => inner.RemoveByTagAsync(scope, tag, cancellationToken);
 
     /// <inheritdoc/>
@@ -213,11 +216,11 @@ public class SourceGuardStore(string cacheName, ISemdisStore inner, SemdisSource
 
         if (_save == SemdisSourceContent.None)
         {
-            return new CachedResponse(response.Text);
+            return new CachedResponse(response.Text).WithUsage(response.Usage);
         }
 
         CachedSource[] kept = [.. response.Sources.Select(Project)];
-        return kept.SequenceEqual(response.Sources, ReferenceEqualityComparer.Instance) ? response : new CachedResponse(response.Text, kept);
+        return kept.SequenceEqual(response.Sources, ReferenceEqualityComparer.Instance) ? response : new CachedResponse(response.Text, kept).WithUsage(response.Usage);
     }
 
     private CachedSource Project(CachedSource source)

@@ -50,9 +50,12 @@ public sealed class BrokenStoreDetectionTests
                 nameof(SemdisStoreConformanceTests.EveryScopeFieldIsolatesEntries),
                 nameof(SemdisStoreConformanceTests.ExactLookupNeverCrossesScopes),
                 nameof(SemdisStoreConformanceTests.HitReturnsEntryAsStored),
+                nameof(SemdisStoreConformanceTests.LateWriteIsRejectedAfterTenantRemoval),
+                nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentTenantRemoval),
                 nameof(SemdisStoreConformanceTests.OtherScopesDoNotCrowdOutAMatch),
                 nameof(SemdisStoreConformanceTests.RemoveByTagIsScopedToOneScope),
                 nameof(SemdisStoreConformanceTests.RemoveScopeOnlyAffectsThatScope),
+                nameof(SemdisStoreConformanceTests.RemoveTenantRemovesEveryScopeOfThatTenantOnly),
                 nameof(SemdisStoreConformanceTests.ScopedRemoveNeverCrossesScopes),
                 nameof(SemdisStoreConformanceTests.SemanticLookupNeverCrossesScopes),
             ],
@@ -131,7 +134,9 @@ public sealed class BrokenStoreDetectionTests
                 nameof(SemdisStoreConformanceTests.CancelledTokenStopsEveryCallAndChangesNothing),
                 nameof(SemdisStoreConformanceTests.ConcurrentRemovalsByTagEachRaiseTheScopeVersion),
                 nameof(SemdisStoreConformanceTests.LateWriteIsRejectedAfterInvalidation),
+                nameof(SemdisStoreConformanceTests.LateWriteIsRejectedAfterTenantRemoval),
                 nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentInvalidation),
+                nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentTenantRemoval),
                 nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveRemovalByTagOrId),
                 nameof(SemdisStoreConformanceTests.RejectedReplaceKeepsTheOldEntry),
                 nameof(SemdisStoreConformanceTests.RemoveByTagRejectsLateWrites),
@@ -163,13 +168,14 @@ public sealed class BrokenStoreDetectionTests
     }
 
     [Fact]
-    public async Task StoreThatLacksTagsAndTimeToLiveButSilentlyAcceptsThemFailsRefusalTests()
+    public async Task StoreThatLacksCapabilitiesButSilentlyAcceptsThemFailsRefusalTests()
     {
         IReadOnlyList<string> failed = await ConformanceRunner.FailedTests(() => BrokenStoreFactory.Wrapping(inner => inner, StoreCapabilities.Baseline));
 
         Assert.Equal(
             [
                 nameof(SemdisStoreConformanceTests.StoreWithoutTagsRefusesTags),
+                nameof(SemdisStoreConformanceTests.StoreWithoutTenantRemovalRefusesIt),
                 nameof(SemdisStoreConformanceTests.StoreWithoutTimeToLiveRefusesTimeToLive),
             ],
             failed.Order(StringComparer.Ordinal));
@@ -182,7 +188,10 @@ public sealed class BrokenStoreDetectionTests
         Assert.Equal(
             [
                 nameof(SemdisStoreConformanceTests.EntryLimitEvictsOlderEntries),
+                nameof(SemdisStoreConformanceTests.LateWriteIsRejectedAfterTenantRemoval),
+                nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentTenantRemoval),
                 nameof(SemdisStoreConformanceTests.OversizedEntryIsRejected),
+                nameof(SemdisStoreConformanceTests.RemoveTenantRemovesEveryScopeOfThatTenantOnly),
                 nameof(SemdisStoreConformanceTests.StoreWithoutTagsRefusesTags),
                 nameof(SemdisStoreConformanceTests.StoreWithoutTimeToLiveRefusesTimeToLive),
             ],
@@ -300,6 +309,7 @@ public sealed class BrokenStoreDetectionTests
         Assert.Equal(
             [
                 nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentInvalidation),
+                nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentTenantRemoval),
                 nameof(SemdisStoreConformanceTests.LateWritesNeverSurviveRemovalByTagOrId),
             ],
             failed.Order(StringComparer.Ordinal));

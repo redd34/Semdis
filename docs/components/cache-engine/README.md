@@ -52,8 +52,8 @@ The question normalizers, `QuestionNormalizerFactory`, the internal `QuestionKey
 
 `InMemoryStore` is a `partial` class with two surfaces over the same engine logic:
 
-- **The synchronous, span-based methods** are its own API: `Store`, `TryStore`, `FindExact`, `FindSimilar` (two overloads), `GetScopeVersion`, `Remove(Guid)` (store-wide), `Remove(scope, Guid)`, `RemoveScope`, `RemoveByTag`, `Compact`, and the properties `Count` and `EstimatedBytes`. They take `ReadOnlySpan<float>` and no token. The benchmarks and the allocation tests use them, and the rest of this page names them.
-- **The asynchronous methods** implement `ISemdisStore` in `InMemoryStore.Async.cs`: `StoreAsync`, `TryStoreAsync`, `FindExactAsync`, `FindSimilarAsync(scope, embedding, threshold = null)`, `GetScopeVersionAsync`, `RemoveAsync(scope, entryId)`, `RemoveScopeAsync`, `RemoveByTagAsync`, `CompactAsync` and `GetStatsAsync`. Each one checks its `CancellationToken`, calls the synchronous method of the same name and returns a completed `ValueTask`, so the hot paths still allocate nothing. `GetStatsAsync` returns `Count` and `EstimatedBytes` as a `StoreStats`. The unscoped `Remove(Guid)` is not on the contract.
+- **The synchronous, span-based methods** are its own API: `Store`, `TryStore`, `FindExact`, `FindSimilar` (two overloads), `GetScopeVersion`, `Remove(Guid)` (store-wide), `Remove(scope, Guid)`, `RemoveScope`, `RemoveTenant`, `RemoveByTag`, `Compact`, and the properties `Count` and `EstimatedBytes`. They take `ReadOnlySpan<float>` and no token. The benchmarks and the allocation tests use them, and the rest of this page names them.
+- **The asynchronous methods** implement `ISemdisStore` in `InMemoryStore.Async.cs`: `StoreAsync`, `TryStoreAsync`, `FindExactAsync`, `FindSimilarAsync(scope, embedding, threshold = null)`, `GetScopeVersionAsync`, `RemoveAsync(scope, entryId)`, `RemoveScopeAsync`, `RemoveTenantAsync`, `RemoveByTagAsync`, `CompactAsync` and `GetStatsAsync`. Each one checks its `CancellationToken`, calls the synchronous method of the same name and returns a completed `ValueTask`, so the hot paths still allocate nothing. `GetStatsAsync` returns `Count` and `EstimatedBytes` as a `StoreStats`. The unscoped `Remove(Guid)` is not on the contract.
 
 The engine logic did not change for the async contract ([ADR 0014](../../decisions/0014-async-store-contract.md)); only the new file and the `partial` keyword were added.
 
@@ -220,7 +220,7 @@ A store is always admitted, with two exceptions: the estimated size is above the
 Other details worth knowing:
 
 - The embedding is copied into a new unit-length array. The caller's array or span is never kept and never changed.
-- Entry ids come from `Guid.CreateVersion7()`.
+- Entry ids come from `Guid.CreateVersion7` with the time of the configured `TimeProvider`.
 - Tags are checked by `NormalizeTags`: each 1 to 128 chars with no leading or trailing white space, de-duplicated ordinally, at most 16 unique.
 - Time to live: the entry value wins, `null` uses the store default, `Infinite` means never. The expiry is stored as a timestamp of the configured `TimeProvider` (`long.MaxValue` is never). A lifetime too long for the clock range counts as never expiring.
 - Replacing an entry with the same key reuses the slot, so nothing is reshuffled.
@@ -275,7 +275,8 @@ To test time, inject a fake `TimeProvider` (the tests use `FakeTimeProvider`, se
 - a fixed overhead of 232 bytes (entry object, response object, dictionary entry, list slot, id index node, eviction slot, rounding), plus
 - the question string, the canonical key (only if it is a different string), the response string, and the float array, each rounded up to 8 bytes (`22 + 2 * length` for a string, `24 + 4 * dimensions` for the vectors), plus
 - 48 bytes for a tag array and per tag the string size plus 8 for its slot and 80 for its place in the tag index, if there are tags, plus
-- 24 bytes if the entry expires.
+- 24 bytes if the entry expires, plus
+- 56 bytes if the answer has a `Usage` (the store adds these, whatever the estimator).
 
 It assumes a 64-bit runtime. It is an **estimate**, not a measurement from the garbage collector. It does not count the shared `CacheScope`, partition objects, the box that the eviction queue and expiry heap hold for each entry (about 32 bytes), queue slots of removed entries, or the accounting of `MaxTenantShare`. The place of a tag in the tag index costs [less or more than 80 bytes](../../decisions/0007-core-engine-frozen-until-redesign.md#amendment-of-2026-12-24), depending on how many entries share the tag. The estimate is stored in `CacheEntry.EstimatedBytes` and tests pin its values. The estimator is called with no lock held. Numbers are in `InMemoryConstants.SizeEstimator`.
 
@@ -296,11 +297,12 @@ Why test the squared norm with `float.IsNormal`: a NaN component gives NaN, an o
 
 ## Invalidation and late writes
 
-Every partition has a `Version`. `GetScopeVersion(scope)` (`GetScopeVersionAsync` on the contract) returns it, or, for a scope with no partition, the larger of the cache-wide "version floor" and the version recorded for that scope. Operations that remove data bump the version: the scope-checked `Remove(scope, entryId)` on success (a miss, or an entry of another scope, changes nothing), the store-wide `Remove(entryId)` on success, `RemoveScope`, and `RemoveByTag`.
+Every partition has a `Version`. `GetScopeVersion(scope)` (`GetScopeVersionAsync` on the contract) returns it, or, for a scope with no partition, the larger of the cache-wide "version floor" and the version recorded for that scope. Operations that remove data bump the version: the scope-checked `Remove(scope, entryId)` on success (a miss, or an entry of another scope, changes nothing), the store-wide `Remove(entryId)` on success, `RemoveScope`, `RemoveTenant` and `RemoveByTag`.
 
 - `RemoveByTag` bumps the version **even if nothing matched**, because a late store may carry that tag.
 - `RemoveByTag` gives up the write lock about every 5 ms (`InMemoryConstants.Store.MaxRemovalHold`), so lookups run between its removals. They can find entries that are not removed yet. It bumps the version before the first removal and again each time it holds the lock.
 - `RemoveScope` or `RemoveByTag` on a scope with no partition records a new version for that scope alone and creates no partition, so removals cannot leak empty partitions, and an in-flight write to another scope keeps its token.
+- `RemoveTenant` raises the version floor first, because a caller can hold a token for a scope of the tenant that has no partition. Then it runs `RemoveScope` on each partition of the tenant. The new floor also changes the version of scopes of other tenants without a partition, so a write on its way to one of them is refused once ([ADR 0032](../../decisions/0032-erasing-a-tenant-refuses-first-and-deletes-after.md)).
 - A dropped partition records its version for its scope before it is unpublished. A new partition starts at the scope's recorded version (or the floor, if higher), and the record is then forgotten. So a token handed out for an old partition is never equal to a later version of the scope.
 - The record is bounded (`InMemoryConstants.Store.AbsentScopeVersionCap`, 1024 scopes). When it is full, the store falls back to the old behaviour: it raises the cache-wide floor past every version handed out and clears the record. That is always safe, but it rejects in-flight writes to every scope without a partition, which only costs missed cache fills.
 - A `TryStore` with a stale `ExpectedScopeVersion` for a scope with no partition is rejected without creating the partition.
@@ -315,7 +317,7 @@ The store compares `ExpectedScopeVersion` for equality under the write lock. See
 | 2 | Plug-in call first, then change state. | A plug-in may throw and the store must stay consistent. |
 | 3 | One thread unlinks an entry (sets the `Removed` flag under the write lock) and only it refunds bytes, count and the id map. | Counters stay exact while eviction, expiry and removal race. |
 | 4 | Lock order and leaf locks. User code never re-enters the store. | No deadlock. |
-| 5 | Per-scope absent versions and the version floor change only under the partition gate; a scope's version never goes back; the record holds at most `AbsentScopeVersionCap` scopes and never one with a published partition. | Tokens are never reused after an invalidation or drop. Invalidating one absent scope normally does not reject other scopes' writes; when more than the cap of absent-scope records accumulate, the store falls back to the old cache-wide floor, which is safe but can reject in-flight first writes in other scopes. |
+| 5 | Per-scope absent versions and the version floor change only under the partition gate; a scope's version never goes back; the record holds at most `AbsentScopeVersionCap` scopes and never one with a published partition. | Tokens are never reused after an invalidation or drop. Invalidating one absent scope normally does not reject other scopes' writes; when more than the cap of absent-scope records accumulate, or a tenant is removed, the store raises the cache-wide floor, which is safe but can reject in-flight first writes in other scopes. |
 | 6 | Version bump on `RemoveByTag` with no match and on `RemoveScope` of an absent scope. | A late store might still arrive. |
 | 7 | Expired entries are never returned. | Correctness of the time to live. |
 | 8 | Lazy structures are bounded: heap and queue rebuilt above `2 * live + 1024`, empty partitions swept above `count + 1024`. | Memory does not grow without bound. |

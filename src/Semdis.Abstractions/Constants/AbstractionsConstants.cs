@@ -76,6 +76,13 @@ internal static class AbstractionsConstants
         internal const string MetadataProperty = "meta";
     }
 
+    /// <summary>The stored form of the token usage of an entry.</summary>
+    internal static class Usage
+    {
+        /// <summary>Between two numbers.</summary>
+        internal const char Separator = ',';
+    }
+
     /// <summary>The protocol of the store base class.</summary>
     internal static class Store
     {
@@ -143,6 +150,19 @@ internal static class AbstractionsConstants
         internal const string WritesProperty = "writes";
     }
 
+    /// <summary>The parts of an entry id that hold the time it was created.</summary>
+    internal static class EntryId
+    {
+        /// <summary>The UUID version that starts with a time.</summary>
+        internal const int TimeOrderedVersion = 7;
+
+        /// <summary>The number of bytes in an id.</summary>
+        internal const int ByteCount = 16;
+
+        /// <summary>The number of bits that follow the time in the first 64 bits of the id. The time takes 48, as milliseconds since 1970.</summary>
+        internal const int BitsAfterTime = 16;
+    }
+
     /// <summary>Values used to fingerprint a cache scope.</summary>
     internal static class Fingerprint
     {
@@ -151,6 +171,12 @@ internal static class AbstractionsConstants
 
         /// <summary>The version prefix of the fingerprint text.</summary>
         internal const string Prefix = "v1:";
+
+        /// <summary>The domain separator written before a tenant id.</summary>
+        internal const string TenantDomain = "Semdis.Tenant\0v1\0";
+
+        /// <summary>The version prefix of the fingerprint text of a tenant. It differs from <see cref="Prefix"/>, so a store can keep both kinds as keys in one place.</summary>
+        internal const string TenantPrefix = "t1:";
 
         /// <summary>The number of bytes in a little-endian 32-bit integer.</summary>
         internal const int Int32ByteCount = 4;
@@ -236,6 +262,12 @@ internal static class AbstractionsConstants
 
         /// <summary>Message for a scope state that another format of this package wrote.</summary>
         internal const string UnknownStateFormat = "The scope state has a format that this version of Semdis.Abstractions does not know. Upgrade every instance that uses this database.";
+
+        /// <summary>Composite format for a store or cache that cannot remove a tenant: its type name.</summary>
+        internal const string TenantRemovalNotSupportedFormat = "'{0}' does not support RemoveTenantAsync. Nothing was removed. A store that supports it reports StoreCapabilities.TenantRemoval, and a store decorator or a cache of your own must pass the call on.";
+
+        /// <summary>The parsed form of <see cref="TenantRemovalNotSupportedFormat"/>, cached for repeated use.</summary>
+        internal static readonly CompositeFormat TenantRemovalNotSupported = CompositeFormat.Parse(TenantRemovalNotSupportedFormat);
 
         /// <summary>Message for an invalidation whose state write never succeeded.</summary>
         internal const string InvalidationNotCommitted = "The invalidation could not be confirmed: the scope state was not written after many attempts.";

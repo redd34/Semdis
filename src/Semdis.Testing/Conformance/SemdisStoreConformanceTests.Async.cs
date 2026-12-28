@@ -37,6 +37,11 @@ public abstract partial class SemdisStoreConformanceTests
             await AssertCancelledAsync(() => store.RemoveByTagAsync(scope, SemdisTestingConstants.Texts.TagRefunds, cancelled));
         }
 
+        if (Factory.Capabilities.HasFlag(StoreCapabilities.TenantRemoval))
+        {
+            await AssertCancelledAsync(() => store.RemoveTenantAsync(scope.TenantId, cancelled));
+        }
+
         await AssertCancelledAsync(() => store.CompactAsync(cancelled));
 
         CacheLookupResult still = await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token);

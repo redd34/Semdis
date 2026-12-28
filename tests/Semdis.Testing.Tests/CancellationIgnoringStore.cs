@@ -31,6 +31,8 @@ public class CancellationIgnoringStore(ISemdisStore inner, bool throwAfterWork =
 
     public override ValueTask<int> RemoveScopeAsync(CacheScope scope, CancellationToken cancellationToken = default) => After(Inner.RemoveScopeAsync(scope, CancellationToken.None), cancellationToken);
 
+    public override ValueTask<int> RemoveTenantAsync(string tenantId, CancellationToken cancellationToken = default) => After(Inner.RemoveTenantAsync(tenantId, CancellationToken.None), cancellationToken);
+
     public override ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default) => After(Inner.RemoveByTagAsync(scope, tag, CancellationToken.None), cancellationToken);
 
     public override ValueTask<int> CompactAsync(CancellationToken cancellationToken = default) => After(Inner.CompactAsync(CancellationToken.None), cancellationToken);

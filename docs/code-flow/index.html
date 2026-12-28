@@ -232,7 +232,7 @@
 
       <!-- ============================================================ 6 -->
       <h2 id="invalidation">6. Invalidation and late-write protection</h2>
-      <p>Entries can be removed one at a time, by tag, or for a whole scope. Explicit removals bump the scope's version (<code>Remove</code> when it removes something, <code>RemoveByTag</code> and <code>RemoveScope</code>). Eviction and expiry do not. Writes can carry the version they started from. A write that started before an invalidation is then refused, so slow answers cannot undo an invalidation.</p>
+      <p>Entries can be removed one at a time, by tag, or for a whole scope. Explicit removals bump the scope's version (<code>Remove</code> when it removes something, <code>RemoveByTag</code> and <code>RemoveScope</code>). Eviction and expiry do not. Writes can carry the version they started from. A write that started before an invalidation is then refused, so slow answers cannot undo an invalidation. <code>ISemdisCache.RemoveTenantAsync</code> does the same for every scope of a tenant.</p>
 
       <figure class="diagram">
         <img src="../assets/images/code-flow/invalidation.svg" alt="Top: RemoveAsync, RemoveByTagAsync and InvalidateScopeAsync all lead to one step that unlinks entries under the write lock and bumps the scope version. Bottom: a sequence where a write reads version 7, another thread invalidates the scope, and the late TryStoreAsync is rejected as stale.">

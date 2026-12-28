@@ -493,3 +493,25 @@ static Semdis.Abstractions.Results.StoreStats.operator ==(Semdis.Abstractions.Re
 [SEMDIS001]abstract Semdis.Abstractions.Stores.SemdisStoreBase.ListRecordsAsync(string? scope, bool withContent, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Semdis.Abstractions.Stores.StoreRecord!>!
 [SEMDIS001]virtual Semdis.Abstractions.Stores.SemdisStoreBase.SearchRecordsAsync(string! scope, System.ReadOnlyMemory<float> embedding, long minScopeVersion, long now, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Stores.StoreRecord!>!>
 [SEMDIS001]virtual Semdis.Abstractions.Stores.SemdisStoreBase.CountRecordsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long>
+Semdis.Abstractions.Results.CacheEntry.CreatedAt.get -> System.DateTimeOffset?
+Semdis.Abstractions.Results.CachedResponse.Usage.get -> Semdis.Abstractions.Results.TokenUsage?
+Semdis.Abstractions.Results.CachedResponse.WithUsage(Semdis.Abstractions.Results.TokenUsage? usage) -> Semdis.Abstractions.Results.CachedResponse!
+Semdis.Abstractions.Results.TokenUsage
+Semdis.Abstractions.Results.TokenUsage.<Clone>$() -> Semdis.Abstractions.Results.TokenUsage!
+Semdis.Abstractions.Results.TokenUsage.Equals(Semdis.Abstractions.Results.TokenUsage? other) -> bool
+Semdis.Abstractions.Results.TokenUsage.InputTokens.get -> long?
+Semdis.Abstractions.Results.TokenUsage.InputTokens.init -> void
+Semdis.Abstractions.Results.TokenUsage.OutputTokens.get -> long?
+Semdis.Abstractions.Results.TokenUsage.OutputTokens.init -> void
+Semdis.Abstractions.Results.TokenUsage.Serialize() -> string!
+Semdis.Abstractions.Results.TokenUsage.TokenUsage() -> void
+override Semdis.Abstractions.Results.TokenUsage.Equals(object? obj) -> bool
+override Semdis.Abstractions.Results.TokenUsage.GetHashCode() -> int
+override Semdis.Abstractions.Results.TokenUsage.ToString() -> string!
+static Semdis.Abstractions.Results.TokenUsage.Deserialize(string? text) -> Semdis.Abstractions.Results.TokenUsage?
+static Semdis.Abstractions.Results.TokenUsage.operator !=(Semdis.Abstractions.Results.TokenUsage? left, Semdis.Abstractions.Results.TokenUsage? right) -> bool
+static Semdis.Abstractions.Results.TokenUsage.operator ==(Semdis.Abstractions.Results.TokenUsage? left, Semdis.Abstractions.Results.TokenUsage? right) -> bool
+Semdis.Abstractions.Interfaces.ISemdisCache.RemoveTenantAsync(string! tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.Abstractions.Interfaces.ISemdisStore.RemoveTenantAsync(string! tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+[SEMDIS001]Semdis.Abstractions.Stores.StoreCapabilities.TenantRemoval = 256 -> Semdis.Abstractions.Stores.StoreCapabilities
+static Semdis.Abstractions.Scoping.CacheScope.FingerprintOfTenant(string! tenantId) -> string!

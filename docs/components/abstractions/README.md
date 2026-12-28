@@ -59,7 +59,7 @@ The interfaces fall into five groups: what the app calls, the engine parts (the 
 | Interface | What it is for |
 |---|---|
 | `ISemdisCacheProvider` | Finds a cache by name: `Names`, `GetCache(name)`, `TryGetCache(name, out cache)`. |
-| `ISemdisCache` | One named cache: `Name`, `ForScope(SemdisScope)` and `CompactAsync`. |
+| `ISemdisCache` | One named cache: `Name`, `ForScope(SemdisScope)`, `CompactAsync` and `RemoveTenantAsync(tenantId)`, which removes every answer of a tenant over all its scopes, if the store supports it ([which do](../../guides/privacy-and-isolation.md#erase-a-tenant)). |
 | `ISemdisScopedCache` | The cache bound to one scope. `GetAsync`, `SetAsync`, `GetOrCreateAsync<TState>`, `RemoveAsync(entryId)` (removes the entry only if it belongs to the handle's scope; another scope's id returns `false` and changes nothing), `RemoveByTagAsync`, `InvalidateScopeAsync`, and `GetScopeVersionAsync`. Every method takes a `CancellationToken`. |
 
 `SemdisScopedCacheExtensions.GetOrCreateAsync` (in `Caching/`) is a small overload for factories that need no state. It forwards to the stateful method with a static lambda so it does not allocate a closure.
@@ -82,7 +82,7 @@ Once the factory of `GetOrCreateAsync` returns, its answer is always returned: t
 - Stats: `GetStatsAsync(ct)` returns a `StoreStats` (`EntryCount`, `EstimatedBytes`). It replaces the old `Count` and `EstimatedBytes` properties.
 - Write: `StoreAsync(...)` (throws when the entry is too large), `TryStoreAsync(...)` (returns a `StoreResult` instead).
 - Read: `FindExactAsync(scope, question)` and `FindSimilarAsync(scope, embedding, threshold = null)`. A `null` threshold means `SimilarityThreshold`.
-- Invalidate: `GetScopeVersionAsync`, `RemoveAsync(scope, entryId)` (the only remove: it removes the entry only if it belongs to `scope`), `RemoveScopeAsync`, `RemoveByTagAsync`, and `CompactAsync` (no scope).
+- Invalidate: `GetScopeVersionAsync`, `RemoveAsync(scope, entryId)` (the only remove: it removes the entry only if it belongs to `scope`), `RemoveScopeAsync`, `RemoveByTagAsync`, `RemoveTenantAsync(tenantId)` (every scope of a tenant; the default implementation throws `NotSupportedException`), and `CompactAsync` (no scope).
 
 `InMemoryStore` implements this contract and also keeps its own synchronous, span-based methods (`Store`, `FindExact`, `Remove(Guid)` and so on) for callers that hold the concrete type. See the [cache engine page](../cache-engine/README.md).
 
@@ -93,7 +93,7 @@ Use `EmbeddingValidator` (below) and `QuestionNormalizerFactory` so every store 
 | Type | What it is |
 |---|---|
 | `ISemdisStoreFactory` | `Capabilities` and `Create(StoreCreationContext)`. One factory can build the store of many caches. |
-| `StoreCapabilities` | A `[Flags]` enum: `SemanticSearch`, `ExactMatch`, `Tags`, `TimeToLive`, `ScopeVersions`, `SizeLimits`, `ComponentOverrides`, `Sources`, and `Baseline` (`SemanticSearch`, `ExactMatch` and `ScopeVersions` together, which every store must report). |
+| `StoreCapabilities` | A `[Flags]` enum: `SemanticSearch`, `ExactMatch`, `Tags`, `TimeToLive`, `ScopeVersions`, `SizeLimits`, `ComponentOverrides`, `Sources`, `TenantRemoval`, and `Baseline` (`SemanticSearch`, `ExactMatch` and `ScopeVersions` together, which every store must report). |
 | `StoreSettings` | A sealed record with the cache settings a store needs: `SimilarityThreshold`, `ExactMatch`, `TimeToLive`, `MaxEntries`, `MaxBytes`, `MaxEntryBytes`, `MaxTenantShare`, and `KeepSources`. It exists so a provider needs only this package, not `Semdis`. |
 | `StoreCreationContext` | A record: `CacheName`, `Settings`, `Embedder` (model id and vector length), `Services` (null without DI) and `TimeProvider`. It is not sealed: the `Semdis` package derives `ComposedStoreCreationContext` from it to pass in-memory component overrides. |
 | `SemdisStoreFactoryBase` | The template class (see below). |
@@ -138,9 +138,10 @@ Folder: `src/Semdis.Abstractions/Results/`.
 
 | Type | Kind | Meaning |
 |---|---|---|
-| `CacheEntry` | sealed class | One cached item. Public: `Id`, `Scope`, `Question` (exactly as supplied), `Response`, `Embedding` (a span over the stored unit-length copy; empty for an entry a provider built), `Tags`, `ExpiresAt` (`DateTimeOffset?`, for display), and the in-memory-only members `EstimatedBytes`, `IsReferenced`, `IsRemoved`, `MarkReferenced()`, `TryClearReferenced()`. A provider builds one with the public constructor `CacheEntry(id, scope, question, response, tags, expiresAt)`. |
-| `CachedResponse` | sealed class | The answer `Text` and its `Sources`. Without an answer (`HasAnswer` is `false`) it is only a list of sources. `SerializeSources` and `TryRestore` are for stores. |
+| `CacheEntry` | sealed class | One cached item. Public: `Id`, `Scope`, `Question` (exactly as supplied), `Response`, `Embedding` (a span over the stored unit-length copy; empty for an entry a provider built), `Tags`, `ExpiresAt` (`DateTimeOffset?`, for display), `CreatedAt` (`DateTimeOffset?`, see [below](#what-an-answer-cost-and-when-it-was-stored)), and the in-memory-only members `EstimatedBytes`, `IsReferenced`, `IsRemoved`, `MarkReferenced()`, `TryClearReferenced()`. A provider builds one with the public constructor `CacheEntry(id, scope, question, response, tags, expiresAt)`. |
+| `CachedResponse` | sealed class | The answer `Text` and its `Sources`. Without an answer (`HasAnswer` is `false`) it is only a list of sources. `Usage` is what the answer cost, and `WithUsage` sets it. `SerializeSources` and `TryRestore` are for stores. |
 | `CachedSource` | sealed record | A document an answer came from: `Id`, and optionally `Uri`, `Title`, `Version`, `Passage`, `Citations` and `Metadata`. A cache saves the parts its [settings](../configuration/README.md#semdissourceoptions-sources) allow. `RemovalTag` is the tag an entry carries for it. |
+| `TokenUsage` | sealed record | The tokens of the provider call that made an answer: `InputTokens` and `OutputTokens`, each `null` when the provider did not say. `Serialize` and `Deserialize` are for stores. |
 | `CacheLookupResult` | readonly struct | `Entry`, `MatchKind`, `Similarity`, `IsHit`. `CacheLookupResult.Miss` is `default`. Built with `ExactHit(entry)` (similarity 1) or `SemanticHit(entry, similarity)`. |
 | `CacheMatchKind` | enum | `None = 0`, `Exact = 1`, `Semantic = 2`. |
 | `StoreResult` | readonly struct | `Status`, `Entry`, `EstimatedBytes`, `IsStored` (true when `Entry` is not null). A store builds it with the factories `Stored(entry, bytes)`, `Replaced(entry, bytes)`, `RejectedTooLarge(bytes)` and `RejectedStaleScope(bytes)`. `default(StoreResult)` has status `None` and is not a success. |
@@ -154,6 +155,21 @@ Why these are `sealed` or structs: they are plain data. Nothing should subclass 
 Some members of `CacheEntry` are `internal` on purpose: the engine constructor with the canonical key and normalized vector, `CanonicalKey`, `ExpiresAtTimestamp`, `Vector`, `TagArray`, `IsExpired(now)` and the `Removed` flag. They are engine bookkeeping, and only `Semdis.InMemory` can see them.
 
 `EmbeddingValidator` (`Embeddings/`, static) is shared by every store: `GetValidatedNorm(embedding, dimensions, paramName)` rejects a wrong length, NaN, infinity and a zero or subnormal norm, and `CreateNormalizedCopy(...)` returns the unit-length copy the in-memory store keeps.
+
+### What an answer cost, and when it was stored
+
+Give an answer its usage when you store it, and every hit can say what it saves:
+
+```csharp
+await scoped.SetAsync(question, new CachedResponse(text).WithUsage(new TokenUsage { InputTokens = 812, OutputTokens = 96 }));
+
+CacheLookupResult result = await scoped.GetAsync(question);
+TokenUsage? saved = result.Entry?.Response.Usage;
+DateTimeOffset? storedAt = result.Entry?.CreatedAt;
+```
+
+- **`Usage` is kept by the in-memory store only, for now.** The database stores do not write it, so a hit from them has `null`. The chat middleware does not set it yet.
+- **`CreatedAt` works with every store in this repository**, also for entries that are in a database already. It is read from the entry id, a version 7 UUID that starts with the time, to the millisecond and by the clock of the store. It is `null` when a store of your own gives other ids.
 
 ### What each store status means
 
@@ -213,6 +229,8 @@ The five text fields reject null, empty and white-space values, and text with an
 3. The dimensions as a little-endian 4-byte integer.
 
 The length prefix keeps `("ab","c")` different from `("a","bc")`. It is computed lazily and cached. The constants are in `AbstractionsConstants.Fingerprint`.
+
+`CacheScope.FingerprintOfTenant(tenantId)` does the same for a tenant alone: `t1:` followed by the SHA-256 of `Semdis.Tenant\0v1\0` and the UTF-8 bytes of the id. It is for a database store that has to find the entries of a tenant. No store uses it yet ([ADR 0032](../../decisions/0032-erasing-a-tenant-refuses-first-and-deletes-after.md)).
 
 Why it matters: object ids and version tokens only mean something inside one process. The fingerprint is the only thing that identifies a scope across processes. A future networked store or server would use it as the scope key.
 

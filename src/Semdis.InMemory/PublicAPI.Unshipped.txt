@@ -147,3 +147,5 @@ Semdis.InMemory.Sizing.IndexAwareSizeEstimator
 Semdis.InMemory.Sizing.IndexAwareSizeEstimator.Estimate(string! question, string! canonicalKey, string! response, int dimensions, string![]! tags, bool hasExpiry) -> long
 Semdis.InMemory.Sizing.IndexAwareSizeEstimator.IndexAwareSizeEstimator(Semdis.Abstractions.Interfaces.ISizeEstimator! inner, Semdis.Abstractions.Interfaces.IVectorIndexFactory! indexFactory) -> void
 static Semdis.InMemory.Indexing.TwoStepVectorIndexFactory.IsHardwareSupported.get -> bool
+Semdis.InMemory.InMemoryStore.RemoveTenant(string! tenantId) -> int
+Semdis.InMemory.InMemoryStore.RemoveTenantAsync(string! tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>

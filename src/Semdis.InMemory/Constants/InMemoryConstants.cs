@@ -68,6 +68,9 @@ internal static class InMemoryConstants
         /// </summary>
         internal const long TagIndexBytes = 80;
 
+        /// <summary>The token usage of an answer: its object (48) and the reference to it (8).</summary>
+        internal const long UsageBytes = 56;
+
         /// <summary>The list of an answer's sources: array header (24) and read-only wrapper (24).</summary>
         internal const long SourceListBytes = 48;
 

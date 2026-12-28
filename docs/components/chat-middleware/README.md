@@ -226,7 +226,7 @@ The cache key for a chat request has two parts: the **question text** (what the 
 - **Not** hashed, on purpose: the question (it is the key itself, apart from the split question above); tenant, authorization scope and knowledge revision (they are separate scope fields); the embedding identity (already part of the bound cache scope).
 - If a value cannot be written in a stable way (an unknown content type, a hosted tool such as web search or an MCP server when `Bypass.Tools` is off, a reasoning setting this version does not know, NaN, an unpaired surrogate), no fingerprint is produced and the request bypasses as `fingerprint_unavailable`. Safe by default.
 - The fingerprint is opaque and is never logged or used as a metric tag by default.
-- Your application cannot rebuild the scope of a chat entry, because it does not know the fingerprint. So `RemoveByTagAsync` and `InvalidateScopeAsync` do not reach chat entries. See [removing a cached answer](#removing-a-cached-answer).
+- Your application cannot rebuild the scope of a chat entry, because it does not know the fingerprint. So `RemoveByTagAsync` and `InvalidateScopeAsync` do not reach chat entries. See [removing a cached answer](#removing-a-cached-answer). `RemoveTenantAsync` does reach them.
 
 Use `FingerprintSalt` to separate entries when something outside the request changes the answer, such as a prompt-template version. To add data to the fingerprint, implement `IFingerprintContributor`. A provider adapter (`IChatProviderAdapter`) is a contributor that also tells the rules which provider-specific properties it trusts; the package ships no built-in adapters (see [an adapter for Semantic Kernel](#an-adapter-for-semantic-kernel)). The base class is `ChatRequestFingerprinterBase`. See [extending](../../extending/README.md).
 
@@ -456,7 +456,7 @@ Limits:
 - **It removes one entry.** The same wrong answer may also be cached under another wording, model or system prompt, so the next request can still hit a close entry; remove that one through its own `MatchedEntry`. When the next request does call the provider, the provider can give the same answer again.
 - `RemoveAsync` returns `false` when the store no longer holds the entry (removed, replaced or evicted). An expired entry is never served, but until the store cleans it up it can still be removed, with `true`. A store failure is thrown.
 - `StoredEntry` is `null` when a write was given up at its deadline, although the write may still reach the store.
-- **There is no tenant-wide erase for chat entries.** See [privacy and isolation](../../guides/privacy-and-isolation.md#removing-cached-answers).
+- **To remove every chat answer of a tenant**, call `RemoveTenantAsync` on the cache with the tenant id that your scope resolver returns. Only the in-memory store supports it today. See [erase a tenant](../../guides/privacy-and-isolation.md#erase-a-tenant).
 
 The handle shows nothing about the scope: printing or serialising it gives the entry id only.
 

@@ -172,6 +172,7 @@ services.AddSingleton<ISemdisStoreDecorator, SlowCallLogging>();   // before or 
 - Writing one reports `SEMDIS001` until you [opt in](../abstractions/README.md#experimental-semdis001).
 - **Order:** decorators apply in registration order, so the last one registered is the outermost. With `AddMetrics()` first and `SlowCallLogging` second, a call goes through the logging, then the metrics, then the real store.
 - `context` is what the store was created from, and `capabilities` is what its factory reports.
+- Pass on every member of `ISemdisStore`, also `RemoveTenantAsync`. It has a default implementation, so the compiler does not remind you: without it, the call throws `NotSupportedException` with the name of your decorator.
 - To leave a cache alone, return the `store` you were given. Returning `null` throws an `InvalidOperationException` that names the cache and the decorator.
 - `SemdisCache.Store` returns the outermost wrapper.
 - `IEmbedderDecorator` (`Semdis.Interfaces`, experimental) does the same for the embedder of every cache. The embedder it returns must keep the same `Identity`.

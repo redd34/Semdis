@@ -5,7 +5,7 @@ using Semdis.Abstractions.Scoping;
 
 namespace Semdis.Testing.Tests;
 
-/// <summary>An honest limited store: it supports neither tags nor a per-entry time to live, and says so by throwing instead of ignoring them.</summary>
+/// <summary>An honest limited store: it supports neither tags nor a per-entry time to live nor the removal of a tenant, and says so by throwing instead of ignoring them.</summary>
 public class RefusingStore(ISemdisStore inner) : DelegatingStore(inner)
 {
     private static void Refuse(CacheEntryOptions? options)
@@ -27,6 +27,8 @@ public class RefusingStore(ISemdisStore inner) : DelegatingStore(inner)
         Refuse(options);
         return base.TryStoreAsync(scope, question, response, embedding, options, cancellationToken);
     }
+
+    public override ValueTask<int> RemoveTenantAsync(string tenantId, CancellationToken cancellationToken = default) => throw new NotSupportedException("This store cannot remove a tenant.");
 
     public override ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default) => throw new NotSupportedException("This store does not support tags.");
 }

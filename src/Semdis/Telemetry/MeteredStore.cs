@@ -139,6 +139,10 @@ public class MeteredStore : ISemdisStore
         MeasureRemovalAsync(static (store, state, token) => store.RemoveScopeAsync(state, token), scope, SemdisConstants.Telemetry.Values.ReasonScope, SemdisConstants.Telemetry.Values.OperationRemove, cancellationToken);
 
     /// <inheritdoc/>
+    public ValueTask<int> RemoveTenantAsync(string tenantId, CancellationToken cancellationToken = default) =>
+        MeasureRemovalAsync(static (store, state, token) => store.RemoveTenantAsync(state, token), tenantId, SemdisConstants.Telemetry.Values.ReasonTenant, SemdisConstants.Telemetry.Values.OperationRemove, cancellationToken);
+
+    /// <inheritdoc/>
     public ValueTask<int> RemoveByTagAsync(CacheScope scope, string tag, CancellationToken cancellationToken = default) =>
         MeasureRemovalAsync(static (store, state, token) => store.RemoveByTagAsync(state.scope, state.tag, token), (scope, tag), SemdisConstants.Telemetry.Values.ReasonTag, SemdisConstants.Telemetry.Values.OperationRemove, cancellationToken);
 

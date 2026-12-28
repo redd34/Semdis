@@ -62,6 +62,25 @@ public sealed class SourceGuardStoreTests
         Assert.Equal(expected, Parts(Assert.Single((await _inner.FindExactAsync(s_scope, Question, Ct)).Entry!.Response.Sources)));
     }
 
+    // Dropping sources makes a new response and a new entry, on the write and on the read. Neither may lose the other facts.
+    [Theory]
+    [InlineData(SemdisSourceContent.None)]
+    [InlineData(SemdisSourceContent.Ids)]
+    public async Task Usage_And_Creation_Time_Survive_When_Sources_Are_Dropped(SemdisSourceContent save)
+    {
+        var usage = new TokenUsage { InputTokens = 812, OutputTokens = 96 };
+        CachedResponse response = new CachedResponse("answer", [Full()]).WithUsage(usage);
+        await Guard(save).TryStoreAsync(s_scope, Question, response, s_vector, cancellationToken: Ct);
+        CacheEntry written = (await _inner.FindExactAsync(s_scope, Question, Ct)).Entry!;
+        StoreResult full = await _inner.TryStoreAsync(s_scope, Question, response, s_vector, cancellationToken: Ct);
+
+        CacheEntry read = (await Guard(save).FindExactAsync(s_scope, Question, Ct)).Entry!;
+
+        Assert.Equal((usage, usage), (written.Response.Usage, read.Response.Usage));
+        Assert.Equal(full.Entry!.CreatedAt, read.CreatedAt);
+        Assert.NotNull(read.CreatedAt);
+    }
+
     [Theory]
     [InlineData(SemdisSourceContent.Ids, "a,7,-,-,0,,-")]
     [InlineData(SemdisSourceContent.References, "a,7,uri,title,1,page,-")]
