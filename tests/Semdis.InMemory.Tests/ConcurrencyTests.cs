@@ -5,7 +5,9 @@ namespace Semdis.InMemory.Tests;
 
 public sealed class ConcurrencyTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
+    // Only there to end a deadlock. Where other test projects take the processors, a thread can lose its turn while it holds a lock, for up to a second
+    // each time: on Windows in CI, a test that takes 1 second alone has taken 30.
+    private static readonly TimeSpan s_timeout = TimeSpan.FromMinutes(2);
 
     /// <summary>Runs <paramref name="worker"/> on <paramref name="threads"/> dedicated threads released together by a barrier.</summary>
     private static void RunParallel(int threads, Action<int> worker)

@@ -50,7 +50,7 @@ public sealed class HnswIndexMemoryTests
         expiresAt[7] = long.MaxValue;
         bool found = false;
 
-        long allocated = LeastAllocatedBy(() => found = index.TryFindBest(query, 1f, -1f, expiresAt, 0, out _));
+        long allocated = Allocations.LeastBy(() => found = index.TryFindBest(query, 1f, -1f, expiresAt, 0, out _));
 
         Assert.True(found);
         Assert.Equal(0, allocated);
@@ -61,7 +61,7 @@ public sealed class HnswIndexMemoryTests
     {
         HnswVectorIndex index = CreateFilled(2 * Count);
 
-        long allocated = LeastAllocatedBy(() =>
+        long allocated = Allocations.LeastBy(() =>
         {
             for (int i = 0; i < 100; i++)
             {
@@ -112,23 +112,6 @@ public sealed class HnswIndexMemoryTests
         Fill(index, Vectors(count));
         Assert.True(index.IsGraphComplete);
         return index;
-    }
-
-    /// <summary>
-    /// The least of several runs. A garbage collection, which any other test can cause, may empty the shared array pool, and the next run then fills
-    /// it again. What the code itself allocates is in every run.
-    /// </summary>
-    private static long LeastAllocatedBy(Action action)
-    {
-        long least = long.MaxValue;
-        for (int run = 0; run < 5; run++)
-        {
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            action();
-            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
-        }
-
-        return least;
     }
 
     private static void Fill(HnswVectorIndex index, float[][] vectors)

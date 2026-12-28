@@ -25,12 +25,14 @@ public sealed class CircuitBreakerChatTests
         SpyEmbedder embedder = null!;
         var factory = new SpyStoreFactory();
         int hung = 0;
+        using var stopped = new SemaphoreSlim(0);
         await using ServiceProvider sp = Build(time, inner, SemdisChatMode.Serve, factory, e => embedder = e, observer);
         IChatClient client = sp.GetRequiredService<IChatClient>();
 
         // The outage: calls hang until their stage deadline.
         ValueTask Hang(CancellationToken token)
         {
+            token.UnsafeRegister(_ => stopped.Release(), null);
             Interlocked.Increment(ref hung);
             return new ValueTask(Task.Delay(Timeout.Infinite, honoursToken ? token : CancellationToken.None));
         }
@@ -60,6 +62,10 @@ public sealed class CircuitBreakerChatTests
 
             Assert.Equal($"answer {i}", (await request).Text);
             Assert.Equal(i, Volatile.Read(ref hung));
+
+            // The request can end before its hung call is cancelled, which is when the breaker counts it. The breaker registered on the token
+            // after Hang did, and the last one registered is called first.
+            Assert.True(await stopped.WaitAsync(TimeSpan.FromSeconds(10), ct));
         }
 
         // Open: the clock stands still, so a request that waited for a timeout would never end.
