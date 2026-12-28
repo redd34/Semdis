@@ -75,6 +75,9 @@ public class CosmosDbStore : SemdisStoreBase
     }
 
     /// <inheritdoc/>
+    protected override bool KeepsTenants => true;
+
+    /// <inheritdoc/>
     protected override async ValueTask InitializeAsync(CancellationToken cancellationToken)
     {
         AccountProperties account = await _client.ReadAccountAsync().ConfigureAwait(false);
@@ -398,6 +401,16 @@ public class CosmosDbStore : SemdisStoreBase
             json.WriteString(CosmosDbConstants.Documents.Sources, record.Sources);
         }
 
+        if (record.Tenant is not null)
+        {
+            json.WriteString(CosmosDbConstants.Documents.Tenant, record.Tenant);
+        }
+
+        if (record.Details is not null)
+        {
+            json.WriteString(CosmosDbConstants.Documents.Details, record.Details);
+        }
+
         json.WriteStartArray(CosmosDbConstants.Documents.Tags);
         foreach (string tag in record.Tags)
         {
@@ -428,6 +441,8 @@ public class CosmosDbStore : SemdisStoreBase
             Number(document.GetProperty(CosmosDbConstants.Documents.ExpiresAt)))
         {
             Sources = withContent && document.TryGetProperty(CosmosDbConstants.Documents.Sources, out JsonElement sources) ? sources.GetString() : null,
+            Tenant = document.TryGetProperty(CosmosDbConstants.Documents.Tenant, out JsonElement tenant) ? tenant.GetString() : null,
+            Details = document.TryGetProperty(CosmosDbConstants.Documents.Details, out JsonElement details) ? details.GetString() : null,
         };
     }
 

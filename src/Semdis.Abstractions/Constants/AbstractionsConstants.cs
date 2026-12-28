@@ -134,6 +134,12 @@ internal static class AbstractionsConstants
         /// <summary>Between the exact-match mode and the storage key in the text that is hashed to a record key.</summary>
         internal const char ModeSeparator = ':';
 
+        /// <summary>The format of the details of a record, which is their first part. Details of another format hide the record once its tenant was removed.</summary>
+        internal const string DetailsFormat = "1";
+
+        /// <summary>Between two parts of the details of a record.</summary>
+        internal const char DetailsSeparator = ':';
+
         /// <summary>The state property for the format of the state.</summary>
         internal const string FormatProperty = "format";
 

@@ -79,6 +79,12 @@ internal static class CosmosDbConstants
         /// <summary>The sources of the record's answer. Left out when it has none.</summary>
         internal const string Sources = "sources";
 
+        /// <summary>The fingerprint of the record's tenant.</summary>
+        internal const string Tenant = "tenant";
+
+        /// <summary>The other facts of the record. Left out when it has none.</summary>
+        internal const string Details = "details";
+
         /// <summary>The record's tags.</summary>
         internal const string Tags = "tags";
 
@@ -92,7 +98,7 @@ internal static class CosmosDbConstants
         internal const string EmbeddingPath = "/embedding";
 
         /// <summary>The paths left out of the index: nothing filters or sorts on them through it.</summary>
-        internal static readonly IReadOnlyList<string> UnindexedPaths = ["/embedding/*", "/question/?", "/response/?", "/sources/?", "/data/?"];
+        internal static readonly IReadOnlyList<string> UnindexedPaths = ["/embedding/*", "/question/?", "/response/?", "/sources/?", "/details/?", "/data/?"];
 
         /// <summary>
         /// The path a conditional batch patches to test its condition. The same batch then replaces or deletes the document, so the
@@ -122,7 +128,7 @@ internal static class CosmosDbConstants
         internal const string ListWithContent = "SELECT * FROM c WHERE IS_DEFINED(c.entryId)";
 
         /// <summary>Every record, without question, answer and vector.</summary>
-        internal const string List = "SELECT c.id, c.pk, c.entryId, c.scopeVersion, c.tags, c.expiresAt FROM c WHERE IS_DEFINED(c.entryId)";
+        internal const string List = "SELECT c.id, c.pk, c.entryId, c.scopeVersion, c.tags, c.expiresAt, c.tenant, c.details FROM c WHERE IS_DEFINED(c.entryId)";
 
         /// <summary>The number of records.</summary>
         internal const string Count = "SELECT VALUE COUNT(1) FROM c WHERE IS_DEFINED(c.entryId)";

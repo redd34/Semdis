@@ -98,6 +98,9 @@ public interface ISemdisStore
     /// throws, a part of the entries can be gone and the rest can still be read: call it again.
     /// </para>
     /// <para>
+    /// An entry that does not say whose it is, because a version without this method stored it, is removed too, whoever it belongs to.
+    /// </para>
+    /// <para>
     /// The default implementation throws <see cref="NotSupportedException"/>, so a store that cannot do this, or a decorator that does not
     /// pass the call on, never looks like one that found nothing.
     /// </para>
@@ -106,6 +109,7 @@ public interface ISemdisStore
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The number removed, expired entries included. <c>0</c> is also the answer for a tenant id that nobody used, so it can mean a wrong id.</returns>
     /// <exception cref="NotSupportedException">The store does not support it: its factory does not report <c>StoreCapabilities.TenantRemoval</c>.</exception>
+    /// <exception cref="InvalidOperationException">The table of the store was made by an earlier version and could not be upgraded. Nothing was removed.</exception>
     ValueTask<int> RemoveTenantAsync(string tenantId, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException(string.Format(CultureInfo.InvariantCulture, AbstractionsConstants.Messages.TenantRemovalNotSupported, GetType().Name));
 

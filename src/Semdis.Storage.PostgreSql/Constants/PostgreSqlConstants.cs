@@ -35,6 +35,18 @@ internal static class PostgreSqlConstants
 
         /// <summary>The most expired rows one compaction statement deletes.</summary>
         internal const int CompactionBatch = 1000;
+
+        /// <summary>The rows one statement of the removal of a tenant goes through, so that no table is too large for the command timeout.</summary>
+        internal const int TenantPage = 1000;
+
+        /// <summary>The most times one run tries to add the columns for tenants while other sessions use the table.</summary>
+        internal const int AddTenantsTries = 50;
+
+        /// <summary>The time between two of these tries. All of them together take about 5 seconds.</summary>
+        internal static readonly TimeSpan AddTenantsDelay = TimeSpan.FromMilliseconds(100);
+
+        /// <summary>How long a store that has no columns for tenants goes on before it looks for them again.</summary>
+        internal static readonly TimeSpan TenantsLookInterval = TimeSpan.FromMinutes(1);
     }
 
     /// <summary>
@@ -76,11 +88,11 @@ internal static class PostgreSqlConstants
         /// <summary>The separator between a schema and a table name.</summary>
         internal const char Dot = '.';
 
-        /// <summary>The format of the entry id before the sources of an entry.</summary>
-        internal const string SourcesIdFormat = "N";
+        /// <summary>The format of the entry id before the sources and before the usage of an entry.</summary>
+        internal const string OwnerIdFormat = "N";
 
-        /// <summary>The separator between that id and the sources.</summary>
-        internal const char SourcesIdSeparator = ':';
+        /// <summary>The separator between that id and the text it is for.</summary>
+        internal const char OwnerIdSeparator = ':';
 
         /// <summary>The separator between the exact-match mode and the storage key in the hashed exact-match key.</summary>
         internal const char KeySeparator = ':';
@@ -89,8 +101,8 @@ internal static class PostgreSqlConstants
     /// <summary>
     /// The SQL. Identifiers are validated and quoted before they are put into a format; every value is a positional parameter.
     /// Format arguments: {0} the quoted schema, {1} the quoted entries table, {2} the quoted versions table, {3} the bare entries
-    /// table name (for index names), {4} the vector dimensions, and, when the table has the column for sources, {5} it in a column
-    /// list, {6} its value and {7} its update; {8} is the parameter with the expected scope version and {9} reads the sources.
+    /// table name (for index names), {4} the vector dimensions, and, for the columns the table has beyond the first ones, {5} their part
+    /// of a column list, {6} their values and {7} their update; {8} reads the sources and the usage, also when there is no column for them.
     /// </summary>
     internal static class Sql
     {
@@ -113,7 +125,7 @@ internal static class PostgreSqlConstants
         internal const string CreateEntries =
             "DO $$ BEGIN IF to_regclass('{1}') IS NULL THEN "
             + "CREATE TABLE {1} (id uuid NOT NULL, scope text NOT NULL, key_hash bytea NOT NULL, question text NOT NULL, response text NOT NULL, "
-            + "embedding vector({4}) NOT NULL, tags text[] NOT NULL, expires_at timestamptz, created_at timestamptz NOT NULL, sources text, "
+            + "embedding vector({4}) NOT NULL, tags text[] NOT NULL, expires_at timestamptz, created_at timestamptz NOT NULL, sources text, tenant text, usage text, "
             + "CONSTRAINT \"{3}" + Names.PrimaryKeySuffix + "\" PRIMARY KEY (id), CONSTRAINT \"{3}" + Names.UniqueKeySuffix + "\" UNIQUE (scope, key_hash)); "
             + "ALTER TABLE {1} ALTER COLUMN embedding SET STORAGE MAIN, ALTER COLUMN scope SET STORAGE MAIN; "
             + "END IF; END $$";
@@ -145,11 +157,33 @@ internal static class PostgreSqlConstants
         /// <summary>In the update of a write: the sources.</summary>
         internal const string SourcesUpdate = ", sources = excluded.sources";
 
-        /// <summary>The expected scope version in a write without sources.</summary>
-        internal const string VersionValue = "$10";
+        /// <summary>
+        /// Adds the columns for the tenant and the token usage to a table made before there were any. Like <see cref="AddSources"/>, it only changes
+        /// the catalog.
+        /// </summary>
+        internal const string AddTenants = "ALTER TABLE {1} ADD COLUMN IF NOT EXISTS tenant text, ADD COLUMN IF NOT EXISTS usage text";
 
-        /// <summary>The expected scope version in a write with sources.</summary>
-        internal const string VersionValueAfterSources = "$11";
+        /// <summary>
+        /// Gives up on <see cref="AddTenants"/> at once when another session uses the table, because every query that comes later waits behind a
+        /// waiting <c>ALTER TABLE</c>. It is not zero, which would mean no limit; a millisecond is enough for short queries to finish.
+        /// <c>SET LOCAL</c> would do the same, but as the first statement of a batch it adds a warning to the log of the server.
+        /// </summary>
+        internal const string GiveWay = "SELECT set_config('lock_timeout', '1ms', true)";
+
+        /// <summary>In the column list of a write: the tenant and the usage.</summary>
+        internal const string TenantColumns = ", tenant, usage";
+
+        /// <summary>In the values of a write: the tenant and the usage.</summary>
+        internal const string TenantValues = ", $11, $12";
+
+        /// <summary>In the update of a write: the tenant and the usage.</summary>
+        internal const string TenantUpdate = ", tenant = excluded.tenant, usage = excluded.usage";
+
+        /// <summary>In the column list of a query, after the sources: the usage.</summary>
+        internal const string UsageColumn = ", usage";
+
+        /// <summary>In place of <see cref="UsageColumn"/> while the table has no column for it.</summary>
+        internal const string NoUsage = ", NULL::text";
 
         /// <summary>Creates the HNSW index. Embeddings are stored at unit length, so inner product orders like cosine.</summary>
         internal const string CreateVectorIndex = "CREATE INDEX IF NOT EXISTS \"{3}" + Names.VectorIndexSuffix + "\" ON {1} USING hnsw (embedding vector_ip_ops)";
@@ -166,25 +200,27 @@ internal static class PostgreSqlConstants
 
         /// <summary>
         /// Reads, without taking any lock: the vector length of the entries table $1 (null unless it is a table), whether the versions table
-        /// $2 is a table, how many of the indexes named in $3 exist and are valid, and the pgvector version (null when it is not installed).
+        /// $2 is a table, how many of the indexes named in $3 exist and are valid, the pgvector version (null when it is not installed), and
+        /// whether the entries table has the column for sources and both columns for tenants.
         /// </summary>
         internal const string ReadSchema =
             "SELECT (SELECT a.atttypmod FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid WHERE c.oid = to_regclass($1) AND c.relkind = 'r' AND a.attname = 'embedding' AND NOT a.attisdropped), "
             + "EXISTS (SELECT 1 FROM pg_class WHERE oid = to_regclass($2) AND relkind = 'r'), "
             + "(SELECT count(*) FROM pg_index WHERE indisvalid AND indexrelid IN (SELECT to_regclass(name) FROM unnest($3::text[]) AS name)), "
             + "(SELECT extversion FROM pg_extension WHERE extname = 'vector'), "
-            + "EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass($1) AND attname = 'sources' AND NOT attisdropped)";
+            + "EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass($1) AND attname = 'sources' AND NOT attisdropped), "
+            + "(SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass($1) AND attname IN ('tenant', 'usage') AND NOT attisdropped) = 2";
 
         /// <summary>Turns on pgvector's iterative index scans, in exact distance order, for this transaction only, so a scope filter cannot starve the HNSW search.</summary>
         internal const string IterativeScan = "SELECT set_config('hnsw.iterative_scan', 'strict_order', true)";
 
         /// <summary>Finds a live entry by scope ($1) and key hash ($2) at time $3.</summary>
         internal const string FindExact =
-            "SELECT id, question, response, tags, expires_at{9} FROM {1} AS e WHERE scope = $1 AND key_hash = $2 AND (expires_at IS NULL OR expires_at > $3)";
+            "SELECT id, question, response, tags, expires_at{8} FROM {1} AS e WHERE scope = $1 AND key_hash = $2 AND (expires_at IS NULL OR expires_at > $3)";
 
         /// <summary>The live entries of scope $1 at time $3, with their inner product with the unit vector $2.</summary>
         private const string SelectSimilar =
-            "SELECT id, question, response, tags, expires_at, -(embedding <#> $2::vector){9} FROM {1} AS e WHERE scope = $1 AND (expires_at IS NULL OR expires_at > $3) ";
+            "SELECT id, question, response, tags, expires_at, -(embedding <#> $2::vector){8} FROM {1} AS e WHERE scope = $1 AND (expires_at IS NULL OR expires_at > $3) ";
 
         /// <summary>
         /// Finds the entry with the largest product, exactly. An HNSW index only serves an ascending ORDER BY of the bare distance operator, so
@@ -203,17 +239,19 @@ internal static class PostgreSqlConstants
         /// <summary>The columns written by a store.</summary>
         private const string InsertInto = "INSERT INTO {1} AS e (id, scope, key_hash, question, response, embedding, tags, expires_at, created_at{5}) ";
 
-        /// <summary>Stores or replaces an entry: $1 id, $2 scope, $3 key hash, $4 question, $5 response, $6 unit vector, $7 tags, $8 expiry, $9 now and, when the cache keeps sources, $10 sources.</summary>
+        /// <summary>Stores or replaces an entry: $1 id, $2 scope, $3 key hash, $4 question, $5 response, $6 unit vector, $7 tags, $8 expiry, $9 now, $10 sources, $11 tenant and $12 usage. A table without a column for one of the last three leaves that parameter unused.</summary>
         internal const string Store = InsertInto + "VALUES ($1, $2, $3, $4, $5, $6::vector, $7, $8, $9{6})" + Upsert;
 
         /// <summary>
-        /// Like <see cref="Store"/>, but first locks the scope's version row (creating it at 0) and writes only when the version equals the last parameter.
-        /// The lock is held to the end of the statement's transaction, so an invalidation of the scope waits for this write or this write waits
-        /// for it and then reads its new version. No row returned means a stale scope.
+        /// Like <see cref="Store"/>, but first locks the scope's version row (creating it at 0) and writes only when that version and the one of the tenant
+        /// $11 together equal $13. The lock is held to the end of the statement's transaction, so an invalidation of the scope waits for this write
+        /// or this write waits for it and then reads its new version. No row returned means a stale scope. Run <see cref="ShareTenant"/> before it in the
+        /// same transaction: the version of the tenant is read without a lock on its row, which may not exist.
         /// </summary>
         internal const string StoreIfVersion =
             "WITH locked AS (INSERT INTO {2} AS v (scope, version) VALUES ($2, 0) ON CONFLICT (scope) DO UPDATE SET version = v.version RETURNING v.version) "
-            + InsertInto + "SELECT $1, $2, $3, $4, $5, $6::vector, $7, $8, $9{6} FROM locked WHERE locked.version = {8}" + Upsert;
+            + InsertInto + "SELECT $1, $2, $3, $4, $5, $6::vector, $7, $8, $9{6} FROM locked "
+            + "WHERE locked.version + coalesce((SELECT version FROM {2} WHERE scope = $11), 0) = $13" + Upsert;
 
         /// <summary>Locks the version row of scope $1 without moving it (creating it at 0).</summary>
         internal const string LockVersion = "INSERT INTO {2} AS v (scope, version) VALUES ($1, 0) ON CONFLICT (scope) DO UPDATE SET version = v.version";
@@ -221,8 +259,8 @@ internal static class PostgreSqlConstants
         /// <summary>Locks and raises the version of scope $1 (creating it at 1).</summary>
         internal const string BumpVersion = "INSERT INTO {2} AS v (scope, version) VALUES ($1, 1) ON CONFLICT (scope) DO UPDATE SET version = v.version + 1";
 
-        /// <summary>Reads the version of scope $1; no row means 0.</summary>
-        internal const string ReadVersion = "SELECT version FROM {2} WHERE scope = $1";
+        /// <summary>Reads the version of scope $1 plus that of its tenant $2; no row means 0. Both only rise, so the sum is the same only when neither moved.</summary>
+        internal const string ReadVersion = "SELECT coalesce(sum(version), 0)::bigint FROM {2} WHERE scope IN ($1, $2)";
 
         /// <summary>Deletes entry $2 of scope $1 and, only when it did, raises the scope's (already locked) version. One row affected means removed.</summary>
         internal const string RemoveEntry =
@@ -233,6 +271,29 @@ internal static class PostgreSqlConstants
 
         /// <summary>Deletes the entries of scope $1 that carry tag $2.</summary>
         internal const string RemoveByTag = "DELETE FROM {1} WHERE scope = $1 AND tags @> ARRAY[$2::text]";
+
+        /// <summary>Lets no removal of the tenant with the lock key $1 begin before this transaction ends. Writers do not wait for each other.</summary>
+        internal const string ShareTenant = "SELECT pg_advisory_xact_lock_shared($1)";
+
+        /// <summary>Waits for the writers that hold <see cref="ShareTenant"/>, and makes later ones wait until this transaction ends.</summary>
+        internal const string LockTenant = "SELECT pg_advisory_xact_lock($1)";
+
+        /// <summary>Raises the version of tenant $1, and returns the largest id in the table, or null when it is empty.</summary>
+        internal const string RaiseTenant = BumpVersion + " RETURNING (SELECT id FROM {1} ORDER BY id DESC LIMIT 1)";
+
+        /// <summary>
+        /// Goes through the next $4 rows after id $2 and up to id $3. Returns the last id, null when there are no more, and the ids of the rows that belong to
+        /// tenant $1 or to nobody. Rows without a tenant are from an application version that did not write it.
+        /// </summary>
+        internal const string ReadTenantPage =
+            "SELECT (array_agg(id ORDER BY id DESC))[1], coalesce(array_agg(id) FILTER (WHERE tenant = $1 OR tenant IS NULL), ARRAY[]::uuid[]) "
+            + "FROM (SELECT id, tenant FROM {1} WHERE id > $2 AND id <= $3 ORDER BY id LIMIT $4) AS page";
+
+        /// <summary>Deletes the entries with the ids $1, but skips rows another session has locked: it holds many locks, so it must not wait for one.</summary>
+        internal const string RemoveUnlocked = "DELETE FROM {1} WHERE id IN (SELECT id FROM {1} WHERE id = ANY($1) FOR UPDATE SKIP LOCKED)";
+
+        /// <summary>Deletes the entry with id $1, and waits when another session has locked it. It holds no other lock, so it cannot be part of a deadlock.</summary>
+        internal const string RemoveById = "DELETE FROM {1} WHERE id = $1";
 
         /// <summary>
         /// Deletes at most $2 entries expired at time $1, in id order, skipping rows another session has locked, so compactions and
@@ -280,6 +341,13 @@ internal static class PostgreSqlConstants
 
         /// <summary>The parsed form of <see cref="SourcesMissingFormat"/>.</summary>
         internal static readonly CompositeFormat SourcesMissing = CompositeFormat.Parse(SourcesMissingFormat);
+
+        /// <summary>Composite format for the removal of a tenant from a table without the columns for it: entries table, the statement that adds them.</summary>
+        internal const string TenantsMissingFormat =
+            "No entry was removed: table {0} has no columns for the tenant of an entry. Run: {1}. Or set PgVectorStoreOptions.CreateSchema, connect as the owner of the table, and call again when no long query uses it.";
+
+        /// <summary>The parsed form of <see cref="TenantsMissingFormat"/>.</summary>
+        internal static readonly CompositeFormat TenantsMissing = CompositeFormat.Parse(TenantsMissingFormat);
 
         /// <summary>Composite format for a pgvector that is too old: its version, the minimum.</summary>
         internal const string PgVectorTooOldFormat = "The vector extension is version {0}; the PostgreSQL store needs pgvector {1} or later for iterative index scans. Run ALTER EXTENSION vector UPDATE.";

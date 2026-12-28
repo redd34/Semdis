@@ -35,6 +35,18 @@ public sealed record StoreRecord(
     /// </summary>
     public string? Sources { get; init; }
 
+    /// <summary>
+    /// Gets the <see cref="CacheScope.FingerprintOfTenant"/> of the entry's tenant, or <see langword="null"/> when the provider does not keep it or the record is
+    /// from before it did. Keep it when the provider says that it <c>KeepsTenants</c>.
+    /// </summary>
+    public string? Tenant { get; init; }
+
+    /// <summary>
+    /// Gets other facts about the entry, such as what its answer cost, as one short text of <see cref="SemdisStoreBase"/>, or <see langword="null"/> when there are none.
+    /// Keep the text unchanged, like <see cref="Tenant"/>.
+    /// </summary>
+    public string? Details { get; init; }
+
     /// <summary>The <see cref="ExpiresAt"/> of an entry that never expires: 2^53 - 1, which JSON, Lua and a double all hold exactly.</summary>
     public const long NeverExpires = AbstractionsConstants.Limits.NeverExpires;
 }

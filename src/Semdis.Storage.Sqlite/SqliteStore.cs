@@ -64,6 +64,9 @@ public class SqliteStore : SemdisStoreBase
     }
 
     /// <inheritdoc/>
+    protected override bool KeepsTenants => true;
+
+    /// <inheritdoc/>
     protected override async ValueTask InitializeAsync(CancellationToken cancellationToken)
     {
         using SqliteConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
@@ -139,6 +142,8 @@ public class SqliteStore : SemdisStoreBase
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Question, record.Question);
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Response, record.Response);
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Sources, (object?)record.Sources ?? DBNull.Value);
+            upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Tenant, (object?)record.Tenant ?? DBNull.Value);
+            upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Details, (object?)record.Details ?? DBNull.Value);
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Tags, WriteTags(record.Tags));
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Embedding, BytesOf(record.Embedding.Span));
             upsert.Parameters.AddWithValue(SqliteConstants.Parameters.Expires, record.ExpiresAt);
@@ -266,14 +271,21 @@ public class SqliteStore : SemdisStoreBase
         float[] embedding = [];
         if (withContent)
         {
-            question = reader.GetString(6);
-            response = reader.GetString(7);
-            embedding = VectorOf(reader.GetFieldValue<byte[]>(8));
-            sources = reader.IsDBNull(9) ? null : reader.GetString(9);
+            question = reader.GetString(8);
+            response = reader.GetString(9);
+            embedding = VectorOf(reader.GetFieldValue<byte[]>(10));
+            sources = TextOrNull(reader, 11);
         }
 
-        return new StoreRecord(reader.GetString(0), reader.GetString(1), reader.GetGuid(2), reader.GetInt64(3), question, response, ReadTags(reader.GetString(4)), embedding, reader.GetInt64(5)) { Sources = sources };
+        return new StoreRecord(reader.GetString(0), reader.GetString(1), reader.GetGuid(2), reader.GetInt64(3), question, response, ReadTags(reader.GetString(4)), embedding, reader.GetInt64(5))
+        {
+            Sources = sources,
+            Tenant = TextOrNull(reader, 6),
+            Details = TextOrNull(reader, 7),
+        };
     }
+
+    private static string? TextOrNull(SqliteDataReader reader, int column) => reader.IsDBNull(column) ? null : reader.GetString(column);
 
     private static byte[] BytesOf(ReadOnlySpan<float> vector)
     {

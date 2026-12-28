@@ -183,6 +183,9 @@ internal static class SemdisTestingConstants
         /// <summary>A very long time that moves past every time to live.</summary>
         internal static readonly TimeSpan Forever = TimeSpan.FromDays(3650);
 
+        /// <summary>The input tokens of the usage test: more than 32 bits hold.</summary>
+        internal const long InputTokens = 5_000_000_000;
+
         /// <summary>The entry-count limit of the eviction test.</summary>
         internal const int MaxEntries = 2;
 
@@ -249,6 +252,9 @@ internal static class SemdisTestingConstants
 
         /// <summary>The text of a state that must not be written.</summary>
         internal const string RefusedStateData = "kit  state refused";
+
+        /// <summary>The details of a record, which a provider must return unchanged.</summary>
+        internal const string Details = "kit:details:1,2";
 
         /// <summary>The name of the base method that reads a state.</summary>
         internal const string ReadState = "ReadStateAsync";

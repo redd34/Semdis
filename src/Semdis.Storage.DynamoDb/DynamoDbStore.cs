@@ -85,6 +85,9 @@ public class DynamoDbStore : SemdisStoreBase
     }
 
     /// <inheritdoc/>
+    protected override bool KeepsTenants => true;
+
+    /// <inheritdoc/>
     protected override async ValueTask InitializeAsync(CancellationToken cancellationToken)
     {
         for (int check = 0; check < DynamoDbConstants.Limits.TableChecks; check++)
@@ -417,6 +420,16 @@ public class DynamoDbStore : SemdisStoreBase
             item.Add(DynamoDbConstants.Attributes.Sources, new AttributeValue { S = record.Sources });
         }
 
+        if (record.Tenant is not null)
+        {
+            item.Add(DynamoDbConstants.Attributes.Tenant, new AttributeValue { S = record.Tenant });
+        }
+
+        if (record.Details is not null)
+        {
+            item.Add(DynamoDbConstants.Attributes.Details, new AttributeValue { S = record.Details });
+        }
+
         return item;
     }
 
@@ -432,6 +445,8 @@ public class DynamoDbStore : SemdisStoreBase
         Number(item, DynamoDbConstants.Attributes.ExpiresAt))
     {
         Sources = item.TryGetValue(DynamoDbConstants.Attributes.Sources, out AttributeValue? sources) ? sources.S : null,
+        Tenant = item.TryGetValue(DynamoDbConstants.Attributes.Tenant, out AttributeValue? tenant) ? tenant.S : null,
+        Details = item.TryGetValue(DynamoDbConstants.Attributes.Details, out AttributeValue? details) ? details.S : null,
     };
 
     private async IAsyncEnumerable<StoreRecord> QueryRecordsAsync(string scope, bool withContent, [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -512,6 +527,8 @@ public class DynamoDbStore : SemdisStoreBase
             names.Add(DynamoDbConstants.Expressions.VersionName, DynamoDbConstants.Attributes.Version);
             names.Add(DynamoDbConstants.Expressions.TagsName, DynamoDbConstants.Attributes.Tags);
             names.Add(DynamoDbConstants.Expressions.ExpiresAtName, DynamoDbConstants.Attributes.ExpiresAt);
+            names.Add(DynamoDbConstants.Expressions.TenantName, DynamoDbConstants.Attributes.Tenant);
+            names.Add(DynamoDbConstants.Expressions.DetailsName, DynamoDbConstants.Attributes.Details);
         }
 
         return names;

@@ -97,6 +97,12 @@ internal static class QdrantConstants
         /// <summary>The sources of the answer of a record. Left out when it has none.</summary>
         internal const string Sources = "sources";
 
+        /// <summary>The fingerprint of the tenant of a record.</summary>
+        internal const string Tenant = "tenant";
+
+        /// <summary>The other facts of a record. Left out when it has none.</summary>
+        internal const string Details = "details";
+
         /// <summary>The version of a scope state.</summary>
         internal const string StateVersion = "version";
 

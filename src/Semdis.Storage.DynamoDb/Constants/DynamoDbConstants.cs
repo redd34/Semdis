@@ -100,6 +100,12 @@ internal static class DynamoDbConstants
 
         /// <summary>When a record expires. Not a DynamoDB time to live attribute.</summary>
         internal const string ExpiresAt = "x";
+
+        /// <summary>The fingerprint of a record's tenant.</summary>
+        internal const string Tenant = "tn";
+
+        /// <summary>The other facts of a record. Left out when it has none.</summary>
+        internal const string Details = "dt";
     }
 
     /// <summary>Expressions and their placeholders. Every attribute is named by a placeholder, so no reserved word matters.</summary>
@@ -111,6 +117,8 @@ internal static class DynamoDbConstants
         internal const string EntryIdName = "#i";
         internal const string TagsName = "#t";
         internal const string ExpiresAtName = "#x";
+        internal const string TenantName = "#n";
+        internal const string DetailsName = "#d";
         internal const string PartitionKeyValue = ":p";
         internal const string SortKeyValue = ":s";
         internal const string VersionValue = ":v";
@@ -132,7 +140,7 @@ internal static class DynamoDbConstants
         internal const string RecordsOfCache = "begins_with(#p, :p) AND begins_with(#s, :s)";
 
         /// <summary>A record without its content.</summary>
-        internal const string WithoutContent = "#p, #s, #i, #v, #t, #x";
+        internal const string WithoutContent = "#p, #s, #i, #v, #t, #x, #n, #d";
     }
 
     /// <summary>Exception messages.</summary>

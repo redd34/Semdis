@@ -96,6 +96,28 @@ public abstract partial class SemdisStoreConformanceTests
         Assert.Equal(SemdisTestingConstants.Texts.SecondAnswer, (await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token)).Entry?.Response.Text);
     }
 
+    /// <summary>
+    /// A hit tells what its own answer cost, or nothing when the store does not keep that. It never tells the cost of an answer that was replaced,
+    /// also when nobody said what the new one cost.
+    /// </summary>
+    [Fact]
+    public async Task HitNeverTellsTheUsageOfAnotherAnswer()
+    {
+        ISemdisStore store = CreateStore();
+        CacheScope scope = ScopeFor();
+        var usage = new TokenUsage { InputTokens = SemdisTestingConstants.Limits.InputTokens };
+        foreach (TokenUsage? given in new[] { usage, null, usage with { OutputTokens = 0 } })
+        {
+            await store.StoreAsync(scope, SemdisTestingConstants.Texts.Question, new CachedResponse(SemdisTestingConstants.Texts.Answer).WithUsage(given), Axis(), cancellationToken: Token);
+
+            CacheLookupResult exact = await store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, Token);
+            CacheLookupResult similar = await store.FindSimilarAsync(scope, Axis(), cancellationToken: Token);
+            Assert.True(exact.IsHit);
+            Assert.True(similar.IsHit);
+            Assert.All([exact.Entry.Response.Usage, similar.Entry.Response.Usage], told => Assert.True(told is null || told == given));
+        }
+    }
+
     /// <summary>A semantic lookup returns an entry whose similarity is above the threshold.</summary>
     [Fact]
     public async Task SemanticLookupFindsSimilarEntry()

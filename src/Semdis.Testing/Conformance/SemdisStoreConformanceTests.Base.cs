@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Semdis.Abstractions.Interfaces;
+using Semdis.Abstractions.Scoping;
 using Semdis.Abstractions.Stores;
 using Semdis.Testing.Constants;
 
@@ -113,7 +114,7 @@ public abstract partial class SemdisStoreConformanceTests
         Assert.Equal(nearest.EntryId, top[0].EntryId);
     }
 
-    private static StoreRecord NewRecord(string scope, int key, long version, float cosine = 1f) => new(
+    private StoreRecord NewRecord(string scope, int key, long version, float cosine = 1f) => new(
         scope,
         key.ToString(SemdisTestingConstants.Records.KeyFormat, CultureInfo.InvariantCulture),
         Guid.CreateVersion7(),
@@ -122,7 +123,12 @@ public abstract partial class SemdisStoreConformanceTests
         SemdisTestingConstants.Texts.Answer,
         [SemdisTestingConstants.Texts.TagRefunds, SemdisTestingConstants.Texts.TagShipping],
         VectorAt(cosine),
-        StoreRecord.NeverExpires);
+        StoreRecord.NeverExpires)
+    {
+        // Only a store that can remove a tenant has to keep these.
+        Tenant = KeepsTenants ? CacheScope.FingerprintOfTenant(SemdisTestingConstants.Scopes.TenantA) : null,
+        Details = KeepsTenants ? SemdisTestingConstants.Records.Details : null,
+    };
 
     private static void AssertSame(StoreRecord expected, StoreRecord? actual)
     {
@@ -150,6 +156,8 @@ public abstract partial class SemdisStoreConformanceTests
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = SemdisTestingConstants.Records.SearchRecords)]
     private static extern ValueTask<IReadOnlyList<StoreRecord>> SearchRecordsAsync(
         SemdisStoreBase store, string scope, ReadOnlyMemory<float> embedding, long minScopeVersion, long now, int limit, CancellationToken cancellationToken);
+
+    private bool KeepsTenants => Factory.Capabilities.HasFlag(StoreCapabilities.TenantRemoval);
 
     private async Task<SemdisStoreBase> OpenStoreBaseAsync()
     {

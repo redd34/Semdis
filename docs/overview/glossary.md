@@ -34,7 +34,7 @@
 | **ExpectedScopeVersion** | An option on `CacheEntryOptions`. If the scope was invalidated since the token was read, `TryStoreAsync` returns `RejectedStaleScope` and nothing is stored. This stops a late model answer from reviving cleared data. | `src/Semdis.Abstractions/Caching/CacheEntryOptions.cs` |
 | **Version floor** | `_versionFloor` in `InMemoryStore`: the lowest version a new or recreated partition may start at. Invalidated or dropped scopes are normally remembered one by one in `_absentVersions`; the floor is raised only when that bounded record is full or a tenant is removed, so old tokens can never become valid again. Engine bookkeeping. | `src/Semdis.InMemory/InMemoryStore.cs` |
 | **InvalidateScope / RemoveScope** | Remove every entry of a scope and invalidate stores still in flight (`InvalidateScopeAsync` on the handle, `RemoveScopeAsync` on the store). | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
-| **RemoveTenant** | Remove every entry of a tenant, over all its scopes, and refuse stores still in flight (`RemoveTenantAsync` on the cache and the store). Only the in-memory store supports it today. | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
+| **RemoveTenant** | Remove every entry of a tenant, over all its scopes, and refuse stores still in flight (`RemoveTenantAsync` on the cache and the store). Every store in this repository supports it. | `src/Semdis.Abstractions/Interfaces/ISemdisStore.cs` |
 
 ## Entries and storage
 

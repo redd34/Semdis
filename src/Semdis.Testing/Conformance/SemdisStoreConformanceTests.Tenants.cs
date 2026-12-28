@@ -37,8 +37,9 @@ public abstract partial class SemdisStoreConformanceTests
         Assert.Equal(otherVersion, await store.GetScopeVersionAsync(other, Token));
         Assert.Equal(1, (await store.GetStatsAsync(Token)).EntryCount);
 
-        // The tenant can go on using the cache.
+        // The tenant can go on using the cache, also after a cleanup.
         await PutAsync(store, erased[0], SemdisTestingConstants.Texts.Question, Axis());
+        await store.CompactAsync(Token);
         Assert.True((await store.FindExactAsync(erased[0], SemdisTestingConstants.Texts.Question, Token)).IsHit);
     }
 

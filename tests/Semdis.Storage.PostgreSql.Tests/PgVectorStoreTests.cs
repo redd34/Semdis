@@ -413,15 +413,15 @@ public sealed partial class PgVectorStoreTests(PostgresFixture database)
         Assert.Throws<ArgumentNullException>(() => new PgVectorStoreFactory(null!));
         Assert.Throws<ArgumentNullException>(() => new PgVectorStore(null!, Context("test", Dimensions)));
         Assert.Equal(
-            StoreCapabilities.Baseline | StoreCapabilities.Tags | StoreCapabilities.TimeToLive | StoreCapabilities.Sources,
+            StoreCapabilities.Baseline | StoreCapabilities.Tags | StoreCapabilities.TimeToLive | StoreCapabilities.Sources | StoreCapabilities.TenantRemoval,
             new PgVectorStoreFactory(NpgsqlDataSource.Create("Host=localhost")).Capabilities);
     }
 
-    private static CacheScope ScopeFor(string tenant, int dimensions = Dimensions) => new()
+    private static CacheScope ScopeFor(string tenant, int dimensions = Dimensions, string revision = "kb-1") => new()
     {
         TenantId = tenant,
         AuthorizationScope = "role:customer",
-        KnowledgeRevision = "kb-1",
+        KnowledgeRevision = revision,
         RequestContext = "test:v1",
         EmbeddingModel = "test-model",
         EmbeddingDimensions = dimensions,

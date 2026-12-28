@@ -141,6 +141,12 @@ internal static class MongoDbConstants
         /// <summary>The expiry, in microseconds since 1970 UTC.</summary>
         internal const string ExpiresAt = "x";
 
+        /// <summary>The fingerprint of a record's tenant.</summary>
+        internal const string Tenant = "tn";
+
+        /// <summary>The other facts of a record. Left out when it has none.</summary>
+        internal const string Details = "dt";
+
         /// <summary>The data of a state.</summary>
         internal const string Data = "d";
     }

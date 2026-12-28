@@ -71,7 +71,7 @@ The stores from 2 to 7 are built on `SemdisStoreBase` ([ADR 0021](decisions/0021
 | Embedding model evaluation guide | How to choose similarity thresholds with a real embedding model, with a way to measure them. See [choosing a threshold](guides/choosing-a-threshold.md) and `eval/Semdis.Eval`. | DONE |
 | Single-flight misses | `ShareConcurrentMisses` lets concurrent identical `GetOrCreateAsync` misses share one model call, within one process. The chat middleware is not covered. See [hosting and DI](components/hosting-and-di/README.md#sharing-concurrent-misses) and [ADR 0024](decisions/0024-shared-misses-belong-to-all-their-callers.md). | DONE |
 | Per-tenant eviction fairness | `Limits:MaxTenantShare` makes a tenant over its share of the in-memory store evict its own entries. It is a cap, not a reservation. See [the share of a tenant](components/cache-engine/README.md#the-share-of-a-tenant) and [ADR 0030](decisions/0030-a-tenant-share-is-a-cap-not-a-reservation.md). | DONE |
-| Erase a tenant | `RemoveTenantAsync` removes every cached answer of a tenant ([ADR 0032](decisions/0032-erasing-a-tenant-refuses-first-and-deletes-after.md)). The in-memory store does it. The database stores do not yet. | IN PROGRESS |
+| Erase a tenant | `RemoveTenantAsync` removes every cached answer of a tenant ([ADR 0032](decisions/0032-erasing-a-tenant-refuses-first-and-deletes-after.md)). Every store in this repository does it. See [erase a tenant](guides/privacy-and-isolation.md#erase-a-tenant). | DONE |
 | Serve mode follow-ups | A staleness policy for served hits and token-savings metrics for served chat hits ([ADR 0012](decisions/0012-serve-mode.md)). | PLANNED |
 
 ## Open decisions

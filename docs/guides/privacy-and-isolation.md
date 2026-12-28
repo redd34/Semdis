@@ -67,13 +67,17 @@ foreach (string name in caches.Names)   // caches is the ISemdisCacheProvider
 }
 ```
 
-- **Only the in-memory store supports it today.** With PostgreSQL, Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB or SQLite the call throws `NotSupportedException` and removes nothing. There, set a time to live, keep personal answers out of the cache, and know that dropping everything means clearing the tables of the cache while no process uses it.
-- **Call it in every process.** Each process has its own in-memory cache.
+- **Every store in this repository supports it.** A store of your own throws `NotSupportedException` until you add it.
+- **The first call after an upgrade can also delete entries of other tenants.** An entry that an earlier version wrote to a database does not say whose it is. Every call deletes all such entries, whoever they belong to, because keeping one could mean keeping an answer of the tenant. The other tenants only lose cached answers, which are computed again.
+- **Upgrade every instance first.** An instance of an earlier version does not know about the removal, so it can still store an answer of the tenant afterwards. If you called it while one was running, call it again when the last one has stopped.
+- **PostgreSQL needs two new columns in a table of an earlier version.** The store adds them by itself if it may; otherwise the call fails with the statement to run, and nothing is removed. See [removing a tenant](../extending/storage-providers.md#removing-a-tenant).
+- **In memory, call it in every process.** Each process has its own in-memory cache. A database is shared, so one call is enough.
+- **With a database it reads the whole cache** to find the entries of the tenant. It is not a call for the path of a request.
 - **Pass the id exactly as your scopes have it.** If you [key your tenant ids](#hide-tenant-ids-from-someone-who-reads-the-database), pass the keyed id. `0` means that nothing was found, and that is also the answer to a wrong id.
 - **A chat request that has only just begun can still be stored.** The chat middleware refuses a late answer once it has read the scope version, which it does right after your scope resolver. In Observe mode, the default, the model call starts at the same time as the resolver. To be sure, stop the traffic of the tenant first, or call it again when those requests have ended.
 - **Answers you compute yourself** and store with `SetAsync` after the call are stored, unless you pass the scope version you read before you computed them ([late-write protection](../components/abstractions/README.md#late-write-protection-in-practice)).
-- **If it throws, call it again.** A part of the answers can be gone and the rest can still be read.
-- It does not reach copies outside the cache, such as your logs or your provider's. The tenant id itself can stay in the memory of the process until it restarts.
+- **If it throws, call it again.** A part of the answers can be gone and the rest can still be read. Entries can also stay in the database without anyone being able to read them.
+- It does not reach copies outside the cache, such as your logs, your provider's or the backups of your database. A restored backup brings the answers back. The tenant id itself can stay in the memory of the process until it restarts.
 - There is no such call for one user. Give personal answers a scope of their own, or do not cache them.
 
 The reasons are in [ADR 0032](../decisions/0032-erasing-a-tenant-refuses-first-and-deletes-after.md).
@@ -111,14 +115,16 @@ Where the data lives depends on the store. Semdis encrypts nothing itself.
 | Tags | Plain text | Used to remove groups of entries. A tag the cache adds for a source holds an unkeyed hash of its id. |
 | Sources of the answer | Plain text | Only when `Sources:Save` is set, and only the parts it names. See [below](#sources-of-answers). |
 | The vector | Floats | An embedding can leak some meaning of the text. Treat it like the text. |
-| The scope | In memory: plain strings on the entry. A database store: only the fingerprint below | Four strings plus the model and dimensions. |
+| The scope | In memory: plain strings on the entry. A database store: only the fingerprints below | Four strings plus the model and dimensions. |
+| The tenant | In memory: plain text. A database store that can erase a tenant: a SHA-256 hash of the tenant id | Also **unkeyed**, and easier to guess than the scope fingerprint, because it covers one value only. The hash of an erased tenant stays in the database with its version. |
+| Token usage of the answer | Two numbers | Only when you set it. |
 | Scope fingerprint | SHA-256 hash | An **unkeyed** hash: anyone who can read it can try guesses. A low-entropy value such as a tenant id `1` or `acme` can be recovered by guessing. Do not treat the fingerprint as secret. You can [key the fields yourself](#hide-tenant-ids-from-someone-who-reads-the-database). |
 
 Logs, metrics and traces do not include question text, vectors, credentials, tenant ids or fingerprint values by default. If you set `CaptureText = true` in the chat options, a truncated question is added to the outcome, one activity tag and a debug log. After a hit, the outcome also carries the cached question that matched (`MatchedQuestion`): an earlier request from the same scope, so possibly another user's words. Semdis puts that one on the outcome only. Leave it off in production. Details: [telemetry](../components/telemetry/README.md) and [chat middleware](../components/chat-middleware/README.md).
 
 ## Hide tenant ids from someone who reads the database
 
-A database store holds the fingerprint of a scope, not its fields. But anyone who can read a fingerprint can test guesses against it. If that matters to you, key the tenant id before you give it to Semdis. The scope fields are opaque strings, so Semdis does not need to know:
+A database store holds the fingerprint of a scope and a hash of the tenant id, not the fields. But anyone who can read a fingerprint can test guesses against it. If that matters to you, key the tenant id before you give it to Semdis. The scope fields are opaque strings, so Semdis does not need to know:
 
 ```csharp
 using System.Security.Cryptography;
@@ -142,7 +148,7 @@ public sealed class KeyedScopes(byte[] key)   // 32 random bytes from your secre
 
 In the chat middleware, do the same in your scope resolver, with the values you pass to `ChatScopeResolution.Resolved`.
 
-- **It protects** the scope fields from someone who can read the database or a backup but does not have the key. The fingerprint covers all fields together, so for the database one keyed field is enough. Key the others too if they are easy to guess and you do not want them as plain text in the memory of the process.
+- **It protects** the scope fields from someone who can read the database or a backup but does not have the key. The fingerprint covers all fields together, and the hash of the tenant covers only that id, so for the database it is enough to key the tenant id. Key the others too if they are easy to guess and you do not want them as plain text in the memory of the process.
 - **It does not protect** questions, answers, tags, sources or vectors, which may name the tenant. It also does not hide which entries belong together, or anything from someone who has the key.
 - **Remove a tenant by its keyed id.** `RemoveTenantAsync(Keyed(tenantId))` finds its answers. The plain id finds nothing and returns `0`.
 - **Use the same key in every process** that shares the store. Processes with different keys do not see each other's entries, and an invalidation in one does not reach the entries of the other.

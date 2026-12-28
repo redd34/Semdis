@@ -76,14 +76,8 @@ public abstract partial class SemdisStoreBase
                 continue;
             }
 
-            // A state read once is enough: what it hides stays hidden, because floor and marks only rise.
-            if (!ledgers.TryGetValue(record.Scope, out Ledger? ledger))
-            {
-                ledger = Ledger.Read(await ReadStateAsync(record.Scope, cancellationToken).ConfigureAwait(false));
-                ledgers.Add(record.Scope, ledger);
-            }
-
-            if (!ledger.Shows(record))
+            if (!(await LedgerOfAsync(record.Scope).ConfigureAwait(false)).Shows(record)
+                || (KeepsTenants && record.Tenant is not null && !ShowsTenant(await LedgerOfAsync(record.Tenant).ConfigureAwait(false), record)))
             {
                 await CollectAsync(garbage, record, cancellationToken).ConfigureAwait(false);
             }
@@ -95,6 +89,19 @@ public abstract partial class SemdisStoreBase
         }
 
         return expired;
+
+        // A state read once is enough: what it hides stays hidden, because floor and marks only rise. The fingerprints of scopes and
+        // tenants are never equal, so one dictionary holds both.
+        async ValueTask<Ledger> LedgerOfAsync(string fingerprint)
+        {
+            if (!ledgers.TryGetValue(fingerprint, out Ledger? ledger))
+            {
+                ledger = Ledger.Read(await ReadStateAsync(fingerprint, cancellationToken).ConfigureAwait(false));
+                ledgers.Add(fingerprint, ledger);
+            }
+
+            return ledger;
+        }
     }
 
     // Writes the new state of an invalidation: of one tag, of one entry, or of the whole scope when both are null. Returns null,

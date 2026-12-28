@@ -21,7 +21,8 @@ namespace Semdis.Abstractions.Stores;
 /// <para>
 /// For each scope the database holds one state, changed only by compare-and-swap, and at most one record per exact-match key. Each
 /// record carries the scope version its writer read. An invalidation is one write of the state, so it is atomic and survives a
-/// crash; the records it hides are deleted afterwards, and every read checks them against the state.
+/// crash; the records it hides are deleted afterwards, and every read checks them against the state. A tenant that was removed has
+/// such a state too, under <see cref="CacheScope.FingerprintOfTenant"/> in place of the scope fingerprint, when the provider <see cref="KeepsTenants"/>.
 /// </para>
 /// <para>
 /// A provider keeps the states and records of each cache apart (<see cref="StoreCreationContext.CacheName"/>): every operation
@@ -108,7 +109,10 @@ public abstract partial class SemdisStoreBase : ISemdisStore
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(scope);
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
-        return Ledger.VersionOf(await ReadStateAsync(scope.Fingerprint, cancellationToken).ConfigureAwait(false));
+        (StoreScopeState? ofScope, StoreScopeState? ofTenant) = await ReadStatesAsync(scope, cancellationToken).ConfigureAwait(false);
+
+        // Both versions only rise, so the sum is the same only when neither moved.
+        return Ledger.VersionOf(ofScope) + Ledger.VersionOf(ofTenant);
     }
 
     /// <summary>
@@ -120,7 +124,7 @@ public abstract partial class SemdisStoreBase : ISemdisStore
     protected virtual ValueTask InitializeAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
     /// <summary>
-    /// Reads the state of a scope. The read MUST be linearizable: it returns what the last <see cref="TryWriteStateAsync"/> that
+    /// Reads the state of a scope, or of a tenant, whose fingerprint is then given as the scope. The read MUST be linearizable: it returns what the last <see cref="TryWriteStateAsync"/> that
     /// completed before this call wrote, or something newer. An older state can make an invalidated answer readable again.
     /// </summary>
     /// <param name="scope">The scope fingerprint.</param>
@@ -228,10 +232,14 @@ public abstract partial class SemdisStoreBase : ISemdisStore
     {
         if (_settings.KeepSources || record.Sources is null)
         {
-            return CachedResponse.TryRestore(record.Response, record.Sources, out response);
+            _ = CachedResponse.TryRestore(record.Response, record.Sources, out response);
+        }
+        else
+        {
+            response = record.Response.Length > 0 ? new CachedResponse(record.Response) : null;
         }
 
-        response = record.Response.Length > 0 ? new CachedResponse(record.Response) : null;
+        response = response?.WithUsage(RecordDetails.Read(record).Usage);
         return response is not null;
     }
 
@@ -299,17 +307,29 @@ public abstract partial class SemdisStoreBase : ISemdisStore
 
         var record = new StoreRecord(scope.Fingerprint, key, Guid.CreateVersion7(now), ScopeVersion: 0, question, response.Text, tags, vector, expiresAt) { Sources = response.SerializeSources() };
         CacheEntry entry = EntryOf(scope, record, response);
-        long version = Ledger.VersionOf(await ReadStateAsync(record.Scope, cancellationToken).ConfigureAwait(false));
+        (StoreScopeState? ofScope, StoreScopeState? ofTenant) = await ReadStatesAsync(scope, cancellationToken).ConfigureAwait(false);
+        long scopeVersion = Ledger.VersionOf(ofScope);
+        long tenantVersion = Ledger.VersionOf(ofTenant);
 
         // Checked before the write: a rejected entry changes nothing.
-        if (options?.ExpectedScopeVersion is { } expected && expected != version)
+        if (options?.ExpectedScopeVersion is { } expected && expected != scopeVersion + tenantVersion)
         {
             return StoreResult.RejectedStaleScope();
         }
 
+        record = record with { ScopeVersion = scopeVersion };
+        if (KeepsTenants)
+        {
+            record = record with
+            {
+                Tenant = CacheScope.FingerprintOfTenant(scope.TenantId),
+                Details = new RecordDetails(tenantVersion, response.Usage).Write(),
+            };
+        }
+
         // Written once, and nothing is read after it: whatever invalidates this version later hides the record on every read.
         // A second write under a newer version could bring back an answer that was removed after the first one was applied.
-        StoreWriteOutcome outcome = await WriteRecordAsync(record with { ScopeVersion = version }, cancellationToken).ConfigureAwait(false);
+        StoreWriteOutcome outcome = await WriteRecordAsync(record, cancellationToken).ConfigureAwait(false);
         return outcome switch
         {
             StoreWriteOutcome.Replaced => StoreResult.Replaced(entry),

@@ -16,7 +16,7 @@ public class SqliteStoreFactory(string connectionString) : SemdisStoreFactoryBas
 
     /// <inheritdoc/>
     /// <remarks>No size limits (use time to live and <c>CompactAsync</c>) and no in-memory component overrides.</remarks>
-    public override StoreCapabilities Capabilities => StoreCapabilities.Baseline | StoreCapabilities.Tags | StoreCapabilities.TimeToLive | StoreCapabilities.Sources;
+    public override StoreCapabilities Capabilities => StoreCapabilities.Baseline | StoreCapabilities.Tags | StoreCapabilities.TimeToLive | StoreCapabilities.Sources | StoreCapabilities.TenantRemoval;
 
     /// <inheritdoc/>
     protected override ISemdisStore CreateStore(StoreCreationContext context) => new SqliteStore(_connectionString, context);
