@@ -466,11 +466,11 @@ a vector index returns, so a faulty index causes a miss, not a wrong or expired 
 `InMemoryStore` is the engine underneath, for callers that manage embeddings themselves. It has two APIs
 over the same engine:
 
-- **Its own synchronous, span-based methods** (`Store`, `TryStore`, `FindExact`, `FindSimilar`,
+- **Its own synchronous, span-based methods** (`Store`, `TryStore`, `FindExact`, `FindSimilar`, `FindCandidates`,
   `GetScopeVersion`, `Remove`, `RemoveScope`, `RemoveTenant`, `RemoveByTag`, `Compact`, plus the `Count` and
-  `EstimatedBytes` properties). They allocate nothing on the hot paths.
+  `EstimatedBytes` properties). They allocate nothing on the hot paths; `FindCandidates` allocates the list it returns.
 - **The asynchronous `ISemdisStore` contract** (`StoreAsync`, `TryStoreAsync`, `FindExactAsync`,
-  `FindSimilarAsync`, `GetScopeVersionAsync`, `RemoveAsync`, `RemoveScopeAsync`, `RemoveTenantAsync`,
+  `FindSimilarAsync`, `FindCandidatesAsync`, `GetScopeVersionAsync`, `RemoveAsync`, `RemoveScopeAsync`, `RemoveTenantAsync`,
   `RemoveByTagAsync`, `CompactAsync`, `GetStatsAsync`). It takes a `ReadOnlyMemory<float>` and a `CancellationToken`, and for
   this store each call completes synchronously. Use it when your code works against `ISemdisStore`, for
   example to swap in a database store later.

@@ -30,7 +30,18 @@ public abstract partial class SemdisStoreBase
     }
 
     /// <inheritdoc/>
-    public async ValueTask<CacheLookupResult> FindSimilarAsync(CacheScope scope, ReadOnlyMemory<float> embedding, float? threshold = null, CancellationToken cancellationToken = default)
+    public async ValueTask<CacheLookupResult> FindSimilarAsync(CacheScope scope, ReadOnlyMemory<float> embedding, float? threshold = null, CancellationToken cancellationToken = default) =>
+        await SearchAsync(scope, embedding, count: 1, threshold, cancellationToken).ConfigureAwait(false) is [CacheLookupResult best] ? best : CacheLookupResult.Miss;
+
+    /// <inheritdoc/>
+    public async ValueTask<IReadOnlyList<CacheLookupResult>> FindCandidatesAsync(CacheScope scope, ReadOnlyMemory<float> embedding, int count, float? threshold = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        return await SearchAsync(scope, embedding, count, threshold, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The nearest entries that a lookup may return, best first and at most count of them.
+    private async ValueTask<List<CacheLookupResult>> SearchAsync(CacheScope scope, ReadOnlyMemory<float> embedding, int count, float? threshold, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(scope);
@@ -45,10 +56,12 @@ public abstract partial class SemdisStoreBase
         long now = Now();
         long floor = 0;
 
-        // The nearest records may be hidden ones that are not deleted yet, so ask for more until one can be read.
-        int limit = AbstractionsConstants.Store.FirstSearchLimit;
+        // The nearest records may be hidden ones that are not deleted yet, so ask for more until enough can be read.
+        int limit = Math.Min(count, AbstractionsConstants.Store.MaxFirstSearchLimit);
         while (true)
         {
+            // A larger search returns the earlier records again, so every round starts a new list.
+            var found = new List<CacheLookupResult>();
             IReadOnlyList<StoreRecord> records = await SearchRecordsAsync(scope.Fingerprint, query, floor, now, limit, cancellationToken).ConfigureAwait(false);
             float lowest = float.PositiveInfinity;
             var matches = new List<(StoreRecord Record, float Score)>();
@@ -74,7 +87,11 @@ public abstract partial class SemdisStoreBase
                 {
                     if (ledger.Shows(record) && ShowsTenant(tenant, record) && TryRestore(record, out CachedResponse? response))
                     {
-                        return CacheLookupResult.SemanticHit(EntryOf(scope, record, response), Similarity(score));
+                        found.Add(CacheLookupResult.SemanticHit(EntryOf(scope, record, response), Similarity(score)));
+                        if (found.Count == count)
+                        {
+                            return found;
+                        }
                     }
                 }
             }
@@ -82,10 +99,12 @@ public abstract partial class SemdisStoreBase
             // Fewer than asked for, or more, means that these were all there are.
             if (records.Count != limit || lowest < minimum - AbstractionsConstants.Store.SearchScoreSlack)
             {
-                return CacheLookupResult.Miss;
+                return found;
             }
 
-            limit = (int)Math.Min((long)limit * AbstractionsConstants.Store.SearchLimitGrowth, int.MaxValue);
+            // The first search can ask for fewer than count, so go up to count before going past it: with nothing hidden that is enough.
+            long larger = (long)limit * AbstractionsConstants.Store.SearchLimitGrowth;
+            limit = (int)Math.Min(larger, limit < count ? count : int.MaxValue);
         }
     }
 

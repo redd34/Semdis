@@ -14,6 +14,8 @@ public sealed class DynamoDbConformanceTests(DynamoDbFixture database) : SemdisS
 
     protected override bool SharesDataBetweenStores => true;
 
+    protected override bool FindsSeveralCandidates => true;
+
     public override ISemdisStoreFactory CreateFactory()
     {
         database.RequireDatabase();

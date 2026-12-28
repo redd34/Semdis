@@ -91,7 +91,9 @@ public sealed class SourceGuardStoreTests
 
         CacheLookupResult exact = await stricter.FindExactAsync(s_scope, Question, Ct);
         CacheLookupResult similar = await stricter.FindSimilarAsync(s_scope, s_vector, cancellationToken: Ct);
+        CacheLookupResult candidate = Assert.Single(await stricter.FindCandidatesAsync(s_scope, s_vector, 3, cancellationToken: Ct));
 
+        Assert.Equal(expected, Parts(Assert.Single(candidate.Entry!.Response.Sources)));
         Assert.Equal(expected, Parts(Assert.Single(exact.Entry!.Response.Sources)));
         Assert.Equal(expected, Parts(Assert.Single(similar.Entry!.Response.Sources)));
         Assert.Equal((CacheMatchKind.Exact, CacheMatchKind.Semantic), (exact.MatchKind, similar.MatchKind));
@@ -105,6 +107,7 @@ public sealed class SourceGuardStoreTests
         SourceGuardStore none = Guard(SemdisSourceContent.None);
 
         Assert.False((await none.FindExactAsync(s_scope, Question, Ct)).IsHit);
+        Assert.Empty(await none.FindCandidatesAsync(s_scope, s_vector, 3, cancellationToken: Ct));
         await Assert.ThrowsAsync<CacheEntryRefusedException>(async () => await none.TryStoreAsync(s_scope, "other", new CachedResponse([Full()]), s_vector, cancellationToken: Ct));
     }
 

@@ -8,6 +8,8 @@ namespace Semdis.Testing.Tests;
 /// <summary>Runs the conformance kit against a guarded store: the guard must not change how a store behaves for what the cache saves.</summary>
 public sealed class SourceGuardStoreConformanceTests : SemdisStoreConformanceTests
 {
+    protected override bool FindsSeveralCandidates => true;
+
     public override ISemdisStoreFactory CreateFactory() => new GuardedFactory();
 
     private sealed class GuardedFactory : SemdisStoreFactoryBase

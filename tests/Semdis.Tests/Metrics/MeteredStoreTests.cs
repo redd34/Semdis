@@ -69,6 +69,21 @@ public sealed class MeteredStoreTests : IDisposable
             _metrics.SeriesOf(Name));
     }
 
+    // A caller can lower the threshold to see near misses. They must not raise the hit rate.
+    [Theory]
+    [InlineData(0.9f, "hit")]
+    [InlineData(0.89f, "miss")]
+    public async Task Candidates_Are_One_Semantic_Lookup_And_A_Near_Miss_Is_No_Hit(float similarity, string result)
+    {
+        _inner.LookupResult = CacheLookupResult.SemanticHit(StubStore.Entry, similarity);
+
+        Assert.Single(await Store.FindCandidatesAsync(s_scope, new float[2], 3, 0.5f, Ct));
+
+        Assert.Equal(
+            [$"semdis.cache.lookup.duration semdis.stage=semantic;semdis.result={result}; 1", $"semdis.cache.lookups semdis.stage=semantic;semdis.result={result}; 1"],
+            _metrics.SeriesOf(Name));
+    }
+
     [Fact]
     public async Task The_Limit_An_Answer_Is_Over_Is_Counted()
     {

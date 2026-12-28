@@ -11,6 +11,8 @@ public sealed class RedisConformanceTests(RedisFixture redis) : SemdisStoreConfo
 {
     protected override bool SharesDataBetweenStores => true;
 
+    protected override bool FindsSeveralCandidates => true;
+
     public override ISemdisStoreFactory CreateFactory()
     {
         redis.RequireServer();

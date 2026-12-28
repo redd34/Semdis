@@ -113,10 +113,10 @@ internal static class AbstractionsConstants
         /// <summary>The most records one delete call is given.</summary>
         internal const int DeleteBatch = 100;
 
-        /// <summary>The number of records a semantic lookup asks for first.</summary>
-        internal const int FirstSearchLimit = 1;
+        /// <summary>The most records the first search of a semantic lookup asks for, so that a huge count never reaches the database.</summary>
+        internal const int MaxFirstSearchLimit = 64;
 
-        /// <summary>The factor the number grows by when every record asked for is hidden.</summary>
+        /// <summary>The factor the number grows by when the search found too few that can be read.</summary>
         internal const int SearchLimitGrowth = 8;
 
         /// <summary>How far below the threshold a database's lowest score may be while the lookup still asks for more records.</summary>

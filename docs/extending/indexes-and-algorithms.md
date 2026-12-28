@@ -34,6 +34,7 @@ With 29,000 real questions both take about the same time, 0.2 to 0.4 ms. With 10
 | `int RemoveAt(int slot)` | Remove with **swap-with-last**: the last vector moves into `slot`. Return the old slot of the moved vector, or -1 when none moved. The store depends on this. |
 | `void Clear()` | Drop everything. |
 | `bool TryFindBest(ReadOnlySpan<float> query, float queryNorm, float minScore, ReadOnlySpan<long> expiresAtTimestamps, long now, out VectorMatch best)` | Find the single best live slot with a score of at least `minScore`. `VectorMatch` is `(int Slot, float Score)`. |
+| `int FindBest(ReadOnlySpan<float> query, float queryNorm, float minScore, ReadOnlySpan<long> expiresAtTimestamps, long now, Span<VectorMatch> best)` | Find up to `best.Length` different live slots, best first, and return how many. Optional: the default calls `TryFindBest` again for each one, with the slots already found marked as expired. Implement it if your index can find several in one search. |
 
 Rules the store relies on (from the XML docs and `tests/Semdis.InMemory.Tests`):
 
@@ -42,7 +43,7 @@ Rules the store relies on (from the XML docs and `tests/Semdis.InMemory.Tests`):
 - **Skip expired slots.** A slot is expired when `now >= expiresAtTimestamps[slot]`. `long.MaxValue` means never expires.
 - **Vectors are unit length; the query is not.** Divide a raw dot product by `queryNorm` to get cosine.
 - **Return a cosine-like score in [-1, 1].** Scores within 1e-5 of 1 are snapped to 1 (`InMemoryConstants.Scoring.NearIdenticalTolerance`).
-- **Single best only.** There is no top-k and no tag filter.
+- **No tag filter.** A search sees every live slot of the scope.
 - **The store does not trust you.** A slot out of range, an expired entry, a NaN or a score under the threshold is treated as a miss.
 - **No async, no persistence.**
 
@@ -196,7 +197,7 @@ Constraints that apply to all of them (from the contract above):
 1. One index per scope partition, created by your factory. Many small scopes means many small indexes. Make small indexes cheap, for example fall back to a flat scan below a size limit.
 2. Slots are dense. If your structure uses its own ids, keep a map and honour swap-remove.
 3. Return only live results. Check `expiresAtTimestamps[slot]` and keep searching if the best candidate is expired.
-4. Only one result. If your algorithm finds top-k internally, re-rank and return the best.
+4. `TryFindBest` returns one result. If your algorithm finds top-k internally, re-rank and return the best, and implement `FindBest` to return them all.
 5. Keep memory in mind: the in-memory size budget (`ISizeEstimator`) counts the entry, not your index structure. Return what your index adds per vector from `EstimateBytesPerVector`, so the budget sees it.
 6. Add tests in the style of `tests/Semdis.InMemory.Tests` (`EngineHardeningTests` covers misbehaving indexes): a result with a bad slot, an expired entry and a result below the threshold must each be a miss.
 
@@ -210,7 +211,7 @@ For an exact index, copy `tests/Semdis.InMemory.Tests/TwoStepIndexEquivalenceTes
 bool Accept(in MatchCandidate candidate);
 ```
 
-`MatchCandidate` is a `readonly ref struct` with `Query` (the query vector span), `Entry` (the winning `CacheEntry`) and `Score`. The store calls it **once, on the winner only**, while the scope read lock is held. If you reject, the result is a miss; the store does not try the second-best.
+`MatchCandidate` is a `readonly ref struct` with `Query` (the query vector span), `Entry` (the winning `CacheEntry`) and `Score`. The store calls it **once, on the winner only**, while the scope read lock is held. If you reject, the result is a miss; the store does not try the second-best. A caller that asks for several candidates (`FindCandidatesAsync`) gets each entry found checked, without those you reject.
 
 ```csharp
 using Semdis.Abstractions.Interfaces;
@@ -227,7 +228,7 @@ public class StrictTagGuard(float minScoreForUntagged) : IMatchGuard
 
 Rules: fast, thread-safe, no calls back into the store, and any lock you take must be a leaf lock.
 
-> **PLANNED - not built yet:** a hybrid lexical guard (also require shared keywords, numbers or names between the question and the cached question) would stop "How do I cancel my order?" matching "How do I cancel my subscription?" when the embedding score is high but the nouns differ. **It cannot be written on today's signature.** The guard sees the cached entry's `Question`, but not the *query text*: `ISemdisStore.FindSimilar(scope, embedding[, threshold])` takes only a vector. Two designs are possible and neither is decided: (a) pass the query text through `FindSimilar` and `MatchCandidate`, which changes `ISemdisStore` and every provider; (b) add a separate "re-rank" step in the facade before the store result is returned, which keeps the store contract stable. Also note the guard vetoes but cannot promote the second-best candidate.
+> **PLANNED - not built yet:** a hybrid lexical guard (also require shared keywords, numbers or names between the question and the cached question) would stop "How do I cancel my order?" matching "How do I cancel my subscription?" when the embedding score is high but the nouns differ. **It cannot be written on today's signature.** The guard sees the cached entry's `Question`, but not the *query text*: `ISemdisStore.FindSimilar(scope, embedding[, threshold])` takes only a vector. Two designs are possible and neither is decided: (a) pass the query text through `FindSimilar` and `MatchCandidate`, which changes `ISemdisStore` and every provider; (b) add a separate "re-rank" step in the facade before the store result is returned, which keeps the store contract stable. The second one can now build on `FindCandidatesAsync`, which returns the second-best too.
 
 ## Sparse and lexical retrieval (PLANNED)
 

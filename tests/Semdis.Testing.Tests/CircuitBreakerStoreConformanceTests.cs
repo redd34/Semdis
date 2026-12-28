@@ -9,6 +9,8 @@ namespace Semdis.Testing.Tests;
 /// <summary>Runs the conformance kit against a store behind a circuit breaker: a healthy store must behave the same with one.</summary>
 public sealed class CircuitBreakerStoreConformanceTests : SemdisStoreConformanceTests
 {
+    protected override bool FindsSeveralCandidates => true;
+
     public override ISemdisStoreFactory CreateFactory() => new BreakerFactory();
 
     private sealed class BreakerFactory : SemdisStoreFactoryBase

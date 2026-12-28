@@ -388,6 +388,21 @@ public sealed class SemdisStoreBaseTests
 
         // The default search reads the whole scope, so it must do that once however many records are hidden.
         Assert.Equal(1, _database.CallsOf(SampleOperation.ListRecords) - listings);
+        Assert.Equal(live.Id, Assert.Single(await _store.FindCandidatesAsync(s_scope, Axis(), 3, cancellationToken: Ct)).Entry?.Id);
+    }
+
+    [Fact]
+    public async Task ACountAboveTheFirstSearchIsAskedForBeforeMoreThanThat()
+    {
+        var limited = new LimitedStore(_database, s_context);
+        for (int i = 0; i < 70; i++)
+        {
+            await Put(Question + i, "live");
+        }
+
+        Assert.Equal(65, (await limited.FindCandidatesAsync(s_scope, Axis(), 65, cancellationToken: Ct)).Count);
+
+        Assert.Equal([64, 65], limited.Limits);
     }
 
     // The lookup begins before the invalidation, and finds a targeted write that landed only after it.
@@ -519,12 +534,26 @@ public sealed class SemdisStoreBaseTests
     {
         Assert.Null(await ExactAnswer(question));
         Assert.False((await _store.FindSimilarAsync(s_scope, Axis(), cancellationToken: Ct)).IsHit);
+        Assert.Empty(await _store.FindCandidatesAsync(s_scope, Axis(), 3, cancellationToken: Ct));
     }
 
     // Writes records as a version of the provider did that kept no tenant.
     private sealed class OwnerlessStore(SampleDatabase database, StoreCreationContext context) : SampleStore(database, context)
     {
         protected override bool KeepsTenants => false;
+    }
+
+    // Returns no more records than the search asks for, as a database that ranks them does.
+    private sealed class LimitedStore(SampleDatabase database, StoreCreationContext context) : SampleStore(database, context)
+    {
+        public List<int> Limits { get; } = [];
+
+        protected override async ValueTask<IReadOnlyList<StoreRecord>> SearchRecordsAsync(
+            string scope, ReadOnlyMemory<float> embedding, long minScopeVersion, long now, int limit, CancellationToken cancellationToken)
+        {
+            Limits.Add(limit);
+            return [.. (await base.SearchRecordsAsync(scope, embedding, minScopeVersion, now, limit, cancellationToken)).Take(limit)];
+        }
     }
 
     // Applies the first write, lets the test act, and then reports that a newer record was there.

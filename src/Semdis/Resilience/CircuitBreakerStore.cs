@@ -63,6 +63,11 @@ public class CircuitBreakerStore : ISemdisStore
 
     /// <inheritdoc/>
     /// <exception cref="CircuitOpenException">The store failed several times in a row and is not called for now.</exception>
+    public ValueTask<IReadOnlyList<CacheLookupResult>> FindCandidatesAsync(CacheScope scope, ReadOnlyMemory<float> embedding, int count, float? threshold = null, CancellationToken cancellationToken = default) =>
+        _breaker.CallAsync(static (c, token) => c.Inner.FindCandidatesAsync(c.scope, c.embedding, c.count, c.threshold, token), (Inner, scope, embedding, count, threshold), cancellationToken);
+
+    /// <inheritdoc/>
+    /// <exception cref="CircuitOpenException">The store failed several times in a row and is not called for now.</exception>
     public ValueTask<long> GetScopeVersionAsync(CacheScope scope, CancellationToken cancellationToken = default) =>
         _breaker.CallAsync(static (c, token) => c.Inner.GetScopeVersionAsync(c.scope, token), (Inner, scope), cancellationToken);
 

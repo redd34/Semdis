@@ -101,3 +101,6 @@ Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWriteIsRejectedAfterT
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.LateWritesNeverSurviveConcurrentTenantRemoval() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.StoreWithoutTenantRemovalRefusesIt() -> System.Threading.Tasks.Task!
 Semdis.Testing.Conformance.SemdisStoreConformanceTests.HitNeverTellsTheUsageOfAnotherAnswer() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.CandidatesObeyTheRulesOfASemanticLookup() -> System.Threading.Tasks.Task!
+Semdis.Testing.Conformance.SemdisStoreConformanceTests.SeveralCandidatesComeBestFirst() -> System.Threading.Tasks.Task!
+virtual Semdis.Testing.Conformance.SemdisStoreConformanceTests.FindsSeveralCandidates.get -> bool

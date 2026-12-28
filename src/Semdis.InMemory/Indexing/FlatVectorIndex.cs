@@ -100,4 +100,47 @@ public class FlatVectorIndex<TScorer> : IVectorIndex
         best = default;
         return false;
     }
+
+    /// <inheritdoc/>
+    public int FindBest(ReadOnlySpan<float> query, float queryNorm, float minScore, ReadOnlySpan<long> expiresAtTimestamps, long now, Span<VectorMatch> best)
+    {
+        if (best.IsEmpty)
+        {
+            return 0;
+        }
+
+        // One pass that keeps the best slots so far in order, by the raw dot product as in TryFindBest.
+        float[][] vectors = _vectors;
+        int found = 0;
+        for (int slot = 0; slot < _count; slot++)
+        {
+            float raw = TScorer.Score(query, vectors[slot]);
+            bool full = found == best.Length;
+
+            // Strictly better, so equal scores keep the first slot, and a NaN never gets in.
+            if (raw > (full ? best[^1].Score : float.NegativeInfinity) && now < expiresAtTimestamps[slot])
+            {
+                int at = full ? found - 1 : found++;
+                for (; at > 0 && raw > best[at - 1].Score; at--)
+                {
+                    best[at] = best[at - 1];
+                }
+
+                best[at] = new VectorMatch(slot, raw);
+            }
+        }
+
+        for (int i = 0; i < found; i++)
+        {
+            float similarity = TScorer.Finish(best[i].Score, queryNorm);
+            if (!(similarity >= minScore))
+            {
+                return i;
+            }
+
+            best[i] = new VectorMatch(best[i].Slot, similarity);
+        }
+
+        return found;
+    }
 }

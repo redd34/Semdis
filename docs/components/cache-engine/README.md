@@ -52,8 +52,8 @@ The question normalizers, `QuestionNormalizerFactory`, the internal `QuestionKey
 
 `InMemoryStore` is a `partial` class with two surfaces over the same engine logic:
 
-- **The synchronous, span-based methods** are its own API: `Store`, `TryStore`, `FindExact`, `FindSimilar` (two overloads), `GetScopeVersion`, `Remove(Guid)` (store-wide), `Remove(scope, Guid)`, `RemoveScope`, `RemoveTenant`, `RemoveByTag`, `Compact`, and the properties `Count` and `EstimatedBytes`. They take `ReadOnlySpan<float>` and no token. The benchmarks and the allocation tests use them, and the rest of this page names them.
-- **The asynchronous methods** implement `ISemdisStore` in `InMemoryStore.Async.cs`: `StoreAsync`, `TryStoreAsync`, `FindExactAsync`, `FindSimilarAsync(scope, embedding, threshold = null)`, `GetScopeVersionAsync`, `RemoveAsync(scope, entryId)`, `RemoveScopeAsync`, `RemoveTenantAsync`, `RemoveByTagAsync`, `CompactAsync` and `GetStatsAsync`. Each one checks its `CancellationToken`, calls the synchronous method of the same name and returns a completed `ValueTask`, so the hot paths still allocate nothing. `GetStatsAsync` returns `Count` and `EstimatedBytes` as a `StoreStats`. The unscoped `Remove(Guid)` is not on the contract.
+- **The synchronous, span-based methods** are its own API: `Store`, `TryStore`, `FindExact`, `FindSimilar` (two overloads), `FindCandidates`, `GetScopeVersion`, `Remove(Guid)` (store-wide), `Remove(scope, Guid)`, `RemoveScope`, `RemoveTenant`, `RemoveByTag`, `Compact`, and the properties `Count` and `EstimatedBytes`. They take `ReadOnlySpan<float>` and no token. The benchmarks and the allocation tests use them, and the rest of this page names them.
+- **The asynchronous methods** implement `ISemdisStore` in `InMemoryStore.Async.cs`: `StoreAsync`, `TryStoreAsync`, `FindExactAsync`, `FindSimilarAsync(scope, embedding, threshold = null)`, `FindCandidatesAsync(scope, embedding, count, threshold = null)`, `GetScopeVersionAsync`, `RemoveAsync(scope, entryId)`, `RemoveScopeAsync`, `RemoveTenantAsync`, `RemoveByTagAsync`, `CompactAsync` and `GetStatsAsync`. Each one checks its `CancellationToken`, calls the synchronous method of the same name and returns a completed `ValueTask`, so the hot paths still allocate nothing. `GetStatsAsync` returns `Count` and `EstimatedBytes` as a `StoreStats`. The unscoped `Remove(Guid)` is not on the contract.
 
 The engine logic did not change for the async contract ([ADR 0014](../../decisions/0014-async-store-contract.md)); only the new file and the `partial` keyword were added.
 
@@ -123,6 +123,8 @@ How `TryFindBest` works:
 2. A slot is a candidate only if its raw score beats the best so far **and** it is live (`now < expiresAtTimestamps[i]`). The expiry check only runs for would-be winners.
 3. After the loop, call `TScorer.Finish(bestRaw, queryNorm)`.
 4. Return a match only if the result is at or above `minScore`.
+
+`FindBest`, for several candidates, is the same single pass. It keeps the best few in order instead of one.
 
 Why it ranks by raw dot product: stored vectors are already unit length, so for one query the order of dot products equals the order of cosine scores. The query never needs normalizing. One division by the query norm at the end gives the real cosine.
 
@@ -197,7 +199,11 @@ Why use this first: it needs no embedding, and computing an embedding is the exp
 5. If a match guard is configured, call `Accept` on the single best candidate. A refusal means miss.
 6. Mark the entry referenced and return a semantic hit with the measured similarity.
 
-Only the single best candidate is considered. If it fails the guard or the threshold, the answer is a miss. There is no fallback to the runner-up.
+Only the single best candidate is considered. If it fails the guard or the threshold, the answer is a miss. There is no fallback to the runner-up; a caller that wants one asks for several candidates.
+
+### Several candidates: `FindCandidates(scope, embedding, count, threshold)` (`FindCandidatesAsync`)
+
+The same steps with `FindBest` instead of `TryFindBest`, in one hold of the read lock. The checks of steps 4 and 5 run on each entry, and one that fails is left out. An entry below `SimilarityThreshold` is a near miss and is not marked as referenced, so looking at it does not keep it in a full cache. Unlike `FindSimilar` it allocates the list it returns. See [several candidates](../abstractions/README.md#several-candidates).
 
 ### Threshold rules
 

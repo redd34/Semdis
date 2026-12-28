@@ -59,6 +59,33 @@ public interface ISemdisStore
     /// <returns>A hit or a miss.</returns>
     ValueTask<CacheLookupResult> FindSimilarAsync(CacheScope scope, ReadOnlyMemory<float> embedding, float? threshold = null, CancellationToken cancellationToken = default);
 
+    /// <summary>Finds the most similar entries whose similarity is at least <paramref name="threshold"/>, best first.</summary>
+    /// <remarks>
+    /// <para>
+    /// Every result is a semantic hit on another live entry of the scope, and passed every check that <see cref="FindSimilarAsync"/> makes.
+    /// </para>
+    /// <para>
+    /// With a threshold below <see cref="SimilarityThreshold"/> some results can be near misses: they tell how close the cache came and are not
+    /// answers. Compare <see cref="CacheLookupResult.Similarity"/> with <see cref="SimilarityThreshold"/> before you use one.
+    /// </para>
+    /// <para>
+    /// A store may return fewer results than there are. The default implementation returns the result of <see cref="FindSimilarAsync"/> alone, so
+    /// a decorator that does not pass this call on still makes its own checks, and hides the other candidates.
+    /// </para>
+    /// </remarks>
+    /// <param name="scope">The partition.</param>
+    /// <param name="embedding">The query embedding.</param>
+    /// <param name="count">The most entries to return, at least <c>1</c>. Ask for a few: each one can cost as much as a lookup.</param>
+    /// <param name="threshold">The inclusive minimum similarity, greater than <c>0</c> and at most <c>1</c>; <see langword="null"/> uses <see cref="SimilarityThreshold"/>.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The hits, or an empty list.</returns>
+    async ValueTask<IReadOnlyList<CacheLookupResult>> FindCandidatesAsync(CacheScope scope, ReadOnlyMemory<float> embedding, int count, float? threshold = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        CacheLookupResult best = await FindSimilarAsync(scope, embedding, threshold, cancellationToken).ConfigureAwait(false);
+        return best.IsHit ? [best] : [];
+    }
+
     /// <summary>Gets the scope's invalidation token.</summary>
     /// <param name="scope">The scope.</param>
     /// <param name="cancellationToken">A cancellation token.</param>

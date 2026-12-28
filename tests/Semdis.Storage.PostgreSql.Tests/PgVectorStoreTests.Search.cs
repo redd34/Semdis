@@ -24,6 +24,7 @@ public sealed partial class PgVectorStoreTests
 
         Assert.Equal(stored.Id, found.Entry?.Id);
         Assert.Equal(0.95f, found.Similarity, 0.001f);
+        Assert.Equal(stored.Id, Assert.Single(await store.FindCandidatesAsync(s_scope, Axis(), 3, cancellationToken: Ct)).Entry?.Id);
         Assert.Equal(0L, await VectorIndexScansAsync(source, schema));
     }
 
@@ -35,10 +36,13 @@ public sealed partial class PgVectorStoreTests
         await using NpgsqlDataSource source = PreferringTheVectorIndex();
         CacheEntry stored = await Create(new PgVectorStoreFactory(source, new PgVectorStoreOptions { Schema = schema })).StoreAsync(s_scope, Question, s_answer, NearAxis(), cancellationToken: Ct);
 
-        CacheLookupResult found = await Create(new PgVectorStoreFactory(source, new PgVectorStoreOptions { Schema = schema, UseHnswIndex = true })).FindSimilarAsync(s_scope, Axis(), cancellationToken: Ct);
+        ISemdisStore indexed = Create(new PgVectorStoreFactory(source, new PgVectorStoreOptions { Schema = schema, UseHnswIndex = true }));
+        CacheLookupResult found = await indexed.FindSimilarAsync(s_scope, Axis(), cancellationToken: Ct);
 
         Assert.Equal(stored.Id, found.Entry?.Id);
         Assert.Equal(1L, await VectorIndexScansAsync(source, schema));
+        Assert.Equal(stored.Id, Assert.Single(await indexed.FindCandidatesAsync(s_scope, Axis(), 3, cancellationToken: Ct)).Entry?.Id);
+        Assert.Equal(2L, await VectorIndexScansAsync(source, schema));
     }
 
     [Fact]

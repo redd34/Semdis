@@ -29,6 +29,7 @@ public abstract partial class SemdisStoreConformanceTests
         await AssertCancelledAsync(() => store.TryStoreAsync(scope, SemdisTestingConstants.Texts.Question, other, Axis(), cancellationToken: cancelled));
         await AssertCancelledAsync(() => store.FindExactAsync(scope, SemdisTestingConstants.Texts.Question, cancelled));
         await AssertCancelledAsync(() => store.FindSimilarAsync(scope, Axis(), cancellationToken: cancelled));
+        await AssertCancelledAsync(() => store.FindCandidatesAsync(scope, Axis(), 1, cancellationToken: cancelled));
         await AssertCancelledAsync(() => store.GetScopeVersionAsync(scope, cancelled));
         await AssertCancelledAsync(() => store.RemoveAsync(scope, entry.Id, cancelled));
         await AssertCancelledAsync(() => store.RemoveScopeAsync(scope, cancelled));

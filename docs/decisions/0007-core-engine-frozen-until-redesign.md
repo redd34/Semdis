@@ -11,7 +11,7 @@ The redesign was proposed as five small steps in [issue 42](https://github.com/r
 | Step | State |
 |---|---|
 | 1. Faster scan | Done as the opt-in two-step index ([ADR 0018](0018-two-step-index-is-opt-in-and-exact.md)). For very large scopes there is also the opt-in HNSW index ([ADR 0031](0031-hnsw-index-is-opt-in-and-keeps-its-graph-whole.md)) |
-| 2. Better match checks: several candidates, outside the lock, with the question text | Open |
+| 2. Better match checks: several candidates, outside the lock, with the question text | The store can return several candidates (the fourth change below), so a caller can check them outside the lock with the question text. Nothing in Semdis does that yet |
 | 3. Scans that do not block writers | Open. Measure again first |
 | 4. Exact entry limits and capacity for each tenant | Capacity for each tenant is done, as an opt-in cap ([ADR 0030](0030-a-tenant-share-is-a-cap-not-a-reservation.md)). Limits that are exact under concurrent writes are open |
 | 5. Smaller contracts: in-memory bookkeeping out of `CacheEntry` | Open. It should land before 1.0 |
@@ -63,6 +63,21 @@ These are a separate run on the same busy machine: one removal from each freshly
 | 16 tags, each shared by two entries | 2,846 | 4,692 | 2,831 | 4,111 |
 
 Third change (2026-12-28): **a removal by tag lets lookups run in between.** `RemoveByTag` held the write lock of the scope until the last entry was gone, which took seconds with an HNSW index. It now gives the lock up about every 5 ms and lets the waiting lookups in before it goes on. The limit is a time, not a number of entries: a removal costs 0.2 µs with one index and 0.15 ms with another. Giving up the lock is not enough, because the same thread got it again before the waiting ones woke up. The version changes before the first removal and each time the lock is held, so an answer whose computation began before the removal ended is still not saved. Lookups can now see a removal half done. The code for lookups and other writes is unchanged. See the [numbers](../engineering/benchmarks.md#hnsw-index).
+
+Fourth change (2026-12-28): **a lookup can return several candidates**, the first part of step 2. `FindCandidates` returns the best few entries, best first, and `IVectorIndex.FindBest` finds them. Each one passes the checks of the single match: the slot, the score, the expiry and the match guard. The code of `FindSimilar` and `TryFindBest` is unchanged, and so is the time of a lookup:
+
+| Apple M1 Pro, 10,000 entries, 1536 dimensions | Before, two runs | After, two runs |
+|---|---:|---:|
+| Flat scan, hit | 4.18 / 4.18 ms | 4.17 / 4.16 ms |
+| Flat scan, miss | 4.17 / 4.17 ms | 4.17 / 4.16 ms |
+| Two-step index, hit | 161 / 157 µs | 158 / 162 µs |
+| Two-step index, miss | 157 / 159 µs | 159 / 160 µs |
+
+These are the medians of `SemanticLookupBenchmarks` (short job), each version in turns, on a machine that was busy with other work. A lookup still allocates nothing. Writes were not measured, because none of their code changed.
+
+- **It is a member with a default, not a capability.** `ISemdisStore.FindCandidatesAsync` returns the one result of `FindSimilarAsync` unless a store implements it. So a decorator that does not know the member still makes its own checks, where a separate interface would have let a caller go around it.
+- **A near miss needs no idea of its own.** The caller asks with a lower threshold and compares the scores. A near miss does not count as a use of the entry, so it does not keep it in a full cache, and the metrics count it as a miss.
+- **The flat scan finds them in one pass; the other indexes search once for each.** In the same scope, with a quick timer instead of the benchmark project, one, three and eight candidates took 5.1 ms each with the flat scan, and 0.17, 0.49 and 1.3 ms with the two-step index. The scope's read lock is held for all of it, so writes there wait longer. We accept that, because only callers that ask for several pay, and one search for all of them can be added to an index later without a change to the contract.
 
 ## Context
 

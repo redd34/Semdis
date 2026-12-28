@@ -149,3 +149,6 @@ Semdis.InMemory.Sizing.IndexAwareSizeEstimator.IndexAwareSizeEstimator(Semdis.Ab
 static Semdis.InMemory.Indexing.TwoStepVectorIndexFactory.IsHardwareSupported.get -> bool
 Semdis.InMemory.InMemoryStore.RemoveTenant(string! tenantId) -> int
 Semdis.InMemory.InMemoryStore.RemoveTenantAsync(string! tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Semdis.InMemory.InMemoryStore.FindCandidates(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlySpan<float> embedding, int count, float threshold) -> System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CacheLookupResult>!
+Semdis.InMemory.InMemoryStore.FindCandidatesAsync(Semdis.Abstractions.Scoping.CacheScope! scope, System.ReadOnlyMemory<float> embedding, int count, float? threshold = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Semdis.Abstractions.Results.CacheLookupResult>!>
+Semdis.InMemory.Indexing.FlatVectorIndex<TScorer>.FindBest(System.ReadOnlySpan<float> query, float queryNorm, float minScore, System.ReadOnlySpan<long> expiresAtTimestamps, long now, System.Span<Semdis.Abstractions.Indexing.VectorMatch> best) -> int

@@ -177,27 +177,30 @@ public partial class PgVectorStore : ISemdisStore
     public async ValueTask<CacheLookupResult> FindSimilarAsync(CacheScope scope, ReadOnlyMemory<float> embedding, float? threshold = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ArgumentNullException.ThrowIfNull(scope);
-        float minimum = threshold ?? SimilarityThreshold;
-        if (minimum is not (> 0f and <= 1f))
-        {
-            throw new ArgumentOutOfRangeException(nameof(threshold), minimum, PostgreSqlConstants.Messages.ThresholdOutOfRange);
-        }
-
-        float[] query = EmbeddingValidator.CreateNormalizedCopy(embedding.Span, scope.EmbeddingDimensions, nameof(embedding));
+        (float[] query, float minimum) = CheckSearch(scope, embedding, threshold);
         await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
-        NpgsqlParameter[] parameters = [Parameter(scope.Fingerprint), Parameter(query), Parameter(Microseconds(_time.GetUtcNow()))];
+        NpgsqlParameter[] parameters = SearchParameters(scope, query);
         return await QueryAsync(
             _useHnswIndex ? [(Sql.IterativeScan, []), (Format(Sql.FindSimilarHnsw), parameters)] : [(Format(Sql.FindSimilar), parameters)],
-            row =>
-            {
-                // The threshold is always checked on the score of the returned row, so even an approximate search never gives a false hit.
-                float score = (float)row.GetDouble(5);
-                score = score >= PostgreSqlConstants.Limits.RoundsToOne ? 1f : score;
-                return score >= minimum && ReadEntry(row, scope, sourcesAt: 6) is { } entry ? CacheLookupResult.SemanticHit(entry, score) : CacheLookupResult.Miss;
-            },
+            row => ReadSimilar(row, scope, minimum),
             CacheLookupResult.Miss,
             cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>Exact within the scope, unless <see cref="PgVectorStoreOptions.UseHnswIndex"/> is on. It costs one query, whatever <paramref name="count"/> is.</remarks>
+    public async ValueTask<IReadOnlyList<CacheLookupResult>> FindCandidatesAsync(CacheScope scope, ReadOnlyMemory<float> embedding, int count, float? threshold = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        (float[] query, float minimum) = CheckSearch(scope, embedding, threshold);
+        await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
+        NpgsqlParameter[] parameters = [.. SearchParameters(scope, query), Parameter(count)];
+        List<CacheLookupResult> rows = await QueryRowsAsync(
+            _useHnswIndex ? [(Sql.IterativeScan, []), (Format(Sql.FindCandidatesHnsw), parameters)] : [(Format(Sql.FindCandidates), parameters)],
+            row => ReadSimilar(row, scope, minimum),
+            cancellationToken).ConfigureAwait(false);
+        return rows.FindAll(result => result.IsHit);
     }
 
     /// <inheritdoc/>
@@ -261,6 +264,26 @@ public partial class PgVectorStore : ISemdisStore
         while (deleted == PostgreSqlConstants.Limits.CompactionBatch);
 
         return total;
+    }
+
+    private (float[] Query, float Minimum) CheckSearch(CacheScope scope, ReadOnlyMemory<float> embedding, float? threshold)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        float minimum = threshold ?? SimilarityThreshold;
+        return minimum is > 0f and <= 1f
+            ? (EmbeddingValidator.CreateNormalizedCopy(embedding.Span, scope.EmbeddingDimensions, nameof(embedding)), minimum)
+            : throw new ArgumentOutOfRangeException(nameof(threshold), minimum, PostgreSqlConstants.Messages.ThresholdOutOfRange);
+    }
+
+    private NpgsqlParameter[] SearchParameters(CacheScope scope, float[] query) =>
+        [Parameter(scope.Fingerprint), Parameter(query), Parameter(Microseconds(_time.GetUtcNow()))];
+
+    // The threshold is always checked on the score of the returned row, so even an approximate search never gives a false hit.
+    private CacheLookupResult ReadSimilar(NpgsqlDataReader row, CacheScope scope, float minimum)
+    {
+        float score = (float)row.GetDouble(5);
+        score = score >= PostgreSqlConstants.Limits.RoundsToOne ? 1f : score;
+        return score >= minimum && ReadEntry(row, scope, sourcesAt: 6) is { } entry ? CacheLookupResult.SemanticHit(entry, score) : CacheLookupResult.Miss;
     }
 
     // Puts the validated, quoted names and the vector length into a SQL template.
@@ -368,9 +391,13 @@ public partial class PgVectorStore : ISemdisStore
         return await ExecuteAsync([(versionSql, [Parameter(scope.Fingerprint)]), (deleteSql, deleteParameters)], cancellationToken).ConfigureAwait(false);
     }
 
-    // Runs the statements as one batch and maps the first row of the last one, or returns empty when it has none. Every statement before the
-    // last returns one result, which is skipped. The connection goes back to the pool at the end.
-    private async ValueTask<T> QueryAsync<T>((string Sql, NpgsqlParameter[] Parameters)[] statements, Func<NpgsqlDataReader, T> read, T empty, CancellationToken cancellationToken)
+    // Maps the one row of the last statement, or returns empty when it has none.
+    private async ValueTask<T> QueryAsync<T>((string Sql, NpgsqlParameter[] Parameters)[] statements, Func<NpgsqlDataReader, T> read, T empty, CancellationToken cancellationToken) =>
+        await QueryRowsAsync(statements, read, cancellationToken).ConfigureAwait(false) is [var row, ..] ? row : empty;
+
+    // Runs the statements as one batch and maps the rows of the last one. Every statement before the last returns one result, which is
+    // skipped. The connection goes back to the pool at the end.
+    private async ValueTask<List<T>> QueryRowsAsync<T>((string Sql, NpgsqlParameter[] Parameters)[] statements, Func<NpgsqlDataReader, T> read, CancellationToken cancellationToken)
     {
         NpgsqlBatch batch = Batch(statements);
         await using (batch.ConfigureAwait(false))
@@ -383,7 +410,13 @@ public partial class PgVectorStore : ISemdisStore
                     await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
                 }
 
-                return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? read(reader) : empty;
+                var rows = new List<T>();
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    rows.Add(read(reader));
+                }
+
+                return rows;
             }
         }
     }

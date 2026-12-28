@@ -11,6 +11,8 @@ public sealed class TwoStepIndexConformanceTests : SemdisStoreConformanceTests
     public TwoStepIndexConformanceTests() =>
         Assert.SkipUnless(TwoStepVectorIndexFactory.IsHardwareSupported, "This processor always uses the flat scan.");
 
+    protected override bool FindsSeveralCandidates => true;
+
     public override ISemdisStoreFactory CreateFactory() => new IndexedStoreFactory(new SpreadingIndexFactory());
 
     private sealed class SpreadingIndexFactory : IVectorIndexFactory

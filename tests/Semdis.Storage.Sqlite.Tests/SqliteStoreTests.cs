@@ -44,6 +44,8 @@ public sealed class SqliteConformanceTests : SemdisStoreConformanceTests, IDispo
 
     protected override bool SharesDataBetweenStores => true;
 
+    protected override bool FindsSeveralCandidates => true;
+
     public override ISemdisStoreFactory CreateFactory() => new SqliteStoreFactory(_file.ConnectionString);
 
     public void Dispose() => _file.Dispose();
