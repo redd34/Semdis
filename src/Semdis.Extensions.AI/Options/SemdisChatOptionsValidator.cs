@@ -71,6 +71,11 @@ public class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
             }
         }
 
+        if (options.MaxServedAge <= TimeSpan.Zero)
+        {
+            failures.Add($"{prefix}: MaxServedAge must be positive.");
+        }
+
         if (options.LogThrottle < TimeSpan.Zero)
         {
             failures.Add($"{prefix}: LogThrottle cannot be negative.");
@@ -85,6 +90,7 @@ public class SemdisChatOptionsValidator : IValidateOptions<SemdisChatOptions>
         CheckTimeout(failures, prefix, nameof(t.ScopeResolution), t.ScopeResolution, t.TotalPreProviderBudget);
         CheckTimeout(failures, prefix, nameof(t.ExactLookup), t.ExactLookup, t.TotalPreProviderBudget);
         CheckTimeout(failures, prefix, nameof(t.Embedding), t.Embedding, t.TotalPreProviderBudget);
+        CheckTimeout(failures, prefix, nameof(t.ObserveEmbedding), t.ObserveEmbedding, ChatConstants.Limits.MaxTimeout);
         CheckTimeout(failures, prefix, nameof(t.SemanticLookup), t.SemanticLookup, t.TotalPreProviderBudget);
         CheckTimeout(failures, prefix, nameof(t.Admission), t.Admission, ChatConstants.Limits.MaxTimeout);
         CheckTimeout(failures, prefix, nameof(t.MaxPostProviderWait), t.MaxPostProviderWait, ChatConstants.Limits.MaxTimeout);

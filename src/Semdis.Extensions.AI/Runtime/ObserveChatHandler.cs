@@ -58,7 +58,7 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
                 await session.AfterProviderAsync().ConfigureAwait(false);
                 if (TryCandidateOf(session, response, options) is { } candidate)
                 {
-                    await session.AdmitAsync(candidate.Facts, () => new CachedResponse(response.Text, candidate.Sources)).ConfigureAwait(false);
+                    await session.AdmitAsync(candidate.Facts, () => new CachedResponse(response.Text, candidate.Sources).WithUsage(UsageOf(session))).ConfigureAwait(false);
                 }
             }
 
@@ -102,6 +102,14 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
     protected virtual ValueTask<ChatServedAnswer?> TryServeAsync(IObserveSession session, PreparedChatRequest prepared, CancellationToken cancellationToken) => ValueTask.FromResult<ChatServedAnswer?>(null);
 
     private static IReadOnlyList<ChatMessage> Materialize(IEnumerable<ChatMessage> messages) => messages as IReadOnlyList<ChatMessage> ?? [.. messages];
+
+    // A number that makes no sense is dropped alone: the answer is still worth keeping.
+    private static TokenUsage? UsageOf(ObserveSession session)
+    {
+        long? input = session.InputTokens >= 0 ? session.InputTokens : null;
+        long? output = session.OutputTokens >= 0 ? session.OutputTokens : null;
+        return input is null && output is null ? null : new TokenUsage { InputTokens = input, OutputTokens = output };
+    }
 
     // A malformed provider response (a null message, say) only makes admission fail: the caller still gets the response exactly as the provider sent it.
     private (ChatAdmissionCandidate Facts, IReadOnlyList<CachedSource> Sources)? TryCandidateOf(ObserveSession session, ChatResponse response, ChatOptions? options)
@@ -286,7 +294,7 @@ public class ObserveChatHandler(IChatRuntime rt) : IChatModeHandler
                     HasConversationId = accumulator.HasConversationId,
                     HasUnsupportedCitation = accumulator.HasUnsupportedCitation,
                 },
-                () => new CachedResponse(accumulator.Text(), sources ?? [])).ConfigureAwait(false);
+                () => new CachedResponse(accumulator.Text(), sources ?? []).WithUsage(UsageOf(session))).ConfigureAwait(false);
             session.Emit();
         }
         finally

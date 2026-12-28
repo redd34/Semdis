@@ -25,6 +25,9 @@ public static class SemdisChatTelemetry
 
     internal static readonly Counter<long> Tokens = Meter.CreateCounter<long>(ChatConstants.Telemetry.Metrics.Tokens, ChatConstants.Telemetry.Units.Token, ChatConstants.Telemetry.Descriptions.Tokens);
 
+    // Not a tag on Tokens, which counts what was spent: a dashboard that sums it would count the savings as spending.
+    internal static readonly Counter<long> SavedTokens = Meter.CreateCounter<long>(ChatConstants.Telemetry.Metrics.SavedTokens, ChatConstants.Telemetry.Units.Token, ChatConstants.Telemetry.Descriptions.SavedTokens);
+
     internal static readonly Histogram<double> ProviderDuration = Meter.CreateHistogram(
         ChatConstants.Telemetry.Metrics.ProviderDuration, ChatConstants.Telemetry.Units.Seconds, ChatConstants.Telemetry.Descriptions.ProviderDuration, advice: Advice(ChatConstants.Telemetry.Buckets.ProviderDuration));
 

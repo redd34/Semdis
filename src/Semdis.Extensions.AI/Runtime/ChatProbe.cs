@@ -34,6 +34,9 @@ public class ChatProbe
     /// <summary>Gets or sets the entry a hit matched. Serve mode reads the cached answer from it.</summary>
     public CacheEntry? Entry { get; set; }
 
+    /// <summary>Gets or sets how old <see cref="Entry"/> was when it was found, or <see langword="null"/> when that is not known.</summary>
+    public TimeSpan? EntryAge { get; set; }
+
     /// <summary>Gets or sets the bound cache scope.</summary>
     public CacheScope? CacheScope { get; set; }
 

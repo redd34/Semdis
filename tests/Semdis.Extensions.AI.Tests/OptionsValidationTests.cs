@@ -6,8 +6,8 @@ public sealed class OptionsValidationTests
 {
     public static TheoryData<string> BadValues =>
     [
-        "mode", "temperature_high", "temperature_negative", "timeout_zero", "timeout_too_long", "stage_over_budget", "question_zero", "admit_zero", "buffer_zero",
-        "captured_zero", "captured_huge", "empty_trusted_key", "bad_ttl", "negative_throttle",
+        "mode", "temperature_high", "temperature_negative", "timeout_zero", "timeout_too_long", "observe_embedding_too_long", "stage_over_budget", "question_zero", "admit_zero", "buffer_zero",
+        "captured_zero", "captured_huge", "empty_trusted_key", "bad_ttl", "served_age_zero", "negative_throttle",
     ];
 
     [Fact]
@@ -91,6 +91,9 @@ public sealed class OptionsValidationTests
             case "timeout_too_long":
                 options.Timeouts.Admission = TimeSpan.FromSeconds(31);
                 break;
+            case "observe_embedding_too_long":
+                options.Timeouts.ObserveEmbedding = TimeSpan.FromSeconds(31);
+                break;
             case "stage_over_budget":
                 options.Timeouts.Embedding = TimeSpan.FromMilliseconds(500);
                 break;
@@ -116,6 +119,9 @@ public sealed class OptionsValidationTests
             case "bad_ttl":
                 options.EntryTimeToLive = TimeSpan.FromSeconds(-5);
                 break;
+            case "served_age_zero":
+                options.MaxServedAge = TimeSpan.Zero;
+                break;
             default:
                 options.LogThrottle = TimeSpan.FromSeconds(-1);
                 break;
@@ -130,8 +136,9 @@ public sealed class OptionsValidationTests
     [Fact]
     public void Clone_copies_everything()
     {
-        var options = new SemdisChatOptions { Mode = SemdisChatMode.Bypass, CaptureText = true, FingerprintSalt = "s", EntryTimeToLive = TimeSpan.FromHours(1) };
+        var options = new SemdisChatOptions { Mode = SemdisChatMode.Bypass, CaptureText = true, FingerprintSalt = "s", EntryTimeToLive = TimeSpan.FromHours(1), MaxServedAge = TimeSpan.FromHours(6) };
         options.Timeouts.Embedding = TimeSpan.FromMilliseconds(123);
+        options.Timeouts.ObserveEmbedding = TimeSpan.FromSeconds(7);
         options.Bypass.Tools = false;
         options.TrustedAdditionalProperties.Add("k");
 
@@ -140,7 +147,9 @@ public sealed class OptionsValidationTests
         Assert.Equal(SemdisChatMode.Bypass, copy.Mode);
         Assert.True(copy.CaptureText);
         Assert.Equal("s", copy.FingerprintSalt);
+        Assert.Equal(TimeSpan.FromHours(6), copy.MaxServedAge);
         Assert.Equal(TimeSpan.FromMilliseconds(123), copy.Timeouts.Embedding);
+        Assert.Equal(TimeSpan.FromSeconds(7), copy.Timeouts.ObserveEmbedding);
         Assert.False(copy.Bypass.Tools);
         Assert.Contains("k", copy.TrustedAdditionalProperties);
         Assert.NotSame(options.Timeouts, copy.Timeouts);

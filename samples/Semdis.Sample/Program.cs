@@ -26,9 +26,12 @@ services.AddSemdis()
         .UseSourcePolicy(_ => new TrustedSourcesOnly()))
     .AddCache("chat", c => c.Configure(o => o.SimilarityThreshold = 0.9f));
 
+var savedTokens = new SavedTokens();
+
 // A chat client that answers from the cache "chat" when it can, and calls the model when it cannot.
 services.AddSemdisChat("chat", configure: chat => chat
     .UseSingleTenantScope("public", "kb-1")
+    .AddObserver(savedTokens)
     .Configure(o =>
     {
         o.Mode = SemdisChatMode.Serve; // the default, Observe, only measures and always calls the model
@@ -67,7 +70,7 @@ Console.WriteLine($"{d.Entry?.Response.Text} | from={d.Entry?.Response.Sources[0
 IChatClient chat = sp.GetRequiredService<IChatClient>();
 TimeSpan first = await AskAsync("how do i return an item").ConfigureAwait(false);
 TimeSpan second = await AskAsync("return an item how do i").ConfigureAwait(false);
-Console.WriteLine($"saved: {2 - model.Calls} model call, {(first - second).TotalMilliseconds:F0} ms");
+Console.WriteLine($"saved: {2 - model.Calls} model call, {(first - second).TotalMilliseconds:F0} ms, {savedTokens.Total} tokens");
 
 async Task<TimeSpan> AskAsync(string question)
 {

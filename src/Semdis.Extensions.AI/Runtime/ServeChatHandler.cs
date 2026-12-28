@@ -61,6 +61,12 @@ public class ServeChatHandler(IChatRuntime rt) : ObserveChatHandler(rt)
             return null;
         }
 
+        if (!prepared.Settings.Options.ServesAge(probe.EntryAge))
+        {
+            Reject(session, prepared, probe.EntryAge is null ? ChatConstants.Codes.Serve.AgeUnknown : ChatConstants.Codes.Serve.TooOld, null, null, TimeSpan.Zero);
+            return null;
+        }
+
         string text = entry.Response.Text;
         IChatHitVerifier? verifier = _rt.Dependencies.Verifier;
         if (verifier is not null && !await VerifyAsync(verifier, session, prepared, entry, match, similarity, cancellationToken).ConfigureAwait(false))

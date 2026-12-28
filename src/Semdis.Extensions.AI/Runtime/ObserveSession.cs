@@ -237,8 +237,9 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
             case ChatOutcomeKind.WouldHitSemantic when string.Equals(_rejectionCode, ChatConstants.Codes.Serve.BelowServeThreshold, StringComparison.Ordinal):
                 break;
 
-            // An answer that lost its sources is never served again, so the new answer takes its place.
-            case ChatOutcomeKind.WouldHitExact or ChatOutcomeKind.WouldHitSemantic when string.Equals(_rejectionCode, ChatConstants.Codes.Serve.SourcesMissing, StringComparison.Ordinal):
+            // An answer that lost its sources, or is too old, is not served again, so the new answer takes its place.
+            case ChatOutcomeKind.WouldHitExact or ChatOutcomeKind.WouldHitSemantic
+                when _rejectionCode is ChatConstants.Codes.Serve.SourcesMissing or ChatConstants.Codes.Serve.TooOld or ChatConstants.Codes.Serve.AgeUnknown:
                 break;
             case ChatOutcomeKind.WouldHitExact:
             case ChatOutcomeKind.WouldHitSemantic:
@@ -617,6 +618,8 @@ public partial class ObserveSession(IChatRuntime rt, PreparedChatRequest prepare
             ProbeDuration = probeDuration,
             ProviderDuration = _providerDuration,
             Question = Captured(prepared.View.Question, options),
+            MatchedUsage = matched ? _probe?.Entry?.Response.Usage : null,
+            MatchedEntryAge = matched ? _probe?.EntryAge : null,
             MatchedQuestion = matched ? Captured(_probe?.Entry?.Question, options) : null,
         };
     }

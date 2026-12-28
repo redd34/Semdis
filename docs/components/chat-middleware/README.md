@@ -21,9 +21,9 @@ Why start with Observe: you can find out how much a semantic cache would save, o
 - In Observe and Bypass it never serves a cached answer. Only `Serve` does, and only when you set it (`src/Semdis.Extensions.AI/Options/SemdisChatMode.cs`).
 - It does not share provider calls. Identical requests that miss at the same moment each call the provider, also when the cache has [`ShareConcurrentMisses`](../hosting-and-di/README.md#sharing-concurrent-misses) on ([ADR 0024](../../decisions/0024-shared-misses-belong-to-all-their-callers.md)).
 - It does not retry, rewrite or reorder your messages or options.
-- It does not rebuild token usage, model id or reasoning for a served answer. A served answer is text, with its citations when the cache saves sources (see [what is rebuilt](#what-a-served-response-contains)).
+- It does not put token usage, model id or reasoning on a served answer. What the hit saved is [on the outcome](#how-many-tokens-a-hit-saved). A served answer is text, with its citations when the cache saves sources (see [what is rebuilt](#what-a-served-response-contains)).
 
-> **PLANNED - not built yet:** a per-hit staleness policy (for example "never serve an entry older than N minutes"; today use `EntryTimeToLive` or a hit verifier), token-savings metrics for served hits, re-admitting a fresh answer after a verifier rejects a hit, and serving non-text or multi-message answers.
+> **PLANNED - not built yet:** re-admitting a fresh answer after a verifier rejects a hit, and serving non-text or multi-message answers.
 
 ## Modes: Bypass, Observe and Serve
 
@@ -274,15 +274,17 @@ Probe stages and default deadlines (`src/Semdis.Extensions.AI/Options/SemdisChat
 |---|---|---|
 | Scope resolution | 50 ms | The resolver gets a token that is cancelled at the deadline |
 | Exact lookup | 25 ms | Reads the scope version, then looks up the question, both under this one deadline. With a database store that is two round trips, so it usually needs raising |
-| Embedding | 300 ms | Only after an exact miss, so exact repeats skip embedding |
+| Embedding | 300 ms, or 5 s in Observe | Only after an exact miss, so exact repeats skip embedding. In Observe with the concurrent probe the limit is `ObserveEmbedding`: see below |
 | Semantic lookup | 50 ms | Store stage, like the exact lookup |
 | Admission | 100 ms | Runs off your thread and is raced against the deadline. The write gets its own token, not linked to yours |
 | `MaxPostProviderWait` | 100 ms | Concurrent mode only |
 | `TotalPreProviderBudget` | 400 ms | Sequential and Serve modes. Counted from the start of the request, so it bounds every stage before the provider |
 
+**A slow embedder in Observe.** With the concurrent probe nobody waits for the embedding while the provider is running, so it may take up to `ObserveEmbedding` (5 seconds). The probe still ends `MaxPostProviderWait` after the provider has answered. If your embedder is often slower than your model, the outcome is `CacheUnavailable` with fallback stage `probe`: raise `MaxPostProviderWait`, which your callers then wait for. To give Observe the short deadline too, set `ObserveEmbedding` to the value of `Embedding`. Serve always uses `Embedding`, so raise that one and `TotalPreProviderBudget` before you switch a cache with a slow embedder to Serve.
+
 The validator requires each lookup timeout to be above zero, at most 30 seconds, and at most the pre-provider budget. A timeout never reaches the provider: the deadline token is separate from the caller's token.
 
-In an outage every request pays the deadline of the stage that fails. [`AddCircuitBreaker()`](../hosting-and-di/README.md#circuit-breakers) limits that to the first few requests. After those the stage fails at once, with fallback reason `error`, and the provider is called as usual.
+In an outage every request pays the deadline of the stage that fails. [`AddCircuitBreaker()`](../hosting-and-di/README.md#circuit-breakers) limits that to the first few requests. After those the stage fails at once, with fallback reason `error`, and the provider is called as usual. One case is different: in Observe, an embedder that hangs while a fast model answers may never open its circuit, and each request then waits up to `MaxPostProviderWait`. The linked section says what to change.
 
 The store stages (exact lookup, semantic lookup, admission) give the store a token that is cancelled at the stage deadline. A store call that goes asynchronous is raced against the deadline, so the stage ends on time even if the store ignores the token; the token is released only when the call ends, and a late fault is observed. A store call that completes synchronously, like the in-memory store's, cannot be cut short: a store that blocks its thread is bounded by the probe-level wait (`TotalPreProviderBudget` or `MaxPostProviderWait`), not per stage. A lookup that completes after its deadline is counted as a timeout, logged (event 2008) and its result discarded. A failed scope version read is a cache failure of the exact stage (`CacheUnavailable`, stage `exact`, reason `error`), not a scope failure.
 
@@ -293,6 +295,7 @@ A cache that does not implement the engine interface (`ISemdisCacheEngine`) runs
 *Admission* decides whether the fresh provider answer is stored. It happens only for an eligible would-miss whose probe finished.
 
 - A would-hit is never overwritten by the fresh response (`skipped_would_hit`).
+- In Serve mode a hit that was refused because it was too distant, too old or without its sources does not count as a would-hit: the fresh answer is stored.
 - An incomplete probe, a probe fault, or a mode that changed to Bypass mid-request skips admission. A hit that the [hit verifier](#the-hit-verifier) rejected is also not re-admitted (see [ADR 0012](../../decisions/0012-serve-mode.md)).
 - `IChatAdmissionPolicy` then looks at facts about the response, never its text (`ChatAdmissionCandidate`: finish reason, non-text content, continuation token, background, text length, truncated, single assistant message). `DefaultChatAdmissionPolicy` rejects with a code: `finish_reason`, `finish_reason_missing` (when `RequireFinishReasonStop`, default true), `no_single_assistant_message`, `non_text` (including text with citations when the cache saves no sources, because a replay would lose them), `unsupported_citation` (the cache saves sources, but an annotation cannot be saved as one; see [citations and sources](#citations-and-sources)), `continuation_token`, `conversation_id` (the provider keeps the history under an id a cached answer cannot replace), `background`, `too_large` (over `MaxAdmitChars`, 16384, or truncated), `empty`.
 - Stored entries carry `ExpectedScopeVersion`, an optional `EntryTimeToLive`, and the tag `semdis:observe` (or `semdis:serve` when the entry was written in Serve mode). Consider a dedicated cache name for Observe traffic, since it writes real entries.
@@ -330,7 +333,7 @@ What happens for one request (`src/Semdis.Extensions.AI/Runtime/ServeChatHandler
 
 1. **Prepare and probe**, exactly as in Observe. The probe always runs *before* the provider in Serve (the setting `ConcurrentProbe` is ignored), because the answer is needed first.
 2. **Wait for the probe**, at most `TotalPreProviderBudget` (400 ms default) counted from the start of the request. The probe runs on the thread pool, so this holds even when a store, embedder or scope resolver blocks its thread. If it times out (or finishes after the budget), fails or the request is ineligible, go to step 6.
-3. **Hit check.** If the probe found an exact or semantic hit, take the cached answer from the matched entry. A miss goes to step 6. A semantic hit below `ServeSimilarityThreshold` (when set) is not served: the outcome is `HitRejected` with code `below_serve_threshold`, the verifier is not called, and it goes to step 6. The fresh answer is then stored, so the same question is an exact hit next time. Exact hits are not affected.
+3. **Hit check.** If the probe found an exact or semantic hit, take the cached answer from the matched entry. A miss goes to step 6. A semantic hit below `ServeSimilarityThreshold` (when set) is not served: the outcome is `HitRejected` with code `below_serve_threshold`, the verifier is not called, and it goes to step 6. The fresh answer is then stored, so the same question is an exact hit next time. Exact hits are not affected. A hit older than `MaxServedAge` (when set) is refused in the same way: see [the age of a served answer](#the-age-of-a-served-answer).
 4. **Verify (optional).** If you registered a [hit verifier](#the-hit-verifier), it decides. Accept goes on. Reject, an exception or a timeout all mean "not served", go to step 6.
 5. **Serve.** Build a response from the cached text and return it. The provider is not called. Outcome: `ServedExact` or `ServedSemantic`.
 6. **Fall through to Observe.** Call the provider exactly once with your data and token, return its response unchanged, and admit the answer like Observe does (tag `semdis:serve`). Outcome: `WouldMiss` (a real miss; the `semdis.mode=serve` tag tells it apart from Observe's hypothetical one), `CacheUnavailable`, `Bypassed` or `HitRejected`.
@@ -344,7 +347,7 @@ What happens for one request (`src/Semdis.Extensions.AI/Runtime/ServeChatHandler
 Observe stores only the answer text and, when the cache saves sources, its [citations](#citations-and-sources), and only from a single assistant message with finish reason `Stop`, no tool calls, no continuation token. That is enough to rebuild a faithful answer. A served `ChatResponse` has:
 
 - one assistant `ChatMessage` with the cached text, and finish reason `Stop`. Each saved source is a `CitationAnnotation` on that text, with the parts that `Sources:Save` keeps;
-- **no** usage, model id, response id or timestamp. They were not stored, and inventing them would mislead observability middleware above Semdis (it will report zero tokens for served calls);
+- **no** usage, model id, response id or timestamp. They would mislead observability middleware above Semdis, which would count the tokens as spent again (it reports zero tokens for served calls). What the hit saved is [on the outcome](#how-many-tokens-a-hit-saved);
 - two markers in `ChatResponse.AdditionalProperties`: `semdis.served = true` and `semdis.served.match = "exact"` or `"semantic"`. The similarity is not exposed to the caller; observers get it.
 
 Not kept by design: reasoning content, per-message author names and the raw provider representation. A request that asks for a reasoning summary or the full reasoning (`ReasoningOptions.Output`) is cached too, and its served answer has none. If your application must always show the reasoning, add a [bypass rule](../../extending/chat-policies.md#eligibility-bypass-rules-and-the-policy) for such requests. A custom admission policy that admits other shapes still serves only the text and its citations, so keep the default admission policy when you serve.
@@ -369,8 +372,28 @@ It fails closed:
 | (The hit is semantic and below `ServeSimilarityThreshold`) | Verifier not called, provider called | `HitRejected`, `below_serve_threshold` |
 | (The entry is only a list of sources, which your code saved through the cache) | Verifier not called, provider called | `HitRejected`, `no_answer` |
 | (The answer was saved with sources, and `Sources:Save` is `None` now) | Verifier not called, provider called; the fresh answer replaces the entry | `HitRejected`, `sources_missing` |
+| (The hit is older than `MaxServedAge`) | Verifier not called, provider called; the fresh answer is stored | `HitRejected`, `too_old` |
+| (`MaxServedAge` is set, and the entry does not say when it was stored) | Verifier not called, provider called; the fresh answer is stored | `HitRejected`, `age_unknown` |
 
 The verifier's deadline is the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. The call is raced against the clock, so a verifier that ignores its cancellation token still cannot hold the caller up. A hit the verifier rejected is **not** replaced by the fresh answer, so an entry that is always rejected costs one verifier call per request until it expires or you [remove it](#removing-a-cached-answer). Rejection codes can be unbounded, so they appear in `ChatCacheOutcome.RejectionCode` and logs, never as a metric tag.
+
+### The age of a served answer
+
+```csharp
+services.AddSemdisChat("faq", configure: chat => chat.Configure(o =>
+{
+    o.Mode = SemdisChatMode.Serve;
+    o.MaxServedAge = TimeSpan.FromHours(6);
+}));
+```
+
+A hit that was stored more than six hours ago is not served. That request calls the provider once and its answer is stored, so the next one is served again. The request that meets the old answer waits for the provider: Semdis never refreshes in the background ([why](../../decisions/0012-serve-mode.md#amendment-of-2026-12-28-a-limit-on-the-age-of-a-served-answer)).
+
+- **It is not a time to live.** `EntryTimeToLive` is fixed when an answer is stored. `MaxServedAge` is checked when it is served, so it also applies to answers that are stored already, and you can change it while the application runs. It removes nothing.
+- **An old exact hit is replaced. An old semantic hit is not:** the fresh answer is stored under the new question, and the old entry stays until it expires.
+- **Choose it from real numbers.** `ChatCacheOutcome.MatchedEntryAge` is the age of the entry a request matched, in Observe mode too.
+- **Use minutes, not seconds.** The age is the clock of this process minus that of the store, so two servers whose clocks differ see it wrong by that difference.
+- Every store in this repository says when an entry was stored. With a store of your own that gives other ids than version 7 UUIDs, nothing is served while this option is set (`age_unknown`).
 
 ### Streaming in Serve mode
 
@@ -386,7 +409,7 @@ The verifier's deadline is the smaller of `Timeouts.Verifier` (100 ms) and what 
 
 ## Observers and outcomes
 
-Every request, including bypasses, failures and cancellations, produces one `ChatCacheOutcome` (`src/Semdis.Extensions.AI/Observation/ChatCacheOutcome.cs`). Its kind is one of `Bypassed`, `WouldHitExact`, `WouldHitSemantic`, `WouldMiss`, `CacheUnavailable`, `ServedExact`, `ServedSemantic`, `HitRejected` (an open set). It carries cache name, mode, bypass reason, rejection code (only for `HitRejected`), match kind, similarity, matched entry id, [removal handles](#removing-a-cached-answer), admission result and code, provider result, fallback stage and reason, token counts, and three durations: overhead, probe and provider.
+Every request, including bypasses, failures and cancellations, produces one `ChatCacheOutcome` (`src/Semdis.Extensions.AI/Observation/ChatCacheOutcome.cs`). Its kind is one of `Bypassed`, `WouldHitExact`, `WouldHitSemantic`, `WouldMiss`, `CacheUnavailable`, `ServedExact`, `ServedSemantic`, `HitRejected` (an open set). It carries cache name, mode, bypass reason, rejection code (only for `HitRejected`), match kind, similarity, matched entry id and [age](#the-age-of-a-served-answer), [removal handles](#removing-a-cached-answer), admission result and code, provider result, fallback stage and reason, the token counts of the fresh response, [those of the matched answer](#how-many-tokens-a-hit-saved), and three durations: overhead, probe and provider.
 
 To receive outcomes, implement `ISemdisChatObserver.OnOutcome(in ChatCacheOutcome)` or derive from `SemdisChatObserverBase`, which routes by kind (`OnBypassed`, `OnWouldHit`, `OnWouldMiss`, `OnCacheUnavailable`, `OnServed`, `OnHitRejected`, `OnOther`). Register with `AddSemdisOutcomeObserver<T>()` or `AddObserver` on the builder. Observers are called inline, so keep them fast.
 
@@ -460,7 +483,25 @@ Limits:
 
 The handle shows nothing about the scope: printing or serialising it gives the entry id only.
 
-To estimate savings before you serve: count the `WouldHit*` outcomes and read `semdis.chat.tokens` with `semdis.outcome=would_hit`. Once you serve, count the `Served*` outcomes (`semdis.outcome=served`); a served request carries no token counts, so the saving is an estimate from your Observe data.
+### How many tokens a hit saved
+
+The middleware saves the input and output tokens that the provider reported with each answer. A hit gives them back as `ChatCacheOutcome.MatchedUsage`:
+
+```csharp
+public sealed class SavedTokens : SemdisChatObserverBase
+{
+    private long _total;
+
+    protected override void OnServed(in ChatCacheOutcome outcome) =>
+        Interlocked.Add(ref _total, (outcome.MatchedUsage?.InputTokens ?? 0) + (outcome.MatchedUsage?.OutputTokens ?? 0));
+}
+```
+
+The counter `semdis.chat.saved.tokens` adds up the same numbers, and the [dashboard](../dashboard/README.md) shows them as "Tokens saved".
+
+- **Only served answers save anything.** `MatchedUsage` is also set on a would-hit, where it is what Serve would save, and on a rejected hit, which saved nothing. The counter has neither. Before you serve, you can also read `semdis.chat.tokens` with `semdis.outcome=would_hit`.
+- **After a semantic match it is an estimate:** the question that was asked would have cost a little more or less.
+- **The total is a lower bound.** It is `null`, and counts nothing, for an answer stored before Semdis saved the tokens, for a store that does not keep them (every store in this repository does), and when the provider reported none. Many providers report the tokens of a stream only when asked.
 
 ## Failure isolation
 

@@ -8,7 +8,7 @@ namespace Semdis.Extensions.AI.Observation;
 /// <summary>
 /// What the middleware did and measured for one request. There is deliberately no tenant, scope, fingerprint or vector member.
 /// <see cref="MatchedEntry"/> and <see cref="StoredEntry"/> can remove an entry without showing any of them.
-/// Savings can be estimated from <c>WouldHit*</c> and <c>Served*</c> kinds plus <see cref="InputTokens"/> and <see cref="OutputTokens"/>.
+/// <see cref="MatchedUsage"/> says how many tokens a hit saved, or would have saved.
 /// </summary>
 public readonly record struct ChatCacheOutcome
 {
@@ -38,6 +38,19 @@ public readonly record struct ChatCacheOutcome
 
     /// <summary>Gets a handle that removes the entry a hit matched (served, would-hit or rejected), or <see langword="null"/> when nothing matched.</summary>
     public IChatEntryHandle? MatchedEntry { get; init; }
+
+    /// <summary>
+    /// Gets how old the matched entry was, or <see langword="null"/> when nothing matched or its age is not known.
+    /// It is set in Observe mode too, to help choose <see cref="SemdisChatOptions.MaxServedAge"/>. It is never a metric tag.
+    /// </summary>
+    public TimeSpan? MatchedEntryAge { get; init; }
+
+    /// <summary>
+    /// Gets the tokens the matched answer cost when the provider wrote it, or <see langword="null"/> when nothing matched or they are not known.
+    /// For <see cref="ChatOutcomeKind.ServedExact"/> and <see cref="ChatOutcomeKind.ServedSemantic"/> they are the tokens saved, and for a would-hit
+    /// those that <see cref="SemdisChatMode.Serve"/> would save. After a semantic match that is an estimate: this question would have cost a little more or less.
+    /// </summary>
+    public TokenUsage? MatchedUsage { get; init; }
 
     /// <summary>
     /// Gets a handle that removes the entry this request stored or replaced, or <see langword="null"/> when it stored nothing.

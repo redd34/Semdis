@@ -17,7 +17,7 @@ public sealed class SampleChatClient : IChatClient
         await Task.Delay(TimeSpan.FromMilliseconds(400), cancellationToken).ConfigureAwait(false);
 
         // The cache keeps only answers that are complete, so the finish reason is needed.
-        return new ChatResponse(new ChatMessage(ChatRole.Assistant, "Use the portal")) { FinishReason = ChatFinishReason.Stop, ModelId = "sample-chat" };
+        return new ChatResponse(new ChatMessage(ChatRole.Assistant, "Use the portal")) { FinishReason = ChatFinishReason.Stop, ModelId = "sample-chat", Usage = new UsageDetails { InputTokenCount = 120, OutputTokenCount = 40 } };
     }
 
     /// <inheritdoc/>

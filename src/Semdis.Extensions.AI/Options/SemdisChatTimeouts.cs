@@ -25,8 +25,19 @@ public class SemdisChatTimeouts
     /// <summary>Gets or sets the deadline for the exact lookup stage: reading the scope version, then the exact lookup.</summary>
     public TimeSpan ExactLookup { get; set; } = ChatConstants.Defaults.Timeouts.ExactLookup;
 
-    /// <summary>Gets or sets the deadline for the question embedding.</summary>
+    /// <summary>
+    /// Gets or sets the deadline for the question embedding. <see cref="SemdisChatMode.Observe"/> with <see cref="SemdisChatOptions.ConcurrentProbe"/> on
+    /// uses <see cref="ObserveEmbedding"/> instead, if that is longer.
+    /// </summary>
     public TimeSpan Embedding { get; set; } = ChatConstants.Defaults.Timeouts.Embedding;
+
+    /// <summary>
+    /// Gets or sets the longer deadline for the question embedding in <see cref="SemdisChatMode.Observe"/> with <see cref="SemdisChatOptions.ConcurrentProbe"/> on.
+    /// The embedding then runs beside the provider call, so nobody waits for it, and a slow embedder still gets its answers measured and stored.
+    /// Once the provider has answered, the probe is cancelled after <see cref="MaxPostProviderWait"/> as always.
+    /// A value of <see cref="Embedding"/> or lower turns this off. A cache that exposes no engine does not use it.
+    /// </summary>
+    public TimeSpan ObserveEmbedding { get; set; } = ChatConstants.Defaults.Timeouts.ObserveEmbedding;
 
     /// <summary>Gets or sets the deadline for the semantic lookup.</summary>
     public TimeSpan SemanticLookup { get; set; } = ChatConstants.Defaults.Timeouts.SemanticLookup;

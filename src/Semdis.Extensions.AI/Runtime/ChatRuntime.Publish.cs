@@ -104,9 +104,24 @@ public partial class ChatRuntime
             SemdisChatTelemetry.Tokens.Add(output, CacheTag, new KeyValuePair<string, object?>(ChatTags.TokenType, ChatConstants.Telemetry.Values.TokenOutput), new KeyValuePair<string, object?>(ChatTags.Outcome, outcome), new KeyValuePair<string, object?>(ChatTags.RequestModel, o.ModelId));
         }
 
+        if (o.Kind is ChatOutcomeKind.ServedExact or ChatOutcomeKind.ServedSemantic && o.MatchedUsage is { } saved)
+        {
+            CountSaved(o, ChatConstants.Telemetry.Values.TokenInput, saved.InputTokens);
+            CountSaved(o, ChatConstants.Telemetry.Values.TokenOutput, saved.OutputTokens);
+        }
+
         if (providerError is not null && o.ProviderResult == ChatProviderResult.Failed)
         {
             SemdisChatTelemetry.ProviderErrors.Add(1, CacheTag, new KeyValuePair<string, object?>(ChatTags.ErrorType, providerError.GetType().Name));
+        }
+    }
+
+    // A counter only goes up, whatever a store of the application returns.
+    private void CountSaved(ChatCacheOutcome o, string type, long? tokens)
+    {
+        if (tokens > 0)
+        {
+            SemdisChatTelemetry.SavedTokens.Add(tokens.Value, CacheTag, new KeyValuePair<string, object?>(ChatTags.TokenType, type), new KeyValuePair<string, object?>(ChatTags.Match, ChatTags.MatchName(o.Kind)), new KeyValuePair<string, object?>(ChatTags.RequestModel, o.ModelId));
         }
     }
 

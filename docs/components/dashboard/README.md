@@ -132,7 +132,7 @@ The page asks for the feed every two seconds and keeps the last 15 minutes in th
 
 | View | What it shows |
 |---|---|
-| **Overview** | Hit rate, lookups per second, lookup p95 and size at the top. Below: hit rate, lookup time, lookups, writes and errors, entries, size and process memory over time, and totals of writes and removals. Errors by operation appear once there are errors, and the chat panels once the chat middleware has reported something. |
+| **Overview** | Hit rate, lookups per second, lookup p95 and size at the top, and the [tokens saved](../chat-middleware/README.md#how-many-tokens-a-hit-saved) once the chat middleware has served an answer. Below: hit rate, lookup time, lookups, writes and errors, entries, size and process memory over time, and totals of writes and removals. Errors by operation appear once there are errors, and the chat panels once the chat middleware has reported something. |
 | **Caches** | One row per cache: hit rate, lookups per second, trend, p95, entries, size and errors. Click a heading to sort, or a cache to open it in Overview. |
 | **Metrics** | Every series in the feed with its tags, trend and current values, and a search box. An instrument the page has never heard of appears here without any change to the page. |
 
@@ -143,6 +143,7 @@ How to read the numbers:
 - **Hit rate** is all hits divided by the exact lookups that finished. A hit means an answer was found, not that it was served. See [how hit rate is defined](../telemetry/README.md#hit-rate).
 - **Percentiles are estimates.** They come from histogram buckets, so the real value lies somewhere in the same bucket.
 - **Expired** counts only what `CompactAsync` removes, and evicted entries are not counted. See [removals](../telemetry/README.md#removals-and-evictions).
+- **Tokens saved** is what the served chat answers cost when the provider wrote them. Answers that were stored without their tokens count nothing.
 - **Process memory** is the whole app, not only Semdis.
 
 Every line has its own colour and dash, and the main lines a marker, and every status its own shape and word, so nothing depends on telling colours apart. Each chart can also be shown as a table.

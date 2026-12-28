@@ -149,7 +149,7 @@ main { padding: 0.75rem; max-width: 110rem; }
 
 /* ---- Top strip: one panel, divided, led by where requests ended */
 
-.strip { display: grid; grid-template-columns: minmax(0, 2.6fr) repeat(3, minmax(0, 1fr)); margin-bottom: 0.75rem; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.strip { display: grid; grid-template-columns: minmax(0, 2.6fr); grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; margin-bottom: 0.75rem; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 .tile { padding: 0.75rem 1rem 0.8125rem; min-width: 0; }
 .tile + .tile { border-left: 1px solid var(--line); }
 .tile h2 { font-size: 0.875rem; font-weight: 400; color: var(--quiet); }
@@ -294,8 +294,10 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0 0.3125rem; text-align
 }
 
 @media (max-width: 1180px) {
-  .strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tile.wide { grid-column: 1 / -1; border-bottom: 1px solid var(--line); }
+  /* Flex, not grid: the small tiles share their rows evenly, whether the last one is shown or not. */
+  .strip { display: flex; flex-wrap: wrap; }
+  .tile { flex: 1 1 0; }
+  .tile.wide { flex-basis: 100%; border-bottom: 1px solid var(--line); }
   .tile.wide + .tile { border-left: 0; }
 }
 
@@ -337,9 +339,10 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0 0.3125rem; text-align
   .field select { flex: 1; max-width: none; }
   .segmented { width: 100%; }
   .segmented label { flex: 1; }
-  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile { flex-basis: 40%; }
   .tile.wide { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
-  .tile:last-child { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+  .tile:nth-child(n + 4) { border-top: 1px solid var(--line); }
+  .tile:nth-child(4) { border-left: 0; }
   .notice { flex-direction: column; align-items: flex-start; }
 }
 

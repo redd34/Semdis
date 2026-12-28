@@ -211,7 +211,7 @@ From `src/Semdis.Extensions.AI/Constants/ChatConstants.cs`:
 | Question length limit | 4096 characters |
 | Admit length limit | 16384 characters |
 | Require finish reason `Stop` | true |
-| Timeouts | scope 50 ms, exact lookup 25 ms, embedding 300 ms, semantic lookup 50 ms, admission 100 ms, verifier 100 ms |
+| Timeouts | scope 50 ms, exact lookup 25 ms, embedding 300 ms (5 s in Observe with the concurrent probe), semantic lookup 50 ms, admission 100 ms, verifier 100 ms |
 
 Observed admissions are stored with the tag `semdis:observe` (`semdis:serve` in Serve mode), and in Observe mode the middleware never returns a cached answer.
 
@@ -241,12 +241,13 @@ Rules your verifier lives by:
 
 - It fails closed. A rejection, an exception or a timeout all mean "do not serve": the provider is called once and the outcome is `HitRejected`.
 - It has a deadline: the smaller of `Timeouts.Verifier` (100 ms) and what is left of `TotalPreProviderBudget`. Honor the `CancellationToken`, but even a verifier that ignores it cannot hold the caller up. When the deadline passes or the caller cancels, the token is cancelled, so a verifier that honours it (an HTTP call to an LLM judge, say) stops instead of running on. The token stays valid until your verifier returns.
+- Do not use the codes Semdis gives itself (such as `too_old`): after some of them it stores the fresh answer.
 - Keep codes short and from a small fixed set. They go to observers and logs (cut to 64 characters), never to metric tags.
 - Do not keep the `ChatRequestView` after the call returns.
 
 You can also replace how a served answer is rebuilt: register your own `IChatReplayFactory` as a service. If it throws or returns nothing, the provider is called instead (`HitRejected`, code `replay_error`). For streaming, the middleware builds the whole list of updates before it sends the first one, so a failure part way also falls back and nothing is sent twice. Read [Serve mode](../components/chat-middleware/README.md#serve-mode) first, including what a served response contains and does not contain. When the answer has sources (`ChatServedAnswer.Sources`), put them on the content as `CitationAnnotation`s: an answer rebuilt without any is not served (`replay_error`), and the provider is called instead.
 
-> **PLANNED - not built yet:** a per-hit staleness policy, built-in verifiers (for example an LLM check), and re-admitting a fresh answer after a rejection.
+> **PLANNED - not built yet:** built-in verifiers (for example an LLM check), and re-admitting a fresh answer after a verifier's rejection.
 
 ## Related
 

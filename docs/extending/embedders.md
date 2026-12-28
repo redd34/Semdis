@@ -37,7 +37,7 @@ public interface IEmbedder
 | No need to normalize | The store keeps its own unit-length copy and divides the query by its norm |
 | Make `ModelId` honest and stable | The model id and dimensions become part of every `CacheScope` (`EmbeddingModel`, `EmbeddingDimensions`). A new id means a new scope, so vectors from two models are never compared |
 | Be thread-safe | One cache is shared by many threads |
-| Respect the cancellation token | The chat middleware times the embedding stage (default 300 ms) |
+| Respect the cancellation token | The chat middleware times the embedding stage (default 300 ms, and 5 s in Observe mode) |
 
 `GetAsync` and `GetOrCreateAsync` try the exact-key lookup first and call the embedder only after it misses, so an exact hit never embeds. A miss in `GetOrCreateAsync` embeds exactly once and reuses the vector for the store. `SetAsync` and `SetManyAsync` always embed (`src/Semdis/SemdisScopedCache.cs`).
 
@@ -108,7 +108,7 @@ Because the model id is part of the scope, switching from `model-a` to `model-b`
 
 - **Batches only for `SetManyAsync`.** Lookups and `SetAsync` embed one question at a time. A vendor that is cheaper in batches gains nothing there.
 - **No embedding cache.** Repeated identical text after an exact miss is embedded again.
-- **No retry or timeout policy** inside Semdis, apart from caller cancellation and the chat middleware's embedding deadline (default 300 ms, `src/Semdis.Extensions.AI/Constants/ChatConstants.cs`).
+- **No retry or timeout policy** inside Semdis, apart from caller cancellation and the chat middleware's embedding deadline (default 300 ms, and 5 s in Observe mode, `src/Semdis.Extensions.AI/Constants/ChatConstants.cs`).
 - **Dense text only.** No image or sparse embeddings. See [indexes and algorithms](indexes-and-algorithms.md) for the sparse plan.
 
 ## Related

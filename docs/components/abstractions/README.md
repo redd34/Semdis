@@ -168,7 +168,7 @@ TokenUsage? saved = result.Entry?.Response.Usage;
 DateTimeOffset? storedAt = result.Entry?.CreatedAt;
 ```
 
-- **`Usage` is kept by every store in this repository.** It is `null` when the answer was stored without it, also when that answer replaced one that had it: a hit never tells the cost of another answer. The chat middleware does not set it yet.
+- **`Usage` is kept by every store in this repository.** It is `null` when the answer was stored without it, also when that answer replaced one that had it: a hit never tells the cost of another answer. The [chat middleware](../chat-middleware/README.md#how-many-tokens-a-hit-saved) sets it for you.
 - **`CreatedAt` works with every store in this repository**, also for entries that are in a database already. It is read from the entry id, a version 7 UUID that starts with the time, to the millisecond and by the clock of the store. It is `null` when a store of your own gives other ids.
 
 ### What each store status means
