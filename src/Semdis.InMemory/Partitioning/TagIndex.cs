@@ -70,7 +70,7 @@ internal sealed class TagIndex
             expected.Add(entry);
         }
 
-        foreach ((string tag, _) in expected._entriesByTag ?? [])
+        foreach ((string tag, _) in expected._entriesByTag ?? new(StringComparer.Ordinal))
         {
             if (!new HashSet<CacheEntry>(expected.EntriesWith(tag)).SetEquals(EntriesWith(tag)))
             {
