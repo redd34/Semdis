@@ -4,7 +4,7 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
-## [0.1.0-preview.5] - 2027-01-01
+## [0.1.0-preview.5] - 2027-01-02
 
 Closes two ways Serve mode could return a wrong answer, and adds six database stores, one call that erases a tenant, sources and citations, and an approximate index for very large in-memory scopes. **Upgrade if you use Serve mode with a hit verifier.**
 
