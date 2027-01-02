@@ -4,7 +4,18 @@ All notable changes to this project are written here. The format follows [Keep a
 
 ## [Unreleased]
 
-Fixes for defects found by trying Semdis the way a new user would, and for two ways Serve mode could return a wrong answer. Some changes can affect an upgrade: exact matching of text on several lines, a stricter store conformance kit, the lifetime of a hit verifier, a new member of `ISemdisChatBuilder`, a chat fingerprinter of your own (it must now write `ChatOptions.Reasoning`), `GetOrCreateAsync` in an outage (it now calls the factory instead of throwing), and build failures with some service providers of your own (one that gives no keyed services, or one that wraps the root provider). Also new: `SemdisStoreBase`, and database stores for Azure Cosmos DB, DynamoDB, Qdrant, Redis, MongoDB and SQLite.
+## [0.1.0-preview.5] - 2027-01-02
+
+Closes two ways Serve mode could return a wrong answer, and adds six database stores, one call that erases a tenant, sources and citations, and an approximate index for very large in-memory scopes. **Upgrade if you use Serve mode with a hit verifier.**
+
+Before you upgrade (details are under the headings below):
+
+- **PostgreSQL:** the store adds two columns to existing tables in the background. Upgrade every instance before the first call to `RemoveTenantAsync`: that call also deletes all entries stored before the upgrade, whoever they belong to.
+- **Outages:** `GetOrCreateAsync` now calls the factory instead of throwing when the store or the embedder fails. Set `ThrowOnCacheFailure` for the old behaviour.
+- **Observe mode:** embedding a question may take longer than before, so expect more embedding calls and writes. Alerts on `semdis.chat.fallbacks` may need a change.
+- **Text on several lines:** exact matching now keeps line breaks and indentation, so such entries already in PostgreSQL miss on exact lookup.
+- **Your own implementations:** several interfaces have new members, and the store conformance kit is stricter. A chat fingerprinter of your own must now write `ChatOptions.Reasoning`. Rebuild code that was compiled against an older preview.
+- **Your own service provider:** building a chat client now fails, instead of dropping settings silently, when the provider gives no keyed services. It can also fail when the provider wraps the root provider.
 
 ### Security
 
@@ -199,7 +210,8 @@ First preview. Nothing is guaranteed to stay the same; see [STABILITY.md](STABIL
 - `CONTRIBUTING.md`, `SECURITY.md`, `STABILITY.md`, issue forms and a pull request template.
 - Offline quickstart sample, a privacy and data isolation guide, a roadmap and a benchmark project.
 
-[Unreleased]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.4...HEAD
+[Unreleased]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.5...HEAD
+[0.1.0-preview.5]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.4...v0.1.0-preview.5
 [0.1.0-preview.4]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.3...v0.1.0-preview.4
 [0.1.0-preview.3]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.2...v0.1.0-preview.3
 [0.1.0-preview.2]: https://github.com/redd34/Semdis/compare/v0.1.0-preview.1...v0.1.0-preview.2
